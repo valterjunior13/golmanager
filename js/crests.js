@@ -88,37 +88,42 @@ export const CREST_SHAPES = [
 
 // Padrões em ordem alfabética (PT-BR)
 export const CREST_PATTERNS = [
-  { id: 'corner-canton',    label: 'Cantão + Listras Horizontais (3 cores)' },
-  { id: 'chevron',          label: 'Chevron / V (3 cores)' },
-  { id: 'cross',            label: 'Cruz Central (3 cores)' },
-  { id: 'saltire',          label: 'Cruz em X (3 cores)' },
-  { id: 'sash-multi',       label: 'Diagonal Múltipla ↗ (3 cores)' },
-  { id: 'sash-rev-multi',   label: 'Diagonal Múltipla ↘ (3 cores)' },
-  { id: 'center-band',      label: 'Faixa Central + Filetes (3 cores)' },
-  { id: 'sash',             label: 'Faixa Diagonal ↗' },
-  { id: 'sash-rev',         label: 'Faixa Diagonal ↘' },
-  { id: 'mimosa',           label: 'Faixas Mimosa Curvas' },
-  { id: 'globe-meridians',  label: 'Globo / Meridianos Curvos (3 cores)' },
-  { id: 'polar-petals',     label: 'Gomos Polares Curvos (Centro Livre)' },
-  { id: 'solid',            label: 'Liso (1 cor)' },
-  { id: 'diag-stripes',     label: 'Listras Diagonais ↗' },
-  { id: 'diag-stripes-rev', label: 'Listras Diagonais ↘' },
-  { id: 'hoops',            label: 'Listras Horizontais' },
-  { id: 'hoops-thin',       label: 'Listras Horizontais Finas' },
-  { id: 'hoops-tricolor',   label: 'Listras Horizontais Tricolor (3 cores)' },
-  { id: 'stripes',          label: 'Listras Verticais' },
-  { id: 'stripes-tricolor', label: 'Listras Verticais Tricolor (3 cores)' },
-  { id: 'halves-h',         label: 'Metade Horizontal' },
-  { id: 'halves',           label: 'Metade Vertical' },
-  { id: 'border',           label: 'Moldura Interna (3 cores)' },
-  { id: 'quarters',         label: 'Quadriculado (4 Quartos)' },
-  { id: 'rays',             label: 'Raios Radiais (3 cores)' },
-  { id: 'pinstripes',       label: 'Riscas Finas Verticais' },
-  { id: 'top-band-split',   label: 'Topo + Faixa + Base Bicolor (3 cores)' },
-  { id: 'top-stripes',      label: 'Topo Sólido + Base Listrada (3 cores)' },
-  { id: 'tricolor-h',       label: 'Tricolor Horizontal (3 faixas)' },
-  { id: 'tricolor-v',       label: 'Tricolor Vertical (3 faixas)' },
-  { id: 'checkered',        label: 'Xadrez / Tabuleiro' }
+  { id: 'angled-four',       label: '4 Listras Inclinadas (Moderno)' },
+  { id: 'corner-canton',     label: 'Cantão + Listras Horizontais (3 cores)' },
+  { id: 'chevron',           label: 'Chevron / V (3 cores)' },
+  { id: 'cross',             label: 'Cruz Central (3 cores)' },
+  { id: 'saltire',           label: 'Cruz em X (3 cores)' },
+  { id: 'sash-multi',        label: 'Diagonal Múltipla ↗ (3 cores)' },
+  { id: 'sash-rev-multi',    label: 'Diagonal Múltipla ↘ (3 cores)' },
+  { id: 'center-band',       label: 'Faixa Central + Filetes (3 cores)' },
+  { id: 'sash',              label: 'Faixa Diagonal ↗' },
+  { id: 'sash-rev',          label: 'Faixa Diagonal ↘' },
+  { id: 'sash-over-stripes', label: 'Faixa Diagonal sobre Listras (3 cores)' },
+  { id: 'mimosa',            label: 'Faixas Mimosa Curvas' },
+  { id: 'globe-meridians',   label: 'Globo / Meridianos Curvos (3 cores)' },
+  { id: 'polar-petals',      label: 'Gomos Polares Curvos (Centro Livre)' },
+  { id: 'solid',             label: 'Liso (1 cor)' },
+  { id: 'diag-stripes',      label: 'Listras Diagonais ↗' },
+  { id: 'diag-stripes-rev',  label: 'Listras Diagonais ↘' },
+  { id: 'hoops',             label: 'Listras Horizontais' },
+  { id: 'hoops-thin',        label: 'Listras Horizontais Finas' },
+  { id: 'hoops-tricolor',    label: 'Listras Horizontais Tricolor (3 cores)' },
+  { id: 'stripes',           label: 'Listras Verticais' },
+  { id: 'stripes-tricolor',  label: 'Listras Verticais Tricolor (3 cores)' },
+  { id: 'halves-h-stripe',   label: 'Metade Horiz. + Filete Central (3 cores)' },
+  { id: 'halves-h',          label: 'Metade Horizontal' },
+  { id: 'halves',            label: 'Metade Vertical' },
+  { id: 'border',            label: 'Moldura Interna (3 cores)' },
+  { id: 'quarters',          label: 'Quadriculado (4 Quartos)' },
+  { id: 'side-rays',         label: 'Raios Laterais (Catavento)' },
+  { id: 'rays',              label: 'Raios Radiais (3 cores)' },
+  { id: 'pinstripes',        label: 'Riscas Finas Verticais' },
+  { id: 'top-band-split',    label: 'Topo + Faixa + Base Bicolor (3 cores)' },
+  { id: 'top-t-split',       label: 'Topo + T Branco + Base Bicolor (3 cores)' },
+  { id: 'top-stripes',       label: 'Topo Sólido + Base Listrada (3 cores)' },
+  { id: 'tricolor-h',        label: 'Tricolor Horizontal (3 faixas)' },
+  { id: 'tricolor-v',        label: 'Tricolor Vertical (3 faixas)' },
+  { id: 'checkered',         label: 'Xadrez / Tabuleiro' }
 ];
 
 // Símbolos em ordem alfabética (PT-BR), com opção neutra no topo
@@ -126,7 +131,10 @@ export const CREST_SYMBOLS = [
   { id: 'none',           label: '(Sem símbolo)' },
   { id: 'eagle',          label: 'Águia / Ave' },
   { id: 'anchor',         label: 'Âncora' },
+  { id: 'anchor-oars',    label: 'Âncora + Remos Cruzados' },
+  { id: 'palmeiral-ring', label: 'Anel de Estrelas + Mini Escudo' },
   { id: 'wings',          label: 'Asas' },
+  { id: 'flag-banner',    label: 'Bandeira Tricolor' },
   { id: 'ball',           label: 'Bola Clássica' },
   { id: 'caravel',        label: 'Caravela / Vela' },
   { id: 'flame',          label: 'Chama' },
@@ -134,6 +142,7 @@ export const CREST_SYMBOLS = [
   { id: 'maltese',        label: 'Cruz Pátea / Malta' },
   { id: 'southern-cross', label: 'Cruzeiro do Sul (5 Estrelas)' },
   { id: 'diamond-gem',    label: 'Diamante / Esmeralda' },
+  { id: 'twin-bulls',     label: 'Dois Touros + Sol' },
   { id: 'star',           label: 'Estrela (5 pontas)' },
   { id: 'star8',          label: 'Estrela (8 pontas)' },
   { id: 'hurricane',      label: 'Furacão / Espiral' },
@@ -156,11 +165,14 @@ export const CREST_SYMBOLS = [
 
 // Layouts da sigla em ordem alfabética (PT-BR)
 export const CREST_TEXT_MODES = [
-  { id: 'top',      label: 'Cabeçalho + Símbolo' },
-  { id: 'band',     label: 'Faixa Central + Sigla' },
-  { id: 'clean',    label: 'Limpo (Foco no Símbolo)' },
-  { id: 'monogram', label: 'Monograma Destacado' },
-  { id: 'bottom',   label: 'Símbolo + Sigla na Base' }
+  { id: 'top',       label: 'Cabeçalho + Símbolo' },
+  { id: 'band',      label: 'Faixa Central + Sigla' },
+  { id: 'clean',     label: 'Limpo (Foco no Símbolo)' },
+  { id: 'monogram',  label: 'Monograma Destacado' },
+  { id: 'diagonal',  label: 'Sigla na Faixa Diagonal' },
+  { id: 'canton',    label: 'Sigla no Cantão (Sup. Esquerdo)' },
+  { id: 'bottom',    label: 'Símbolo + Sigla na Base' },
+  { id: 'top-clean', label: 'Topo Transparente (Sigla + Símbolo)' }
 ];
 
 const SHAPE_MAP = new Map(CREST_SHAPES.map(s => [s.id, s]));
@@ -316,6 +328,15 @@ export function getClubCrestConfig(club) {
 
 function buildPatternSvg(pat, c1, c2, c3) {
   switch (pat) {
+    case 'angled-four':
+      // 4 faixas inclinadas escalonadas (c1/c2 alternadas) sobre fundo c3, liberando o cantão superior esquerdo
+      return `
+        <rect width="40" height="46" fill="${c3}" />
+        <polygon points="5,31.5 38,8.5 38,13.5 8.8,34.2" fill="${c1}" />
+        <polygon points="9.6,35 38,15.2 38,20.2 13.4,37.7" fill="${c2}" />
+        <polygon points="14.2,38.5 38,21.9 38,26.9 18,41.2" fill="${c1}" />
+        <polygon points="18.8,42 38,28.6 38,33.6 22.6,44.7" fill="${c2}" />`;
+
     case 'stripes':
       return `
         <rect width="40" height="46" fill="${c1}" />
@@ -363,7 +384,6 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect y="40" width="40" height="6" fill="${c3}" />`;
 
     case 'mimosa':
-      // Duas faixas paralelas curvadas e mais curtas, deixando amplo espaço central livre
       return `
         <rect width="40" height="46" fill="${c1}" />
         <path d="M-2,18.4 Q20,15.8 42,18.4 L42,15.6 Q20,13.0 -2,15.6 Z" fill="${c2}" />
@@ -372,7 +392,6 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <path d="M-2,36.0 Q20,38.6 42,36.0" fill="none" stroke="${c3}" stroke-width="0.9" />`;
 
     case 'polar-petals': {
-      // 6 gomos curvos no polo superior + 6 espelhados no inferior, liberando a faixa central para a sigla
       const topPetals = `
         <path d="M19.4,13.4 C17.8,15.2 16.9,18.0 16.7,20.4 L19.4,20.4 Z" fill="${c2}" />
         <path d="M18.1,13.6 C15.2,15.0 13.5,17.6 12.8,20.4 L15.4,20.4 C15.8,18.0 16.7,15.5 18.1,13.6 Z" fill="${c2}" />
@@ -413,6 +432,12 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect width="40" height="26" fill="${c1}" />
         <rect y="26" width="40" height="20" fill="${c2}" />`;
 
+    case 'halves-h-stripe':
+      return `
+        <rect width="40" height="24.2" fill="${c1}" />
+        <rect y="24.2" width="40" height="3.2" fill="${c3}" />
+        <rect y="27.4" width="40" height="18.6" fill="${c2}" />`;
+
     case 'quarters':
       return `
         <rect width="20" height="26" fill="${c1}" />
@@ -442,6 +467,19 @@ function buildPatternSvg(pat, c1, c2, c3) {
       return `
         <rect width="40" height="46" fill="${c1}" />
         <polygon points="4,-2 46,40 36,50 -6,8" fill="${c2}" />`;
+
+    case 'sash-over-stripes':
+      // Base listrada vertical (c1/c2), cantão superior esquerdo limpo (c2) e faixa diagonal ↗ (c3)
+      return `
+        <rect width="40" height="46" fill="${c2}" />
+        <rect x="5" width="4.6" height="46" fill="${c1}" />
+        <rect x="14" width="4.6" height="46" fill="${c1}" />
+        <rect x="23" width="4.6" height="46" fill="${c1}" />
+        <rect x="32" width="4.6" height="46" fill="${c1}" />
+        <polygon points="0,0 42,0 42,7.5 -2,31.5 0,31.5" fill="${c2}" />
+        <polygon points="-2,31.5 42,7.5 42,16.8 -2,40.8" fill="${c3}" />
+        <line x1="-2" y1="31.5" x2="42" y2="7.5" stroke="${c2}" stroke-width="0.9" />
+        <line x1="-2" y1="40.8" x2="42" y2="16.8" stroke="${c2}" stroke-width="0.9" />`;
 
     case 'sash-multi':
       return `
@@ -512,6 +550,14 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect x="20" y="22.2" width="20" height="24" fill="${c1}" />
         <rect x="18.8" y="22.2" width="2.4" height="24" fill="${c3}" />`;
 
+    case 'top-t-split':
+      // Topo c1 + separação branca em T + base esquerda c2 + base direita c3
+      return `
+        <rect width="40" height="46" fill="#ffffff" />
+        <rect x="0" y="0" width="40" height="18.6" fill="${c1}" />
+        <rect x="0" y="20.8" width="18.8" height="25.2" fill="${c2}" />
+        <rect x="21.2" y="20.8" width="18.8" height="25.2" fill="${c3}" />`;
+
     case 'corner-canton':
       return `
         <rect width="40" height="46" fill="${c1}" />
@@ -545,6 +591,19 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <polygon points="-2,8 2,4 42,44 38,48" fill="${c3}" />
         <polygon points="38,4 42,8 2,48 -2,44" fill="${c3}" />`;
 
+    case 'side-rays':
+      // Catavento lateral estilo serra gaúcha com núcleo à esquerda e faixa limpa à direita
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <polygon points="12.5,25.5 0,9 14,6" fill="${c2}" />
+        <polygon points="12.5,25.5 25,6 38,14" fill="${c2}" />
+        <polygon points="12.5,25.5 38,37 25,45" fill="${c2}" />
+        <polygon points="12.5,25.5 14,45 0,42" fill="${c2}" />
+        <circle cx="12.5" cy="25.5" r="3.6" fill="${c2}" stroke="${c1}" stroke-width="1.3" />
+        <rect x="16" y="21.2" width="24" height="8.6" fill="${c1}" />
+        <line x1="16" y1="21.2" x2="40" y2="21.2" stroke="${c3}" stroke-width="1" />
+        <line x1="16" y1="29.8" x2="40" y2="29.8" stroke="${c3}" stroke-width="1" />`;
+
     case 'rays':
       return `
         <rect width="40" height="46" fill="${c1}" />
@@ -569,7 +628,7 @@ function buildPatternSvg(pat, c1, c2, c3) {
 function miniStar(cx, cy, r, fill, stroke) {
   const pts = [];
   for (let i = 0; i < 10; i++) {
-    const rad = (i % 2 === 0 ? r : r * 0.44);
+    const rad = i % 2 === 0 ? r : r * 0.44;
     const angle = -Math.PI / 2 + (i * Math.PI) / 5;
     pts.push(`${(cx + Math.cos(angle) * rad).toFixed(2)},${(cy + Math.sin(angle) * rad).toFixed(2)}`);
   }
@@ -578,8 +637,9 @@ function miniStar(cx, cy, r, fill, stroke) {
 
 /**
  * Símbolos vetoriais centrados em (0, 0) dentro de uma caixa aproximada de 16x16.
+ * accent recebe cfg.c3 para símbolos compostos (bandeira, touros+sol, anel).
  */
-function buildSymbolShape(symbolId, fill, stroke) {
+function buildSymbolShape(symbolId, fill, stroke, accent = '#facc15') {
   switch (symbolId) {
     case 'star':
       return `<polygon points="0,-7.5 2.2,-2.3 7.7,-2.1 3.4,1.3 4.9,6.7 0,3.6 -4.9,6.7 -3.4,1.3 -7.7,-2.1 -2.2,-2.3" fill="${fill}" stroke="${stroke}" stroke-width="0.9" stroke-linejoin="round" />`;
@@ -596,12 +656,47 @@ function buildSymbolShape(symbolId, fill, stroke) {
         miniStar(2.1, 1.8, 1.45, fill, stroke)
       ].join('');
 
+    case 'anchor-oars':
+      return `
+        <line x1="-6.8" y1="-6.6" x2="6.8" y2="6.6" stroke="${fill}" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="6.8" y1="-6.6" x2="-6.8" y2="6.6" stroke="${fill}" stroke-width="1.6" stroke-linecap="round" />
+        <ellipse cx="-6.1" cy="-5.9" rx="2.1" ry="1.1" transform="rotate(45 -6.1 -5.9)" fill="${fill}" />
+        <ellipse cx="6.1" cy="-5.9" rx="2.1" ry="1.1" transform="rotate(-45 6.1 -5.9)" fill="${fill}" />
+        <circle cx="0" cy="-6.2" r="1.4" fill="none" stroke="${fill}" stroke-width="1.2" />
+        <path d="M0,-4.7 L0,6.6 M-5.4,3.2 C-4.4,6.4 -2.2,7.5 0,7.5 C2.2,7.5 4.4,6.4 5.4,3.2" fill="none" stroke="${fill}" stroke-width="1.5" stroke-linecap="round" />
+        <circle cx="0" cy="0" r="4.1" fill="${stroke}" stroke="${fill}" stroke-width="1.1" />
+        <rect x="-2.6" y="-2.2" width="5.2" height="1.2" fill="${fill}" />
+        <rect x="-2.6" y="-0.3" width="5.2" height="1.2" fill="${accent}" />
+        <rect x="-2.6" y="1.6" width="5.2" height="1.2" fill="${fill}" />`;
+
+    case 'palmeiral-ring':
+      return `
+        <circle cx="0" cy="0" r="7.2" fill="none" stroke="${fill}" stroke-width="1.1" stroke-dasharray="1.5,2.2" />
+        <path d="M-4.3,-4.2 L0,-5.3 L4.3,-4.2 L4.3,0.4 C4.3,3.3 0,5.5 0,5.5 C0,5.5 -4.3,3.3 -4.3,0.4 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.85" />
+        <line x1="-1.8" y1="-4.5" x2="-1.8" y2="3.8" stroke="${stroke}" stroke-width="0.9" />
+        <line x1="0" y1="-5" x2="0" y2="5.1" stroke="${stroke}" stroke-width="0.9" />
+        <line x1="1.8" y1="-4.5" x2="1.8" y2="3.8" stroke="${stroke}" stroke-width="0.9" />`;
+
+    case 'flag-banner':
+      return `
+        <line x1="-5.8" y1="-6.8" x2="-5.8" y2="7.2" stroke="${fill}" stroke-width="1.4" stroke-linecap="round" />
+        <path d="M-5.2,-5.8 Q0,-7.4 6.2,-5.4 L6.2,2.4 Q0,0.4 -5.2,2.0 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.7" />
+        <path d="M-5.2,-1.9 Q0,-3.5 6.2,-1.5 L6.2,2.4 Q0,0.4 -5.2,2.0 Z" fill="${accent}" />
+        <rect x="-5.1" y="-5.7" width="4.4" height="3.8" fill="${stroke}" />
+        <polygon points="-2.9,-4.9 -2.5,-4.0 -1.6,-4.0 -2.3,-3.4 -2.0,-2.5 -2.9,-3.0 -3.8,-2.5 -3.5,-3.4 -4.2,-4.0 -3.3,-4.0" fill="${fill}" />`;
+
+    case 'twin-bulls':
+      return `
+        <circle cx="0" cy="-1.2" r="4.6" fill="${accent}" stroke="${stroke}" stroke-width="0.6" />
+        <path d="M-8.2,1.6 L-5.2,-2.2 L-1.8,-0.8 L-0.9,0.8 L-2.6,2.8 L-4.8,2.2 L-6.4,4.2 L-7.6,3.4 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.55" stroke-linejoin="round" />
+        <path d="M8.2,1.6 L5.2,-2.2 L1.8,-0.8 L0.9,0.8 L2.6,2.8 L4.8,2.2 L6.4,4.2 L7.6,3.4 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.55" stroke-linejoin="round" />
+        <circle cx="0" cy="-3.6" r="1.5" fill="#ffffff" stroke="${stroke}" stroke-width="0.55" />`;
+
     case 'crown':
       return `<path d="M-7,4 L-7.5,-3.5 L-3.2,0.5 L0,-5.5 L3.2,0.5 L7.5,-3.5 L7,4 Z M-7,5.2 L7,5.2 L7,6.8 L-7,6.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />`;
 
     case 'maltese':
-      return `<path d="M-2.2,-2.2 L-6.8,-5.5 L-5.2,-7 L0,-3.8 L5.2,-7 L6.8,-5.5 L2.2,-2.2 L5.5,2.2 L7,5.2 L5.5,6.8 L2.2,2.2 L0,3.8 L-5.5,6.8 L-7,5.2 L-5.5,2.2 L-2.2,-2.2 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round" />
-        <path d="M-3.5,-7 L0,-5.3 L3.5,-7 L1.8,-1.8 L7,-3.5 L5.3,0 L7,3.5 L1.8,1.8 L3.5,7 L0,5.3 L-3.5,7 L-1.8,1.8 L-7,3.5 L-5.3,0 L-7,-3.5 L-1.8,-1.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.75" stroke-linejoin="round" />`;
+      return `<path d="M-3.5,-7 L0,-5.3 L3.5,-7 L1.8,-1.8 L7,-3.5 L5.3,0 L7,3.5 L1.8,1.8 L3.5,7 L0,5.3 L-3.5,7 L-1.8,1.8 L-7,3.5 L-5.3,0 L-7,-3.5 L-1.8,-1.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.75" stroke-linejoin="round" />`;
 
     case 'ball':
       return `
@@ -655,7 +750,8 @@ function buildSymbolShape(symbolId, fill, stroke) {
     case 'caravel':
       return `
         <path d="M-1,-6.8 L-1,2.8 M-1,-5.8 C4.2,-4.6 5.8,-1.5 5.2,2.2 L-5.2,2.2 C-3.8,-0.6 -3.5,-3.6 -1,-5.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />
-        <path d="M-7,3.6 L7,3.6 L4.6,6.8 L-4.6,6.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />`;
+        <path d="M-7,3.6 L7,3.6 L4.6,6.8 L-4.6,6.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />
+        <path d="M-0.5,-3.6 L1.5,-3.6 L1.5,-1.6 L3.2,-1.6 L3.2,0 L1.5,0 L1.5,1.6 L-0.5,1.6 L-0.5,0 L-2.2,0 L-2.2,-1.6 L-0.5,-1.6 Z" fill="${accent}" />`;
 
     case 'oars':
       return `
@@ -759,7 +855,7 @@ export function renderCrest(club, size = 26) {
   if (cfg.textMode === 'band') {
     if (hasSymbol && !isMicro) {
       overlayInsideClip += `<rect x="2" y="15.5" width="36" height="10" fill="rgba(10,15,25,0.68)" />`;
-      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
       foregroundSvg = `
         <text x="20" y="23.4" text-anchor="middle" fill="#ffffff" font-size="8.4" font-weight="900" font-family="sans-serif" letter-spacing="0.2">${abbr}</text>
         <g transform="translate(20, 33) scale(0.68)">${symSvg}</g>`;
@@ -784,10 +880,56 @@ export function renderCrest(club, size = 26) {
       <text x="20" y="${textY}" text-anchor="middle" fill="${headerText}" font-size="${textSize}" font-weight="900" font-family="sans-serif" letter-spacing="0.2">${abbr}</text>`;
 
     if (hasSymbol) {
-      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
       const scale = isMicro ? 0.82 : 0.9;
       foregroundSvg += `<g transform="translate(20, 30.8) scale(${scale})">${symSvg}</g>`;
     }
+  } else if (cfg.textMode === 'top-clean') {
+    // Sigla no topo sem cobrir o padrão abaixo (ideal para São Paulo, Atlético-MG, Fortaleza, Bragantino)
+    const topBg = cfg.pat === 'angled-four' ? cfg.c3 : cfg.c1;
+    const textColor = getContrastRatio(cfg.symbolColor, topBg) >= 3.0 ? cfg.symbolColor : getBestTextColor(topBg);
+    const isNarrowTop = cfg.shape === 'diamond' || cfg.shape === 'hexagon' || cfg.shape === 'oval';
+    const textY = isNarrowTop ? '18.2' : '16.8';
+    const textSize = cfg.shape === 'diamond' ? '6.4' : isNarrowTop ? '7.4' : '8.2';
+
+    foregroundSvg = `
+      <text x="20" y="${textY}" text-anchor="middle" fill="${textColor}" font-size="${textSize}" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
+
+    if (hasSymbol) {
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
+      const scale = isMicro ? 0.84 : 0.95;
+      foregroundSvg += `<g transform="translate(20, 30.2) scale(${scale})">${symSvg}</g>`;
+    }
+  } else if (cfg.textMode === 'canton') {
+    // Sigla compacta no quadrante superior esquerdo (Flamengo, Athletico-PR)
+    const cantonBg = cfg.pat === 'angled-four' ? cfg.c3 : cfg.c1;
+    const textColor = getContrastRatio(cfg.symbolColor, cantonBg) >= 3.0 ? cfg.symbolColor : getBestTextColor(cantonBg);
+    foregroundSvg = `
+      <text x="12.2" y="18.2" text-anchor="middle" fill="${textColor}" font-size="6.4" font-weight="900" font-family="sans-serif" letter-spacing="0.1">${abbr}</text>`;
+
+    if (hasSymbol && !isMicro) {
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
+      foregroundSvg += `<g transform="translate(26.5, 31) scale(0.65)">${symSvg}</g>`;
+    }
+  } else if (cfg.textMode === 'diagonal') {
+    // Sigla inclinada acompanhando a faixa diagonal (Santos, Novorizontino, Vila Nova)
+    const isOverStripes = cfg.pat === 'sash-over-stripes';
+    const isRev = cfg.pat === 'sash-rev' || cfg.pat === 'sash-rev-multi';
+    const angle = isOverStripes ? -29 : isRev ? 42 : -42;
+    const bandBg = isOverStripes ? cfg.c3 : cfg.c2;
+    const textColor = getContrastRatio(cfg.symbolColor, bandBg) >= 3.0 ? cfg.symbolColor : getBestTextColor(bandBg);
+    const tx = 20;
+    const ty = isOverStripes ? 24.4 : 25.5;
+
+    if (hasSymbol && !isMicro) {
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
+      foregroundSvg += `<g transform="translate(12.2, 16.5) scale(0.54)">${symSvg}</g>`;
+    }
+
+    foregroundSvg += `
+      <g transform="translate(${tx}, ${ty}) rotate(${angle})">
+        <text x="0" y="2.8" text-anchor="middle" fill="${textColor}" font-size="7.4" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>
+      </g>`;
   } else if (cfg.textMode === 'bottom') {
     const isNarrowBottom = cfg.shape === 'diamond' || cfg.shape === 'trapezoid' || cfg.shape === 'hexagon';
     const bandY = isNarrowBottom ? 29.5 : 31;
@@ -795,7 +937,7 @@ export function renderCrest(club, size = 26) {
     overlayInsideClip += `<rect x="2" y="${bandY}" width="36" height="${bandH}" fill="rgba(10,15,25,0.72)" />`;
 
     if (hasSymbol) {
-      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
       const scale = isMicro ? 0.78 : 0.88;
       foregroundSvg += `<g transform="translate(20, 21.2) scale(${scale})">${symSvg}</g>`;
     }
@@ -806,7 +948,7 @@ export function renderCrest(club, size = 26) {
     const txtColor = cfg.symbolColor;
     const txtStroke = getContrastRatio(txtColor, '#0f172a') >= 3.2 ? '#0f172a' : '#f8fafc';
     if (hasSymbol && !isMicro) {
-      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
       foregroundSvg = `
         <g transform="translate(20, 17.5) scale(0.55)">${symSvg}</g>
         <text x="20" y="32.5" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.4" paint-order="stroke" font-size="10.8" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
@@ -817,7 +959,7 @@ export function renderCrest(club, size = 26) {
   } else {
     // Modo 'clean' (foco no símbolo ou brasão puro)
     if (hasSymbol) {
-      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
       foregroundSvg = `<g transform="translate(20, 26.5) scale(1.08)">${symSvg}</g>`;
     } else {
       const txtColor = getBestTextColor(cfg.c1);
