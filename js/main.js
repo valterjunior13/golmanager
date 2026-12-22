@@ -234,6 +234,7 @@ function setupEventListeners() {
 
       case 'toggle-theme':
         applyTheme(uiState.theme === 'dark' ? 'light' : 'dark');
+        if (!uiState.live) renderApp(state);
         break;
 
       case 'switch-tab': {
