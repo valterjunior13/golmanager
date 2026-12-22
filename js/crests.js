@@ -18,9 +18,45 @@ export const CREST_SHAPES = [
     path: 'M20,9 A16.5,16.5 0 1,1 20,42 A16.5,16.5 0 1,1 20,9 Z'
   },
   {
+    id: 'double-round',
+    label: 'Circular com Anel Duplo',
+    path: 'M20,9 A16.5,16.5 0 1,1 20,42 A16.5,16.5 0 1,1 20,9 Z',
+    innerRing: { cx: 20, cy: 25.5, r: 12.6 }
+  },
+  {
+    id: 'oval',
+    label: 'Oval Vertical',
+    path: 'M20,8 A14.5,18 0 1,1 20,44 A14.5,18 0 1,1 20,8 Z'
+  },
+  {
     id: 'pointed',
     label: 'Suíço Pontiagudo',
     path: 'M4,9 L36,9 L36,24 C36,34 25,40 20,44 C15,40 4,34 4,24 Z'
+  },
+  {
+    id: 'trapezoid',
+    label: 'Brasão 5 Pontas (Reto + V)',
+    path: 'M3.5,9 L36.5,9 L36.5,20.5 L20,44 L3.5,20.5 Z'
+  },
+  {
+    id: 'french',
+    label: 'Escudo Francês (Orelhas)',
+    path: 'M4,10 Q12,12 20,8 Q28,12 36,10 L36,27 C36,36 26,41 20,44 C14,41 4,36 4,27 Z'
+  },
+  {
+    id: 'baroque',
+    label: 'Brasão Barroco (Ondulado)',
+    path: 'M5,11 Q12,7.5 20,10 Q28,7.5 35,11 C38,16 36,24 35,31 C33,38 25,41 20,44 C15,41 7,38 5,31 C4,24 2,16 5,11 Z'
+  },
+  {
+    id: 'portuguese',
+    label: 'Escudo Português (Base em U)',
+    path: 'M4.5,9 L35.5,9 L35.5,28 A15.5,15.5 0 0,1 4.5,28 Z'
+  },
+  {
+    id: 'notched',
+    label: 'Escudo Chanfrado',
+    path: 'M8,9 L32,9 L36,13 L36,27 C36,36 25,41 20,44 C15,41 4,36 4,27 L4,13 Z'
   },
   {
     id: 'diamond',
@@ -41,47 +77,85 @@ export const CREST_SHAPES = [
     id: 'modern',
     label: 'Moderno Recortado',
     path: 'M4,11 L13,8 L27,8 L36,11 L35,28 L20,44 L5,28 Z'
+  },
+  {
+    id: 'hexagon',
+    label: 'Hexagonal Moderno',
+    path: 'M20,8 L36,16.5 L36,35.5 L20,44 L4,35.5 L4,16.5 Z'
   }
 ];
 
 export const CREST_PATTERNS = [
-  { id: 'solid',      label: 'Liso (1 cor)' },
-  { id: 'stripes',    label: 'Listras Verticais' },
-  { id: 'hoops',      label: 'Listras Horizontais' },
-  { id: 'halves',     label: 'Metade Vertical' },
-  { id: 'halves-h',   label: 'Metade Horizontal' },
-  { id: 'quarters',   label: 'Quadriculado' },
-  { id: 'sash',       label: 'Faixa Diagonal ↗' },
-  { id: 'sash-rev',   label: 'Faixa Diagonal ↘' },
-  { id: 'tricolor-v', label: 'Tricolor Vertical (3 cores)' },
-  { id: 'tricolor-h', label: 'Tricolor Horizontal (3 cores)' },
-  { id: 'pinstripes', label: 'Riscas Finas' },
-  { id: 'chevron',    label: 'Chevron / V (3 cores)' },
-  { id: 'cross',      label: 'Cruz Central (3 cores)' },
-  { id: 'saltire',    label: 'Cruz em X (3 cores)' },
-  { id: 'border',     label: 'Moldura Interna (3 cores)' }
+  { id: 'solid',            label: 'Liso (1 cor)' },
+  { id: 'stripes',          label: 'Listras Verticais' },
+  { id: 'stripes-tricolor', label: 'Listras Verticais Tricolor (3 cores)' },
+  { id: 'pinstripes',       label: 'Riscas Finas Verticais' },
+  { id: 'hoops',            label: 'Listras Horizontais' },
+  { id: 'hoops-thin',       label: 'Listras Horizontais Finas' },
+  { id: 'hoops-tricolor',   label: 'Listras Horizontais Tricolor (3 cores)' },
+  { id: 'mimosa',           label: 'Faixas Mimosa (2 Faixas Centrais)' },
+  { id: 'center-band',      label: 'Faixa Central + Filetes (3 cores)' },
+  { id: 'globe-meridians',  label: 'Globo / Gomos Curvos (3 cores)' },
+  { id: 'halves',           label: 'Metade Vertical' },
+  { id: 'halves-h',         label: 'Metade Horizontal' },
+  { id: 'quarters',         label: 'Quadriculado (4 Quartos)' },
+  { id: 'checkered',        label: 'Xadrez / Tabuleiro' },
+  { id: 'sash',             label: 'Faixa Diagonal ↗' },
+  { id: 'sash-rev',         label: 'Faixa Diagonal ↘' },
+  { id: 'sash-multi',       label: 'Diagonal Múltipla ↗ (3 cores)' },
+  { id: 'sash-rev-multi',   label: 'Diagonal Múltipla ↘ (3 cores)' },
+  { id: 'diag-stripes',     label: 'Listras Diagonais ↗' },
+  { id: 'diag-stripes-rev', label: 'Listras Diagonais ↘' },
+  { id: 'tricolor-v',       label: 'Tricolor Vertical (3 faixas)' },
+  { id: 'tricolor-h',       label: 'Tricolor Horizontal (3 faixas)' },
+  { id: 'top-stripes',      label: 'Topo Sólido + Base Listrada (3 cores)' },
+  { id: 'top-band-split',   label: 'Topo + Faixa + Base Bicolor (3 cores)' },
+  { id: 'corner-canton',    label: 'Cantão + Listras Horizontais (3 cores)' },
+  { id: 'chevron',          label: 'Chevron / V (3 cores)' },
+  { id: 'cross',            label: 'Cruz Central (3 cores)' },
+  { id: 'saltire',          label: 'Cruz em X (3 cores)' },
+  { id: 'rays',             label: 'Raios Radiais (3 cores)' },
+  { id: 'border',           label: 'Moldura Interna (3 cores)' }
 ];
 
 export const CREST_SYMBOLS = [
-  { id: 'none',        label: 'Sem símbolo' },
-  { id: 'star',        label: 'Estrela' },
-  { id: 'crown',       label: 'Coroa' },
-  { id: 'ball',        label: 'Bola Clássica' },
-  { id: 'bolt',        label: 'Raio' },
-  { id: 'anchor',      label: 'Âncora' },
-  { id: 'sun',         label: 'Sol' },
-  { id: 'tree',        label: 'Pinheiro / Araucária' },
-  { id: 'wave',        label: 'Ondas' },
-  { id: 'mountain',    label: 'Montanha / Serra' },
-  { id: 'wings',       label: 'Asas' },
-  { id: 'shield-mini', label: 'Mini Escudo' },
-  { id: 'flame',       label: 'Chama' }
+  { id: 'none',           label: 'Sem símbolo' },
+  { id: 'star',           label: 'Estrela (5 pontas)' },
+  { id: 'star8',          label: 'Estrela (8 pontas)' },
+  { id: 'southern-cross', label: 'Cruzeiro do Sul (5 Estrelas)' },
+  { id: 'crown',          label: 'Coroa' },
+  { id: 'maltese',        label: 'Cruz Pátea / Malta' },
+  { id: 'ball',           label: 'Bola Clássica' },
+  { id: 'globe',          label: 'Globo Terrestre' },
+  { id: 'laurel',         label: 'Ramos de Louro' },
+  { id: 'lion',           label: 'Leão Heráldico' },
+  { id: 'eagle',          label: 'Águia / Ave' },
+  { id: 'rooster',        label: 'Galo' },
+  { id: 'bull',           label: 'Touro' },
+  { id: 'whale',          label: 'Peixe / Baleia' },
+  { id: 'hurricane',      label: 'Furacão / Espiral' },
+  { id: 'caravel',        label: 'Caravela / Vela' },
+  { id: 'oars',           label: 'Remos Cruzados' },
+  { id: 'anchor',         label: 'Âncora' },
+  { id: 'fortress',       label: 'Torre / Fortaleza' },
+  { id: 'torch',          label: 'Tocha' },
+  { id: 'flame',          label: 'Chama' },
+  { id: 'bolt',           label: 'Raio' },
+  { id: 'sun',            label: 'Sol' },
+  { id: 'tree',           label: 'Pinheiro / Araucária' },
+  { id: 'wave',           label: 'Ondas' },
+  { id: 'mountain',       label: 'Montanha / Serra' },
+  { id: 'wings',          label: 'Asas' },
+  { id: 'diamond-gem',    label: 'Diamante / Esmeralda' },
+  { id: 'shield-mini',    label: 'Mini Escudo' }
 ];
 
 export const CREST_TEXT_MODES = [
-  { id: 'band',  label: 'Faixa Central + Sigla' },
-  { id: 'top',   label: 'Cabeçalho + Símbolo' },
-  { id: 'clean', label: 'Limpo (Foco no Símbolo)' }
+  { id: 'band',     label: 'Faixa Central + Sigla' },
+  { id: 'top',      label: 'Cabeçalho + Símbolo' },
+  { id: 'bottom',   label: 'Símbolo + Sigla na Base' },
+  { id: 'monogram', label: 'Monograma Destacado' },
+  { id: 'clean',    label: 'Limpo (Foco no Símbolo)' }
 ];
 
 const SHAPE_MAP = new Map(CREST_SHAPES.map(s => [s.id, s]));
@@ -175,7 +249,6 @@ export function getAccessibleClubColor(club, theme = 'dark') {
     }
   }
 
-  // Fallback: clareia (tema escuro) ou escurece (tema claro) a cor primária até atingir contraste seguro
   const target = theme === 'light' ? '#0f172a' : '#f8fafc';
   for (let step = 1; step <= 10; step++) {
     const adjusted = mixHex(crest.c1, target, step * 0.09);
@@ -244,11 +317,70 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect x="8" width="8" height="46" fill="${c2}" />
         <rect x="24" width="8" height="46" fill="${c2}" />`;
 
+    case 'stripes-tricolor':
+      return `
+        <rect x="0" width="8" height="46" fill="${c1}" />
+        <rect x="8" width="8" height="46" fill="${c2}" />
+        <rect x="16" width="8" height="46" fill="${c3}" />
+        <rect x="24" width="8" height="46" fill="${c2}" />
+        <rect x="32" width="8" height="46" fill="${c1}" />`;
+
+    case 'pinstripes':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <rect x="6" width="2.2" height="46" fill="${c2}" />
+        <rect x="12.5" width="2.2" height="46" fill="${c2}" />
+        <rect x="19" width="2.2" height="46" fill="${c2}" />
+        <rect x="25.5" width="2.2" height="46" fill="${c2}" />
+        <rect x="32" width="2.2" height="46" fill="${c2}" />`;
+
     case 'hoops':
       return `
         <rect width="40" height="46" fill="${c1}" />
         <rect y="14" width="40" height="8" fill="${c2}" />
         <rect y="30" width="40" height="8" fill="${c2}" />`;
+
+    case 'hoops-thin':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <rect y="11" width="40" height="4.6" fill="${c2}" />
+        <rect y="20.2" width="40" height="4.6" fill="${c2}" />
+        <rect y="29.4" width="40" height="4.6" fill="${c2}" />
+        <rect y="38.6" width="40" height="4.6" fill="${c2}" />`;
+
+    case 'hoops-tricolor':
+      return `
+        <rect y="0" width="40" height="14" fill="${c1}" />
+        <rect y="14" width="40" height="6.5" fill="${c2}" />
+        <rect y="20.5" width="40" height="6.5" fill="${c3}" />
+        <rect y="27" width="40" height="6.5" fill="${c1}" />
+        <rect y="33.5" width="40" height="6.5" fill="${c2}" />
+        <rect y="40" width="40" height="6" fill="${c3}" />`;
+
+    case 'mimosa':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <rect y="17.2" width="40" height="1.2" fill="${c3}" />
+        <rect y="18.4" width="40" height="4.8" fill="${c2}" />
+        <rect y="27.8" width="40" height="4.8" fill="${c2}" />
+        <rect y="32.6" width="40" height="1.2" fill="${c3}" />`;
+
+    case 'center-band':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <rect y="17.8" width="40" height="2.2" fill="${c3}" />
+        <rect y="20" width="40" height="11" fill="${c2}" />
+        <rect y="31" width="40" height="2.2" fill="${c3}" />`;
+
+    case 'globe-meridians':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <ellipse cx="20" cy="26" rx="5.5" ry="18" fill="none" stroke="${c2}" stroke-width="2" />
+        <ellipse cx="20" cy="26" rx="11.5" ry="18" fill="none" stroke="${c2}" stroke-width="2" />
+        <line x1="20" y1="6" x2="20" y2="46" stroke="${c2}" stroke-width="2" />
+        <rect y="23" width="40" height="6" fill="${c3}" />
+        <line x1="0" y1="23" x2="40" y2="23" stroke="${c2}" stroke-width="1.4" />
+        <line x1="0" y1="29" x2="40" y2="29" stroke="${c2}" stroke-width="1.4" />`;
 
     case 'halves':
       return `
@@ -267,6 +399,19 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect y="26" width="20" height="20" fill="${c2}" />
         <rect x="20" y="26" width="20" height="20" fill="${c1}" />`;
 
+    case 'checkered': {
+      let squares = `<rect width="40" height="46" fill="${c1}" />`;
+      const step = 8;
+      for (let row = 0; row < 6; row++) {
+        for (let col = 0; col < 5; col++) {
+          if ((row + col) % 2 === 1) {
+            squares += `<rect x="${col * step}" y="${6 + row * step}" width="${step}" height="${step}" fill="${c2}" />`;
+          }
+        }
+      }
+      return squares;
+    }
+
     case 'sash':
       return `
         <rect width="40" height="46" fill="${c1}" />
@@ -276,6 +421,46 @@ function buildPatternSvg(pat, c1, c2, c3) {
       return `
         <rect width="40" height="46" fill="${c1}" />
         <polygon points="4,-2 46,40 36,50 -6,8" fill="${c2}" />`;
+
+    case 'sash-multi':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <polygon points="-10,36 32,-6 48,10 6,52" fill="${c3}" />
+        <polygon points="-6,40 36,-2 44,6 2,48" fill="${c2}" />
+        <polygon points="-1,43 41,1 43,3 1,45" fill="${c1}" />`;
+
+    case 'sash-rev-multi':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <polygon points="8,-6 50,36 34,52 -8,10" fill="${c3}" />
+        <polygon points="4,-2 46,40 38,48 -4,6" fill="${c2}" />
+        <polygon points="-1,1 41,43 39,45 -3,3" fill="${c1}" />`;
+
+    case 'diag-stripes':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <g transform="rotate(-40 20 26)">
+          <rect x="-15" y="-12" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="-1" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="10" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="21" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="32" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="43" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="15.5" width="70" height="1.6" fill="${c3}" />
+        </g>`;
+
+    case 'diag-stripes-rev':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <g transform="rotate(40 20 26)">
+          <rect x="-15" y="-12" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="-1" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="10" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="21" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="32" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="43" width="70" height="5.5" fill="${c2}" />
+          <rect x="-15" y="15.5" width="70" height="1.6" fill="${c3}" />
+        </g>`;
 
     case 'tricolor-v':
       return `
@@ -289,14 +474,33 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect y="21" width="40" height="9" fill="${c2}" />
         <rect y="30" width="40" height="16" fill="${c3}" />`;
 
-    case 'pinstripes':
+    case 'top-stripes':
+      return `
+        <rect width="40" height="46" fill="${c2}" />
+        <rect x="6.5" y="20" width="5.5" height="26" fill="${c3}" />
+        <rect x="17.25" y="20" width="5.5" height="26" fill="${c3}" />
+        <rect x="28" y="20" width="5.5" height="26" fill="${c3}" />
+        <rect y="0" width="40" height="20" fill="${c1}" />
+        <line x1="0" y1="20" x2="40" y2="20" stroke="${c3}" stroke-width="1.3" />`;
+
+    case 'top-band-split':
+      return `
+        <rect y="0" width="40" height="19" fill="${c1}" />
+        <rect y="19" width="40" height="3.2" fill="${c3}" />
+        <rect x="0" y="22.2" width="20" height="24" fill="${c2}" />
+        <rect x="20" y="22.2" width="20" height="24" fill="${c1}" />
+        <rect x="18.8" y="22.2" width="2.4" height="24" fill="${c3}" />`;
+
+    case 'corner-canton':
       return `
         <rect width="40" height="46" fill="${c1}" />
-        <rect x="6" width="2.2" height="46" fill="${c2}" />
-        <rect x="12.5" width="2.2" height="46" fill="${c2}" />
-        <rect x="19" width="2.2" height="46" fill="${c2}" />
-        <rect x="25.5" width="2.2" height="46" fill="${c2}" />
-        <rect x="32" width="2.2" height="46" fill="${c2}" />`;
+        <rect y="11.5" width="40" height="5" fill="${c2}" />
+        <rect y="21.5" width="40" height="5" fill="${c2}" />
+        <rect y="31.5" width="40" height="5" fill="${c2}" />
+        <rect y="41.5" width="40" height="5" fill="${c2}" />
+        <rect x="0" y="0" width="20" height="22" fill="${c1}" />
+        <line x1="20" y1="0" x2="20" y2="22" stroke="${c3}" stroke-width="1.4" />
+        <line x1="0" y1="22" x2="20" y2="22" stroke="${c3}" stroke-width="1.4" />`;
 
     case 'chevron':
       return `
@@ -320,6 +524,16 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <polygon points="-2,8 2,4 42,44 38,48" fill="${c3}" />
         <polygon points="38,4 42,8 2,48 -2,44" fill="${c3}" />`;
 
+    case 'rays':
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <polygon points="20,26 12,0 28,0" fill="${c2}" />
+        <polygon points="20,26 42,10 42,26" fill="${c2}" />
+        <polygon points="20,26 42,42 28,48" fill="${c2}" />
+        <polygon points="20,26 12,48 -2,42" fill="${c2}" />
+        <polygon points="20,26 -2,26 -2,10" fill="${c2}" />
+        <circle cx="20" cy="26" r="5" fill="${c3}" />`;
+
     case 'border':
       return `
         <rect width="40" height="46" fill="${c2}" />
@@ -331,6 +545,16 @@ function buildPatternSvg(pat, c1, c2, c3) {
   }
 }
 
+function miniStar(cx, cy, r, fill, stroke) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const rad = (i % 2 === 0 ? r : r * 0.44);
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(`${(cx + Math.cos(angle) * rad).toFixed(2)},${(cy + Math.sin(angle) * rad).toFixed(2)}`);
+  }
+  return `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="0.45" stroke-linejoin="round" />`;
+}
+
 /**
  * Símbolos vetoriais centrados em (0, 0) dentro de uma caixa aproximada de 16x16.
  */
@@ -339,14 +563,96 @@ function buildSymbolShape(symbolId, fill, stroke) {
     case 'star':
       return `<polygon points="0,-7.5 2.2,-2.3 7.7,-2.1 3.4,1.3 4.9,6.7 0,3.6 -4.9,6.7 -3.4,1.3 -7.7,-2.1 -2.2,-2.3" fill="${fill}" stroke="${stroke}" stroke-width="0.9" stroke-linejoin="round" />`;
 
+    case 'star8':
+      return `<polygon points="0,-7.8 2,-2.7 7.2,-5.4 3.2,-0.8 7.8,1.8 2.4,2.4 4.2,7.5 0,3.6 -4.2,7.5 -2.4,2.4 -7.8,1.8 -3.2,-0.8 -7.2,-5.4 -2,-2.7" fill="${fill}" stroke="${stroke}" stroke-width="0.75" stroke-linejoin="round" />`;
+
+    case 'southern-cross':
+      return [
+        miniStar(0, -5.6, 2.2, fill, stroke),
+        miniStar(0, 5.4, 2.4, fill, stroke),
+        miniStar(-4.8, -0.6, 2.0, fill, stroke),
+        miniStar(4.6, -1.6, 2.0, fill, stroke),
+        miniStar(2.1, 1.8, 1.45, fill, stroke)
+      ].join('');
+
     case 'crown':
       return `<path d="M-7,4 L-7.5,-3.5 L-3.2,0.5 L0,-5.5 L3.2,0.5 L7.5,-3.5 L7,4 Z M-7,5.2 L7,5.2 L7,6.8 L-7,6.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />`;
+
+    case 'maltese':
+      return `<path d="M-2.2,-2.2 L-6.8,-5.5 L-5.2,-7 L0,-3.8 L5.2,-7 L6.8,-5.5 L2.2,-2.2 L5.5,2.2 L7,5.2 L5.5,6.8 L2.2,2.2 L0,3.8 L-5.5,6.8 L-7,5.2 L-5.5,2.2 L-2.2,-2.2 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round" />
+        <path d="M-3.5,-7 L0,-5.3 L3.5,-7 L1.8,-1.8 L7,-3.5 L5.3,0 L7,3.5 L1.8,1.8 L3.5,7 L0,5.3 L-3.5,7 L-1.8,1.8 L-7,3.5 L-5.3,0 L-7,-3.5 L-1.8,-1.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.75" stroke-linejoin="round" />`;
 
     case 'ball':
       return `
         <circle cx="0" cy="0" r="6.8" fill="${fill}" stroke="${stroke}" stroke-width="1.1" />
         <polygon points="0,-2.8 2.6,-0.9 1.6,2.2 -1.6,2.2 -2.6,-0.9" fill="${stroke}" />
         <path d="M0,-2.8 L0,-6.6 M2.6,-0.9 L6.2,-2.2 M1.6,2.2 L4.2,5.3 M-1.6,2.2 L-4.2,5.3 M-2.6,-0.9 L-6.2,-2.2" stroke="${stroke}" stroke-width="0.9" />`;
+
+    case 'globe':
+      return `
+        <circle cx="0" cy="0" r="6.8" fill="none" stroke="${fill}" stroke-width="1.5" />
+        <ellipse cx="0" cy="0" rx="3.2" ry="6.8" fill="none" stroke="${fill}" stroke-width="1.1" />
+        <line x1="-6.8" y1="0" x2="6.8" y2="0" stroke="${fill}" stroke-width="1.2" />
+        <line x1="-5.6" y1="-3.3" x2="5.6" y2="-3.3" stroke="${fill}" stroke-width="1" />
+        <line x1="-5.6" y1="3.3" x2="5.6" y2="3.3" stroke="${fill}" stroke-width="1" />`;
+
+    case 'laurel':
+      return `
+        <path d="M-2,6.5 C-6.2,4.5 -7.5,-1 -4.2,-6.2" fill="none" stroke="${fill}" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M2,6.5 C6.2,4.5 7.5,-1 4.2,-6.2" fill="none" stroke="${fill}" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M-5.5,3 L-8.2,1.5 M-6.4,0 L-8.6,-2 M-5.2,-3.2 L-7.2,-5.5 M5.5,3 L8.2,1.5 M6.4,0 L8.6,-2 M5.2,-3.2 L7.2,-5.5" stroke="${fill}" stroke-width="1.5" stroke-linecap="round" />
+        <circle cx="0" cy="-1.2" r="2.2" fill="${fill}" stroke="${stroke}" stroke-width="0.7" />`;
+
+    case 'lion':
+      return `
+        <polygon points="0,-7.5 3.4,-6.2 6.8,-4.2 6.2,-0.5 7.2,2.8 4.4,5.4 0,7.2 -4.4,5.4 -7.2,2.8 -6.2,-0.5 -6.8,-4.2 -3.4,-6.2" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />
+        <path d="M-3.2,-1.5 L-1.2,-1.5 M1.2,-1.5 L3.2,-1.5 M-1.5,1.6 L0,3 L1.5,1.6" stroke="${stroke}" stroke-width="1.2" stroke-linecap="round" fill="none" />`;
+
+    case 'eagle':
+      return `
+        <path d="M0,-6.8 L1.8,-4.5 L0.9,-2.5 C3.2,-3.8 6.2,-4.6 8.2,-5.8 C7.4,-2 5.6,0.6 2.2,1.5 L3.4,6.4 L0,4.8 L-3.4,6.4 L-2.2,1.5 C-5.6,0.6 -7.4,-2 -8.2,-5.8 C-6.2,-4.6 -3.2,-3.8 -0.9,-2.5 L-1.8,-4.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.75" stroke-linejoin="round" />`;
+
+    case 'rooster':
+      return `
+        <path d="M-1,-6.8 C0.5,-7.6 2,-6.8 2.2,-5.4 C3.4,-5.4 4.2,-4.5 3.8,-3.3 L5.6,-2.4 L3.5,-1.5 C3.4,1 2.2,3.4 0.4,5.2 L2.5,6.8 L-2.8,6.8 L-2,4.4 C-4.8,3.6 -6.8,1.2 -6.5,-2 C-5.2,-1.2 -4.2,-1.4 -3.2,-2.6 C-3.2,-4.8 -2.3,-6.2 -1,-6.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />`;
+
+    case 'bull':
+      return `
+        <path d="M-7.2,-5.8 C-6.5,-2 -4.5,-1 -3,-1.2 L0,-2.2 L3,-1.2 C4.5,-1 6.5,-2 7.2,-5.8 C7.8,-2.2 6.2,0.8 3.6,1.5 L2.5,6.5 L0,7.2 L-2.5,6.5 L-3.6,1.5 C-6.2,0.8 -7.8,-2.2 -7.2,-5.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />
+        <circle cx="-1.8" cy="1.8" r="0.9" fill="${stroke}" />
+        <circle cx="1.8" cy="1.8" r="0.9" fill="${stroke}" />`;
+
+    case 'whale':
+      return `
+        <path d="M-7.2,1.8 C-6.2,-3 -1.2,-5 3.2,-2.2 C4.6,-1.2 5.4,0.2 6.6,-2.2 L7.8,-0.8 L6.2,1.8 L7.6,4 L5.4,3.4 C3.4,5.2 -3.8,5.6 -7.2,1.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.85" stroke-linejoin="round" />
+        <circle cx="-3.6" cy="0.6" r="0.9" fill="${stroke}" />`;
+
+    case 'hurricane':
+      return `
+        <path d="M-6.2,-4.8 C-2.2,-7.6 4.4,-6.8 6.5,-2.5 C4.2,-3.8 1.2,-3.2 0,-1.5 C-1.4,0.4 0.8,2.2 2.4,1 C4.2,-0.4 6.6,1.2 5.6,4.2 C3.4,7.4 -3.5,7.4 -6.4,3.2 C-4.2,4.4 -1.2,3.6 0,1.8 C1.4,-0.2 -0.8,-2.2 -2.6,-0.8 C-4.6,0.6 -7.2,-1.6 -6.2,-4.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round" />`;
+
+    case 'caravel':
+      return `
+        <path d="M-1,-6.8 L-1,2.8 M-1,-5.8 C4.2,-4.6 5.8,-1.5 5.2,2.2 L-5.2,2.2 C-3.8,-0.6 -3.5,-3.6 -1,-5.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />
+        <path d="M-7,3.6 L7,3.6 L4.6,6.8 L-4.6,6.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />`;
+
+    case 'oars':
+      return `
+        <line x1="-6" y1="-6" x2="6" y2="6" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="6" y1="-6" x2="-6" y2="6" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" />
+        <ellipse cx="-5.6" cy="-5.6" rx="2.2" ry="1.2" transform="rotate(45 -5.6 -5.6)" fill="${fill}" stroke="${stroke}" stroke-width="0.6" />
+        <ellipse cx="5.6" cy="-5.6" rx="2.2" ry="1.2" transform="rotate(-45 5.6 -5.6)" fill="${fill}" stroke="${stroke}" stroke-width="0.6" />
+        <circle cx="0" cy="0" r="1.8" fill="${stroke}" />`;
+
+    case 'fortress':
+      return `
+        <path d="M-5.8,-6.5 L-3.2,-6.5 L-3.2,-4.2 L-1.3,-4.2 L-1.3,-6.5 L1.3,-6.5 L1.3,-4.2 L3.2,-4.2 L3.2,-6.5 L5.8,-6.5 L5.8,-2 L4.5,-1 L5.4,6.8 L-5.4,6.8 L-4.5,-1 L-5.8,-2 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />
+        <path d="M-1.8,6.8 L-1.8,2.6 A1.8,1.8 0 0,1 1.8,2.6 L1.8,6.8 Z" fill="${stroke}" />`;
+
+    case 'torch':
+      return `
+        <path d="M0,-7.5 C2.4,-5.4 3.4,-3.2 2.2,-1.2 L-2.2,-1.2 C-3.4,-3.2 -2.4,-5.4 0,-7.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.7" />
+        <polygon points="-3.6,-0.8 3.6,-0.8 1.5,6.8 -1.5,6.8" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />`;
 
     case 'bolt':
       return `<polygon points="1.8,-7.5 -5.2,0.8 -0.4,0.8 -2.2,7.5 5.4,-1.2 0.5,-1.2" fill="${fill}" stroke="${stroke}" stroke-width="0.85" stroke-linejoin="round" />`;
@@ -379,6 +685,11 @@ function buildSymbolShape(symbolId, fill, stroke) {
     case 'wings':
       return `
         <path d="M0,4.5 C-2,1.5 -5.5,0 -8,-4.5 C-5,-3.2 -2.2,-2.2 -0.6,-0.4 L0,-4.8 L0.6,-0.4 C2.2,-2.2 5,-3.2 8,-4.5 C5.5,0 2,1.5 0,4.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round" />`;
+
+    case 'diamond-gem':
+      return `
+        <polygon points="-4,-6 4,-6 7.4,-1.8 0,7 -7.4,-1.8" fill="${fill}" stroke="${stroke}" stroke-width="0.9" stroke-linejoin="round" />
+        <path d="M-7.4,-1.8 L7.4,-1.8 M-4,-6 L-2.4,-1.8 L0,7 M4,-6 L2.4,-1.8 L0,7" fill="none" stroke="${stroke}" stroke-width="0.7" />`;
 
     case 'shield-mini':
       return `<path d="M-5.5,-5.5 L0,-7 L5.5,-5.5 L5.5,0.5 C5.5,4.2 0,7.2 0,7.2 C0,7.2 -5.5,4.2 -5.5,0.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="1" />`;
@@ -419,35 +730,68 @@ export function renderCrest(club, size = 26) {
   let overlayInsideClip = '';
   let foregroundSvg = '';
 
+  if (shapeObj.innerRing) {
+    const r = shapeObj.innerRing;
+    overlayInsideClip += `<circle cx="${r.cx}" cy="${r.cy}" r="${r.r}" fill="none" stroke="${cfg.borderColor}" stroke-width="1.35" opacity="0.92" />`;
+  }
+
   if (cfg.textMode === 'band') {
     if (hasSymbol && !isMicro) {
-      overlayInsideClip = `<rect x="2" y="15.5" width="36" height="10" fill="rgba(10,15,25,0.68)" />`;
+      overlayInsideClip += `<rect x="2" y="15.5" width="36" height="10" fill="rgba(10,15,25,0.68)" />`;
       const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
       foregroundSvg = `
         <text x="20" y="23.4" text-anchor="middle" fill="#ffffff" font-size="8.4" font-weight="900" font-family="sans-serif" letter-spacing="0.2">${abbr}</text>
         <g transform="translate(20, 33) scale(0.68)">${symSvg}</g>`;
     } else {
-      overlayInsideClip = `<rect x="2" y="20" width="36" height="11.5" fill="rgba(10,15,25,0.66)" />`;
+      overlayInsideClip += `<rect x="2" y="20" width="36" height="11.5" fill="rgba(10,15,25,0.66)" />`;
       foregroundSvg = `
         <text x="20" y="28.7" text-anchor="middle" fill="#ffffff" font-size="9.2" font-weight="900" font-family="sans-serif" letter-spacing="0.2">${abbr}</text>`;
     }
   } else if (cfg.textMode === 'top') {
     const headerBg = cfg.c3;
     const headerText = getBestTextColor(headerBg);
-    overlayInsideClip = `
-      <rect x="0" y="6" width="40" height="13.5" fill="${headerBg}" />
-      <line x1="0" y1="19.5" x2="40" y2="19.5" stroke="${cfg.borderColor}" stroke-width="1" />`;
+    const isNarrowTop = cfg.shape === 'diamond' || cfg.shape === 'hexagon' || cfg.shape === 'oval';
+    const headerBottom = isNarrowTop ? 20.5 : 19.5;
+    overlayInsideClip += `
+      <rect x="0" y="6" width="40" height="${headerBottom - 6}" fill="${headerBg}" />
+      <line x1="0" y1="${headerBottom}" x2="40" y2="${headerBottom}" stroke="${cfg.borderColor}" stroke-width="1" />`;
 
-    const textY = cfg.shape === 'diamond' ? '18.2' : '16.9';
-    const textSize = cfg.shape === 'diamond' ? '6.6' : '7.8';
+    const textY = isNarrowTop ? '18.6' : '16.9';
+    const textSize = cfg.shape === 'diamond' ? '6.4' : isNarrowTop ? '7.2' : '7.8';
 
     foregroundSvg = `
       <text x="20" y="${textY}" text-anchor="middle" fill="${headerText}" font-size="${textSize}" font-weight="900" font-family="sans-serif" letter-spacing="0.2">${abbr}</text>`;
 
     if (hasSymbol) {
       const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
-      const scale = isMicro ? 0.85 : 0.92;
-      foregroundSvg += `<g transform="translate(20, 30.5) scale(${scale})">${symSvg}</g>`;
+      const scale = isMicro ? 0.82 : 0.9;
+      foregroundSvg += `<g transform="translate(20, 30.8) scale(${scale})">${symSvg}</g>`;
+    }
+  } else if (cfg.textMode === 'bottom') {
+    const isNarrowBottom = cfg.shape === 'diamond' || cfg.shape === 'trapezoid' || cfg.shape === 'hexagon';
+    const bandY = isNarrowBottom ? 29.5 : 31;
+    const bandH = 8.4;
+    overlayInsideClip += `<rect x="2" y="${bandY}" width="36" height="${bandH}" fill="rgba(10,15,25,0.72)" />`;
+
+    if (hasSymbol) {
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
+      const scale = isMicro ? 0.78 : 0.88;
+      foregroundSvg += `<g transform="translate(20, 21.2) scale(${scale})">${symSvg}</g>`;
+    }
+    const fontSz = isNarrowBottom ? '6.8' : '7.6';
+    foregroundSvg += `
+      <text x="20" y="${(bandY + 6.4).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="${fontSz}" font-weight="900" font-family="sans-serif" letter-spacing="0.2">${abbr}</text>`;
+  } else if (cfg.textMode === 'monogram') {
+    const txtColor = cfg.symbolColor;
+    const txtStroke = getContrastRatio(txtColor, '#0f172a') >= 3.2 ? '#0f172a' : '#f8fafc';
+    if (hasSymbol && !isMicro) {
+      const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke);
+      foregroundSvg = `
+        <g transform="translate(20, 17.5) scale(0.55)">${symSvg}</g>
+        <text x="20" y="32.5" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.4" paint-order="stroke" font-size="10.8" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
+    } else {
+      foregroundSvg = `
+        <text x="20" y="30" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.6" paint-order="stroke" font-size="11.4" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
     }
   } else {
     // Modo 'clean' (foco no símbolo ou brasão puro)
