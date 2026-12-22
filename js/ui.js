@@ -18,24 +18,64 @@ import {
   renderClubStrengthHistoryChart
 } from './charts.js';
 
+const LIVE_SPEED_SESSION_KEY = 'golmanager_live_speed_v1';
+
+function loadSessionLiveSpeed() {
+  try {
+    const raw = Number(sessionStorage.getItem(LIVE_SPEED_SESSION_KEY));
+    if (raw === 1 || raw === 2 || raw === 4) return raw;
+  } catch (e) {
+    // Ignora bloqueios de sessionStorage
+  }
+  return 1;
+}
+
+export function setLiveSpeed(speed) {
+  const valid = speed === 2 || speed === 4 ? speed : 1;
+  uiState.liveSpeed = valid;
+  try {
+    sessionStorage.setItem(LIVE_SPEED_SESSION_KEY, String(valid));
+  } catch (e) {
+    // Ignora bloqueios de sessionStorage
+  }
+  return valid;
+}
+
 export const uiState = {
   activeTab: 'central',
-  centralDiv: 'all',     // 'all' | 0 | 1 | 2 | 3
-  centralTableDiv: 0,    // 0 | 1 | 2 | 3 (divisão exibida na mini-tabela lateral)
-  centralViewMode: 'last', // 'last' | 'next'
+  centralDiv: 'all',          // 'all' | 0 | 1 | 2 | 3
+  centralTableDiv: 0,         // 0 | 1 | 2 | 3 (divisão exibida na mini-tabela lateral)
+  centralDateIndex: null,     // null = data atual (última concluída ou Data 1) | 0..N-1
   tableDiv: 0,
   tableRound: 0,
   chartDiv: 0,
   chartClubId: 0,
-  rankingMode: 'national', // 'national' | 'allTime' | 'serieA' | 'cup'
+  rankingMode: 'national',    // 'national' | 'allTime' | 'serieA' | 'cup'
   soundEnabled: true,
   theme: 'dark',
+  liveSpeed: loadSessionLiveSpeed(),
   live: null
 };
 
 /* ==========================================================================
-   AUXILIARES DE SINCRONIZAÇÃO DE UI
+   AUXILIARES DE SINCRONIZAÇÃO DE UI & NAVEGAÇÃO DE DATAS
    ========================================================================== */
+export function getDefaultCentralDateIndex(state) {
+  const total = Array.isArray(state.calendar) ? state.calendar.length : 0;
+  if (total === 0) return 0;
+  if (state.dateIndex <= 0) return 0;
+  return Math.min(state.dateIndex - 1, total - 1);
+}
+
+export function getCentralViewDateIndex(state) {
+  const total = Array.isArray(state.calendar) ? state.calendar.length : 0;
+  if (total === 0) return 0;
+  if (uiState.centralDateIndex === null) {
+    return getDefaultCentralDateIndex(state);
+  }
+  return Math.max(0, Math.min(total - 1, uiState.centralDateIndex));
+}
+
 export function getLatestPlayedRoundIndex(state, divIdx = 0) {
   const league = state.leagues[divIdx] || state.leagues[0];
   if (!league || !Array.isArray(league.rounds) || league.rounds.length === 0) return 0;
@@ -231,7 +271,7 @@ export function prepareLiveSimulation(state) {
     dateObj,
     minute: 0,
     paused: false,
-    speed: 1,
+    speed: uiState.liveSpeed,
     timerId: null,
     precomputed,
     matches: liveMatches
@@ -498,53 +538,75 @@ function getDateDescription(state, dateObj) {
   return 'Decisão única em campo neutro entre o Campeão da Série A e o Campeão da Copa.';
 }
 
+function renderCentralDateNavigator(viewIdx, totalDates, isViewingDefault, compact = false) {
+  const prevDisabled = viewIdx <= 0 ? 'disabled' : '';
+  const nextDisabled = viewIdx >= totalDates - 1 ? 'disabled' : '';
+  const backBtn = !isViewingDefault
+    ? `<button class="btn btn-sm btn-primary" data-action="reset-central-date" title="Voltar direto para a data atual">↩ Data Atual</button>`
+    : '';
+
+  return `
+    <div class="date-nav-group">
+      <div class="stepper-nav">
+        <button class="btn btn-sm stepper-btn" data-action="step-central-date" data-delta="-1" ${prevDisabled} title="Data anterior" aria-label="Data anterior">‹</button>
+        <span class="stepper-label num">${compact ? `${viewIdx + 1}/${totalDates}` : `Data ${viewIdx + 1}/${totalDates}`}</span>
+        <button class="btn btn-sm stepper-btn" data-action="step-central-date" data-delta="1" ${nextDisabled} title="Próxima data" aria-label="Próxima data">›</button>
+      </div>
+      ${backBtn}
+    </div>`;
+}
+
 /* ==========================================================================
    RENDERIZAÇÃO DAS 6 ABAS
    ========================================================================== */
 function renderCentralTab(state) {
   const live = uiState.live;
-  const seasonFinished = state.dateIndex >= state.calendar.length;
-  const hasPlayedAnyDate = state.dateIndex > 0;
-  const canToggleView = !live && !seasonFinished && hasPlayedAnyDate;
-  const showingLast = canToggleView && uiState.centralViewMode === 'last';
+  const totalDates = state.calendar.length;
+  const seasonFinished = state.dateIndex >= totalDates;
+  const defaultIdx = getDefaultCentralDateIndex(state);
+  const viewIdx = getCentralViewDateIndex(state);
+  const isViewingDefault = viewIdx === defaultIdx;
 
-  const lastDate = hasPlayedAnyDate ? state.calendar[state.dateIndex - 1] : null;
-  const nextDate = seasonFinished ? null : state.calendar[state.dateIndex];
-  const displayDate = live
-    ? live.dateObj
-    : showingLast
-      ? lastDate
-      : nextDate;
-  const progressPct = Math.round((state.dateIndex / state.calendar.length) * 100);
+  const displayDate = live ? live.dateObj : state.calendar[viewIdx];
+  const nextSimDate = seasonFinished ? null : state.calendar[state.dateIndex];
+  const isViewedDatePlayed = !live && viewIdx < state.dateIndex;
+  const isViewedDateNext = !live && !seasonFinished && viewIdx === state.dateIndex;
+  const isViewedDateFuture = !live && !seasonFinished && viewIdx > state.dateIndex;
+
+  const progressPct = Math.round((state.dateIndex / Math.max(1, totalDates)) * 100);
 
   let bannerTitle = '';
   let bannerSub = '';
   let bannerExtraClass = '';
-  let viewToggleBtnHtml = '';
 
   if (live) {
-    bannerTitle = `📺 Data ${state.dateIndex + 1}/${state.calendar.length} — ${live.dateObj.label}`;
+    bannerTitle = `📺 Data ${state.dateIndex + 1}/${totalDates} — ${live.dateObj.label}`;
     bannerSub = getDateDescription(state, live.dateObj);
-  } else if (seasonFinished) {
+  } else if (seasonFinished && isViewingDefault) {
     const standingsA = getSortedStandings(state.leagues[0], state.clubs);
     const champA = getClubById(state, standingsA[0].clubId);
     const champCup = getClubById(state, state.cup.championId);
     const champSC = getClubById(state, state.supercup.winnerId);
     bannerTitle = `🏁 Temporada ${state.year} Encerrada!`;
     bannerSub = `Série A: ${champA.name} • Copa: ${champCup.name} • Supercopa: ${champSC.name}`;
-  } else if (showingLast) {
-    bannerTitle = `✅ Data ${state.dateIndex}/${state.calendar.length} — ${lastDate.label} <span class="date-status-badge done">Encerrada</span>`;
-    bannerSub = `Próxima data: ${nextDate.label} — clique em Simular Rodada ou Assistir Ao Vivo para avançar.`;
-    viewToggleBtnHtml = `<button class="btn btn-sm" data-action="set-central-view" data-mode="next">📅 Ver Próxima Data →</button>`;
-  } else {
-    bannerExtraClass = hasPlayedAnyDate ? 'preview-next' : '';
-    const nextBadge = hasPlayedAnyDate ? ' <span class="date-status-badge next">Próxima</span>' : '';
-    bannerTitle = `📅 Data ${state.dateIndex + 1}/${state.calendar.length} — ${nextDate.label}${nextBadge}`;
-    bannerSub = getDateDescription(state, nextDate);
-    if (canToggleView) {
-      viewToggleBtnHtml = `<button class="btn btn-sm" data-action="set-central-view" data-mode="last">← Últimos Resultados</button>`;
-    }
+  } else if (isViewedDatePlayed) {
+    bannerTitle = `✅ Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
+    bannerSub = seasonFinished
+      ? `Consultando resultados da temporada ${state.year}. Clique em Data Atual para retornar ao encerramento.`
+      : `Próxima data a simular: Data ${state.dateIndex + 1}/${totalDates} (${nextSimDate.label}).`;
+  } else if (isViewedDateNext) {
+    bannerExtraClass = state.dateIndex > 0 ? 'preview-next' : '';
+    const nextBadge = state.dateIndex > 0 ? ' <span class="date-status-badge next">Próxima</span>' : '';
+    bannerTitle = `📅 Data ${viewIdx + 1}/${totalDates} — ${displayDate.label}${nextBadge}`;
+    bannerSub = getDateDescription(state, displayDate);
+  } else if (isViewedDateFuture) {
+    bannerExtraClass = 'preview-future';
+    bannerTitle = `🗓️ Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge future">Futura</span>`;
+    bannerSub = `Consultando calendário futuro • Próxima data a simular: Data ${state.dateIndex + 1}/${totalDates} (${nextSimDate.label}).`;
   }
+
+  const bannerDateNavHtml = live ? '' : renderCentralDateNavigator(viewIdx, totalDates, isViewingDefault, false);
+  const cardDateNavHtml = live ? '' : renderCentralDateNavigator(viewIdx, totalDates, isViewingDefault, true);
 
   let liveBarHtml = '';
   if (live) {
@@ -583,41 +645,67 @@ function renderCentralTab(state) {
           ${renderLiveMatchesHtml(state)}
         </div>`;
     }
-  } else if (seasonFinished) {
-    matchesCardTitle = '⭐ Último Jogo da Temporada';
-    const sc = state.supercup;
-    matchesSectionHtml = `
-      <div style="margin-bottom:14px;">
-        <p style="color:var(--text-muted); margin-bottom:10px;">Resultado final da Supercopa Nacional:</p>
-        ${renderMatchCard(state, sc, { showDivTag: true })}
-      </div>
-      <div style="text-align:center; padding:12px;">
-        <button class="btn btn-gold" data-action="next-season">🏆 Encerrar ${state.year} e Iniciar Temporada ${state.year + 1}</button>
-      </div>`;
   } else if (displayDate.type === 'league') {
-    matchesCardTitle = showingLast
+    matchesCardTitle = isViewedDatePlayed
       ? `✅ Resultados — ${displayDate.round + 1}ª Rodada`
-      : `📅 Próximos Jogos — ${displayDate.round + 1}ª Rodada`;
+      : isViewedDateNext
+        ? `📅 Próximos Jogos — ${displayDate.round + 1}ª Rodada`
+        : `🗓️ Jogos Futuros — ${displayDate.round + 1}ª Rodada`;
     matchesSectionHtml = `
       ${renderCentralLeagueSubtabs()}
       ${renderLeagueRoundMatches(state, displayDate.round)}`;
   } else if (displayDate.type === 'cup') {
     const stage = state.cup.stages[displayDate.stage];
-    matchesCardTitle = showingLast
+    const hasMatches = stage && Array.isArray(stage.matches) && stage.matches.length > 0;
+    matchesCardTitle = isViewedDatePlayed
       ? `✅ Resultados — Copa (${stage.name})`
-      : `📅 Próximos Jogos — Copa (${stage.name})`;
-    matchesSectionHtml = `
-      <div class="matches-list">
-        ${stage.matches.map(m => renderMatchCard(state, m, { showDivTag: true })).join('')}
-      </div>`;
+      : `🏆 Copa Nacional — ${stage.name}`;
+
+    if (hasMatches) {
+      matchesSectionHtml = `
+        <div class="matches-list">
+          ${stage.matches.map(m => renderMatchCard(state, m, { showDivTag: true })).join('')}
+        </div>`;
+    } else {
+      matchesSectionHtml = `
+        <div class="tbd-notice">
+          <div class="tbd-notice-icon">🏆</div>
+          <div class="tbd-notice-title">Confrontos da fase "${stage.name}" ainda não definidos</div>
+          <p class="tbd-notice-text">
+            Os clubes e mandos de campo desta fase serão definidos automaticamente assim que a fase anterior da Copa Nacional for concluída. Você pode continuar avançando para consultar as próximas rodadas das ligas.
+          </p>
+          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">🏆 Ver Chaveamento da Copa</button>
+        </div>`;
+    }
   } else if (displayDate.type === 'supercup') {
-    matchesCardTitle = showingLast
-      ? '✅ Resultado — Supercopa Nacional'
-      : '⭐ Supercopa Nacional';
-    matchesSectionHtml = `
-      <div class="matches-list">
-        ${renderMatchCard(state, state.supercup, { showDivTag: true })}
-      </div>`;
+    const sc = state.supercup;
+    const hasTeams = sc && sc.homeId != null && sc.awayId != null;
+    matchesCardTitle = seasonFinished && isViewingDefault
+      ? '⭐ Último Jogo da Temporada'
+      : isViewedDatePlayed
+        ? '✅ Resultado — Supercopa Nacional'
+        : '⭐ Supercopa Nacional';
+
+    if (hasTeams) {
+      matchesSectionHtml = `
+        <div class="matches-list">
+          ${renderMatchCard(state, sc, { showDivTag: true })}
+        </div>
+        ${seasonFinished && isViewingDefault ? `
+          <div style="text-align:center; padding:14px 12px 4px;">
+            <button class="btn btn-gold" data-action="next-season">🏆 Encerrar ${state.year} e Iniciar Temporada ${state.year + 1}</button>
+          </div>` : ''}`;
+    } else {
+      matchesSectionHtml = `
+        <div class="tbd-notice">
+          <div class="tbd-notice-icon">⭐</div>
+          <div class="tbd-notice-title">Finalistas da Supercopa ${state.year} ainda não definidos</div>
+          <p class="tbd-notice-text">
+            A decisão única em campo neutro reunirá o Campeão da Série A e o Campeão da Copa Nacional (ou o Vice da Série A, caso o mesmo clube conquiste os dois títulos).
+          </p>
+          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">🏆 Ver Copa &amp; Supercopa</button>
+        </div>`;
+    }
   }
 
   // Divisão exibida na mini-tabela lateral
@@ -645,7 +733,7 @@ function renderCentralTab(state) {
         <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">${bannerSub}</div>
       </div>
       <div class="date-banner-right">
-        ${viewToggleBtnHtml}
+        ${bannerDateNavHtml}
         <div class="date-progress-wrap">
           <span style="font-size:11.5px; color:var(--text-muted); font-weight:700;" class="num">${progressPct}%</span>
           <div class="progress-bar"><div class="progress-fill" style="width:${progressPct}%"></div></div>
@@ -660,7 +748,7 @@ function renderCentralTab(state) {
         <div class="card-header">
           <div class="card-title">${matchesCardTitle}</div>
           <div class="card-header-actions">
-            ${viewToggleBtnHtml}
+            ${cardDateNavHtml}
             <span style="font-size:12px; color:var(--text-muted);">Temporada ${state.year}</span>
           </div>
         </div>
@@ -670,7 +758,7 @@ function renderCentralTab(state) {
       <div style="display:flex; flex-direction:column; gap:16px;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📊 ${DIV_NAMES[miniTableDiv]} — Classificação</div>
+            <div class="card-title">📊 ${DIV_NAMES[miniTableDiv]} — Classificação${!isViewingDefault ? ' <span class="date-status-badge done">Atual</span>' : ''}</div>
             <div class="card-header-actions">
               ${miniTableSelectHtml}
               <button class="btn btn-sm" data-action="switch-tab" data-tab="tables">Ver Completa</button>
@@ -692,7 +780,7 @@ function renderCentralTab(state) {
 function renderTablesTab(state) {
   const league = state.leagues[uiState.tableDiv];
   const totalRounds = league.rounds.length;
-  if (uiState.tableRound >= totalRounds) {
+  if (uiState.tableRound < 0 || uiState.tableRound >= totalRounds) {
     uiState.tableRound = getLatestPlayedRoundIndex(state, uiState.tableDiv);
   }
 
@@ -700,12 +788,10 @@ function renderTablesTab(state) {
     `<button class="subtab ${uiState.tableDiv === i ? 'active' : ''}" data-action="set-table-div" data-div="${i}">${name}</button>`
   ).join('');
 
-  const roundOptions = league.rounds.map((matches, idx) => {
-    const isPlayed = matches.some(m => m.played);
-    return `<option value="${idx}" ${uiState.tableRound === idx ? 'selected' : ''}>${idx + 1}ª Rodada${isPlayed ? ' ✓' : ''}</option>`;
-  }).join('');
-
   const roundMatches = league.rounds[uiState.tableRound] || [];
+  const isPlayed = roundMatches.some(m => m.played);
+  const prevDisabled = uiState.tableRound <= 0 ? 'disabled' : '';
+  const nextDisabled = uiState.tableRound >= totalRounds - 1 ? 'disabled' : '';
 
   return `
     <div class="subtabs">${subtabs}</div>
@@ -721,7 +807,11 @@ function renderTablesTab(state) {
       <div class="card">
         <div class="card-header">
           <div class="card-title">🗓️ Jogos por Rodada</div>
-          <select class="input-select" data-action="set-table-round">${roundOptions}</select>
+          <div class="stepper-nav">
+            <button class="btn btn-sm stepper-btn" data-action="step-table-round" data-delta="-1" ${prevDisabled} title="Rodada anterior" aria-label="Rodada anterior">‹</button>
+            <span class="stepper-label num">${uiState.tableRound + 1}ª Rodada${isPlayed ? ' ✓' : ''}</span>
+            <button class="btn btn-sm stepper-btn" data-action="step-table-round" data-delta="1" ${nextDisabled} title="Próxima rodada" aria-label="Próxima rodada">›</button>
+          </div>
         </div>
         <div class="matches-list">
           ${roundMatches.map(m => renderMatchCard(state, m)).join('')}

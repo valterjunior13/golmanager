@@ -22,6 +22,9 @@ import {
   updateLiveView,
   syncTableRoundToLatest,
   syncUiWithFollowedClub,
+  getDefaultCentralDateIndex,
+  getCentralViewDateIndex,
+  setLiveSpeed,
   applyTheme,
   updateSoundButton,
   showToast,
@@ -54,7 +57,7 @@ function finishLiveSimulation() {
   stopLiveTimer();
   uiState.live = null;
   executeCurrentDate(state, precomputed);
-  uiState.centralViewMode = 'last';
+  uiState.centralDateIndex = null;
   syncTableRoundToLatest(state);
   playWhistleSound();
   showToast('Fim de jogo! Resultados consolidados.');
@@ -102,6 +105,7 @@ function restartLiveInterval() {
 function startWatchLive() {
   if (state.dateIndex >= state.calendar.length || uiState.live) return;
   uiState.activeTab = 'central';
+  uiState.centralDateIndex = null;
   uiState.live = prepareLiveSimulation(state);
   if (!uiState.live) return;
   playWhistleSound();
@@ -132,7 +136,7 @@ function handleImportFile(file) {
       stopLiveTimer();
       uiState.live = null;
       state = imported;
-      uiState.centralViewMode = 'last';
+      uiState.centralDateIndex = null;
       syncUiWithFollowedClub(state, true);
       closeModal();
       persistAndRender();
@@ -164,7 +168,7 @@ function setupEventListeners() {
       case 'sim-round':
         if (state.dateIndex < state.calendar.length && !uiState.live) {
           executeCurrentDate(state);
-          uiState.centralViewMode = 'last';
+          uiState.centralDateIndex = null;
           syncTableRoundToLatest(state);
           playWhistleSound();
           persistAndRender();
@@ -184,7 +188,8 @@ function setupEventListeners() {
 
       case 'live-cycle-speed':
         if (uiState.live) {
-          uiState.live.speed = uiState.live.speed === 1 ? 2 : uiState.live.speed === 2 ? 4 : 1;
+          const nextSpeed = uiState.live.speed === 1 ? 2 : uiState.live.speed === 2 ? 4 : 1;
+          uiState.live.speed = setLiveSpeed(nextSpeed);
           restartLiveInterval();
           updateLiveView(state);
         }
@@ -197,7 +202,7 @@ function setupEventListeners() {
       case 'sim-season':
         if (!uiState.live) {
           simulateRemainingSeason(state);
-          uiState.centralViewMode = 'last';
+          uiState.centralDateIndex = null;
           syncTableRoundToLatest(state);
           playWhistleSound();
           showToast(`Temporada ${state.year} concluída!`);
@@ -208,7 +213,7 @@ function setupEventListeners() {
       case 'next-season':
         if (!uiState.live) {
           advanceToNextSeason(state);
-          uiState.centralViewMode = 'last';
+          uiState.centralDateIndex = null;
           syncUiWithFollowedClub(state, true);
           showToast(`Temporada ${state.year} iniciada!`);
           persistAndRender();
@@ -219,7 +224,7 @@ function setupEventListeners() {
         if (!uiState.live) {
           const count = Number(target.dataset.count) || 5;
           simulateMultipleSeasons(state, count);
-          uiState.centralViewMode = 'last';
+          uiState.centralDateIndex = null;
           syncUiWithFollowedClub(state, true);
           showToast(`${count} temporadas simuladas! Bem-vindo a ${state.year}.`);
           persistAndRender();
@@ -247,12 +252,24 @@ function setupEventListeners() {
         break;
       }
 
-      case 'set-central-view': {
-        const mode = target.dataset.mode === 'next' ? 'next' : 'last';
-        uiState.centralViewMode = mode;
+      case 'step-central-date': {
+        if (uiState.live) break;
+        const totalDates = state.calendar.length;
+        if (totalDates === 0) break;
+        const delta = Number(target.dataset.delta) || 0;
+        const currentView = getCentralViewDateIndex(state);
+        const nextIdx = Math.max(0, Math.min(totalDates - 1, currentView + delta));
+        uiState.centralDateIndex = nextIdx === getDefaultCentralDateIndex(state) ? null : nextIdx;
         renderApp(state);
         break;
       }
+
+      case 'reset-central-date':
+        if (!uiState.live) {
+          uiState.centralDateIndex = null;
+          renderApp(state);
+        }
+        break;
 
       case 'set-central-div': {
         const rawDiv = target.dataset.div;
@@ -267,10 +284,25 @@ function setupEventListeners() {
         break;
       }
 
-      case 'set-table-div':
+      case 'set-table-div': {
         uiState.tableDiv = Number(target.dataset.div) || 0;
+        const league = state.leagues[uiState.tableDiv];
+        const totalRounds = league && Array.isArray(league.rounds) ? league.rounds.length : 1;
+        if (uiState.tableRound >= totalRounds) {
+          uiState.tableRound = Math.max(0, totalRounds - 1);
+        }
         renderApp(state);
         break;
+      }
+
+      case 'step-table-round': {
+        const league = state.leagues[uiState.tableDiv];
+        const totalRounds = league && Array.isArray(league.rounds) ? league.rounds.length : 1;
+        const delta = Number(target.dataset.delta) || 0;
+        uiState.tableRound = Math.max(0, Math.min(totalRounds - 1, uiState.tableRound + delta));
+        renderApp(state);
+        break;
+      }
 
       case 'set-ranking-mode':
         uiState.rankingMode = target.dataset.mode || 'national';
@@ -326,7 +358,7 @@ function setupEventListeners() {
           stopLiveTimer();
           uiState.live = null;
           state = createNewUniverse();
-          uiState.centralViewMode = 'last';
+          uiState.centralDateIndex = null;
           uiState.centralTableDiv = 0;
           syncTableRoundToLatest(state);
           closeModal();
@@ -352,9 +384,6 @@ function setupEventListeners() {
     const action = target.dataset.action;
     if (action === 'set-central-table-div') {
       uiState.centralTableDiv = Number(target.value) || 0;
-      renderApp(state);
-    } else if (action === 'set-table-round') {
-      uiState.tableRound = Number(target.value) || 0;
       renderApp(state);
     } else if (action === 'set-chart-div') {
       uiState.chartDiv = Number(target.value) || 0;

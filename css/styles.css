@@ -23,6 +23,7 @@
   --red: #ef4444;
   --red-bg: rgba(239, 68, 68, 0.14);
   --purple: #a855f7;
+  --purple-bg: rgba(168, 85, 247, 0.14);
 
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -53,6 +54,8 @@
   --blue-bg: rgba(37, 99, 235, 0.12);
   --red: #dc2626;
   --red-bg: rgba(220, 38, 38, 0.12);
+  --purple: #9333ea;
+  --purple-bg: rgba(147, 51, 234, 0.12);
 
   --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
@@ -307,6 +310,70 @@ button, select, input {
   gap: 8px;
 }
 
+/* Navegador Stepper (< >) para Rodadas e Datas */
+.stepper-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+.stepper-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  border: none;
+  background: transparent;
+}
+.stepper-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+}
+.stepper-label {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 8px;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+.date-nav-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Aviso para fases futuras de Copa / Supercopa sem confrontos definidos */
+.tbd-notice {
+  background: var(--bg-card);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 26px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.tbd-notice-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+.tbd-notice-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.tbd-notice-text {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  max-width: 440px;
+}
+
 .subtabs {
   display: flex;
   flex-wrap: wrap;
@@ -382,6 +449,9 @@ button, select, input {
 .date-banner.preview-next {
   border-left-color: var(--blue);
 }
+.date-banner.preview-future {
+  border-left-color: var(--purple);
+}
 .date-banner h2 {
   font-size: 17px;
   font-weight: 800;
@@ -414,6 +484,11 @@ button, select, input {
   background: var(--blue-bg);
   color: var(--blue);
   border: 1px solid var(--blue);
+}
+.date-status-badge.future {
+  background: var(--purple-bg);
+  color: var(--purple);
+  border: 1px solid var(--purple);
 }
 .date-progress-wrap {
   display: flex;
