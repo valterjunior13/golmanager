@@ -10,6 +10,7 @@ import {
   CUP_STAGE_NAMES,
   INITIAL_CLUBS_DATA
 } from './config.js';
+import { normalizeCrestConfig } from './crests.js';
 import { buildSeasonCalendar, initSeasonCompetitions } from './engine.js';
 
 export function createEmptyStats() {
@@ -35,7 +36,7 @@ export function createDefaultConfigSnapshot() {
 }
 
 /**
- * Cria um universo limpo seguindo o contrato de estado em camadas.
+ * Cria um universo limpo seguindo o contrato de estado em camadas (v3).
  */
 export function createNewUniverse() {
   const config = createDefaultConfigSnapshot();
@@ -45,7 +46,7 @@ export function createNewUniverse() {
     name: c.name,
     abbr: c.abbr,
     city: c.city,
-    crest: { ...c.crest },
+    crest: normalizeCrestConfig(c.crest),
 
     // Camada 2: Desempenho e Ranking
     div: c.div,
@@ -95,13 +96,13 @@ function normalizeEvents(events) {
 }
 
 /**
- * Migra saves antigos (incluindo v0.1 monolítico sem saveVersion) para o contrato v2.
+ * Migra saves antigos em cadeia (v0.1 -> v2 -> v3) sem corromper histórico.
  */
 export function migrateState(raw) {
   if (!raw || typeof raw !== 'object') return null;
 
   const migrated = structuredClone(raw);
-  const version = typeof migrated.saveVersion === 'number' ? migrated.saveVersion : 1;
+  let version = typeof migrated.saveVersion === 'number' ? migrated.saveVersion : 1;
 
   // Migração v1 (v0.1 monolítico) -> v2 (Sprint 0 modular)
   if (version < 2) {
@@ -280,7 +281,29 @@ export function migrateState(raw) {
       migrated.calendar = buildSeasonCalendar(migrated.config);
     }
 
+    version = 2;
     migrated.saveVersion = 2;
+  }
+
+  // Migração v2 -> v3 (Sprint 2: motor de escudos evoluído com 3 cores, formatos, símbolos e textMode)
+  if (version < 3) {
+    const defaultClubMap = new Map(INITIAL_CLUBS_DATA.map(c => [c.id, c]));
+
+    if (Array.isArray(migrated.clubs)) {
+      migrated.clubs = migrated.clubs.map(c => {
+        const ref = defaultClubMap.get(c.id);
+        const hasV3Fields = c.crest && (c.crest.symbol !== undefined || c.crest.textMode !== undefined || c.crest.c3 !== undefined);
+
+        // Se o clube pertence ao catálogo original e ainda tem o escudo básico v2, aplica a versão enriquecida
+        const nextCrest = (!hasV3Fields && ref && ref.name === c.name)
+          ? normalizeCrestConfig(ref.crest)
+          : normalizeCrestConfig(c.crest);
+
+        return { ...c, crest: nextCrest };
+      });
+    }
+
+    migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
   return migrated;

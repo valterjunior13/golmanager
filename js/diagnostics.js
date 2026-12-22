@@ -1,10 +1,20 @@
 /* ==========================================================================
-   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR (runDiagnostics)
+   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR & ESCUDOS (runDiagnostics)
    Executa em universo isolado sem alterar o save ativo do jogador.
    ========================================================================== */
 
-import { CUP_STAGE_NAMES } from './config.js';
-import { createNewUniverse } from './state.js';
+import { CUP_STAGE_NAMES, CURRENT_SAVE_VERSION } from './config.js';
+import {
+  CREST_SHAPES,
+  CREST_PATTERNS,
+  CREST_SYMBOLS,
+  CREST_TEXT_MODES,
+  isValidHexColor,
+  getAccessibleClubColor,
+  getContrastRatio,
+  renderCrest
+} from './crests.js';
+import { createNewUniverse, migrateState } from './state.js';
 import {
   getDivisionsConfig,
   getClubById,
@@ -14,6 +24,89 @@ import {
   advanceToNextSeason,
   getSortedStandings
 } from './engine.js';
+
+function validateCrestsIntegrity(state, errors) {
+  const validShapes = new Set(CREST_SHAPES.map(s => s.id));
+  const validPatterns = new Set(CREST_PATTERNS.map(p => p.id));
+  const validSymbols = new Set(CREST_SYMBOLS.map(s => s.id));
+  const validTextModes = new Set(CREST_TEXT_MODES.map(t => t.id));
+
+  let checkedCount = 0;
+
+  for (const club of state.clubs) {
+    checkedCount += 1;
+    const cr = club.crest;
+    if (!cr || typeof cr !== 'object') {
+      errors.push(`[Escudos] Clube id=${club.id} sem objeto crest.`);
+      continue;
+    }
+
+    if (!validShapes.has(cr.shape)) {
+      errors.push(`[Escudos] Clube ${club.name}: shape inválido (${cr.shape}).`);
+    }
+    if (!validPatterns.has(cr.pat)) {
+      errors.push(`[Escudos] Clube ${club.name}: padrão inválido (${cr.pat}).`);
+    }
+    if (!validSymbols.has(cr.symbol)) {
+      errors.push(`[Escudos] Clube ${club.name}: símbolo inválido (${cr.symbol}).`);
+    }
+    if (!validTextModes.has(cr.textMode)) {
+      errors.push(`[Escudos] Clube ${club.name}: textMode inválido (${cr.textMode}).`);
+    }
+
+    ['c1', 'c2', 'c3', 'symbolColor', 'borderColor'].forEach(field => {
+      if (!isValidHexColor(cr[field])) {
+        errors.push(`[Escudos] Clube ${club.name}: cor ${field} inválida (${cr[field]}).`);
+      }
+    });
+
+    // Valida renderização SVG em tamanho padrão (24px) e micro (18px)
+    [24, 18].forEach(sz => {
+      const svg = renderCrest(club, sz);
+      if (!svg || !svg.includes('<svg') || !svg.includes('</svg>') || svg.includes('undefined') || svg.includes('NaN')) {
+        errors.push(`[Escudos] Renderização SVG corrompida para ${club.name} em ${sz}px.`);
+      }
+    });
+
+    // Valida contraste acessível nos gráficos para tema escuro e claro
+    const darkColor = getAccessibleClubColor(club, 'dark');
+    const lightColor = getAccessibleClubColor(club, 'light');
+    if (getContrastRatio(darkColor, '#111923') < 3.0) {
+      errors.push(`[Escudos] Contraste insuficiente no tema escuro para ${club.name} (${darkColor}).`);
+    }
+    if (getContrastRatio(lightColor, '#ffffff') < 3.0) {
+      errors.push(`[Escudos] Contraste insuficiente no tema claro para ${club.name} (${lightColor}).`);
+    }
+  }
+
+  return checkedCount;
+}
+
+function validateSaveMigration(errors) {
+  // Simula um save legado v2 em memória para testar migração v2 -> v3
+  const base = createNewUniverse();
+  const mockV2 = structuredClone(base);
+  mockV2.saveVersion = 2;
+  mockV2.clubs = mockV2.clubs.map(c => ({
+    ...c,
+    crest: { shape: 'shield', c1: c.crest.c1, c2: c.crest.c2, pat: 'stripes' }
+  }));
+
+  const migrated = migrateState(mockV2);
+  if (!migrated || migrated.saveVersion !== CURRENT_SAVE_VERSION) {
+    errors.push(`[Migração] saveVersion pós-migração esperada=${CURRENT_SAVE_VERSION}, obtida=${migrated?.saveVersion}.`);
+    return false;
+  }
+
+  for (const club of migrated.clubs) {
+    if (!club.crest || !club.crest.c3 || !club.crest.symbol || !club.crest.textMode || !club.crest.borderColor) {
+      errors.push(`[Migração] Clube ${club.name} não foi normalizado corretamente na migração v2 -> v3.`);
+      return false;
+    }
+  }
+
+  return true;
+}
 
 function validateDivisionsIntegrity(state, errors, seasonNum) {
   const divisions = getDivisionsConfig(state);
@@ -206,6 +299,9 @@ export function runDiagnostics(seasons = 50) {
   const errors = [];
   const initialAvgStr = getAverageStrengthsByDiv(simState);
 
+  const crestsChecked = validateCrestsIntegrity(simState, errors);
+  const migrationOk = validateSaveMigration(errors);
+
   for (let s = 1; s <= seasons; s++) {
     validateDivisionsIntegrity(simState, errors, s);
 
@@ -254,6 +350,16 @@ export function runDiagnostics(seasons = 50) {
   console.group(`⚽ GolManager Diagnostics — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? '✅ APROVADO' : '❌ FALHOU'}`);
   console.table([
     {
+      Teste: 'Integridade de Escudos & Contraste (Dark/Light)',
+      Resultado: `${crestsChecked} clubes validados (SVG 24px/18px + WCAG >= 3.0)`,
+      Meta: '100% válidos'
+    },
+    {
+      Teste: `Migração de Save (v2 → v${CURRENT_SAVE_VERSION})`,
+      Resultado: migrationOk ? `OK (saveVersion = ${CURRENT_SAVE_VERSION})` : 'FALHOU',
+      Meta: `saveVersion = ${CURRENT_SAVE_VERSION}`
+    },
+    {
       Teste: 'Casa vs. Fora (10.000 jogos, força igual)',
       Resultado: `Casa ${stats.homeWinPct.toFixed(2)}% | Empate ${stats.drawPct.toFixed(2)}% | Fora ${stats.awayWinPct.toFixed(2)}%`,
       Meta: '45–49% / 24–28% / 25–29%'
@@ -271,7 +377,7 @@ export function runDiagnostics(seasons = 50) {
   ]);
 
   if (passed) {
-    console.log('✅ Todos os critérios de integridade e calibração passaram sem erros.');
+    console.log('✅ Todos os critérios de integridade, escudos, migração e calibração passaram sem erros.');
   } else {
     console.error(`❌ ${errors.length} erro(s) encontrado(s):`);
     errors.slice(0, 20).forEach(err => console.error('  •', err));
@@ -282,6 +388,8 @@ export function runDiagnostics(seasons = 50) {
     passed,
     seasons,
     elapsedMs,
+    crestsChecked,
+    migrationOk,
     initialAvgStr,
     finalAvgStr,
     stats,

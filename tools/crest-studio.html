@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GolManager — Oficina de Escudos &amp; Clubes</title>
+  <link rel="stylesheet" href="./crest-studio.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- BARRA SUPERIOR -->
+    <header class="studio-topbar">
+      <div class="topbar-left">
+        <a class="btn btn-sm" href="../index.html" id="btnBackGame">← Voltar ao Jogo</a>
+        <div class="studio-brand">
+          <span class="studio-badge">🎨</span>
+          <div>
+            <h1>Oficina de Escudos</h1>
+            <span class="studio-sub" id="draftBadge">Rascunho automático ativo (isolado do save)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" id="btnAddClub">+ Novo Clube</button>
+        <button class="btn btn-sm" id="btnExpand80" title="Completa cada série até 20 clubes (total 80) preservando os atuais">📐 Molde 80 Clubes</button>
+        <label class="btn btn-sm clickable" id="btnImportJson">
+          📂 Importar JSON
+          <input type="file" accept=".json" id="importJsonInput" class="hidden" />
+        </label>
+        <button class="btn btn-sm" id="btnExportJson">💾 Exportar JSON</button>
+        <button class="btn btn-gold btn-sm" id="btnExportJs">⚡ Exportar JS (Sprint 3)</button>
+        <button class="btn btn-sm btn-danger-ghost" id="btnResetDefaults" title="Restaurar os 32 clubes originais do jogo">↺ Restaurar 32</button>
+        <button class="btn btn-icon btn-sm" id="btnStudioTheme" title="Alternar Tema Escuro/Claro">🌙</button>
+      </div>
+    </header>
+
+    <!-- BARRA DE STATUS E VALIDAÇÃO -->
+    <section class="status-strip">
+      <div class="status-counters" id="statusCounters"></div>
+      <div class="status-alerts" id="statusAlerts"></div>
+    </section>
+
+    <!-- ÁREA PRINCIPAL (EDITOR + CATÁLOGO) -->
+    <main class="studio-grid">
+      <!-- COLUNA ESQUERDA: PREVIEW & EDITOR -->
+      <section class="editor-column">
+        <!-- CARD DE PREVIEW EM 4 TAMANHOS REAIS -->
+        <div class="card preview-card">
+          <div class="card-header">
+            <div>
+              <h2 id="previewClubTitle">—</h2>
+              <div class="preview-meta" id="previewClubMeta">—</div>
+            </div>
+            <div class="preview-toolbar">
+              <label class="stars-control" title="Simular estrelas de título da Série A acima do escudo">
+                <span>⭐ <strong id="previewStarsLabel">0</strong></span>
+                <input type="range" id="previewStarsRange" min="0" max="5" value="0" />
+              </label>
+              <button class="btn btn-xs" id="previewBgToggle">Fundo: Escuro</button>
+            </div>
+          </div>
+
+          <div class="preview-stage theme-dark" id="previewStage">
+            <div class="preview-slot">
+              <div id="previewSize128"></div>
+              <span>128px • Destaque</span>
+            </div>
+            <div class="preview-slot">
+              <div id="previewSize46"></div>
+              <span>46px • Perfil</span>
+            </div>
+            <div class="preview-slot">
+              <div id="previewSize24"></div>
+              <span>24px • Tabela</span>
+            </div>
+            <div class="preview-slot">
+              <div id="previewSize18"></div>
+              <span>18px • Copa</span>
+            </div>
+          </div>
+
+          <div class="contrast-bar">
+            <div class="contrast-chip dark-bg">
+              <span class="contrast-label">Gráfico (Escuro):</span>
+              <span class="contrast-sample" id="previewContrastDark"></span>
+            </div>
+            <div class="contrast-chip light-bg">
+              <span class="contrast-label">Gráfico (Claro):</span>
+              <span class="contrast-sample" id="previewContrastLight"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD DE DADOS DO CLUBE -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📋 Dados do Clube Paródia</h3>
+            <div class="inline-actions">
+              <button class="btn btn-xs" id="btnDuplicateClub">📋 Duplicar</button>
+              <button class="btn btn-xs btn-danger-ghost" id="btnDeleteClub">🗑️ Remover</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="fieldName">Nome do Clube</label>
+              <input type="text" id="fieldName" maxlength="36" placeholder="Ex.: Sport Club Litoral" />
+            </div>
+            <div class="field">
+              <label for="fieldAbbr">Sigla (3–4 letras)</label>
+              <input type="text" id="fieldAbbr" maxlength="4" placeholder="LIT" />
+            </div>
+            <div class="field">
+              <label for="fieldCity">Cidade / UF</label>
+              <input type="text" id="fieldCity" maxlength="32" placeholder="Santos/SP" />
+            </div>
+            <div class="field">
+              <label for="fieldDiv">Divisão Inicial</label>
+              <select id="fieldDiv"></select>
+            </div>
+            <div class="field">
+              <label for="fieldStr">Força Inicial: <strong id="fieldStrVal">70</strong></label>
+              <input type="range" id="fieldStr" min="44" max="92" value="70" />
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD DE DESIGN DO ESCUDO -->
+        <div class="card">
+          <div class="card-header">
+            <h3>🛡️ Identidade Visual do Escudo</h3>
+            <div class="inline-actions">
+              <button class="btn btn-xs" id="btnSwapColors">🔄 Inverter c1/c2</button>
+              <button class="btn btn-xs btn-primary" id="btnRandomCrest">🎲 Aleatório</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="fieldShape">Formato do Escudo</label>
+              <select id="fieldShape"></select>
+            </div>
+            <div class="field">
+              <label for="fieldPat">Padrão / Listras</label>
+              <select id="fieldPat"></select>
+            </div>
+            <div class="field">
+              <label for="fieldTextMode">Layout da Sigla</label>
+              <select id="fieldTextMode"></select>
+            </div>
+            <div class="field">
+              <label for="fieldSymbol">Símbolo Vetorial</label>
+              <select id="fieldSymbol"></select>
+            </div>
+          </div>
+
+          <div class="colors-grid">
+            <div class="color-field">
+              <label for="fieldC1">Primária (c1)</label>
+              <div class="color-input-row">
+                <input type="color" id="fieldC1" />
+                <input type="text" id="fieldC1Hex" maxlength="7" />
+              </div>
+            </div>
+            <div class="color-field">
+              <label for="fieldC2">Secundária (c2)</label>
+              <div class="color-input-row">
+                <input type="color" id="fieldC2" />
+                <input type="text" id="fieldC2Hex" maxlength="7" />
+              </div>
+            </div>
+            <div class="color-field">
+              <label for="fieldC3">Terciária (c3)</label>
+              <div class="color-input-row">
+                <input type="color" id="fieldC3" />
+                <input type="text" id="fieldC3Hex" maxlength="7" />
+              </div>
+            </div>
+            <div class="color-field">
+              <label for="fieldSymColor">Cor do Símbolo</label>
+              <div class="color-input-row">
+                <input type="color" id="fieldSymColor" />
+                <input type="text" id="fieldSymColorHex" maxlength="7" />
+              </div>
+            </div>
+            <div class="color-field">
+              <label for="fieldBorderColor">Cor da Borda</label>
+              <div class="color-input-row">
+                <input type="color" id="fieldBorderColor" />
+                <input type="text" id="fieldBorderColorHex" maxlength="7" />
+              </div>
+            </div>
+          </div>
+
+          <div class="palettes-section">
+            <span class="palettes-label">Paletas Rápidas Clássicas:</span>
+            <div class="palettes-row" id="palettePresets"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COLUNA DIREITA: CATÁLOGO DE CLUBES -->
+      <section class="catalog-column">
+        <div class="card catalog-card">
+          <div class="card-header">
+            <h3>📚 Catálogo de Clubes</h3>
+            <span class="catalog-count" id="catalogCountLabel">0 clubes</span>
+          </div>
+
+          <div class="catalog-controls">
+            <input type="search" id="catalogSearch" placeholder="Buscar por nome, sigla ou cidade..." />
+            <div class="filter-pills" id="catalogDivFilters"></div>
+          </div>
+
+          <div class="catalog-grid" id="catalogGrid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL DE EXPORTAÇÃO -->
+  <div class="modal-backdrop hidden" id="exportModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="exportModalTitle">Exportar Catálogo</h3>
+        <button class="modal-close" id="btnCloseExportModal">✕</button>
+      </div>
+      <p class="modal-desc" id="exportModalDesc"></p>
+      <textarea id="exportCodeArea" readonly spellcheck="false"></textarea>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnCopyExport">📋 Copiar Código</button>
+        <button class="btn" id="btnDownloadExport">💾 Baixar Arquivo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="studio-toast" id="studioToast"></div>
+
+  <script type="module" src="./crest-studio.js"></script>
+</body>
+</html>
