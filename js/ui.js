@@ -79,7 +79,7 @@ export function playGoalSound() {
 }
 
 /* ==========================================================================
-   TOAST, TEMA & TOOLTIPS
+   TOAST, TEMA & SOM
    ========================================================================== */
 let toastTimer = null;
 
@@ -211,6 +211,52 @@ export function stopLiveTimer() {
   }
 }
 
+function renderLiveMatchesHtml(state) {
+  const live = uiState.live;
+  if (!live) return '';
+
+  if (live.dateObj.type === 'league') {
+    const filtered = live.matches.filter(m => m.div === uiState.centralDiv);
+    return filtered.map(lm => renderMatchCard(state, lm, {
+      isLive: true,
+      curH: lm.curH,
+      curA: lm.curA,
+      shownEvents: lm.shownEvents,
+      flash: lm.flash
+    })).join('');
+  }
+
+  return live.matches.map(lm => renderMatchCard(state, lm, {
+    isLive: true,
+    curH: lm.curH,
+    curA: lm.curA,
+    shownEvents: lm.shownEvents,
+    flash: lm.flash,
+    showDivTag: true
+  })).join('');
+}
+
+/**
+ * Atualização cirúrgica durante o Modo Ao Vivo:
+ * atualiza apenas o relógio, os rótulos dos botões e a lista de placares,
+ * mantendo os botões de controle intactos no DOM (sem flicker e sem perda de clique).
+ */
+export function updateLiveView(state) {
+  if (!uiState.live) return;
+
+  const clockEl = document.getElementById('liveClockValue');
+  if (clockEl) clockEl.textContent = `${uiState.live.minute}'`;
+
+  const pauseBtn = document.getElementById('btnLivePause');
+  if (pauseBtn) pauseBtn.textContent = uiState.live.paused ? '▶ Retomar' : '⏸ Pausar';
+
+  const speedBtn = document.getElementById('btnLiveSpeed');
+  if (speedBtn) speedBtn.textContent = `Velocidade: ${uiState.live.speed}x`;
+
+  const listEl = document.getElementById('liveMatchesList');
+  if (listEl) listEl.innerHTML = renderLiveMatchesHtml(state);
+}
+
 /* ==========================================================================
    COMPONENTES AUXILIARES DE RENDERIZAÇÃO
    ========================================================================== */
@@ -311,7 +357,8 @@ function renderMatchCard(state, m, options = {}) {
   const homeEv = events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
   const awayEv = events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
   const showDivTag = Boolean(options.showDivTag);
-  const penInfo = (!isLive && m.played && m.ph !== null && m.pa !== null)
+  const hasPenalties = !isLive && m.played && m.ph != null && m.pa != null;
+  const penInfo = hasPenalties
     ? `<div style="text-align:center; margin-top:4px;"><span class="pen-tag">Pênaltis: ${m.ph} x ${m.pa}</span></div>`
     : '';
 
@@ -376,15 +423,15 @@ function renderCentralTab(state) {
     liveBarHtml = `
       <div class="live-bar">
         <div style="display:flex; align-items:center; gap:12px;">
-          <span class="live-clock num">${uiState.live.minute}'</span>
+          <span class="live-clock num" id="liveClockValue">${uiState.live.minute}'</span>
           <div>
             <strong>AO VIVO — ${uiState.live.dateObj.label}</strong>
             <div style="font-size:11.5px; opacity:0.85;">Acompanhe os gols em tempo real</div>
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm" data-action="live-toggle-pause">${uiState.live.paused ? '▶ Retomar' : '⏸ Pausar'}</button>
-          <button class="btn btn-sm" data-action="live-cycle-speed">Velocidade: ${uiState.live.speed}x</button>
+          <button class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${uiState.live.paused ? '▶ Retomar' : '⏸ Pausar'}</button>
+          <button class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">Velocidade: ${uiState.live.speed}x</button>
           <button class="btn btn-sm btn-primary" data-action="live-skip">⏭ Ir p/ Final</button>
         </div>
       </div>`;
@@ -399,29 +446,15 @@ function renderCentralTab(state) {
       const subtabs = DIV_NAMES.map((name, i) =>
         `<button class="subtab ${uiState.centralDiv === i ? 'active' : ''}" data-action="set-central-div" data-div="${i}">${name}</button>`
       ).join('');
-      const filtered = live.matches.filter(m => m.div === uiState.centralDiv);
       matchesSectionHtml = `
         <div class="subtabs">${subtabs}</div>
-        <div class="matches-list">
-          ${filtered.map(lm => renderMatchCard(state, lm, {
-            isLive: true,
-            curH: lm.curH,
-            curA: lm.curA,
-            shownEvents: lm.shownEvents,
-            flash: lm.flash
-          })).join('')}
+        <div class="matches-list" id="liveMatchesList">
+          ${renderLiveMatchesHtml(state)}
         </div>`;
     } else {
       matchesSectionHtml = `
-        <div class="matches-list">
-          ${live.matches.map(lm => renderMatchCard(state, lm, {
-            isLive: true,
-            curH: lm.curH,
-            curA: lm.curA,
-            shownEvents: lm.shownEvents,
-            flash: lm.flash,
-            showDivTag: true
-          })).join('')}
+        <div class="matches-list" id="liveMatchesList">
+          ${renderLiveMatchesHtml(state)}
         </div>`;
     }
   } else if (seasonFinished) {
@@ -546,8 +579,8 @@ function renderTablesTab(state) {
 
 function renderCupTab(state) {
   const sc = state.supercup;
-  const scH = sc.homeId !== null ? getClubById(state, sc.homeId) : null;
-  const scA = sc.awayId !== null ? getClubById(state, sc.awayId) : null;
+  const scH = sc.homeId != null ? getClubById(state, sc.homeId) : null;
+  const scA = sc.awayId != null ? getClubById(state, sc.awayId) : null;
 
   const supercupHtml = `
     <div class="supercup-hero">
@@ -562,7 +595,7 @@ function renderCupTab(state) {
           </div>
           <div class="supercup-score num">
             ${sc.played ? `${sc.hg} x ${sc.ag}` : 'VS'}
-            ${sc.played && sc.ph !== null ? `<div class="pen-tag">Pênaltis: ${sc.ph} x ${sc.pa}</div>` : ''}
+            ${sc.played && sc.ph != null && sc.pa != null ? `<div class="pen-tag">Pênaltis: ${sc.ph} x ${sc.pa}</div>` : ''}
           </div>
           <div class="supercup-team clickable" data-action="open-club-modal" data-club-id="${scA.id}">
             ${renderCrest(scA, 42)}
@@ -590,7 +623,7 @@ function renderCupTab(state) {
                   <span class="bracket-team-name">${cH.abbr} • ${cH.name}</span>
                 </div>
                 <span class="num" style="font-weight:800;">
-                  ${m.played ? m.hg : '–'}${m.ph !== null ? ` <small class="pen-tag">(${m.ph})</small>` : ''}
+                  ${m.played ? m.hg : '–'}${m.ph != null ? ` <small class="pen-tag">(${m.ph})</small>` : ''}
                 </span>
               </div>
               <div class="bracket-team ${winA ? 'winner' : ''}">
@@ -599,7 +632,7 @@ function renderCupTab(state) {
                   <span class="bracket-team-name">${cA.abbr} • ${cA.name}</span>
                 </div>
                 <span class="num" style="font-weight:800;">
-                  ${m.played ? m.ag : '–'}${m.pa !== null ? ` <small class="pen-tag">(${m.pa})</small>` : ''}
+                  ${m.played ? m.ag : '–'}${m.pa != null ? ` <small class="pen-tag">(${m.pa})</small>` : ''}
                 </span>
               </div>
             </div>`;

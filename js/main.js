@@ -19,6 +19,7 @@ import { runDiagnostics } from './diagnostics.js';
 import {
   uiState,
   renderApp,
+  updateLiveView,
   applyTheme,
   updateSoundButton,
   showToast,
@@ -84,7 +85,7 @@ function tickLiveSimulation() {
     return;
   }
 
-  renderApp(state);
+  updateLiveView(state);
 }
 
 function restartLiveInterval() {
@@ -169,7 +170,7 @@ function setupEventListeners() {
       case 'live-toggle-pause':
         if (uiState.live) {
           uiState.live.paused = !uiState.live.paused;
-          renderApp(state);
+          updateLiveView(state);
         }
         break;
 
@@ -177,7 +178,7 @@ function setupEventListeners() {
         if (uiState.live) {
           uiState.live.speed = uiState.live.speed === 1 ? 2 : uiState.live.speed === 2 ? 4 : 1;
           restartLiveInterval();
-          renderApp(state);
+          updateLiveView(state);
         }
         break;
 
@@ -324,7 +325,7 @@ function setupEventListeners() {
   const tooltip = document.getElementById('svgTooltip');
   document.addEventListener('mousemove', evt => {
     if (!tooltip) return;
-    const tipEl = evt.target.closest('.svg-tip-target');
+    const tipEl = evt.target && evt.target.closest ? evt.target.closest('.svg-tip-target') : null;
     if (tipEl && tipEl.dataset.tip) {
       tooltip.innerHTML = tipEl.dataset.tip;
       tooltip.style.display = 'block';
