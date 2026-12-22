@@ -20,7 +20,9 @@ import {
 
 export const uiState = {
   activeTab: 'central',
-  centralDiv: 0,
+  centralDiv: 'all',     // 'all' | 0 | 1 | 2 | 3
+  centralTableDiv: 0,    // 0 | 1 | 2 | 3 (divisão exibida na mini-tabela lateral)
+  centralViewMode: 'last', // 'last' | 'next'
   tableDiv: 0,
   tableRound: 0,
   chartDiv: 0,
@@ -30,6 +32,38 @@ export const uiState = {
   theme: 'dark',
   live: null
 };
+
+/* ==========================================================================
+   AUXILIARES DE SINCRONIZAÇÃO DE UI
+   ========================================================================== */
+export function getLatestPlayedRoundIndex(state, divIdx = 0) {
+  const league = state.leagues[divIdx] || state.leagues[0];
+  if (!league || !Array.isArray(league.rounds) || league.rounds.length === 0) return 0;
+  for (let r = league.rounds.length - 1; r >= 0; r--) {
+    if (league.rounds[r].some(m => m.played)) return r;
+  }
+  return 0;
+}
+
+export function syncTableRoundToLatest(state) {
+  uiState.tableRound = getLatestPlayedRoundIndex(state, uiState.tableDiv);
+}
+
+export function syncUiWithFollowedClub(state, updateCentralFilter = false) {
+  if (state.followedClubId !== null) {
+    const club = getClubById(state, state.followedClubId);
+    if (club) {
+      if (updateCentralFilter && uiState.centralDiv !== 'all') {
+        uiState.centralDiv = club.div;
+      }
+      uiState.centralTableDiv = club.div;
+      uiState.tableDiv = club.div;
+      uiState.chartDiv = club.div;
+      uiState.chartClubId = club.id;
+    }
+  }
+  syncTableRoundToLatest(state);
+}
 
 /* ==========================================================================
    ÁUDIO SINTETIZADO (WEB AUDIO API)
@@ -216,6 +250,31 @@ function renderLiveMatchesHtml(state) {
   if (!live) return '';
 
   if (live.dateObj.type === 'league') {
+    if (uiState.centralDiv === 'all') {
+      return `
+        <div class="league-groups-stack">
+          ${state.leagues.map(lg => {
+            const divMatches = live.matches.filter(m => m.div === lg.div);
+            return `
+              <div class="league-group">
+                <div class="league-group-header">
+                  <span class="div-badge div-${lg.div}">${lg.name}</span>
+                  <span class="league-group-meta">${divMatches.length} jogos</span>
+                </div>
+                <div class="matches-list">
+                  ${divMatches.map(lm => renderMatchCard(state, lm, {
+                    isLive: true,
+                    curH: lm.curH,
+                    curA: lm.curA,
+                    shownEvents: lm.shownEvents,
+                    flash: lm.flash
+                  })).join('')}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
     const filtered = live.matches.filter(m => m.div === uiState.centralDiv);
     return filtered.map(lm => renderMatchCard(state, lm, {
       isLive: true,
@@ -261,7 +320,7 @@ export function updateLiveView(state) {
    COMPONENTES AUXILIARES DE RENDERIZAÇÃO
    ========================================================================== */
 function renderZoneClass(divIdx, pos, divCfg) {
-  if (pos === 1) return 'zone-champ';
+  if (divIdx === 0 && pos === 1) return 'zone-champ';
   if (divIdx > 0 && pos <= divCfg.promoteCount) return 'zone-promo';
   if (divCfg.relegateCount > 0 && pos > divCfg.clubCount - divCfg.relegateCount) return 'zone-releg';
   return '';
@@ -337,8 +396,8 @@ function renderStandingsTable(state, divIdx, compact = false) {
       </table>
     </div>
     <div class="legend-bar">
-      <span class="legend-item"><span class="legend-swatch" style="background:var(--gold)"></span>Campeão</span>
-      ${divIdx > 0 ? '<span class="legend-item"><span class="legend-swatch" style="background:var(--blue)"></span>Acesso</span>' : ''}
+      ${divIdx === 0 ? '<span class="legend-item"><span class="legend-swatch" style="background:var(--gold)"></span>Campeão</span>' : ''}
+      ${divIdx > 0 && divCfg.promoteCount > 0 ? '<span class="legend-item"><span class="legend-swatch" style="background:var(--blue)"></span>Acesso</span>' : ''}
       ${divCfg.relegateCount > 0 ? '<span class="legend-item"><span class="legend-swatch" style="background:var(--red)"></span>Rebaixamento</span>' : ''}
     </div>`;
 }
@@ -390,64 +449,131 @@ function renderMatchCard(state, m, options = {}) {
     </div>`;
 }
 
+function renderCentralLeagueSubtabs() {
+  const allBtn = `<button class="subtab ${uiState.centralDiv === 'all' ? 'active' : ''}" data-action="set-central-div" data-div="all">Todas as Ligas</button>`;
+  const divBtns = DIV_NAMES.map((name, i) =>
+    `<button class="subtab ${uiState.centralDiv === i ? 'active' : ''}" data-action="set-central-div" data-div="${i}">${name}</button>`
+  ).join('');
+  return `<div class="subtabs">${allBtn}${divBtns}</div>`;
+}
+
+function renderLeagueRoundMatches(state, roundIdx) {
+  if (uiState.centralDiv === 'all') {
+    return `
+      <div class="league-groups-stack">
+        ${state.leagues.map(lg => {
+          const roundMatches = lg.rounds[roundIdx] || [];
+          return `
+            <div class="league-group">
+              <div class="league-group-header">
+                <span class="div-badge div-${lg.div}">${lg.name}</span>
+                <span class="league-group-meta">${roundIdx + 1}ª Rodada</span>
+              </div>
+              <div class="matches-list">
+                ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
+              </div>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  const league = state.leagues[uiState.centralDiv] || state.leagues[0];
+  const roundMatches = league.rounds[roundIdx] || [];
+  return `
+    <div class="matches-list">
+      ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
+    </div>`;
+}
+
+function getDateDescription(state, dateObj) {
+  if (!dateObj) return '';
+  if (dateObj.type === 'league') {
+    return 'Todos os jogos das Séries A, B, C e D acontecem nesta data.';
+  }
+  if (dateObj.type === 'cup') {
+    return dateObj.stage === state.cup.stages.length - 1
+      ? 'Jogo único em campo neutro. Empate vai para os pênaltis.'
+      : 'Jogo único eliminatório. Clube de menor divisão (ou melhor ranqueado na mesma divisão) joga em casa.';
+  }
+  return 'Decisão única em campo neutro entre o Campeão da Série A e o Campeão da Copa.';
+}
+
 /* ==========================================================================
    RENDERIZAÇÃO DAS 6 ABAS
    ========================================================================== */
 function renderCentralTab(state) {
+  const live = uiState.live;
   const seasonFinished = state.dateIndex >= state.calendar.length;
-  const currentDate = seasonFinished ? null : state.calendar[state.dateIndex];
+  const hasPlayedAnyDate = state.dateIndex > 0;
+  const canToggleView = !live && !seasonFinished && hasPlayedAnyDate;
+  const showingLast = canToggleView && uiState.centralViewMode === 'last';
+
+  const lastDate = hasPlayedAnyDate ? state.calendar[state.dateIndex - 1] : null;
+  const nextDate = seasonFinished ? null : state.calendar[state.dateIndex];
+  const displayDate = live
+    ? live.dateObj
+    : showingLast
+      ? lastDate
+      : nextDate;
   const progressPct = Math.round((state.dateIndex / state.calendar.length) * 100);
 
   let bannerTitle = '';
   let bannerSub = '';
-  if (seasonFinished) {
+  let bannerExtraClass = '';
+  let viewToggleBtnHtml = '';
+
+  if (live) {
+    bannerTitle = `📺 Data ${state.dateIndex + 1}/${state.calendar.length} — ${live.dateObj.label}`;
+    bannerSub = getDateDescription(state, live.dateObj);
+  } else if (seasonFinished) {
     const standingsA = getSortedStandings(state.leagues[0], state.clubs);
     const champA = getClubById(state, standingsA[0].clubId);
     const champCup = getClubById(state, state.cup.championId);
     const champSC = getClubById(state, state.supercup.winnerId);
     bannerTitle = `🏁 Temporada ${state.year} Encerrada!`;
     bannerSub = `Série A: ${champA.name} • Copa: ${champCup.name} • Supercopa: ${champSC.name}`;
+  } else if (showingLast) {
+    bannerTitle = `✅ Data ${state.dateIndex}/${state.calendar.length} — ${lastDate.label} <span class="date-status-badge done">Encerrada</span>`;
+    bannerSub = `Próxima data: ${nextDate.label} — clique em Simular Rodada ou Assistir Ao Vivo para avançar.`;
+    viewToggleBtnHtml = `<button class="btn btn-sm" data-action="set-central-view" data-mode="next">📅 Ver Próxima Data →</button>`;
   } else {
-    bannerTitle = `📅 Data ${state.dateIndex + 1}/${state.calendar.length} — ${currentDate.label}`;
-    bannerSub = currentDate.type === 'league'
-      ? 'Todos os jogos das Séries A, B, C e D acontecem nesta data.'
-      : currentDate.type === 'cup'
-        ? (currentDate.stage === state.cup.stages.length - 1
-            ? 'Jogo único em campo neutro. Empate vai para os pênaltis.'
-            : 'Jogo único eliminatório. Clube de menor divisão (ou melhor ranqueado na mesma divisão) joga em casa.')
-        : 'Decisão única em campo neutro entre o Campeão da Série A e o Campeão da Copa.';
+    bannerExtraClass = hasPlayedAnyDate ? 'preview-next' : '';
+    const nextBadge = hasPlayedAnyDate ? ' <span class="date-status-badge next">Próxima</span>' : '';
+    bannerTitle = `📅 Data ${state.dateIndex + 1}/${state.calendar.length} — ${nextDate.label}${nextBadge}`;
+    bannerSub = getDateDescription(state, nextDate);
+    if (canToggleView) {
+      viewToggleBtnHtml = `<button class="btn btn-sm" data-action="set-central-view" data-mode="last">← Últimos Resultados</button>`;
+    }
   }
 
   let liveBarHtml = '';
-  if (uiState.live) {
+  if (live) {
     liveBarHtml = `
       <div class="live-bar">
         <div style="display:flex; align-items:center; gap:12px;">
-          <span class="live-clock num" id="liveClockValue">${uiState.live.minute}'</span>
+          <span class="live-clock num" id="liveClockValue">${live.minute}'</span>
           <div>
-            <strong>AO VIVO — ${uiState.live.dateObj.label}</strong>
+            <strong>AO VIVO — ${live.dateObj.label}</strong>
             <div style="font-size:11.5px; opacity:0.85;">Acompanhe os gols em tempo real</div>
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${uiState.live.paused ? '▶ Retomar' : '⏸ Pausar'}</button>
-          <button class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">Velocidade: ${uiState.live.speed}x</button>
+          <button class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${live.paused ? '▶ Retomar' : '⏸ Pausar'}</button>
+          <button class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">Velocidade: ${live.speed}x</button>
           <button class="btn btn-sm btn-primary" data-action="live-skip">⏭ Ir p/ Final</button>
         </div>
       </div>`;
   }
 
   // Conteúdo do bloco de jogos
+  let matchesCardTitle = '⚽ Jogos da Data';
   let matchesSectionHtml = '';
-  const live = uiState.live;
 
   if (live) {
+    matchesCardTitle = '📺 Jogos Ao Vivo';
     if (live.dateObj.type === 'league') {
-      const subtabs = DIV_NAMES.map((name, i) =>
-        `<button class="subtab ${uiState.centralDiv === i ? 'active' : ''}" data-action="set-central-div" data-div="${i}">${name}</button>`
-      ).join('');
       matchesSectionHtml = `
-        <div class="subtabs">${subtabs}</div>
+        ${renderCentralLeagueSubtabs()}
         <div class="matches-list" id="liveMatchesList">
           ${renderLiveMatchesHtml(state)}
         </div>`;
@@ -458,37 +584,52 @@ function renderCentralTab(state) {
         </div>`;
     }
   } else if (seasonFinished) {
+    matchesCardTitle = '⭐ Último Jogo da Temporada';
     const sc = state.supercup;
     matchesSectionHtml = `
       <div style="margin-bottom:14px;">
-        <p style="color:var(--text-muted); margin-bottom:10px;">Última partida da temporada (Supercopa Nacional):</p>
+        <p style="color:var(--text-muted); margin-bottom:10px;">Resultado final da Supercopa Nacional:</p>
         ${renderMatchCard(state, sc, { showDivTag: true })}
       </div>
       <div style="text-align:center; padding:12px;">
         <button class="btn btn-gold" data-action="next-season">🏆 Encerrar ${state.year} e Iniciar Temporada ${state.year + 1}</button>
       </div>`;
-  } else if (currentDate.type === 'league') {
-    const subtabs = DIV_NAMES.map((name, i) =>
-      `<button class="subtab ${uiState.centralDiv === i ? 'active' : ''}" data-action="set-central-div" data-div="${i}">${name}</button>`
-    ).join('');
-    const roundMatches = state.leagues[uiState.centralDiv].rounds[currentDate.round];
+  } else if (displayDate.type === 'league') {
+    matchesCardTitle = showingLast
+      ? `✅ Resultados — ${displayDate.round + 1}ª Rodada`
+      : `📅 Próximos Jogos — ${displayDate.round + 1}ª Rodada`;
     matchesSectionHtml = `
-      <div class="subtabs">${subtabs}</div>
-      <div class="matches-list">
-        ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
-      </div>`;
-  } else if (currentDate.type === 'cup') {
-    const stage = state.cup.stages[currentDate.stage];
+      ${renderCentralLeagueSubtabs()}
+      ${renderLeagueRoundMatches(state, displayDate.round)}`;
+  } else if (displayDate.type === 'cup') {
+    const stage = state.cup.stages[displayDate.stage];
+    matchesCardTitle = showingLast
+      ? `✅ Resultados — Copa (${stage.name})`
+      : `📅 Próximos Jogos — Copa (${stage.name})`;
     matchesSectionHtml = `
       <div class="matches-list">
         ${stage.matches.map(m => renderMatchCard(state, m, { showDivTag: true })).join('')}
       </div>`;
-  } else if (currentDate.type === 'supercup') {
+  } else if (displayDate.type === 'supercup') {
+    matchesCardTitle = showingLast
+      ? '✅ Resultado — Supercopa Nacional'
+      : '⭐ Supercopa Nacional';
     matchesSectionHtml = `
       <div class="matches-list">
         ${renderMatchCard(state, state.supercup, { showDivTag: true })}
       </div>`;
   }
+
+  // Divisão exibida na mini-tabela lateral
+  const miniTableDiv = uiState.centralDiv === 'all'
+    ? (state.leagues[uiState.centralTableDiv] ? uiState.centralTableDiv : 0)
+    : uiState.centralDiv;
+
+  const miniTableSelectHtml = uiState.centralDiv === 'all'
+    ? `<select class="input-select input-select-sm" data-action="set-central-table-div" aria-label="Selecionar divisão da mini-tabela">
+        ${DIV_NAMES.map((name, i) => `<option value="${i}" ${miniTableDiv === i ? 'selected' : ''}>${name}</option>`).join('')}
+      </select>`
+    : '';
 
   // Coluna direita: Mini-tabela + Manchetes
   const headlinesHtml = (state.headlines || []).slice(0, 7).map(h => {
@@ -498,14 +639,17 @@ function renderCentralTab(state) {
   }).join('');
 
   return `
-    <div class="date-banner">
+    <div class="date-banner ${bannerExtraClass}">
       <div>
         <h2>${bannerTitle}</h2>
         <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">${bannerSub}</div>
       </div>
-      <div class="date-progress-wrap">
-        <span style="font-size:11.5px; color:var(--text-muted); font-weight:700;" class="num">${progressPct}%</span>
-        <div class="progress-bar"><div class="progress-fill" style="width:${progressPct}%"></div></div>
+      <div class="date-banner-right">
+        ${viewToggleBtnHtml}
+        <div class="date-progress-wrap">
+          <span style="font-size:11.5px; color:var(--text-muted); font-weight:700;" class="num">${progressPct}%</span>
+          <div class="progress-bar"><div class="progress-fill" style="width:${progressPct}%"></div></div>
+        </div>
       </div>
     </div>
 
@@ -514,8 +658,11 @@ function renderCentralTab(state) {
     <div class="grid-2">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">⚽ Jogos da Data</div>
-          <span style="font-size:12px; color:var(--text-muted);">Temporada ${state.year}</span>
+          <div class="card-title">${matchesCardTitle}</div>
+          <div class="card-header-actions">
+            ${viewToggleBtnHtml}
+            <span style="font-size:12px; color:var(--text-muted);">Temporada ${state.year}</span>
+          </div>
         </div>
         ${matchesSectionHtml}
       </div>
@@ -523,10 +670,13 @@ function renderCentralTab(state) {
       <div style="display:flex; flex-direction:column; gap:16px;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📊 ${DIV_NAMES[uiState.centralDiv]} — Classificação</div>
-            <button class="btn btn-sm" data-action="switch-tab" data-tab="tables">Ver Completa</button>
+            <div class="card-title">📊 ${DIV_NAMES[miniTableDiv]} — Classificação</div>
+            <div class="card-header-actions">
+              ${miniTableSelectHtml}
+              <button class="btn btn-sm" data-action="switch-tab" data-tab="tables">Ver Completa</button>
+            </div>
           </div>
-          ${renderStandingsTable(state, uiState.centralDiv, true)}
+          ${renderStandingsTable(state, miniTableDiv, true)}
         </div>
 
         <div class="card">
@@ -542,15 +692,18 @@ function renderCentralTab(state) {
 function renderTablesTab(state) {
   const league = state.leagues[uiState.tableDiv];
   const totalRounds = league.rounds.length;
-  if (uiState.tableRound >= totalRounds) uiState.tableRound = 0;
+  if (uiState.tableRound >= totalRounds) {
+    uiState.tableRound = getLatestPlayedRoundIndex(state, uiState.tableDiv);
+  }
 
   const subtabs = DIV_NAMES.map((name, i) =>
     `<button class="subtab ${uiState.tableDiv === i ? 'active' : ''}" data-action="set-table-div" data-div="${i}">${name}</button>`
   ).join('');
 
-  const roundOptions = league.rounds.map((_, idx) =>
-    `<option value="${idx}" ${uiState.tableRound === idx ? 'selected' : ''}>${idx + 1}ª Rodada</option>`
-  ).join('');
+  const roundOptions = league.rounds.map((matches, idx) => {
+    const isPlayed = matches.some(m => m.played);
+    return `<option value="${idx}" ${uiState.tableRound === idx ? 'selected' : ''}>${idx + 1}ª Rodada${isPlayed ? ' ✓' : ''}</option>`;
+  }).join('');
 
   const roundMatches = league.rounds[uiState.tableRound] || [];
 

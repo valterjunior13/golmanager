@@ -300,6 +300,12 @@ button, select, input {
   align-items: center;
   gap: 8px;
 }
+.card-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 
 .subtabs {
   display: flex;
@@ -354,6 +360,9 @@ button, select, input {
 @media (max-width: 640px) {
   .grid-4 { grid-template-columns: 1fr; }
   .topbar-inner { justify-content: center; }
+  .date-banner { padding: 12px 14px; }
+  .date-banner-right { width: 100%; justify-content: space-between; }
+  .date-progress-wrap { min-width: 120px; flex: 1; }
 }
 
 /* Banner da Data Atual */
@@ -370,18 +379,47 @@ button, select, input {
   justify-content: space-between;
   gap: 12px;
 }
+.date-banner.preview-next {
+  border-left-color: var(--blue);
+}
 .date-banner h2 {
   font-size: 17px;
   font-weight: 800;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.date-banner-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.date-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.date-status-badge.done {
+  background: var(--pitch-glow);
+  color: var(--pitch);
+  border: 1px solid var(--pitch);
+}
+.date-status-badge.next {
+  background: var(--blue-bg);
+  color: var(--blue);
+  border: 1px solid var(--blue);
 }
 .date-progress-wrap {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 200px;
+  min-width: 180px;
 }
 .progress-bar {
   flex: 1;
@@ -406,6 +444,7 @@ button, select, input {
   padding: 10px 16px;
   margin-bottom: 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -418,13 +457,37 @@ button, select, input {
 }
 
 /* ==========================================================================
-   CARDS DE JOGOS (PLACARES)
+   CARDS DE JOGOS (PLACARES) E AGRUPAMENTO "TODAS AS LIGAS"
    ========================================================================== */
 .matches-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+.league-groups-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.league-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.league-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.league-group-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
 .match-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -790,6 +853,10 @@ select.input-select {
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+}
+select.input-select.input-select-sm {
+  padding: 4px 8px;
+  font-size: 12px;
 }
 .svg-tooltip {
   position: fixed;
