@@ -6,11 +6,22 @@
 
 let crestUidCounter = 0;
 
+// Formatos em ordem alfabética (PT-BR)
 export const CREST_SHAPES = [
   {
-    id: 'shield',
-    label: 'Escudo Clássico',
-    path: 'M4,10 L20,7 L36,10 L36,26 C36,36 20,44 20,44 C20,44 4,36 4,26 Z'
+    id: 'trapezoid',
+    label: 'Brasão 5 Pontas (Reto + V)',
+    path: 'M3.5,9 L36.5,9 L36.5,20.5 L20,44 L3.5,20.5 Z'
+  },
+  {
+    id: 'baroque',
+    label: 'Brasão Barroco (Ondulado)',
+    path: 'M5,11 Q12,7.5 20,10 Q28,7.5 35,11 C38,16 36,24 35,31 C33,38 25,41 20,44 C15,41 7,38 5,31 C4,24 2,16 5,11 Z'
+  },
+  {
+    id: 'classic',
+    label: 'Brasão Italiano',
+    path: 'M6,10 C12,7.5 28,7.5 34,10 C37,15 36,24 34,30 C31,37 24,41 20,44 C16,41 9,37 6,30 C4,24 3,15 6,10 Z'
   },
   {
     id: 'round',
@@ -24,19 +35,14 @@ export const CREST_SHAPES = [
     innerRing: { cx: 20, cy: 25.5, r: 12.6 }
   },
   {
-    id: 'oval',
-    label: 'Oval Vertical',
-    path: 'M20,8 A14.5,18 0 1,1 20,44 A14.5,18 0 1,1 20,8 Z'
+    id: 'notched',
+    label: 'Escudo Chanfrado',
+    path: 'M8,9 L32,9 L36,13 L36,27 C36,36 25,41 20,44 C15,41 4,36 4,27 L4,13 Z'
   },
   {
-    id: 'pointed',
-    label: 'Suíço Pontiagudo',
-    path: 'M4,9 L36,9 L36,24 C36,34 25,40 20,44 C15,40 4,34 4,24 Z'
-  },
-  {
-    id: 'trapezoid',
-    label: 'Brasão 5 Pontas (Reto + V)',
-    path: 'M3.5,9 L36.5,9 L36.5,20.5 L20,44 L3.5,20.5 Z'
+    id: 'shield',
+    label: 'Escudo Clássico',
+    path: 'M4,10 L20,7 L36,10 L36,26 C36,36 20,44 20,44 C20,44 4,36 4,26 Z'
   },
   {
     id: 'french',
@@ -44,19 +50,14 @@ export const CREST_SHAPES = [
     path: 'M4,10 Q12,12 20,8 Q28,12 36,10 L36,27 C36,36 26,41 20,44 C14,41 4,36 4,27 Z'
   },
   {
-    id: 'baroque',
-    label: 'Brasão Barroco (Ondulado)',
-    path: 'M5,11 Q12,7.5 20,10 Q28,7.5 35,11 C38,16 36,24 35,31 C33,38 25,41 20,44 C15,41 7,38 5,31 C4,24 2,16 5,11 Z'
-  },
-  {
     id: 'portuguese',
     label: 'Escudo Português (Base em U)',
     path: 'M4.5,9 L35.5,9 L35.5,28 A15.5,15.5 0 0,1 4.5,28 Z'
   },
   {
-    id: 'notched',
-    label: 'Escudo Chanfrado',
-    path: 'M8,9 L32,9 L36,13 L36,27 C36,36 25,41 20,44 C15,41 4,36 4,27 L4,13 Z'
+    id: 'hexagon',
+    label: 'Hexagonal Moderno',
+    path: 'M20,8 L36,16.5 L36,35.5 L20,44 L4,35.5 L4,16.5 Z'
   },
   {
     id: 'diamond',
@@ -64,98 +65,102 @@ export const CREST_SHAPES = [
     path: 'M20,8 L37,26 L20,44 L3,26 Z'
   },
   {
-    id: 'pentagon',
-    label: 'Pentagonal Retrô',
-    path: 'M5,9 L35,9 L37,25 L20,44 L3,25 Z'
-  },
-  {
-    id: 'classic',
-    label: 'Brasão Italiano',
-    path: 'M6,10 C12,7.5 28,7.5 34,10 C37,15 36,24 34,30 C31,37 24,41 20,44 C16,41 9,37 6,30 C4,24 3,15 6,10 Z'
-  },
-  {
     id: 'modern',
     label: 'Moderno Recortado',
     path: 'M4,11 L13,8 L27,8 L36,11 L35,28 L20,44 L5,28 Z'
   },
   {
-    id: 'hexagon',
-    label: 'Hexagonal Moderno',
-    path: 'M20,8 L36,16.5 L36,35.5 L20,44 L4,35.5 L4,16.5 Z'
+    id: 'oval',
+    label: 'Oval Vertical',
+    path: 'M20,8 A14.5,18 0 1,1 20,44 A14.5,18 0 1,1 20,8 Z'
+  },
+  {
+    id: 'pentagon',
+    label: 'Pentagonal Retrô',
+    path: 'M5,9 L35,9 L37,25 L20,44 L3,25 Z'
+  },
+  {
+    id: 'pointed',
+    label: 'Suíço Pontiagudo',
+    path: 'M4,9 L36,9 L36,24 C36,34 25,40 20,44 C15,40 4,34 4,24 Z'
   }
 ];
 
+// Padrões em ordem alfabética (PT-BR)
 export const CREST_PATTERNS = [
-  { id: 'solid',            label: 'Liso (1 cor)' },
-  { id: 'stripes',          label: 'Listras Verticais' },
-  { id: 'stripes-tricolor', label: 'Listras Verticais Tricolor (3 cores)' },
-  { id: 'pinstripes',       label: 'Riscas Finas Verticais' },
-  { id: 'hoops',            label: 'Listras Horizontais' },
-  { id: 'hoops-thin',       label: 'Listras Horizontais Finas' },
-  { id: 'hoops-tricolor',   label: 'Listras Horizontais Tricolor (3 cores)' },
-  { id: 'mimosa',           label: 'Faixas Mimosa (2 Faixas Centrais)' },
-  { id: 'center-band',      label: 'Faixa Central + Filetes (3 cores)' },
-  { id: 'globe-meridians',  label: 'Globo / Gomos Curvos (3 cores)' },
-  { id: 'halves',           label: 'Metade Vertical' },
-  { id: 'halves-h',         label: 'Metade Horizontal' },
-  { id: 'quarters',         label: 'Quadriculado (4 Quartos)' },
-  { id: 'checkered',        label: 'Xadrez / Tabuleiro' },
-  { id: 'sash',             label: 'Faixa Diagonal ↗' },
-  { id: 'sash-rev',         label: 'Faixa Diagonal ↘' },
-  { id: 'sash-multi',       label: 'Diagonal Múltipla ↗ (3 cores)' },
-  { id: 'sash-rev-multi',   label: 'Diagonal Múltipla ↘ (3 cores)' },
-  { id: 'diag-stripes',     label: 'Listras Diagonais ↗' },
-  { id: 'diag-stripes-rev', label: 'Listras Diagonais ↘' },
-  { id: 'tricolor-v',       label: 'Tricolor Vertical (3 faixas)' },
-  { id: 'tricolor-h',       label: 'Tricolor Horizontal (3 faixas)' },
-  { id: 'top-stripes',      label: 'Topo Sólido + Base Listrada (3 cores)' },
-  { id: 'top-band-split',   label: 'Topo + Faixa + Base Bicolor (3 cores)' },
   { id: 'corner-canton',    label: 'Cantão + Listras Horizontais (3 cores)' },
   { id: 'chevron',          label: 'Chevron / V (3 cores)' },
   { id: 'cross',            label: 'Cruz Central (3 cores)' },
   { id: 'saltire',          label: 'Cruz em X (3 cores)' },
+  { id: 'sash-multi',       label: 'Diagonal Múltipla ↗ (3 cores)' },
+  { id: 'sash-rev-multi',   label: 'Diagonal Múltipla ↘ (3 cores)' },
+  { id: 'center-band',      label: 'Faixa Central + Filetes (3 cores)' },
+  { id: 'sash',             label: 'Faixa Diagonal ↗' },
+  { id: 'sash-rev',         label: 'Faixa Diagonal ↘' },
+  { id: 'mimosa',           label: 'Faixas Mimosa Curvas' },
+  { id: 'globe-meridians',  label: 'Globo / Meridianos Curvos (3 cores)' },
+  { id: 'polar-petals',     label: 'Gomos Polares Curvos (Centro Livre)' },
+  { id: 'solid',            label: 'Liso (1 cor)' },
+  { id: 'diag-stripes',     label: 'Listras Diagonais ↗' },
+  { id: 'diag-stripes-rev', label: 'Listras Diagonais ↘' },
+  { id: 'hoops',            label: 'Listras Horizontais' },
+  { id: 'hoops-thin',       label: 'Listras Horizontais Finas' },
+  { id: 'hoops-tricolor',   label: 'Listras Horizontais Tricolor (3 cores)' },
+  { id: 'stripes',          label: 'Listras Verticais' },
+  { id: 'stripes-tricolor', label: 'Listras Verticais Tricolor (3 cores)' },
+  { id: 'halves-h',         label: 'Metade Horizontal' },
+  { id: 'halves',           label: 'Metade Vertical' },
+  { id: 'border',           label: 'Moldura Interna (3 cores)' },
+  { id: 'quarters',         label: 'Quadriculado (4 Quartos)' },
   { id: 'rays',             label: 'Raios Radiais (3 cores)' },
-  { id: 'border',           label: 'Moldura Interna (3 cores)' }
+  { id: 'pinstripes',       label: 'Riscas Finas Verticais' },
+  { id: 'top-band-split',   label: 'Topo + Faixa + Base Bicolor (3 cores)' },
+  { id: 'top-stripes',      label: 'Topo Sólido + Base Listrada (3 cores)' },
+  { id: 'tricolor-h',       label: 'Tricolor Horizontal (3 faixas)' },
+  { id: 'tricolor-v',       label: 'Tricolor Vertical (3 faixas)' },
+  { id: 'checkered',        label: 'Xadrez / Tabuleiro' }
 ];
 
+// Símbolos em ordem alfabética (PT-BR), com opção neutra no topo
 export const CREST_SYMBOLS = [
-  { id: 'none',           label: 'Sem símbolo' },
-  { id: 'star',           label: 'Estrela (5 pontas)' },
-  { id: 'star8',          label: 'Estrela (8 pontas)' },
-  { id: 'southern-cross', label: 'Cruzeiro do Sul (5 Estrelas)' },
+  { id: 'none',           label: '(Sem símbolo)' },
+  { id: 'eagle',          label: 'Águia / Ave' },
+  { id: 'anchor',         label: 'Âncora' },
+  { id: 'wings',          label: 'Asas' },
+  { id: 'ball',           label: 'Bola Clássica' },
+  { id: 'caravel',        label: 'Caravela / Vela' },
+  { id: 'flame',          label: 'Chama' },
   { id: 'crown',          label: 'Coroa' },
   { id: 'maltese',        label: 'Cruz Pátea / Malta' },
-  { id: 'ball',           label: 'Bola Clássica' },
-  { id: 'globe',          label: 'Globo Terrestre' },
-  { id: 'laurel',         label: 'Ramos de Louro' },
-  { id: 'lion',           label: 'Leão Heráldico' },
-  { id: 'eagle',          label: 'Águia / Ave' },
-  { id: 'rooster',        label: 'Galo' },
-  { id: 'bull',           label: 'Touro' },
-  { id: 'whale',          label: 'Peixe / Baleia' },
-  { id: 'hurricane',      label: 'Furacão / Espiral' },
-  { id: 'caravel',        label: 'Caravela / Vela' },
-  { id: 'oars',           label: 'Remos Cruzados' },
-  { id: 'anchor',         label: 'Âncora' },
-  { id: 'fortress',       label: 'Torre / Fortaleza' },
-  { id: 'torch',          label: 'Tocha' },
-  { id: 'flame',          label: 'Chama' },
-  { id: 'bolt',           label: 'Raio' },
-  { id: 'sun',            label: 'Sol' },
-  { id: 'tree',           label: 'Pinheiro / Araucária' },
-  { id: 'wave',           label: 'Ondas' },
-  { id: 'mountain',       label: 'Montanha / Serra' },
-  { id: 'wings',          label: 'Asas' },
+  { id: 'southern-cross', label: 'Cruzeiro do Sul (5 Estrelas)' },
   { id: 'diamond-gem',    label: 'Diamante / Esmeralda' },
-  { id: 'shield-mini',    label: 'Mini Escudo' }
+  { id: 'star',           label: 'Estrela (5 pontas)' },
+  { id: 'star8',          label: 'Estrela (8 pontas)' },
+  { id: 'hurricane',      label: 'Furacão / Espiral' },
+  { id: 'rooster',        label: 'Galo' },
+  { id: 'globe',          label: 'Globo Terrestre' },
+  { id: 'lion',           label: 'Leão Heráldico' },
+  { id: 'shield-mini',    label: 'Mini Escudo' },
+  { id: 'mountain',       label: 'Montanha / Serra' },
+  { id: 'wave',           label: 'Ondas' },
+  { id: 'whale',          label: 'Peixe / Baleia' },
+  { id: 'tree',           label: 'Pinheiro / Araucária' },
+  { id: 'bolt',           label: 'Raio' },
+  { id: 'laurel',         label: 'Ramos de Louro' },
+  { id: 'oars',           label: 'Remos Cruzados' },
+  { id: 'sun',            label: 'Sol' },
+  { id: 'torch',          label: 'Tocha' },
+  { id: 'fortress',       label: 'Torre / Fortaleza' },
+  { id: 'bull',           label: 'Touro' }
 ];
 
+// Layouts da sigla em ordem alfabética (PT-BR)
 export const CREST_TEXT_MODES = [
-  { id: 'band',     label: 'Faixa Central + Sigla' },
   { id: 'top',      label: 'Cabeçalho + Símbolo' },
-  { id: 'bottom',   label: 'Símbolo + Sigla na Base' },
+  { id: 'band',     label: 'Faixa Central + Sigla' },
+  { id: 'clean',    label: 'Limpo (Foco no Símbolo)' },
   { id: 'monogram', label: 'Monograma Destacado' },
-  { id: 'clean',    label: 'Limpo (Foco no Símbolo)' }
+  { id: 'bottom',   label: 'Símbolo + Sigla na Base' }
 ];
 
 const SHAPE_MAP = new Map(CREST_SHAPES.map(s => [s.id, s]));
@@ -358,12 +363,28 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect y="40" width="40" height="6" fill="${c3}" />`;
 
     case 'mimosa':
+      // Duas faixas paralelas curvadas e mais curtas, deixando amplo espaço central livre
       return `
         <rect width="40" height="46" fill="${c1}" />
-        <rect y="17.2" width="40" height="1.2" fill="${c3}" />
-        <rect y="18.4" width="40" height="4.8" fill="${c2}" />
-        <rect y="27.8" width="40" height="4.8" fill="${c2}" />
-        <rect y="32.6" width="40" height="1.2" fill="${c3}" />`;
+        <path d="M-2,18.4 Q20,15.8 42,18.4 L42,15.6 Q20,13.0 -2,15.6 Z" fill="${c2}" />
+        <path d="M-2,15.0 Q20,12.4 42,15.0" fill="none" stroke="${c3}" stroke-width="0.9" />
+        <path d="M-2,32.6 Q20,35.2 42,32.6 L42,35.4 Q20,38.0 -2,35.4 Z" fill="${c2}" />
+        <path d="M-2,36.0 Q20,38.6 42,36.0" fill="none" stroke="${c3}" stroke-width="0.9" />`;
+
+    case 'polar-petals': {
+      // 6 gomos curvos no polo superior + 6 espelhados no inferior, liberando a faixa central para a sigla
+      const topPetals = `
+        <path d="M19.4,13.4 C17.8,15.2 16.9,18.0 16.7,20.4 L19.4,20.4 Z" fill="${c2}" />
+        <path d="M18.1,13.6 C15.2,15.0 13.5,17.6 12.8,20.4 L15.4,20.4 C15.8,18.0 16.7,15.5 18.1,13.6 Z" fill="${c2}" />
+        <path d="M16.2,14.2 C12.6,15.7 10.3,17.9 9.1,20.4 L11.5,20.4 C12.5,18.0 14.1,15.8 16.2,14.2 Z" fill="${c2}" />
+        <path d="M20.6,13.4 C22.2,15.2 23.1,18.0 23.3,20.4 L20.6,20.4 Z" fill="${c2}" />
+        <path d="M21.9,13.6 C24.8,15.0 26.5,17.6 27.2,20.4 L24.6,20.4 C24.2,18.0 23.3,15.5 21.9,13.6 Z" fill="${c2}" />
+        <path d="M23.8,14.2 C27.4,15.7 29.7,17.9 30.9,20.4 L28.5,20.4 C27.5,18.0 25.9,15.8 23.8,14.2 Z" fill="${c2}" />`;
+      return `
+        <rect width="40" height="46" fill="${c1}" />
+        <g>${topPetals}</g>
+        <g transform="translate(0, 51) scale(1, -1)">${topPetals}</g>`;
+    }
 
     case 'center-band':
       return `
@@ -719,7 +740,7 @@ export function renderCrest(club, size = 26) {
   crestUidCounter += 1;
   const uid = `cr_${club.id ?? 'x'}_${size}_${crestUidCounter}`;
   const cfg = getClubCrestConfig(club);
-  const shapeObj = SHAPE_MAP.get(cfg.shape) || CREST_SHAPES[0];
+  const shapeObj = SHAPE_MAP.get(cfg.shape) || SHAPE_MAP.get('shield') || CREST_SHAPES[0];
   const abbr = escapeXml((club.abbr || 'CLB').slice(0, 4).toUpperCase());
   const isMicro = size < 21;
 
@@ -791,7 +812,7 @@ export function renderCrest(club, size = 26) {
         <text x="20" y="32.5" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.4" paint-order="stroke" font-size="10.8" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
     } else {
       foregroundSvg = `
-        <text x="20" y="30" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.6" paint-order="stroke" font-size="11.4" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
+        <text x="20" y="29.4" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.4" paint-order="stroke" font-size="11.2" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
     }
   } else {
     // Modo 'clean' (foco no símbolo ou brasão puro)
