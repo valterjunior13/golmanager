@@ -29,7 +29,7 @@ import {
   updateClubSelectorView,
   selectClubInPicker,
   hoverClubInPicker,
-  clearClubPickerHover,,
+  clearClubPickerHover,
   updateImportClubSlotOptions,
   syncTableRoundToLatest,
   syncUiWithFollowedClub,
