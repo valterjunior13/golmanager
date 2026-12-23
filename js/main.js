@@ -20,6 +20,9 @@ import {
   uiState,
   renderApp,
   updateLiveView,
+  updateCupPrelimView,
+  updateRankingTableView,
+  updateClubSelectorView,
   syncTableRoundToLatest,
   syncUiWithFollowedClub,
   getDefaultCentralDateIndex,
@@ -44,7 +47,10 @@ let state = loadState();
 window.runDiagnostics = runDiagnostics;
 
 function persistAndRender() {
-  saveState(state);
+  const res = saveState(state);
+  if (res && !res.ok && res.quotaExceeded) {
+    showToast('⚠️ Limite do localStorage atingido! Exporte um backup em Configurações.');
+  }
   renderApp(state);
 }
 
@@ -114,7 +120,7 @@ function startWatchLive() {
 }
 
 /* ==========================================================================
-   EXPORTAÇÃO E IMPORTAÇÃO DE SAVE JSON
+   EXPORTAÇÃO, IMPORTAÇÃO E NOVO UNIVERSO 80 CLUBES
    ========================================================================== */
 function exportSaveJson() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -137,6 +143,10 @@ function handleImportFile(file) {
       uiState.live = null;
       state = imported;
       uiState.centralDateIndex = null;
+      uiState.cupView = null;
+      uiState.cupPrelimStage = 0;
+      uiState.chartSelectedIds = [];
+      uiState.legacyBannerDismissed = false;
       syncUiWithFollowedClub(state, true);
       closeModal();
       persistAndRender();
@@ -146,6 +156,27 @@ function handleImportFile(file) {
     }
   };
   reader.readAsText(file);
+}
+
+function resetToFresh80Universe(confirmMessage) {
+  if (!window.confirm(confirmMessage)) return;
+  stopLiveTimer();
+  uiState.live = null;
+  state = createNewUniverse();
+  uiState.centralDateIndex = null;
+  uiState.centralTableDiv = 0;
+  uiState.tableDiv = 0;
+  uiState.cupView = null;
+  uiState.cupPrelimStage = 0;
+  uiState.cupSearch = '';
+  uiState.chartDiv = 0;
+  uiState.chartSelectedIds = [];
+  uiState.chartClubId = state.clubs[0]?.id ?? 0;
+  uiState.legacyBannerDismissed = false;
+  syncTableRoundToLatest(state);
+  closeModal();
+  persistAndRender();
+  showToast('Novo universo de 80 clubes iniciado!');
 }
 
 /* ==========================================================================
@@ -214,6 +245,9 @@ function setupEventListeners() {
         if (!uiState.live) {
           advanceToNextSeason(state);
           uiState.centralDateIndex = null;
+          uiState.cupView = null;
+          uiState.cupPrelimStage = 0;
+          uiState.chartSelectedIds = [];
           syncUiWithFollowedClub(state, true);
           showToast(`Temporada ${state.year} iniciada!`);
           persistAndRender();
@@ -225,6 +259,9 @@ function setupEventListeners() {
           const count = Number(target.dataset.count) || 5;
           simulateMultipleSeasons(state, count);
           uiState.centralDateIndex = null;
+          uiState.cupView = null;
+          uiState.cupPrelimStage = 0;
+          uiState.chartSelectedIds = [];
           syncUiWithFollowedClub(state, true);
           showToast(`${count} temporadas simuladas! Bem-vindo a ${state.year}.`);
           persistAndRender();
@@ -313,9 +350,65 @@ function setupEventListeners() {
         break;
       }
 
+      case 'set-cup-view':
+        uiState.cupView = target.dataset.view === 'final' ? 'final' : 'prelim';
+        renderApp(state);
+        break;
+
+      case 'set-cup-prelim-stage':
+        uiState.cupPrelimStage = Math.max(0, Math.min(2, Number(target.dataset.stage) || 0));
+        renderApp(state);
+        break;
+
+      case 'set-chart-filter':
+        uiState.chartFilter = target.dataset.filter || 'top';
+        renderApp(state);
+        break;
+
+      case 'toggle-chart-club': {
+        const cid = Number(target.dataset.clubId);
+        const idx = uiState.chartSelectedIds.indexOf(cid);
+        if (idx >= 0) {
+          uiState.chartSelectedIds.splice(idx, 1);
+        } else {
+          if (uiState.chartSelectedIds.length >= 6) {
+            showToast('Selecione no máximo 6 clubes simultâneos.');
+            break;
+          }
+          uiState.chartSelectedIds.push(cid);
+        }
+        renderApp(state);
+        break;
+      }
+
       case 'set-ranking-mode':
         uiState.rankingMode = target.dataset.mode || 'national';
         renderApp(state);
+        break;
+
+      case 'set-ranking-div':
+        uiState.rankingDivFilter = target.dataset.div || 'all';
+        renderApp(state);
+        break;
+
+      case 'set-selector-div': {
+        uiState.selectorDivFilter = target.dataset.div || 'all';
+        document.querySelectorAll('#clubSelectorDivTabs [data-action="set-selector-div"]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.div === uiState.selectorDivFilter);
+        });
+        updateClubSelectorView(state);
+        break;
+      }
+
+      case 'dismiss-legacy-banner':
+        uiState.legacyBannerDismissed = true;
+        renderApp(state);
+        break;
+
+      case 'start-80-universe':
+        resetToFresh80Universe(
+          'Iniciar um novo universo em 2026 com 80 clubes (4 Séries de 20, 38 rodadas e Copa em 7 fases)? Se quiser preservar o save atual de 32 clubes, clique em Cancelar e use Backup primeiro.'
+        );
         break;
 
       case 'open-club-modal':
@@ -363,21 +456,30 @@ function setupEventListeners() {
         break;
 
       case 'reset-universe':
-        if (window.confirm('Tem certeza que deseja apagar o histórico atual e iniciar um novo universo em 2026?')) {
-          stopLiveTimer();
-          uiState.live = null;
-          state = createNewUniverse();
-          uiState.centralDateIndex = null;
-          uiState.centralTableDiv = 0;
-          syncTableRoundToLatest(state);
-          closeModal();
-          persistAndRender();
-          showToast('Novo universo iniciado!');
-        }
+        resetToFresh80Universe(
+          'Tem certeza que deseja apagar o histórico atual e iniciar um novo universo em 2026 com 80 clubes?'
+        );
         break;
 
       default:
         break;
+    }
+  });
+
+  // Atualizações cirúrgicas de busca (sem perder foco ao digitar)
+  document.addEventListener('input', evt => {
+    const target = evt.target;
+    if (!target) return;
+
+    if (target.id === 'rankingSearchInput') {
+      uiState.rankingSearch = target.value;
+      updateRankingTableView(state);
+    } else if (target.id === 'cupSearchInput') {
+      uiState.cupSearch = target.value;
+      updateCupPrelimView(state);
+    } else if (target.id === 'clubSelectorSearch') {
+      uiState.selectorSearch = target.value;
+      updateClubSelectorView(state);
     }
   });
 
@@ -393,6 +495,7 @@ function setupEventListeners() {
     const action = target.dataset.action;
     if (action === 'set-chart-div') {
       uiState.chartDiv = Number(target.value) || 0;
+      uiState.chartSelectedIds = [];
       renderApp(state);
     } else if (action === 'set-chart-club') {
       uiState.chartClubId = Number(target.value) || 0;

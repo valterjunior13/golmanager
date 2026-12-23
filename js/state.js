@@ -1,5 +1,5 @@
 /* ==========================================================================
-   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO E MIGRAÇÕES)
+   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO, MIGRAÇÕES E QUOTA)
    ========================================================================== */
 
 import {
@@ -7,11 +7,15 @@ import {
   CURRENT_SAVE_VERSION,
   INITIAL_YEAR,
   DIVISIONS_CONFIG,
-  CUP_STAGE_NAMES,
+  LEGACY_CUP_STAGE_NAMES,
   INITIAL_CLUBS_DATA
 } from './config.js';
 import { normalizeCrestConfig } from './crests.js';
-import { buildSeasonCalendar, initSeasonCompetitions } from './engine.js';
+import {
+  buildSeasonCalendar,
+  initSeasonCompetitions,
+  resolveSerieACupGroups
+} from './engine.js';
 
 export function createEmptyStats() {
   return {
@@ -36,7 +40,14 @@ export function createDefaultConfigSnapshot() {
 }
 
 /**
- * Cria um universo limpo seguindo o contrato de estado em camadas (v3).
+ * Indica se o save atual pertence ao formato legado de 32 clubes (4x8).
+ */
+export function isLegacyUniverse(state) {
+  return Boolean(state && Array.isArray(state.clubs) && state.clubs.length < 80);
+}
+
+/**
+ * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v4).
  */
 export function createNewUniverse() {
   const config = createDefaultConfigSnapshot();
@@ -72,10 +83,11 @@ export function createNewUniverse() {
     config,
     calendar: [],
     clubs,
+    cupQualification: null,
     leagues: null,
     cup: null,
     supercup: null,
-    headlines: [`Bem-vindo ao GolManager! A temporada ${INITIAL_YEAR} está pronta para começar.`],
+    headlines: [`Bem-vindo ao GolManager! 80 clubes nas Séries A–D prontos para a temporada ${INITIAL_YEAR}.`],
     history: [],
     records: {
       maxPoints: null,
@@ -83,6 +95,8 @@ export function createNewUniverse() {
     }
   };
 
+  // Define a divisão inicial da Copa (16 maiores força/ranking da Série A na 3ª Fase, 4 menores na 1ª Fase)
+  newState.cupQualification = resolveSerieACupGroups(newState);
   initSeasonCompetitions(newState);
   return newState;
 }
@@ -96,7 +110,48 @@ function normalizeEvents(events) {
 }
 
 /**
- * Migra saves antigos em cadeia (v0.1 -> v2 -> v3) sem corromper histórico.
+ * Compacta campos redundantes antes de serializar no localStorage (sem perder nenhum dado).
+ */
+function compactStateForStorage(state) {
+  if (!state || typeof state !== 'object') return state;
+  if (Array.isArray(state.headlines) && state.headlines.length > 14) {
+    state.headlines.length = 14;
+  }
+  if (Array.isArray(state.leagues)) {
+    for (const lg of state.leagues) {
+      if (lg && lg.table) {
+        const rows = Object.values(lg.table);
+        for (const row of rows) {
+          if (Array.isArray(row.form) && row.form.length > 8) {
+            row.form = row.form.slice(-8);
+          }
+        }
+      }
+    }
+  }
+  return state;
+}
+
+/**
+ * Calcula estatísticas de consumo do estado serializado no localStorage.
+ */
+export function getStateStorageStats(state) {
+  try {
+    const serialized = JSON.stringify(state);
+    const bytes = serialized.length * 2; // UTF-16 no localStorage (estimativa conservadora)
+    const jsonKB = Number((serialized.length / 1024).toFixed(1));
+    const utf16KB = Number((bytes / 1024).toFixed(1));
+    const pctOf5MB = Math.min(100, Number(((bytes / (5 * 1024 * 1024)) * 100).toFixed(1)));
+    return { bytes, jsonKB, utf16KB, pctOf5MB };
+  } catch (e) {
+    return { bytes: 0, jsonKB: 0, utf16KB: 0, pctOf5MB: 0 };
+  }
+}
+
+/**
+ * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4) sem corromper histórico.
+ * Saves legados de 32 clubes são preservados integralmente (jogáveis no formato 4x8),
+ * enquanto o usuário pode iniciar um novo universo de 80 clubes quando desejar.
  */
 export function migrateState(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -107,7 +162,16 @@ export function migrateState(raw) {
   // Migração v1 (v0.1 monolítico) -> v2 (Sprint 0 modular)
   if (version < 2) {
     if (!migrated.config) {
-      migrated.config = createDefaultConfigSnapshot();
+      migrated.config = {
+        divisions: [
+          { id: 0, key: 'serieA', name: 'Série A', shortName: 'A', clubCount: 8, promoteCount: 0, relegateCount: 2, targetStr: 80, rankDivBonus: 400 },
+          { id: 1, key: 'serieB', name: 'Série B', shortName: 'B', clubCount: 8, promoteCount: 2, relegateCount: 2, targetStr: 71, rankDivBonus: 220 },
+          { id: 2, key: 'serieC', name: 'Série C', shortName: 'C', clubCount: 8, promoteCount: 2, relegateCount: 2, targetStr: 62, rankDivBonus: 110 },
+          { id: 3, key: 'serieD', name: 'Série D', shortName: 'D', clubCount: 8, promoteCount: 2, relegateCount: 0, targetStr: 53, rankDivBonus: 50 }
+        ],
+        hasCup: true,
+        hasSupercup: true
+      };
     }
 
     // 1. Clubes (identidade visual em crest + campos de histórico)
@@ -136,7 +200,7 @@ export function migrateState(raw) {
     // 2. Ligas (teamIds -> clubIds, standings -> table, p -> pts, roundPos -> posHistory)
     if (Array.isArray(migrated.leagues)) {
       migrated.leagues = migrated.leagues.map((lg, idx) => {
-        const divCfg = migrated.config.divisions[lg.div ?? idx] || DIVISIONS_CONFIG[idx];
+        const divCfg = migrated.config.divisions[lg.div ?? idx];
         const clubIds = Array.isArray(lg.clubIds) ? lg.clubIds : (lg.teamIds || []);
 
         let table = lg.table;
@@ -182,7 +246,7 @@ export function migrateState(raw) {
     if (migrated.cup && Array.isArray(migrated.cup.stages)) {
       const stages = migrated.cup.stages.map((stg, sIdx) => {
         const rawMatches = Array.isArray(stg) ? stg : (stg.matches || []);
-        const isFinal = sIdx === CUP_STAGE_NAMES.length - 1;
+        const isFinal = sIdx === LEGACY_CUP_STAGE_NAMES.length - 1;
         const matches = rawMatches.map(m => ({
           homeId: m.homeId,
           awayId: m.awayId,
@@ -196,7 +260,7 @@ export function migrateState(raw) {
           events: normalizeEvents(m.events)
         }));
         return {
-          name: (!Array.isArray(stg) && stg.name) ? stg.name : (CUP_STAGE_NAMES[sIdx] || `Fase ${sIdx + 1}`),
+          name: (!Array.isArray(stg) && stg.name) ? stg.name : (LEGACY_CUP_STAGE_NAMES[sIdx] || `Fase ${sIdx + 1}`),
           matches
         };
       });
@@ -204,7 +268,7 @@ export function migrateState(raw) {
       const clubProgress = migrated.cup.clubProgress || {};
       if (Object.keys(clubProgress).length === 0 && Array.isArray(migrated.clubs)) {
         migrated.clubs.forEach(c => {
-          clubProgress[c.id] = CUP_STAGE_NAMES[0];
+          clubProgress[c.id] = LEGACY_CUP_STAGE_NAMES[0];
         });
         stages.forEach(stg => {
           stg.matches.forEach(m => {
@@ -242,7 +306,7 @@ export function migrateState(raw) {
       };
     }
 
-    // 5. Histórico anual (champA/cupChamp -> serieA/cup)
+    // 5. Histórico anual
     if (Array.isArray(migrated.history)) {
       migrated.history = migrated.history.map(h => ({
         year: h.year,
@@ -259,7 +323,7 @@ export function migrateState(raw) {
       }));
     }
 
-    // 6. Recorde de maior goleada (homeId/awayId/hg/ag -> winnerId/loserId/gf/ga)
+    // 6. Recorde de maior goleada
     if (migrated.records && migrated.records.biggestWin) {
       const bw = migrated.records.biggestWin;
       if (bw.winnerId == null && bw.homeId != null && bw.awayId != null) {
@@ -287,15 +351,14 @@ export function migrateState(raw) {
 
   // Migração v2 -> v3 (Sprint 2: motor de escudos evoluído com 3 cores, formatos, símbolos e textMode)
   if (version < 3) {
-    const defaultClubMap = new Map(INITIAL_CLUBS_DATA.map(c => [c.id, c]));
+    const defaultByName = new Map(INITIAL_CLUBS_DATA.map(c => [c.name, c]));
 
     if (Array.isArray(migrated.clubs)) {
       migrated.clubs = migrated.clubs.map(c => {
-        const ref = defaultClubMap.get(c.id);
+        const ref = defaultByName.get(c.name);
         const hasV3Fields = c.crest && (c.crest.symbol !== undefined || c.crest.textMode !== undefined || c.crest.c3 !== undefined);
 
-        // Se o clube pertence ao catálogo original e ainda tem o escudo básico v2, aplica a versão enriquecida
-        const nextCrest = (!hasV3Fields && ref && ref.name === c.name)
+        const nextCrest = (!hasV3Fields && ref)
           ? normalizeCrestConfig(ref.crest)
           : normalizeCrestConfig(c.crest);
 
@@ -303,6 +366,35 @@ export function migrateState(raw) {
       });
     }
 
+    version = 3;
+    migrated.saveVersion = 3;
+  }
+
+  // Migração v3 -> v4 (Sprint 3: contrato de qualificação da Copa de 80 clubes + compactação)
+  if (version < 4) {
+    const is80 = Array.isArray(migrated.clubs) && migrated.clubs.length === 80;
+    if (is80) {
+      migrated.cupQualification = migrated.cupQualification || resolveSerieACupGroups(migrated);
+      if (migrated.cup) {
+        migrated.cup.format = migrated.cup.format || '80-7';
+        migrated.cup.seededSerieAIds = Array.isArray(migrated.cup.seededSerieAIds)
+          ? migrated.cup.seededSerieAIds
+          : [...migrated.cupQualification.serieASeededIds];
+        migrated.cup.promotedSerieAIds = Array.isArray(migrated.cup.promotedSerieAIds)
+          ? migrated.cup.promotedSerieAIds
+          : [...migrated.cupQualification.serieAPromotedIds];
+      }
+    } else {
+      // Save legado de 32 clubes permanece 100% jogável em seu formato original
+      migrated.cupQualification = null;
+      if (migrated.cup) {
+        migrated.cup.format = migrated.cup.format || '32-5';
+        migrated.cup.seededSerieAIds = migrated.cup.seededSerieAIds || [];
+        migrated.cup.promotedSerieAIds = migrated.cup.promotedSerieAIds || [];
+      }
+    }
+
+    compactStateForStorage(migrated);
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
@@ -318,12 +410,20 @@ export function isValidStateShape(st) {
   return true;
 }
 
+/**
+ * Salva o estado no localStorage com compactação e detecção de QuotaExceededError.
+ */
 export function saveState(state) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    return true;
+    compactStateForStorage(state);
+    const payload = JSON.stringify(state);
+    localStorage.setItem(STORAGE_KEY, payload);
+    return { ok: true, quotaExceeded: false, jsonKB: Number((payload.length / 1024).toFixed(1)) };
   } catch (e) {
-    return false;
+    const quotaExceeded = Boolean(
+      e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22)
+    );
+    return { ok: false, quotaExceeded, error: e?.message || 'Erro ao gravar localStorage.' };
   }
 }
 

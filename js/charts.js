@@ -1,10 +1,16 @@
 /* ==========================================================================
    GRÁFICOS NATIVOS EM SVG & VISUALIZAÇÕES DE TÍTULOS (ZERO BIBLIOTECAS)
+   Adaptado para ligas de 20 clubes (filtros Top 6 / Z4 / Vizinhos / Seleção / Todos).
    ========================================================================== */
 
 import { DIV_NAMES } from './config.js';
 import { getAccessibleClubColor, renderCrest } from './crests.js';
-import { getClubById, getNationalRanking } from './engine.js';
+import {
+  getDivisionsConfig,
+  getClubById,
+  getNationalRanking,
+  getSortedStandings
+} from './engine.js';
 
 function escAttr(str) {
   return String(str).replace(/"/g, '&quot;');
@@ -24,71 +30,154 @@ function repeatTrophyEmoji(emoji, count, maxVisual = 18) {
 }
 
 /**
+ * Seleciona quais linhas (clubes) entram no Gráfico de Evolução conforme o filtro ativo.
+ */
+function selectEvolutionRows(state, league, sortedRows, filter, selectedClubIds) {
+  const clubCount = sortedRows.length;
+  const effectiveFilter = clubCount <= 10 && filter === 'top' ? 'all' : filter;
+  const chosenIds = new Set();
+
+  if (effectiveFilter === 'all') {
+    sortedRows.forEach(r => chosenIds.add(r.clubId));
+  } else if (effectiveFilter === 'top') {
+    sortedRows.slice(0, Math.min(6, clubCount)).forEach(r => chosenIds.add(r.clubId));
+  } else if (effectiveFilter === 'bottom') {
+    sortedRows.slice(Math.max(0, clubCount - 6)).forEach(r => chosenIds.add(r.clubId));
+  } else if (effectiveFilter === 'neighbors') {
+    let centerIdx = sortedRows.findIndex(r => r.clubId === state.followedClubId);
+    if (centerIdx === -1) centerIdx = 0;
+    const windowSize = Math.min(6, clubCount);
+    const start = Math.max(0, Math.min(clubCount - windowSize, centerIdx - 2));
+    sortedRows.slice(start, start + windowSize).forEach(r => chosenIds.add(r.clubId));
+  } else if (effectiveFilter === 'custom') {
+    const validInLeague = new Set(league.clubIds);
+    (selectedClubIds || []).forEach(id => {
+      if (validInLeague.has(id)) chosenIds.add(id);
+    });
+    if (chosenIds.size === 0) {
+      sortedRows.slice(0, Math.min(4, clubCount)).forEach(r => chosenIds.add(r.clubId));
+    }
+  } else {
+    sortedRows.slice(0, Math.min(6, clubCount)).forEach(r => chosenIds.add(r.clubId));
+  }
+
+  // Inclui o clube acompanhado caso pertença à divisão e não seja seleção manual explícita
+  if (
+    effectiveFilter !== 'custom' &&
+    state.followedClubId !== null &&
+    league.table[state.followedClubId]
+  ) {
+    chosenIds.add(state.followedClubId);
+  }
+
+  return sortedRows.filter(r => chosenIds.has(r.clubId));
+}
+
+/**
  * 1. Gráfico de Evolução de Posição na Temporada (Bump Chart por Divisão)
  */
-export function renderPositionEvolutionChart(state, divIdx) {
+export function renderPositionEvolutionChart(state, divIdx, options = {}) {
   const league = state.leagues[divIdx];
   if (!league) return '<p style="color:var(--text-muted)">Sem dados disponíveis.</p>';
 
+  const divCfg = getDivisionsConfig(state)[divIdx];
   const totalRounds = league.rounds.length;
   const clubCount = league.clubIds.length;
-  const rows = Object.values(league.table);
-  const playedRounds = rows[0] ? rows[0].posHistory.length : 0;
+  const sortedRows = getSortedStandings(league, state.clubs);
+  const playedRounds = sortedRows[0] ? sortedRows[0].posHistory.length : 0;
 
   if (playedRounds === 0) {
     return '<p style="color:var(--text-muted); padding:20px 0;">Simule pelo menos 1 rodada para ver a evolução de posições rodada a rodada.</p>';
   }
 
+  const filter = options.filter || (clubCount > 10 ? 'top' : 'all');
+  const visibleRows = selectEvolutionRows(state, league, sortedRows, filter, options.selectedClubIds);
+  const isCrowded = visibleRows.length > 10;
+
   const theme = getCurrentTheme();
-  const W = 760;
-  const H = 300;
+  const W = 820;
+  const H = clubCount > 10 ? 410 : 300;
   const padL = 42;
-  const padR = 128;
+  const padR = 112;
   const padT = 22;
-  const padB = 32;
+  const padB = 34;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
 
   const xFor = r => padL + (totalRounds <= 1 ? 0 : (r / (totalRounds - 1)) * innerW);
   const yFor = pos => padT + ((pos - 1) / Math.max(1, clubCount - 1)) * innerH;
+  const stepY = clubCount > 1 ? innerH / (clubCount - 1) : innerH;
+
+  // Faixas sutis de zona (Campeão/Acesso e Rebaixamento)
+  let zonesSvg = '';
+  if (divIdx === 0) {
+    zonesSvg += `<rect x="${padL}" y="${(padT - stepY * 0.45).toFixed(1)}" width="${innerW}" height="${(stepY * 0.9).toFixed(1)}" fill="var(--gold-bg)" opacity="0.65" />`;
+  } else if (divCfg && divCfg.promoteCount > 0) {
+    const promoH = (divCfg.promoteCount - 1) * stepY + stepY * 0.9;
+    zonesSvg += `<rect x="${padL}" y="${(padT - stepY * 0.45).toFixed(1)}" width="${innerW}" height="${promoH.toFixed(1)}" fill="var(--blue-bg)" opacity="0.55" />`;
+  }
+  if (divCfg && divCfg.relegateCount > 0) {
+    const startPos = clubCount - divCfg.relegateCount + 1;
+    const relegY = yFor(startPos) - stepY * 0.45;
+    const relegH = (divCfg.relegateCount - 1) * stepY + stepY * 0.9;
+    zonesSvg += `<rect x="${padL}" y="${relegY.toFixed(1)}" width="${innerW}" height="${relegH.toFixed(1)}" fill="var(--red-bg)" opacity="0.55" />`;
+  }
 
   let gridSvg = '';
   for (let p = 1; p <= clubCount; p++) {
     const y = yFor(p);
-    gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" />`;
-    gridSvg += `<text x="${padL - 10}" y="${y + 4}" text-anchor="end" fill="var(--text-muted)" font-size="11" font-weight="700">${p}º</text>`;
+    gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="3,3" stroke-opacity="0.7" />`;
+    gridSvg += `<text x="${padL - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--text-muted)" font-size="${clubCount > 10 ? 10 : 11}" font-weight="700">${p}º</text>`;
   }
+
+  const xLabelStep = totalRounds > 16 ? Math.ceil(totalRounds / 13) : 1;
   for (let r = 0; r < totalRounds; r++) {
-    const x = xFor(r);
-    gridSvg += `<text x="${x}" y="${H - 10}" text-anchor="middle" fill="var(--text-muted)" font-size="10">R${r + 1}</text>`;
+    if (r === 0 || r === totalRounds - 1 || (r + 1) % xLabelStep === 0) {
+      const x = xFor(r);
+      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--text-muted)" font-size="10">R${r + 1}</text>`;
+    }
   }
+
+  // Renderiza linhas com clube acompanhado por cima
+  const drawOrder = [...visibleRows].sort((a, b) => {
+    const aFol = a.clubId === state.followedClubId ? 1 : 0;
+    const bFol = b.clubId === state.followedClubId ? 1 : 0;
+    return aFol - bFol;
+  });
 
   let linesSvg = '';
-  rows.forEach(row => {
+  drawOrder.forEach(row => {
     const club = getClubById(state, row.clubId);
+    if (!club) return;
     const lineColor = getAccessibleClubColor(club, theme);
     const isFollowed = state.followedClubId === club.id;
-    const strokeW = isFollowed ? 3.5 : 2.2;
-    const opacity = state.followedClubId !== null && !isFollowed ? 0.45 : 0.95;
+    const strokeW = isFollowed ? 3.5 : (isCrowded ? 1.7 : 2.4);
+    const opacity = state.followedClubId !== null && !isFollowed && league.table[state.followedClubId]
+      ? (isCrowded ? 0.35 : 0.55)
+      : (isCrowded ? 0.8 : 0.95);
+    const dotRadius = isFollowed ? 4.2 : (isCrowded ? 2.3 : 3.4);
 
-    const pts = row.posHistory.map((pos, rIdx) => `${xFor(rIdx).toFixed(1)},${yFor(pos).toFixed(1)}`).join(' ');
+    const pts = row.posHistory
+      .map((pos, rIdx) => `${xFor(rIdx).toFixed(1)},${yFor(pos).toFixed(1)}`)
+      .join(' ');
     linesSvg += `<polyline fill="none" stroke="${lineColor}" stroke-width="${strokeW}" stroke-opacity="${opacity}" points="${pts}" />`;
 
     row.posHistory.forEach((pos, rIdx) => {
       const cx = xFor(rIdx).toFixed(1);
       const cy = yFor(pos).toFixed(1);
       const tip = escAttr(`<strong>${club.name}</strong><br>Rodada ${rIdx + 1}: ${pos}º lugar`);
-      linesSvg += `<circle cx="${cx}" cy="${cy}" r="${isFollowed ? 4.5 : 3.4}" fill="${lineColor}" stroke="var(--bg-panel)" stroke-width="1.2" class="svg-tip-target" data-tip="${tip}" />`;
+      linesSvg += `<circle cx="${cx}" cy="${cy}" r="${dotRadius}" fill="${lineColor}" stroke="var(--bg-panel)" stroke-width="${isCrowded ? 0.7 : 1.1}" opacity="${opacity}" class="svg-tip-target" data-tip="${tip}" />`;
     });
 
     const lastPos = row.posHistory[row.posHistory.length - 1];
     const lastX = xFor(row.posHistory.length - 1);
     const lastY = yFor(lastPos);
-    linesSvg += `<text x="${lastX + 8}" y="${lastY + 4}" fill="${isFollowed ? 'var(--gold)' : 'var(--text-main)'}" font-size="11" font-weight="${isFollowed ? '800' : '600'}">${club.abbr} (${lastPos}º)</text>`;
+    linesSvg += `<text x="${(lastX + 8).toFixed(1)}" y="${(lastY + 3.5).toFixed(1)}" fill="${isFollowed ? 'var(--gold)' : 'var(--text-main)'}" font-size="${isCrowded ? 10 : 11}" font-weight="${isFollowed ? '800' : '600'}">${club.abbr} (${lastPos}º)</text>`;
   });
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:320px; display:block;">
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:${clubCount > 10 ? 430 : 320}px; display:block;">
+      ${zonesSvg}
       ${gridSvg}
       ${linesSvg}
     </svg>`;
@@ -103,7 +192,7 @@ export function renderRankingBarChart(state) {
   const theme = getCurrentTheme();
   const W = 680;
   const rowH = 26;
-  const padL = 148;
+  const padL = 160;
   const padR = 64;
   const padT = 12;
   const H = padT + top.length * rowH + 10;
@@ -131,7 +220,6 @@ export function renderRankingBarChart(state) {
 
 /**
  * 3. Quadro Geral de Títulos (Vitrine de Troféus por Emojis + Total no fim)
- * Mantém o nome exportado renderTitlesStackedChart para compatibilidade direta com ui.js.
  */
 export function renderTitlesStackedChart(state) {
   const withTitles = state.clubs

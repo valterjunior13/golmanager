@@ -1,13 +1,32 @@
 /* ==========================================================================
    MOTOR DE SIMULAÇÃO PURA (ZERO DEPENDÊNCIA DE DOM / WINDOW)
+   Suporta universo padrão de 80 clubes (4x20, 38 rodadas, Copa 7 fases)
+   e mantém retrocompatibilidade total com saves legados de 32 clubes (4x8).
    ========================================================================== */
 
 import {
   DIVISIONS_CONFIG,
   CUP_STAGE_NAMES,
+  LEGACY_CUP_STAGE_NAMES,
   ENGINE_CONFIG,
   SCORER_NAMES
 } from './config.js';
+
+// Cache O(1) para busca de clube por ID (sem mutar o objeto state)
+const clubMapCache = new WeakMap();
+
+function getClubMap(state) {
+  let entry = clubMapCache.get(state);
+  if (!entry || entry.clubsRef !== state.clubs || entry.len !== state.clubs.length) {
+    const map = new Map();
+    for (let i = 0; i < state.clubs.length; i++) {
+      map.set(state.clubs[i].id, state.clubs[i]);
+    }
+    entry = { clubsRef: state.clubs, len: state.clubs.length, map };
+    clubMapCache.set(state, entry);
+  }
+  return entry.map;
+}
 
 export function getDivisionsConfig(state) {
   if (state && state.config && Array.isArray(state.config.divisions) && state.config.divisions.length > 0) {
@@ -16,8 +35,31 @@ export function getDivisionsConfig(state) {
   return DIVISIONS_CONFIG;
 }
 
+export function getCupFormat(stateOrConfig) {
+  const divisions = (stateOrConfig && stateOrConfig.config && Array.isArray(stateOrConfig.config.divisions))
+    ? stateOrConfig.config.divisions
+    : (stateOrConfig && Array.isArray(stateOrConfig.divisions))
+      ? stateOrConfig.divisions
+      : DIVISIONS_CONFIG;
+
+  const totalClubs = divisions.reduce((sum, d) => sum + d.clubCount, 0);
+  if (totalClubs === 80) {
+    return {
+      mode: '80-7',
+      stageNames: CUP_STAGE_NAMES,
+      stageCount: CUP_STAGE_NAMES.length
+    };
+  }
+  return {
+    mode: '32-5',
+    stageNames: LEGACY_CUP_STAGE_NAMES,
+    stageCount: LEGACY_CUP_STAGE_NAMES.length
+  };
+}
+
 export function getClubById(state, id) {
-  return state.clubs.find(c => c.id === id) || null;
+  if (!state || !Array.isArray(state.clubs)) return null;
+  return getClubMap(state).get(id) || null;
 }
 
 /**
@@ -35,9 +77,50 @@ export function getNationalRanking(state) {
 }
 
 /**
+ * Calcula os 16 remanescentes da Série A (entram na 3ª Fase jogando em casa)
+ * e os 4 recém-promovidos (entram na 1ª Fase) com fallback determinístico.
+ */
+export function resolveSerieACupGroups(state) {
+  const serieAClubs = state.clubs.filter(c => c.div === 0);
+  const serieASet = new Set(serieAClubs.map(c => c.id));
+
+  const qual = state.cupQualification;
+  if (
+    qual &&
+    Array.isArray(qual.serieASeededIds) &&
+    Array.isArray(qual.serieAPromotedIds) &&
+    qual.serieASeededIds.length === 16 &&
+    qual.serieAPromotedIds.length === 4
+  ) {
+    const combined = new Set([...qual.serieASeededIds, ...qual.serieAPromotedIds]);
+    const allValid = combined.size === 20 && [...combined].every(id => serieASet.has(id));
+    if (allValid) {
+      return {
+        serieASeededIds: [...qual.serieASeededIds],
+        serieAPromotedIds: [...qual.serieAPromotedIds]
+      };
+    }
+  }
+
+  // 1º ano (ou fallback): os 16 de maior força/ranking inicial da Série A entram na 3ª Fase;
+  // os 4 de menor força/ranking inicial simulam os recém-promovidos na 1ª Fase.
+  const ordered = [...serieAClubs].sort((a, b) => {
+    if (b.str !== a.str) return b.str - a.str;
+    if (b.rankPoints !== a.rankPoints) return b.rankPoints - a.rankPoints;
+    return a.id - b.id;
+  });
+
+  return {
+    serieASeededIds: ordered.slice(0, 16).map(c => c.id),
+    serieAPromotedIds: ordered.slice(16, 20).map(c => c.id)
+  };
+}
+
+/**
  * Gera o calendário dinâmico da temporada conforme as competições ativas.
- * Para 4 divisões de 8 clubes (14 rodadas) + 5 fases da Copa + Supercopa,
- * mantém exatamente as 20 datas intercaladas clássicas.
+ * - Universo padrão (80 clubes, 38 rodadas, 7 fases de Copa + Supercopa): 46 datas,
+ *   encerrando o ano com Grande Final da Copa → Supercopa Nacional.
+ * - Universo legado (32 clubes, 14 rodadas, 5 fases de Copa + Supercopa): 20 datas.
  */
 export function buildSeasonCalendar(config) {
   const divisions = (config && Array.isArray(config.divisions) && config.divisions.length > 0)
@@ -48,9 +131,63 @@ export function buildSeasonCalendar(config) {
   const totalLeagueRounds = (maxClubCount - 1) * 2;
   const hasCup = !config || config.hasCup !== false;
   const hasSupercup = !config || config.hasSupercup !== false;
-  const cupStageCount = hasCup ? CUP_STAGE_NAMES.length : 0;
+  const cupFormat = getCupFormat(config);
+  const cupStageNames = cupFormat.stageNames;
+  const cupStageCount = hasCup ? cupFormat.stageCount : 0;
 
-  // Layout clássico de 20 datas para 14 rodadas + 5 fases de Copa
+  // Layout oficial de 46 datas (80 clubes: 38 rodadas + 7 fases da Copa + Supercopa)
+  // Encerramento: 38ª Rodada → Grande Final da Copa → Supercopa Nacional
+  if (totalLeagueRounds === 38 && cupStageCount === 7) {
+    const cupAfterRound = new Map([
+      [3, 0],   // Após 4ª rodada  -> 1ª Fase (64 clubes)
+      [8, 1],   // Após 9ª rodada  -> 2ª Fase (32 clubes)
+      [14, 2],  // Após 15ª rodada -> 3ª Fase (entrada dos 16 da Série A)
+      [20, 3],  // Após 21ª rodada -> Oitavas de Final
+      [26, 4],  // Após 27ª rodada -> Quartas de Final
+      [32, 5]   // Após 33ª rodada -> Semifinais
+    ]);
+
+    const calendar = [];
+    for (let r = 0; r < 38; r++) {
+      let suffix = '';
+      if (r === 18) suffix = ' (Fim do 1º Turno)';
+      else if (r === 19) suffix = ' (Início do Returno)';
+      else if (r === 36) suffix = ' (Penúltima Rodada)';
+      else if (r === 37) suffix = ' (Rodada Final)';
+
+      calendar.push({
+        type: 'league',
+        round: r,
+        label: `${r + 1}ª Rodada — Ligas Nacionais${suffix}`
+      });
+
+      if (cupAfterRound.has(r)) {
+        const sIdx = cupAfterRound.get(r);
+        calendar.push({
+          type: 'cup',
+          stage: sIdx,
+          label: `Copa Nacional — ${cupStageNames[sIdx]}`
+        });
+      }
+    }
+
+    calendar.push({
+      type: 'cup',
+      stage: 6,
+      label: 'Copa Nacional — GRANDE FINAL'
+    });
+
+    if (hasSupercup) {
+      calendar.push({
+        type: 'supercup',
+        label: 'Supercopa Nacional — Decisão da Temporada'
+      });
+    }
+
+    return calendar;
+  }
+
+  // Layout clássico de 20 datas (saves legados de 32 clubes: 14 rodadas + 5 fases de Copa)
   if (totalLeagueRounds === 14 && cupStageCount === 5) {
     const calendar = [
       { type: 'league', round: 0,  label: '1ª Rodada — Ligas Nacionais' },
@@ -79,7 +216,7 @@ export function buildSeasonCalendar(config) {
     return calendar;
   }
 
-  // Layout dinâmico genérico para configurações futuras (ex.: 20 clubes / 38 rodadas)
+  // Fallback dinâmico genérico
   const calendar = [];
   const preFinalCupStages = Math.max(0, cupStageCount - 1);
   const cupInsertAfterRound = new Map();
@@ -87,7 +224,10 @@ export function buildSeasonCalendar(config) {
   if (preFinalCupStages > 0) {
     const step = totalLeagueRounds / (preFinalCupStages + 1);
     for (let s = 0; s < preFinalCupStages; s++) {
-      const targetRound = Math.min(totalLeagueRounds - 2, Math.max(1, Math.round((s + 1) * step) - 1));
+      let targetRound = Math.min(totalLeagueRounds - 2, Math.max(1, Math.round((s + 1) * step) - 1));
+      while (cupInsertAfterRound.has(targetRound) && targetRound < totalLeagueRounds - 2) {
+        targetRound += 1;
+      }
       cupInsertAfterRound.set(targetRound, s);
     }
   }
@@ -111,7 +251,7 @@ export function buildSeasonCalendar(config) {
       calendar.push({
         type: 'cup',
         stage: s,
-        label: `Copa Nacional — ${CUP_STAGE_NAMES[s] || `Fase ${s + 1}`}`
+        label: `Copa Nacional — ${cupStageNames[s] || `Fase ${s + 1}`}`
       });
     }
   }
@@ -196,11 +336,13 @@ export function generateRoundRobin(clubIds) {
 /**
  * Regra oficial de mando na Copa Nacional:
  * - Grande Final: campo neutro (sem vantagem de mando).
- * - Até as Semifinais: clube de menor divisão (div maior) joga em casa;
- *   se mesma divisão, clube melhor colocado no Ranking Nacional joga em casa.
+ * - Fase 3 (formato 80 clubes): tratada explicitamente (16 remanescentes da Série A em casa).
+ * - Demais fases (Fases 1, 2, Oitavas, Quartas e Semifinais): clube de menor divisão (div maior)
+ *   joga em casa; mesma divisão: melhor colocado no Ranking Nacional joga em casa.
  */
 export function resolveCupHomeAway(idA, idB, stageIndex, state) {
-  const isFinal = stageIndex === CUP_STAGE_NAMES.length - 1;
+  const cupFormat = getCupFormat(state);
+  const isFinal = stageIndex === cupFormat.stageCount - 1;
   if (isFinal) {
     return { homeId: idA, awayId: idB, isNeutral: true };
   }
@@ -228,11 +370,27 @@ export function resolveCupHomeAway(idA, idB, stageIndex, state) {
   return { homeId: idB, awayId: idA, isNeutral: false };
 }
 
+function createEmptyCupMatch(homeId, awayId, isNeutral) {
+  return {
+    homeId,
+    awayId,
+    isNeutral,
+    hg: null,
+    ag: null,
+    ph: null,
+    pa: null,
+    winnerId: null,
+    played: false,
+    events: []
+  };
+}
+
 /**
- * Inicializa ligas, Copa, Supercopa e calendário para a temporada atual.
+ * Inicializa ligas, Copa (80 clubes em 7 fases ou legado 32 em 5 fases), Supercopa e calendário.
  */
 export function initSeasonCompetitions(state) {
   const divisions = getDivisionsConfig(state);
+  const cupFormat = getCupFormat(state);
   state.calendar = buildSeasonCalendar(state.config);
 
   // 1. Ligas A–D
@@ -262,43 +420,82 @@ export function initSeasonCompetitions(state) {
     };
   });
 
-  // 2. Copa Nacional (32 clubes em 5 fases; sorteio inicial equilibrado)
-  const potTop = shuffleArray(state.clubs.filter(c => c.div <= 1).map(c => c.id));
-  const potBot = shuffleArray(state.clubs.filter(c => c.div >= 2).map(c => c.id));
-  const stage0Matches = [];
+  // 2. Copa Nacional
+  if (cupFormat.mode === '80-7') {
+    const { serieASeededIds, serieAPromotedIds } = resolveSerieACupGroups(state);
+    state.cupQualification = {
+      serieASeededIds: [...serieASeededIds],
+      serieAPromotedIds: [...serieAPromotedIds]
+    };
 
-  for (let i = 0; i < potTop.length; i++) {
-    const pair = resolveCupHomeAway(potTop[i], potBot[i], 0, state);
-    stage0Matches.push({
-      homeId: pair.homeId,
-      awayId: pair.awayId,
-      isNeutral: pair.isNeutral,
-      hg: null,
-      ag: null,
-      ph: null,
-      pa: null,
-      winnerId: null,
-      played: false,
-      events: []
+    const serieBIds = state.clubs.filter(c => c.div === 1).map(c => c.id);
+    const serieCOrdered = state.clubs.filter(c => c.div === 2).sort(compareClubRanking).map(c => c.id);
+    const serieDIds = state.clubs.filter(c => c.div === 3).map(c => c.id);
+
+    // Fase 1: 64 clubes = 4 recém-promovidos da Série A + 60 clubes de B, C e D (32 confrontos)
+    // Sorteio em 2 potes equilibrados de 32 clubes para confrontos variados
+    const potTop = shuffleArray([...serieAPromotedIds, ...serieBIds, ...serieCOrdered.slice(0, 8)]);
+    const potBot = shuffleArray([...serieCOrdered.slice(8), ...serieDIds]);
+    const stage0Matches = [];
+
+    for (let i = 0; i < potTop.length; i++) {
+      const pair = resolveCupHomeAway(potTop[i], potBot[i], 0, state);
+      stage0Matches.push(createEmptyCupMatch(pair.homeId, pair.awayId, pair.isNeutral));
+    }
+
+    const stages = cupFormat.stageNames.map((name, idx) => ({
+      name,
+      matches: idx === 0 ? stage0Matches : []
+    }));
+
+    const clubProgress = {};
+    state.clubs.forEach(c => {
+      clubProgress[c.id] = cupFormat.stageNames[0];
     });
+    serieASeededIds.forEach(id => {
+      clubProgress[id] = cupFormat.stageNames[2]; // Entram direto na 3ª Fase
+    });
+
+    state.cup = {
+      format: '80-7',
+      seededSerieAIds: [...serieASeededIds],
+      promotedSerieAIds: [...serieAPromotedIds],
+      stages,
+      championId: null,
+      runnerUpId: null,
+      clubProgress
+    };
+  } else {
+    // Formato legado de 32 clubes em 5 fases (compatibilidade com saves v1–v3)
+    const potTop = shuffleArray(state.clubs.filter(c => c.div <= 1).map(c => c.id));
+    const potBot = shuffleArray(state.clubs.filter(c => c.div >= 2).map(c => c.id));
+    const stage0Matches = [];
+
+    for (let i = 0; i < potTop.length; i++) {
+      const pair = resolveCupHomeAway(potTop[i], potBot[i], 0, state);
+      stage0Matches.push(createEmptyCupMatch(pair.homeId, pair.awayId, pair.isNeutral));
+    }
+
+    const stages = cupFormat.stageNames.map((name, idx) => ({
+      name,
+      matches: idx === 0 ? stage0Matches : []
+    }));
+
+    const clubProgress = {};
+    state.clubs.forEach(c => {
+      clubProgress[c.id] = cupFormat.stageNames[0];
+    });
+
+    state.cup = {
+      format: '32-5',
+      seededSerieAIds: [],
+      promotedSerieAIds: [],
+      stages,
+      championId: null,
+      runnerUpId: null,
+      clubProgress
+    };
   }
-
-  state.cup = {
-    stages: [
-      { name: CUP_STAGE_NAMES[0], matches: stage0Matches },
-      { name: CUP_STAGE_NAMES[1], matches: [] },
-      { name: CUP_STAGE_NAMES[2], matches: [] },
-      { name: CUP_STAGE_NAMES[3], matches: [] },
-      { name: CUP_STAGE_NAMES[4], matches: [] }
-    ],
-    championId: null,
-    runnerUpId: null,
-    clubProgress: {}
-  };
-
-  state.clubs.forEach(c => {
-    state.cup.clubProgress[c.id] = CUP_STAGE_NAMES[0];
-  });
 
   // 3. Supercopa Nacional (definida após encerramento da Série A e da Copa)
   state.supercup = {
@@ -349,6 +546,7 @@ export function samplePoisson(lambda) {
  * Gera eventos de gol (minuto e autor fictício) para o placar simulado.
  */
 export function generateMatchEvents(hg, ag) {
+  if (hg === 0 && ag === 0) return [];
   const events = [];
   for (let i = 0; i < hg; i++) {
     events.push({
@@ -462,7 +660,10 @@ export function simulateMatchResult(homeClub, awayClub, isNeutral = false, isKno
  * Classificação ordenada pelos critérios oficiais: Pontos, Vitórias, SG, GP, Nome.
  */
 export function getSortedStandings(league, clubs) {
-  const clubMap = new Map(clubs.map(c => [c.id, c]));
+  const clubMap = new Map();
+  for (let i = 0; i < clubs.length; i++) {
+    clubMap.set(clubs[i].id, clubs[i]);
+  }
   return Object.values(league.table).sort((a, b) => {
     if (b.pts !== a.pts) return b.pts - a.pts;
     if (b.v !== a.v) return b.v - a.v;
@@ -544,6 +745,10 @@ function applyLeagueMatchToTable(state, league, match) {
     rowA.pts += 1;
     rowA.form.push('E');
   }
+
+  // Mantém apenas os últimos 8 jogos em form (motor usa últimos 5; reduz tamanho no localStorage)
+  if (rowH.form.length > 8) rowH.form.shift();
+  if (rowA.form.length > 8) rowA.form.shift();
 
   addStats(clubH.allTime, match.hg, match.ag);
   addStats(clubA.allTime, match.ag, match.hg);
@@ -644,6 +849,8 @@ export function executeCurrentDate(state, precomputedResults = null) {
   if (dateObj.type === 'cup') {
     const sIdx = dateObj.stage;
     const stage = state.cup.stages[sIdx];
+    const cupFormat = getCupFormat(state);
+    const divisions = getDivisionsConfig(state);
     const winners = [];
 
     stage.matches.forEach((m, idx) => {
@@ -679,30 +886,38 @@ export function executeCurrentDate(state, precomputedResults = null) {
 
       // Zebra de copa (clube de 2+ divisões abaixo eliminando favorito)
       if (winnerClub.div - loserClub.div >= 2) {
-        pushHeadline(state, `⚡ ZEBRA NA COPA! ${winnerClub.name} (Série ${DIVISIONS_CONFIG[winnerClub.div].shortName}) elimina o ${loserClub.name}!`, 'red');
+        const divShort = divisions[winnerClub.div]?.shortName || 'D';
+        pushHeadline(state, `⚡ ZEBRA NA COPA! ${winnerClub.name} (Série ${divShort}) elimina o ${loserClub.name}!`, 'red');
       }
     });
 
     if (sIdx < state.cup.stages.length - 1) {
       const nextStageIdx = sIdx + 1;
+      const nextStageName = state.cup.stages[nextStageIdx].name;
       const nextMatches = [];
-      for (let i = 0; i < winners.length; i += 2) {
-        const pair = resolveCupHomeAway(winners[i], winners[i + 1], nextStageIdx, state);
-        nextMatches.push({
-          homeId: pair.homeId,
-          awayId: pair.awayId,
-          isNeutral: pair.isNeutral,
-          hg: null,
-          ag: null,
-          ph: null,
-          pa: null,
-          winnerId: null,
-          played: false,
-          events: []
-        });
-        state.cup.clubProgress[winners[i]] = CUP_STAGE_NAMES[nextStageIdx];
-        state.cup.clubProgress[winners[i + 1]] = CUP_STAGE_NAMES[nextStageIdx];
+
+      // Regra exclusiva da Fase 3 (formato 80 clubes):
+      // Os 16 vencedores da Fase 2 enfrentam os 16 remanescentes da Série A,
+      // e os 16 remanescentes da Série A jogam EM CASA.
+      if (cupFormat.mode === '80-7' && nextStageIdx === 2) {
+        const seededPool = shuffleArray(state.cup.seededSerieAIds || []);
+        const qualifiers = shuffleArray(winners);
+        for (let i = 0; i < seededPool.length; i++) {
+          const homeId = seededPool[i];
+          const awayId = qualifiers[i];
+          nextMatches.push(createEmptyCupMatch(homeId, awayId, false));
+          state.cup.clubProgress[homeId] = nextStageName;
+          state.cup.clubProgress[awayId] = nextStageName;
+        }
+      } else {
+        for (let i = 0; i < winners.length; i += 2) {
+          const pair = resolveCupHomeAway(winners[i], winners[i + 1], nextStageIdx, state);
+          nextMatches.push(createEmptyCupMatch(pair.homeId, pair.awayId, pair.isNeutral));
+          state.cup.clubProgress[winners[i]] = nextStageName;
+          state.cup.clubProgress[winners[i + 1]] = nextStageName;
+        }
       }
+
       state.cup.stages[nextStageIdx].matches = nextMatches;
     } else {
       const finalMatch = stage.matches[0];
@@ -767,8 +982,8 @@ export function simulateRemainingSeason(state) {
 }
 
 /**
- * Consolida títulos, histórico, ranking, acessos/rebaixamentos e evolução de força,
- * iniciando a próxima temporada.
+ * Consolida títulos, histórico, ranking, acessos/rebaixamentos, qualificação da Copa
+ * e evolução de força, iniciando a próxima temporada.
  */
 export function advanceToNextSeason(state) {
   if (state.dateIndex < state.calendar.length) {
@@ -776,6 +991,7 @@ export function advanceToNextSeason(state) {
   }
 
   const divisions = getDivisionsConfig(state);
+  const cupFormat = getCupFormat(state);
   const year = state.year;
 
   // Salva posição anterior no Ranking Nacional antes do recálculo
@@ -824,7 +1040,7 @@ export function advanceToNextSeason(state) {
         pos,
         pts: row.pts,
         str: club.str,
-        cup: state.cup.clubProgress[club.id] || CUP_STAGE_NAMES[0]
+        cup: state.cup.clubProgress[club.id] || cupFormat.stageNames[0]
       });
 
       // Atualiza pontos do Ranking Nacional (decaimento + pontuação da temporada)
@@ -850,7 +1066,26 @@ export function advanceToNextSeason(state) {
     }
   });
 
-  // 2. Títulos de Copa e Supercopa + bônus no Ranking
+  // 2. Define qualificação da Copa para o próximo ano (formato 80 clubes):
+  // - 16 remanescentes da Série A (1º ao 16º) entram na 3ª Fase jogando em casa.
+  // - 4 recém-promovidos da Série B (1º ao 4º da Série B) entram na 1ª Fase.
+  if (cupFormat.mode === '80-7') {
+    const serieARemainingIds = standingsByDiv[0]
+      .slice(0, divisions[0].clubCount - divisions[0].relegateCount)
+      .map(row => row.clubId);
+    const serieBPromotedIds = standingsByDiv[1]
+      .slice(0, divisions[1].promoteCount)
+      .map(row => row.clubId);
+
+    state.cupQualification = {
+      serieASeededIds: serieARemainingIds,
+      serieAPromotedIds: serieBPromotedIds
+    };
+  } else {
+    state.cupQualification = null;
+  }
+
+  // 3. Títulos de Copa e Supercopa + bônus no Ranking
   const serieAChamp = getClubById(state, championsByDiv[0]);
   if (serieAChamp) serieAChamp.rankPoints += ENGINE_CONFIG.rankSerieAChampBonus;
 
@@ -873,7 +1108,7 @@ export function advanceToNextSeason(state) {
     supercupChamp.rankPoints += ENGINE_CONFIG.rankSupercupChampBonus;
   }
 
-  // 3. Registra resumo anual no histórico global
+  // 4. Registra resumo anual no histórico global
   state.history.unshift({
     year,
     serieA: championsByDiv[0],
@@ -888,7 +1123,7 @@ export function advanceToNextSeason(state) {
     relegated: [...relegatedIds]
   });
 
-  // 4. Aplica acessos e rebaixamentos simultaneamente
+  // 5. Aplica acessos e rebaixamentos simultaneamente
   for (const club of state.clubs) {
     if (promotedIds.has(club.id)) {
       club.div = Math.max(0, club.div - 1);
@@ -897,7 +1132,7 @@ export function advanceToNextSeason(state) {
     }
   }
 
-  // 5. Evolução de força entre temporadas
+  // 6. Evolução de força entre temporadas
   for (const club of state.clubs) {
     const target = divisions[club.div].targetStr;
     let nextStr = club.str + (target - club.str) * ENGINE_CONFIG.meanReversionFactor;
@@ -917,7 +1152,7 @@ export function advanceToNextSeason(state) {
     );
   }
 
-  // 6. Inicia nova temporada
+  // 7. Inicia nova temporada
   state.year += 1;
   state.dateIndex = 0;
   state.headlines = [
