@@ -114,7 +114,7 @@ function loadDraft() {
       }
     }
   } catch (e) {
-    // Fallback para os 32 clubes originais
+    // Fallback para os 80 clubes padrão
   }
   return cloneDefaultClubs();
 }
@@ -514,7 +514,7 @@ function getNormalizedExportList() {
 
 function buildJsExportCode(clubs) {
   const lines = [];
-  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v3)`);
+  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v4)`);
   lines.push('export const INITIAL_CLUBS_DATA = [');
 
   let currentDiv = -1;
@@ -552,7 +552,7 @@ function openExportModal(mode) {
       content
     };
     titleEl.textContent = `⚡ Exportar Código JS (${list.length} clubes)`;
-    descEl.textContent = 'IDs normalizados (0 a N-1) por divisão e força. Pronto para substituir INITIAL_CLUBS_DATA em js/config.js no Sprint 3.';
+    descEl.textContent = 'IDs normalizados (0 a N-1) por divisão e força. Pronto para substituir INITIAL_CLUBS_DATA em js/config.js.';
     areaEl.value = content;
   } else {
     const content = JSON.stringify(list, null, 2);
@@ -730,7 +730,7 @@ function setupEvents() {
     renderAll(true);
   });
 
-  // Ações de clube (Novo, Duplicar, Remover, Expandir 80, Restaurar)
+  // Ações de clube (Novo, Duplicar, Remover, Completar 80, Restaurar)
   document.getElementById('btnAddClub')?.addEventListener('click', () => {
     const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
     const targetDiv = studioState.filterDiv !== 'all' && studioState.filterDiv !== 'warn'
@@ -789,12 +789,13 @@ function setupEvents() {
   document.getElementById('btnExpand80')?.addEventListener('click', expandTo80Template);
 
   document.getElementById('btnResetDefaults')?.addEventListener('click', () => {
-    if (!window.confirm('Descartar o rascunho atual da Oficina e recarregar os 32 clubes originais do jogo?')) return;
+    const count = INITIAL_CLUBS_DATA.length;
+    if (!window.confirm(`Descartar o rascunho atual da Oficina e recarregar os ${count} clubes padrão do jogo?`)) return;
     studioState.clubs = cloneDefaultClubs();
     studioState.selectedId = studioState.clubs[0].id;
     saveDraft();
     renderAll(true);
-    showToast('32 clubes originais restaurados.');
+    showToast(`${count} clubes padrão restaurados.`);
   });
 
   // Catálogo (busca, filtro e seleção)
