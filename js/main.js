@@ -271,6 +271,15 @@ function setupEventListeners() {
         }
         break;
 
+      case 'step-central-table-div': {
+        const totalDivs = state.leagues.length;
+        if (totalDivs === 0) break;
+        const delta = Number(target.dataset.delta) || 0;
+        uiState.centralTableDiv = Math.max(0, Math.min(totalDivs - 1, uiState.centralTableDiv + delta));
+        renderApp(state);
+        break;
+      }
+
       case 'set-central-div': {
         const rawDiv = target.dataset.div;
         if (rawDiv === 'all') {
@@ -382,10 +391,7 @@ function setupEventListeners() {
     }
 
     const action = target.dataset.action;
-    if (action === 'set-central-table-div') {
-      uiState.centralTableDiv = Number(target.value) || 0;
-      renderApp(state);
-    } else if (action === 'set-chart-div') {
+    if (action === 'set-chart-div') {
       uiState.chartDiv = Number(target.value) || 0;
       renderApp(state);
     } else if (action === 'set-chart-club') {

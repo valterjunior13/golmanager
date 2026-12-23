@@ -20,6 +20,9 @@ import {
 
 const LIVE_SPEED_SESSION_KEY = 'golmanager_live_speed_v1';
 
+const CHEVRON_LEFT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+const CHEVRON_RIGHT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+
 function loadSessionLiveSpeed() {
   try {
     const raw = Number(sessionStorage.getItem(LIVE_SPEED_SESSION_KEY));
@@ -538,21 +541,27 @@ function getDateDescription(state, dateObj) {
   return 'Decisão única em campo neutro entre o Campeão da Série A e o Campeão da Copa.';
 }
 
+/**
+ * Navegador de datas com layout 100% fixo:
+ * - Botão "↩ Atual" permanece sempre renderizado (desabilitado na data atual e ativo fora dela).
+ * - Rótulo usa largura mínima fixa e números tabulares, impedindo qualquer deslocamento dos botões < >.
+ */
 function renderCentralDateNavigator(viewIdx, totalDates, isViewingDefault, compact = false) {
   const prevDisabled = viewIdx <= 0 ? 'disabled' : '';
   const nextDisabled = viewIdx >= totalDates - 1 ? 'disabled' : '';
-  const backBtn = !isViewingDefault
-    ? `<button class="btn btn-sm btn-primary" data-action="reset-central-date" title="Voltar direto para a data atual">↩ Data Atual</button>`
-    : '';
+  const labelCls = compact ? 'stepper-label--date-compact' : 'stepper-label--date';
+  const labelText = compact ? `${viewIdx + 1}/${totalDates}` : `Data ${viewIdx + 1}/${totalDates}`;
+  const returnClass = isViewingDefault ? 'btn btn-return-current' : 'btn btn-primary btn-return-current';
+  const returnDisabled = isViewingDefault ? 'disabled' : '';
 
   return `
     <div class="date-nav-group">
+      <button class="${returnClass}" data-action="reset-central-date" ${returnDisabled} title="${isViewingDefault ? 'Você já está na data atual' : 'Voltar direto para a data atual'}">↩ Atual</button>
       <div class="stepper-nav">
-        <button class="btn btn-sm stepper-btn" data-action="step-central-date" data-delta="-1" ${prevDisabled} title="Data anterior" aria-label="Data anterior">‹</button>
-        <span class="stepper-label num">${compact ? `${viewIdx + 1}/${totalDates}` : `Data ${viewIdx + 1}/${totalDates}`}</span>
-        <button class="btn btn-sm stepper-btn" data-action="step-central-date" data-delta="1" ${nextDisabled} title="Próxima data" aria-label="Próxima data">›</button>
+        <button class="btn stepper-btn" data-action="step-central-date" data-delta="-1" ${prevDisabled} title="Data anterior" aria-label="Data anterior">${CHEVRON_LEFT_SVG}</button>
+        <span class="stepper-label ${labelCls} num">${labelText}</span>
+        <button class="btn stepper-btn" data-action="step-central-date" data-delta="1" ${nextDisabled} title="Próxima data" aria-label="Próxima data">${CHEVRON_RIGHT_SVG}</button>
       </div>
-      ${backBtn}
     </div>`;
 }
 
@@ -592,7 +601,7 @@ function renderCentralTab(state) {
   } else if (isViewedDatePlayed) {
     bannerTitle = `✅ Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
     bannerSub = seasonFinished
-      ? `Consultando resultados da temporada ${state.year}. Clique em Data Atual para retornar ao encerramento.`
+      ? `Consultando resultados da temporada ${state.year}. Clique em Atual para retornar ao encerramento.`
       : `Próxima data a simular: Data ${state.dateIndex + 1}/${totalDates} (${nextSimDate.label}).`;
   } else if (isViewedDateNext) {
     bannerExtraClass = state.dateIndex > 0 ? 'preview-next' : '';
@@ -708,16 +717,18 @@ function renderCentralTab(state) {
     }
   }
 
-  // Divisão exibida na mini-tabela lateral
-  const miniTableDiv = uiState.centralDiv === 'all'
-    ? (state.leagues[uiState.centralTableDiv] ? uiState.centralTableDiv : 0)
-    : uiState.centralDiv;
+  // Divisão exibida na mini-tabela lateral (sempre navegável via < >)
+  const totalDivs = state.leagues.length;
+  const miniTableDiv = state.leagues[uiState.centralTableDiv] ? uiState.centralTableDiv : 0;
+  const prevDivDisabled = miniTableDiv <= 0 ? 'disabled' : '';
+  const nextDivDisabled = miniTableDiv >= totalDivs - 1 ? 'disabled' : '';
 
-  const miniTableSelectHtml = uiState.centralDiv === 'all'
-    ? `<select class="input-select input-select-sm" data-action="set-central-table-div" aria-label="Selecionar divisão da mini-tabela">
-        ${DIV_NAMES.map((name, i) => `<option value="${i}" ${miniTableDiv === i ? 'selected' : ''}>${name}</option>`).join('')}
-      </select>`
-    : '';
+  const miniTableStepperHtml = `
+    <div class="stepper-nav">
+      <button class="btn stepper-btn" data-action="step-central-table-div" data-delta="-1" ${prevDivDisabled} title="Divisão anterior" aria-label="Divisão anterior">${CHEVRON_LEFT_SVG}</button>
+      <span class="stepper-label stepper-label--div">${DIV_NAMES[miniTableDiv]}</span>
+      <button class="btn stepper-btn" data-action="step-central-table-div" data-delta="1" ${nextDivDisabled} title="Próxima divisão" aria-label="Próxima divisão">${CHEVRON_RIGHT_SVG}</button>
+    </div>`;
 
   // Coluna direita: Mini-tabela + Manchetes
   const headlinesHtml = (state.headlines || []).slice(0, 7).map(h => {
@@ -758,10 +769,10 @@ function renderCentralTab(state) {
       <div style="display:flex; flex-direction:column; gap:16px;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📊 ${DIV_NAMES[miniTableDiv]} — Classificação${!isViewingDefault ? ' <span class="date-status-badge done">Atual</span>' : ''}</div>
+            <div class="card-title">📊 Classificação${!isViewingDefault ? ' <span class="date-status-badge done">Atual</span>' : ''}</div>
             <div class="card-header-actions">
-              ${miniTableSelectHtml}
-              <button class="btn btn-sm" data-action="switch-tab" data-tab="tables">Ver Completa</button>
+              ${miniTableStepperHtml}
+              <button class="btn btn-sm" data-action="switch-tab" data-tab="tables">Completa</button>
             </div>
           </div>
           ${renderStandingsTable(state, miniTableDiv, true)}
@@ -792,6 +803,7 @@ function renderTablesTab(state) {
   const isPlayed = roundMatches.some(m => m.played);
   const prevDisabled = uiState.tableRound <= 0 ? 'disabled' : '';
   const nextDisabled = uiState.tableRound >= totalRounds - 1 ? 'disabled' : '';
+  const statusDot = `<span class="stepper-done-dot ${isPlayed ? '' : 'pending'}" title="${isPlayed ? 'Rodada encerrada' : 'Rodada ainda não disputada'}"></span>`;
 
   return `
     <div class="subtabs">${subtabs}</div>
@@ -808,9 +820,9 @@ function renderTablesTab(state) {
         <div class="card-header">
           <div class="card-title">🗓️ Jogos por Rodada</div>
           <div class="stepper-nav">
-            <button class="btn btn-sm stepper-btn" data-action="step-table-round" data-delta="-1" ${prevDisabled} title="Rodada anterior" aria-label="Rodada anterior">‹</button>
-            <span class="stepper-label num">${uiState.tableRound + 1}ª Rodada${isPlayed ? ' ✓' : ''}</span>
-            <button class="btn btn-sm stepper-btn" data-action="step-table-round" data-delta="1" ${nextDisabled} title="Próxima rodada" aria-label="Próxima rodada">›</button>
+            <button class="btn stepper-btn" data-action="step-table-round" data-delta="-1" ${prevDisabled} title="Rodada anterior" aria-label="Rodada anterior">${CHEVRON_LEFT_SVG}</button>
+            <span class="stepper-label stepper-label--round num">${statusDot}${uiState.tableRound + 1}ª Rodada</span>
+            <button class="btn stepper-btn" data-action="step-table-round" data-delta="1" ${nextDisabled} title="Próxima rodada" aria-label="Próxima rodada">${CHEVRON_RIGHT_SVG}</button>
           </div>
         </div>
         <div class="matches-list">
