@@ -219,7 +219,8 @@ export function renderRankingBarChart(state) {
 }
 
 /**
- * 3. Quadro Geral de Títulos (Vitrine de Troféus por Emojis + Total no fim)
+ * 3. Quadro Geral de Títulos (Vitrine de Troféus por Emojis individuais + Total no fim)
+ * Série A: 🥇 | Copa: 🏅 | Supercopa: 🏆 | Série B: 🥈 | Série C: 🥉 | Série D: 📈
  */
 export function renderTitlesStackedChart(state) {
   const withTitles = state.clubs
@@ -228,10 +229,17 @@ export function renderTitlesStackedChart(state) {
       total: c.titles.serieA + c.titles.cup + c.titles.supercup + c.titles.serieB + c.titles.serieC + c.titles.serieD
     }))
     .filter(x => x.total > 0)
-    .sort((a, b) =>
-      (b.club.titles.serieA * 100 + b.club.titles.cup * 50 + b.club.titles.supercup * 15 + b.total) -
-      (a.club.titles.serieA * 100 + a.club.titles.cup * 50 + a.club.titles.supercup * 15 + a.total)
-    )
+    .sort((a, b) => {
+      const weight = t =>
+        t.serieA * 1000 +
+        t.cup * 500 +
+        t.supercup * 150 +
+        t.serieB * 20 +
+        t.serieC * 8 +
+        t.serieD * 3;
+      const diff = weight(b.club.titles) - weight(a.club.titles);
+      return diff !== 0 ? diff : b.total - a.total;
+    })
     .slice(0, 12);
 
   if (withTitles.length === 0) {
@@ -240,10 +248,9 @@ export function renderTitlesStackedChart(state) {
 
   const rowsHtml = withTitles.map((item, idx) => {
     const c = item.club;
-    const lowerTitles = c.titles.serieB + c.titles.serieC + c.titles.serieD;
     const isFollowed = state.followedClubId === c.id;
     const tip = escAttr(
-      `<strong>${c.name}</strong><br>🥇 Série A: ${c.titles.serieA} | 🏆 Copa: ${c.titles.cup} | ⭐ Supercopa: ${c.titles.supercup} | 🥈 Séries B–D: ${lowerTitles}`
+      `<strong>${c.name}</strong><br>🥇 Série A: ${c.titles.serieA} | 🏅 Copa: ${c.titles.cup} | 🏆 Supercopa: ${c.titles.supercup}<br>🥈 Série B: ${c.titles.serieB} | 🥉 Série C: ${c.titles.serieC} | 📈 Série D: ${c.titles.serieD}`
     );
 
     const groups = [];
@@ -251,13 +258,19 @@ export function renderTitlesStackedChart(state) {
       groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🥇', c.titles.serieA)}</span>`);
     }
     if (c.titles.cup > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🏆', c.titles.cup)}</span>`);
+      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🏅', c.titles.cup)}</span>`);
     }
     if (c.titles.supercup > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('⭐', c.titles.supercup)}</span>`);
+      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🏆', c.titles.supercup)}</span>`);
     }
-    if (lowerTitles > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🥈', lowerTitles)}</span>`);
+    if (c.titles.serieB > 0) {
+      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🥈', c.titles.serieB)}</span>`);
+    }
+    if (c.titles.serieC > 0) {
+      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🥉', c.titles.serieC)}</span>`);
+    }
+    if (c.titles.serieD > 0) {
+      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('📈', c.titles.serieD)}</span>`);
     }
 
     return `
@@ -300,9 +313,11 @@ export function renderTitlesStackedChart(state) {
     </div>
     <div class="legend-bar">
       <span class="legend-item">🥇 Série A</span>
-      <span class="legend-item">🏆 Copa</span>
-      <span class="legend-item">⭐ Supercopa</span>
-      <span class="legend-item">🥈 Séries B–D</span>
+      <span class="legend-item">🏅 Copa</span>
+      <span class="legend-item">🏆 Supercopa</span>
+      <span class="legend-item">🥈 Série B</span>
+      <span class="legend-item">🥉 Série C</span>
+      <span class="legend-item">📈 Série D</span>
     </div>`;
 }
 

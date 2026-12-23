@@ -710,7 +710,7 @@ function renderCentralTab(state) {
     const hasMatches = stage && Array.isArray(stage.matches) && stage.matches.length > 0;
     matchesCardTitle = isViewedDatePlayed
       ? `✅ Resultados — Copa (${stage.name})`
-      : `🏆 Copa Nacional — ${stage.name}`;
+      : `🏅 Copa Nacional — ${stage.name}`;
 
     if (hasMatches) {
       matchesSectionHtml = `
@@ -720,12 +720,41 @@ function renderCentralTab(state) {
     } else {
       matchesSectionHtml = `
         <div class="tbd-notice">
-          <div class="tbd-notice-icon">🏆</div>
+          <div class="tbd-notice-icon">🏅</div>
           <div class="tbd-notice-title">Confrontos da fase "${stage.name}" ainda não definidos</div>
           <p class="tbd-notice-text">
             Os clubes e mandos de campo desta fase serão definidos automaticamente assim que a fase anterior da Copa Nacional for concluída. Você pode continuar avançando para consultar as próximas rodadas das ligas.
           </p>
-          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">🏆 Ver Chaveamento da Copa</button>
+          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">🏅 Ver Chaveamento da Copa</button>
+        </div>`;
+    }
+  } else if (displayDate.type === 'supercup') {
+    const sc = state.supercup;
+    const hasTeams = sc && sc.homeId != null && sc.awayId != null;
+    matchesCardTitle = seasonFinished && isViewingDefault
+      ? '🏆 Último Jogo da Temporada'
+      : isViewedDatePlayed
+        ? '✅ Resultado — Supercopa Nacional'
+        : '🏆 Supercopa Nacional';
+
+    if (hasTeams) {
+      matchesSectionHtml = `
+        <div class="matches-list">
+          ${renderMatchCard(state, sc, { showDivTag: true })}
+        </div>
+        ${seasonFinished && isViewingDefault ? `
+          <div style="text-align:center; padding:14px 12px 4px;">
+            <button class="btn btn-gold" data-action="next-season">🏆 Encerrar ${state.year} e Iniciar Temporada ${state.year + 1}</button>
+          </div>` : ''}`;
+    } else {
+      matchesSectionHtml = `
+        <div class="tbd-notice">
+          <div class="tbd-notice-icon">🏆</div>
+          <div class="tbd-notice-title">Finalistas da Supercopa ${state.year} ainda não definidos</div>
+          <p class="tbd-notice-text">
+            A decisão única em campo neutro reunirá o Campeão da Série A e o Campeão da Copa Nacional (ou o Vice da Série A, caso o mesmo clube conquiste os dois títulos).
+          </p>
+          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">🏆 Ver Copa &amp; Supercopa</button>
         </div>`;
     }
   } else if (displayDate.type === 'supercup') {
@@ -926,7 +955,7 @@ function renderCupPrelimMatchesHtml(state) {
   if (!stage || stage.matches.length === 0) {
     return `
       <div class="tbd-notice">
-        <div class="tbd-notice-icon">🏆</div>
+        <div class="tbd-notice-icon">🏅</div>
         <div class="tbd-notice-title">Confrontos da ${stage ? stage.name : 'Fase'} ainda não definidos</div>
         <p class="tbd-notice-text">
           Os duelos desta fase serão gerados automaticamente após a conclusão da fase anterior da Copa Nacional.
@@ -970,7 +999,7 @@ function renderCupTab(state) {
 
   const supercupHtml = `
     <div class="supercup-hero">
-      <h3>⭐ Supercopa Nacional ${state.year}</h3>
+      <h3>🏆 Supercopa Nacional ${state.year}</h3>
       <div style="font-size:12px; color:var(--text-muted);">Campo Neutro • Campeão da Série A vs. Campeão da Copa Nacional</div>
       ${scH && scA ? `
         <div class="supercup-match">
@@ -997,7 +1026,7 @@ function renderCupTab(state) {
       ${supercupHtml}
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🏆 Chaveamento da Copa Nacional (${state.year})</div>
+          <div class="card-title">🏅 Chaveamento da Copa Nacional (${state.year})</div>
           <span style="font-size:12px; color:var(--text-muted);">Jogo único • Menor divisão (ou melhor Ranking na mesma série) manda em casa até as Semifinais</span>
         </div>
         <div class="bracket-scroll">
@@ -1020,7 +1049,7 @@ function renderCupTab(state) {
   const viewSwitchHtml = `
     <div class="subtabs" style="margin-bottom:12px;">
       <button class="subtab ${activeView === 'prelim' ? 'active' : ''}" data-action="set-cup-view" data-view="prelim">⚔️ Fases Preliminares (1ª a 3ª)</button>
-      <button class="subtab ${activeView === 'final' ? 'active' : ''}" data-action="set-cup-view" data-view="final">🏆 Fase Final (Oitavas → Final)</button>
+      <button class="subtab ${activeView === 'final' ? 'active' : ''}" data-action="set-cup-view" data-view="final">🏅 Fase Final (Oitavas → Final)</button>
     </div>`;
 
   let cupBodyHtml = '';
@@ -1064,7 +1093,7 @@ function renderCupTab(state) {
     ${supercupHtml}
     <div class="card">
       <div class="card-header">
-        <div class="card-title">🏆 Copa Nacional — 80 Clubes (${state.year})</div>
+        <div class="card-title">🏅 Copa Nacional — 80 Clubes (${state.year})</div>
         <span style="font-size:12px; color:var(--text-muted);">7 fases • Jogo único eliminatório</span>
       </div>
       ${viewSwitchHtml}
@@ -1291,7 +1320,7 @@ function renderRankingTab(state) {
     { key: 'national', label: '⭐ Ranking Nacional' },
     { key: 'allTime', label: '📊 Tabela Histórica Geral' },
     { key: 'serieA', label: '🥇 Histórica da Série A' },
-    { key: 'cup', label: '🏆 Histórica da Copa' }
+    { key: 'cup', label: '🏅 Histórica da Copa' }
   ];
 
   const subtabs = modes.map(m =>
@@ -1448,11 +1477,11 @@ function renderHistoryTab(state) {
             <tr>
               <th>Ano</th>
               <th class="left">🥇 Série A</th>
-              <th class="left">🏆 Copa</th>
-              <th class="left">⭐ Supercopa</th>
-              <th class="left">Série B</th>
-              <th class="left">Série C</th>
-              <th class="left">Série D</th>
+              <th class="left">🏅 Copa</th>
+              <th class="left">🏆 Supercopa</th>
+              <th class="left">🥈 Série B</th>
+              <th class="left">🥉 Série C</th>
+              <th class="left">📈 Série D</th>
             </tr>
           </thead>
           <tbody>${historyRows}</tbody>
@@ -1511,9 +1540,11 @@ export function openClubModal(state, clubId) {
     <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; align-items:center; justify-content:space-between;">
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
         <span class="trophy-pill">🥇 Série A: ${club.titles.serieA}</span>
-        <span class="trophy-pill">🏆 Copa: ${club.titles.cup}</span>
-        <span class="trophy-pill">⭐ Supercopa: ${club.titles.supercup}</span>
-        <span class="trophy-pill">📘 B/C/D: ${club.titles.serieB}/${club.titles.serieC}/${club.titles.serieD}</span>
+        <span class="trophy-pill">🏅 Copa: ${club.titles.cup}</span>
+        <span class="trophy-pill">🏆 Supercopa: ${club.titles.supercup}</span>
+        <span class="trophy-pill">🥈 Série B: ${club.titles.serieB}</span>
+        <span class="trophy-pill">🥉 Série C: ${club.titles.serieC}</span>
+        <span class="trophy-pill">📈 Série D: ${club.titles.serieD}</span>
       </div>
       <button class="btn ${isFollowed ? 'btn-danger' : 'btn-primary'}" data-action="follow-club" data-club-id="${isFollowed ? '' : club.id}">
         ${isFollowed ? 'Deixar de Acompanhar' : '⭐ Acompanhar Clube'}

@@ -827,7 +827,7 @@ export function executeCurrentDate(state, precomputedResults = null) {
       if (r === league.rounds.length - 1) {
         const champ = getClubById(state, sorted[0].clubId);
         if (league.div === 0) {
-          pushHeadline(state, `🏆 ${champ.name} é CAMPEÃO da Série A ${state.year} com ${sorted[0].pts} pontos!`, 'gold');
+          pushHeadline(state, `🥇 ${champ.name} é CAMPEÃO da Série A ${state.year} com ${sorted[0].pts} pontos!`, 'gold');
           const curMax = state.records.maxPoints;
           if (!curMax || sorted[0].pts > curMax.pts) {
             state.records.maxPoints = {
@@ -837,7 +837,8 @@ export function executeCurrentDate(state, precomputedResults = null) {
             };
           }
         } else {
-          pushHeadline(state, `🎉 ${champ.name} conquista o título da ${league.name} ${state.year}!`, 'gold');
+          const divEmoji = ['🥇', '🥈', '🥉', '📈'][league.div] || '🎉';
+          pushHeadline(state, `${divEmoji} ${champ.name} conquista o título da ${league.name} ${state.year}!`, 'gold');
         }
       }
     }
@@ -927,7 +928,7 @@ export function executeCurrentDate(state, precomputedResults = null) {
       state.cup.clubProgress[state.cup.runnerUpId] = 'Vice-Campeão';
 
       const champ = getClubById(state, state.cup.championId);
-      pushHeadline(state, `🏆 ${champ.name} conquista a COPA NACIONAL ${state.year}!`, 'gold');
+      pushHeadline(state, `🏅 ${champ.name} conquista a COPA NACIONAL ${state.year}!`, 'gold');
       prepareSupercup(state);
     }
 
@@ -963,7 +964,7 @@ export function executeCurrentDate(state, precomputedResults = null) {
     addStats(clubA.allTime, sc.ag, sc.hg);
 
     const winner = getClubById(state, sc.winnerId);
-    pushHeadline(state, `⭐ ${winner.name} levanta a SUPERCOPA NACIONAL ${state.year}!`, 'gold');
+    pushHeadline(state, `🏆 ${winner.name} levanta a SUPERCOPA NACIONAL ${state.year}!`, 'gold');
 
     state.dateIndex += 1;
     return { type: 'supercup' };
