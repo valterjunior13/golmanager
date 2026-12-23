@@ -1,1155 +1,1300 @@
 /* ==========================================================================
-   ESTILOS DEDICADOS DA OFICINA DE ESCUDOS (tools/crest-studio.html)
-   Inclui estilos para SVG Próprio, Envio para a Liga e Sistema de Manuais.
+   OFICINA DE ESCUDOS & MONTADOR DE CATÁLOGO (tools/crest-studio.html)
+   Suporte a Escudo Procedural + SVG Próprio sanitizado, Envio Direto para a
+   Liga, Export/Import de Clube Único & Pack de Liga e Manuais (📖).
+   Auto-save isolado em golmanager_crest_studio_draft_v1.
    ========================================================================== */
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-:root {
-  --bg-body: #0b111a;
-  --bg-app: #0a1017;
-  --bg-panel: #111923;
-  --bg-card: #16202e;
-  --bg-elevated: #1e2a3b;
-  --border: #263447;
-  --border-strong: #354b66;
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
-  --accent: #10b981;
-  --pitch: #10b981;
-  --accent-hover: #059669;
-  --gold: #f59e0b;
-  --blue: #3b82f6;
-  --red: #ef4444;
-  --purple: #a855f7;
-  --radius: 10px;
-  --radius-md: 10px;
-}
-
-[data-theme="light"] {
-  --bg-body: #f1f5f9;
-  --bg-app: #eef2f6;
-  --bg-panel: #ffffff;
-  --bg-card: #f8fafc;
-  --bg-elevated: #e2e8f0;
-  --border: #cbd5e1;
-  --border-strong: #94a3b8;
-  --text-main: #0f172a;
-  --text-muted: #475569;
-  --text-dim: #64748b;
-  --pitch: #059669;
-}
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg-body);
-  color: var(--text-main);
-  min-height: 100vh;
-  line-height: 1.4;
-}
-
-.hidden {
-  display: none !important;
-}
-
-.clickable {
-  cursor: pointer;
-}
-
-.studio-shell {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 12px 16px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* ==========================================================================
-   TOPBAR
-   ========================================================================== */
-.studio-topbar {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.studio-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.studio-badge {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-}
-
-.studio-brand h1 {
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.15;
-}
-
-.studio-sub {
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* ==========================================================================
-   BOTÕES
-   ========================================================================== */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text-main);
-  font-size: 12.5px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  transition: filter 0.15s ease, border-color 0.15s ease;
-  white-space: nowrap;
-}
-
-.btn:hover:not(:disabled) {
-  filter: brightness(1.1);
-  border-color: var(--text-dim);
-}
-
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.btn-sm {
-  padding: 6px 10px;
-  font-size: 12px;
-}
-
-.btn-xs {
-  padding: 4px 8px;
-  font-size: 11.5px;
-}
-
-.btn-icon {
-  padding: 6px 9px;
-}
-
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.btn-gold {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: #0f172a;
-  font-weight: 700;
-}
-
-.btn-danger-ghost {
-  color: var(--red);
-  border-color: rgba(239, 68, 68, 0.35);
-}
-
-.btn-danger-ghost:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.14);
-  border-color: var(--red);
-}
-
-.btn-manual-ctx {
-  border-radius: 999px;
-  border-color: var(--border-strong);
-}
-
-.btn-manual-ctx:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-/* ==========================================================================
-   STATUS & VALIDAÇÃO
-   ========================================================================== */
-.status-strip {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.status-counters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.counter-pill {
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-main);
-}
-
-.counter-pill.ok {
-  border-color: rgba(16, 185, 129, 0.45);
-  color: var(--accent);
-}
-
-.status-alerts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.alert-badge {
-  padding: 3px 9px;
-  border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.alert-badge.ok {
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--accent);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.alert-badge.warn {
-  background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
-  border: 1px solid rgba(239, 68, 68, 0.4);
-}
-
-[data-theme="light"] .alert-badge.warn {
-  color: #b91c1c;
-}
-
-/* ==========================================================================
-   GRID PRINCIPAL
-   ========================================================================== */
-.studio-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-}
-
-.editor-column {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.card-header h2 {
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.card-header h3 {
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.inline-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-/* ==========================================================================
-   PREVIEW STAGE
-   ========================================================================== */
-.preview-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.svg-active-pill {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(168, 85, 247, 0.16);
-  color: var(--purple);
-  border: 1px solid rgba(168, 85, 247, 0.55);
-}
-
-.preview-meta {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.preview-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.stars-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.stars-control input[type="range"] {
-  width: 72px;
-  accent-color: var(--gold);
-}
-
-.preview-stage {
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  padding: 18px 12px;
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 0.9fr 0.85fr;
-  gap: 10px;
-  align-items: end;
-  justify-items: center;
-  transition: background 0.15s ease;
-}
-
-.preview-stage.theme-dark {
-  background: radial-gradient(circle at top, #182536, #0d1520);
-  color: #cbd5e1;
-}
-
-.preview-stage.theme-light {
-  background: radial-gradient(circle at top, #ffffff, #e2e8f0);
-  color: #334155;
-}
-
-.preview-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.preview-slot span {
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.85;
-  text-align: center;
-}
-
-.contrast-bar {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.contrast-chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  font-size: 11.5px;
-}
-
-.contrast-chip.dark-bg {
-  background: #111923;
-  color: #cbd5e1;
-}
-
-.contrast-chip.light-bg {
-  background: #ffffff;
-  color: #334155;
-}
-
-.contrast-sample {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.contrast-line {
-  width: 28px;
-  height: 4px;
-  border-radius: 99px;
-  display: inline-block;
-}
-
-.preview-quick-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-/* ==========================================================================
-   MODO PROCEDURAL vs SVG PRÓPRIO
-   ========================================================================== */
-.mode-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 4px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-
-.mode-tab {
-  padding: 7px 10px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.mode-tab:hover {
-  color: var(--text-main);
-}
-
-.mode-tab.active {
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.svg-override-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  background: rgba(168, 85, 247, 0.12);
-  border: 1px solid rgba(168, 85, 247, 0.45);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 12px;
-  margin-bottom: 10px;
-}
-
-.svg-upload-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.svg-meter-box {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px 10px;
-  margin-bottom: 10px;
-}
-
-.svg-meter-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-}
-
-.svg-meter-badge {
-  font-weight: 800;
-  font-size: 11.5px;
-  color: var(--text-main);
-}
-
-.svg-meter-badge.ok { color: var(--accent); }
-.svg-meter-badge.warn { color: var(--gold); }
-.svg-meter-badge.high { color: #fb923c; }
-.svg-meter-badge.too-large,
-.svg-meter-badge.error { color: var(--red); }
-
-.svg-meter-bar {
-  height: 7px;
-  border-radius: 999px;
-  background: var(--bg-body);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.svg-meter-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
-  transition: width 0.2s ease, background 0.2s ease;
-}
-
-.svg-meter-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 6px;
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-
-.svg-code-area {
-  width: 100%;
-  min-height: 118px;
-  max-height: 220px;
-  padding: 9px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg-body);
-  color: var(--text-main);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  resize: vertical;
-  outline: none;
-}
-
-.svg-code-area:focus {
-  border-color: var(--accent);
-}
-
-.svg-feedback {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  font-size: 12px;
-  line-height: 1.45;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-}
-
-.svg-feedback.ok {
-  border-color: rgba(16, 185, 129, 0.45);
-  background: rgba(16, 185, 129, 0.1);
-}
-
-.svg-feedback.warn {
-  border-color: rgba(245, 158, 11, 0.5);
-  background: rgba(245, 158, 11, 0.12);
-}
-
-.svg-feedback.error {
-  border-color: rgba(239, 68, 68, 0.55);
-  background: rgba(239, 68, 68, 0.14);
-}
-
-.colors-section-label {
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-/* ==========================================================================
-   FORMULÁRIOS E CORES
-   ========================================================================== */
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.field.span-2 {
-  grid-column: span 2;
-}
-
-.field label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.field input[type="text"],
-.field select,
-.catalog-controls input[type="search"] {
-  width: 100%;
-  padding: 7px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-main);
-  font-size: 13px;
-  outline: none;
-}
-
-.field input[type="text"]:focus,
-.field select:focus,
-.catalog-controls input[type="search"]:focus {
-  border-color: var(--accent);
-}
-
-.field input[type="range"] {
-  width: 100%;
-  accent-color: var(--accent);
-  margin-top: 6px;
-}
-
-.colors-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.color-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.color-field label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.color-input-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 3px 6px;
-}
-
-.color-input-row input[type="color"] {
-  width: 28px;
-  height: 26px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-  flex-shrink: 0;
-}
-
-.color-input-row input[type="text"] {
-  width: 100%;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-main);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  outline: none;
-}
-
-.palettes-section {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.palettes-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.palettes-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.palette-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-main);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.palette-btn:hover {
-  border-color: var(--accent);
-}
-
-.palette-dots {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.palette-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1px solid rgba(148, 163, 184, 0.5);
-}
-
-/* ==========================================================================
-   CATÁLOGO DE CLUBES
-   ========================================================================== */
-.catalog-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.catalog-count {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.catalog-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.filter-pill {
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-muted);
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.filter-pill.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-  gap: 8px;
-  max-height: 820px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.club-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  cursor: pointer;
-  text-align: left;
-  color: var(--text-main);
-  transition: border-color 0.12s ease, background 0.12s ease;
-}
-
-.club-item:hover {
-  border-color: var(--text-dim);
-}
-
-.club-item.selected {
-  border-color: var(--accent);
-  background: rgba(16, 185, 129, 0.12);
-}
-
-.club-item.has-warning {
-  border-color: rgba(239, 68, 68, 0.7);
-}
-
-.club-item-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.club-item-name {
-  font-size: 12.5px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.club-item-sub {
-  font-size: 11px;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 2px;
-}
-
-.div-tag {
-  display: inline-block;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.div-tag.div-0 { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
-.div-tag.div-1 { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-.div-tag.div-2 { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-.div-tag.div-3 { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
-
-.svg-mini-tag {
-  display: inline-block;
-  padding: 1px 4px;
-  border-radius: 4px;
-  font-size: 9.5px;
-  font-weight: 800;
-  background: rgba(168, 85, 247, 0.18);
-  color: var(--purple);
-}
-
-.warn-icon {
-  color: var(--red);
-  font-size: 13px;
-  flex-shrink: 0;
-}
-
-/* ==========================================================================
-   MODAIS (EXPORTAÇÃO, ENVIAR PARA O JOGO & MANUAL 📖)
-   ========================================================================== */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(2, 6, 23, 0.75);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 1000;
-}
-
-.modal-box {
-  width: 100%;
-  max-width: 780px;
-  max-height: 90vh;
-  overflow-y: auto;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.modal-box.modal-wide {
-  max-width: 900px;
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.modal-close {
-  border: none;
-  background: var(--bg-elevated);
-  color: var(--text-main);
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  cursor: pointer;
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.modal-desc {
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-#exportCodeArea {
-  width: 100%;
-  height: 360px;
-  padding: 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-body);
-  color: var(--text-main);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  resize: vertical;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.send-club-summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-}
-
-.send-option-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 12px;
-}
-
-.send-option-card.primary {
-  border-color: rgba(16, 185, 129, 0.55);
-}
-
-.send-option-title {
-  font-size: 13.5px;
-  font-weight: 800;
-  margin-bottom: 4px;
-}
-
-/* Sistema de Manuais (📖) compartilhado */
-.manual-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.manual-tab {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.manual-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.manual-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.manual-topic-heading {
-  font-size: 15.5px;
-  font-weight: 800;
-}
-
-.manual-section {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 12px 14px;
-  font-size: 13px;
-}
-
-.manual-section h4 {
-  font-size: 13.5px;
-  font-weight: 800;
-  margin-bottom: 6px;
-  color: var(--accent);
-}
-
-.manual-list,
-.manual-sublist {
-  margin-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 6px;
-}
-
-.manual-section code {
-  background: var(--bg-body);
-  border: 1px solid var(--border);
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 11.5px;
-}
-
-.manual-grid-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.manual-badge {
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-}
-
-.manual-badge.ok { border-color: var(--accent); color: var(--accent); }
-.manual-badge.warn { border-color: var(--gold); color: var(--gold); }
-.manual-badge.high { border-color: #f97316; color: #fb923c; }
-.manual-badge.err { border-color: var(--red); color: var(--red); }
-
-.studio-toast {
-  position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%) translateY(20px);
-  background: var(--bg-elevated);
-  color: var(--text-main);
-  border: 1px solid var(--accent);
-  padding: 8px 16px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 600;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 1200;
-}
-
-.studio-toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* ==========================================================================
-   RESPONSIVIDADE (CELULAR E TABLET)
-   ========================================================================== */
-@media (max-width: 980px) {
-  .studio-grid {
-    grid-template-columns: 1fr;
+import { DIV_NAMES, DIV_SHORT, INITIAL_CLUBS_DATA } from '../js/config.js';
+import {
+  CREST_SHAPES,
+  CREST_PATTERNS,
+  CREST_SYMBOLS,
+  CREST_TEXT_MODES,
+  isValidHexColor,
+  normalizeHex,
+  normalizeCrestConfig,
+  getAccessibleClubColor,
+  renderCrest
+} from '../js/crests.js';
+import {
+  SVG_LIMITS,
+  sanitizeCustomSvg,
+  getSvgSizeInfo
+} from '../js/svg-utils.js';
+import {
+  sanitizeClubPayload,
+  createNewUniverse,
+  createUniverseWithCustomClub,
+  injectClubIntoExistingState,
+  validateLeaguePack80,
+  buildSingleClubExport,
+  buildLeaguePackExport,
+  parseClubOrPackJson,
+  loadExistingStateOrNull,
+  saveState
+} from '../js/state.js';
+import { renderManualModalHtml } from '../js/manuals.js';
+
+const STUDIO_STORAGE_KEY = 'golmanager_crest_studio_draft_v1';
+
+const COLOR_PALETTES = [
+  { name: 'Rubro-Negro',   c1: '#d90429', c2: '#111827', c3: '#f8fafc', sym: '#facc15', border: '#e2e8f0' },
+  { name: 'Alviverde',     c1: '#15803d', c2: '#f8fafc', c3: '#14532d', sym: '#f8fafc', border: '#e2e8f0' },
+  { name: 'Alvinegro',     c1: '#111827', c2: '#f8fafc', c3: '#94a3b8', sym: '#facc15', border: '#e2e8f0' },
+  { name: 'Celeste',       c1: '#0284c7', c2: '#ffffff', c3: '#0c4a6e', sym: '#facc15', border: '#f8fafc' },
+  { name: 'Tricolor SP',   c1: '#dc2626', c2: '#ffffff', c3: '#111827', sym: '#facc15', border: '#e2e8f0' },
+  { name: 'Tricolor RJ',   c1: '#991b1b', c2: '#ffffff', c3: '#15803d', sym: '#facc15', border: '#e2e8f0' },
+  { name: 'Tricolor BA',   c1: '#2563eb', c2: '#ffffff', c3: '#ef4444', sym: '#facc15', border: '#f8fafc' },
+  { name: 'Aurinegro',     c1: '#eab308', c2: '#111827', c3: '#fef08a', sym: '#ffffff', border: '#facc15' },
+  { name: 'Grená',         c1: '#7f1d1d', c2: '#f8fafc', c3: '#f59e0b', sym: '#facc15', border: '#f59e0b' },
+  { name: 'Roxo & Ouro',   c1: '#6d28d9', c2: '#f8fafc', c3: '#facc15', sym: '#facc15', border: '#e2e8f0' },
+  { name: 'Esmeralda',     c1: '#059669', c2: '#facc15', c3: '#064e3b', sym: '#ffffff', border: '#facc15' },
+  { name: 'Laranja Naval', c1: '#ea580c', c2: '#1e3a8a', c3: '#f8fafc', sym: '#facc15', border: '#f8fafc' }
+];
+
+const BRAZILIAN_CITIES_POOL = [
+  'São Paulo/SP', 'Rio de Janeiro/RJ', 'Belo Horizonte/MG', 'Porto Alegre/RS',
+  'Curitiba/PR', 'Salvador/BA', 'Fortaleza/CE', 'Recife/PE', 'Goiânia/GO',
+  'Florianópolis/SC', 'Santos/SP', 'Campinas/SP', 'Manaus/AM', 'Belém/PA',
+  'Brasília/DF', 'Vitória/ES', 'Natal/RN', 'Maceió/AL', 'João Pessoa/PB',
+  'Cuiabá/MT', 'Campo Grande/MS', 'São Luís/MA', 'Teresina/PI', 'Aracaju/SE',
+  'Londrina/PR', 'Joinville/SC', 'Caxias do Sul/RS', 'Ribeirão Preto/SP',
+  'Juiz de Fora/MG', 'Niterói/RJ', 'Pelotas/RS', 'Uberlândia/MG',
+  'Sorocaba/SP', 'Maringá/PR', 'Blumenau/SC', 'Caruaru/PE', 'Feira de Santana/BA',
+  'Juazeiro do Norte/CE', 'Anápolis/GO', 'Macapá/AP', 'Palmas/TO', 'Boa Vista/RR'
+];
+
+const studioState = {
+  clubs: [],
+  selectedId: 0,
+  designMode: 'procedural', // 'procedural' | 'svg'
+  filterDiv: 'all',         // 'all' | '0' | '1' | '2' | '3' | 'svg' | 'warn'
+  searchQuery: '',
+  previewBg: 'dark',
+  previewStars: 0,
+  theme: 'dark',
+  cachedGameSave: null,
+  lastExport: { filename: 'golmanager_clubs.json', mime: 'application/json', content: '' }
+};
+
+let toastTimer = null;
+
+function showToast(msg) {
+  const el = document.getElementById('studioToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function cloneDefaultClubs() {
+  return INITIAL_CLUBS_DATA.map(c => ({
+    id: c.id,
+    name: c.name,
+    abbr: c.abbr,
+    city: c.city,
+    div: c.div,
+    str: c.str,
+    crest: normalizeCrestConfig(c.crest)
+  }));
+}
+
+function sanitizeDraftClub(raw, fallbackId) {
+  const div = Number.isInteger(Number(raw?.div)) && Number(raw.div) >= 0 && Number(raw.div) <= 3
+    ? Number(raw.div)
+    : 3;
+  const str = Number.isFinite(Number(raw?.str))
+    ? Math.max(44, Math.min(92, Math.round(Number(raw.str))))
+    : 60;
+  return {
+    id: Number.isInteger(raw?.id) ? raw.id : fallbackId,
+    name: String(raw?.name || `Clube ${fallbackId + 1}`).slice(0, 36),
+    abbr: String(raw?.abbr || `C${String(fallbackId + 1).padStart(2, '0')}`).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'CLB',
+    city: String(raw?.city || 'Brasil/BR').slice(0, 32),
+    div,
+    str,
+    crest: normalizeCrestConfig(raw?.crest || raw)
+  };
+}
+
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(STUDIO_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((c, idx) => sanitizeDraftClub(c, idx));
+      }
+    }
+  } catch (e) {
+    // Fallback para os 80 clubes padrão
   }
+  return cloneDefaultClubs();
+}
 
-  .catalog-grid {
-    max-height: 460px;
+function saveDraft() {
+  try {
+    const payload = JSON.stringify(studioState.clubs);
+    localStorage.setItem(STUDIO_STORAGE_KEY, payload);
+    const badge = document.getElementById('draftBadge');
+    if (badge) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const kb = (payload.length / 1024).toFixed(1);
+      badge.textContent = `Rascunho salvo às ${hh}:${mm} (${studioState.clubs.length} clubes • ${kb} KB • isolado do save)`;
+    }
+  } catch (e) {
+    showToast('⚠️ Limite do navegador atingido ao salvar rascunho. Exporte um backup JSON.');
   }
 }
 
-@media (max-width: 600px) {
-  .studio-shell {
-    padding: 8px 10px 24px;
+function getSelectedClub() {
+  let club = studioState.clubs.find(c => c.id === studioState.selectedId);
+  if (!club && studioState.clubs.length > 0) {
+    club = studioState.clubs[0];
+    studioState.selectedId = club.id;
+  }
+  return club || null;
+}
+
+function getNextClubId() {
+  if (studioState.clubs.length === 0) return 0;
+  return Math.max(...studioState.clubs.map(c => c.id)) + 1;
+}
+
+/* ==========================================================================
+   VALIDAÇÃO DO CATÁLOGO
+   ========================================================================== */
+function analyzeCatalog() {
+  const abbrCount = new Map();
+  const nameCount = new Map();
+  const divCounts = [0, 0, 0, 0];
+  let customSvgCount = 0;
+
+  studioState.clubs.forEach(c => {
+    const abbrKey = (c.abbr || '').trim().toUpperCase();
+    const nameKey = (c.name || '').trim().toLowerCase();
+    abbrCount.set(abbrKey, (abbrCount.get(abbrKey) || 0) + 1);
+    nameCount.set(nameKey, (nameCount.get(nameKey) || 0) + 1);
+    if (c.div >= 0 && c.div <= 3) divCounts[c.div] += 1;
+    if (c.crest && c.crest.customSvg) customSvgCount += 1;
+  });
+
+  const warningIds = new Set();
+  const dupAbbrs = new Set();
+  const dupNames = new Set();
+
+  studioState.clubs.forEach(c => {
+    const abbrKey = (c.abbr || '').trim().toUpperCase();
+    const nameKey = (c.name || '').trim().toLowerCase();
+    let hasWarn = false;
+
+    if (!abbrKey || abbrKey.length < 2) hasWarn = true;
+    if (!nameKey) hasWarn = true;
+    if (abbrCount.get(abbrKey) > 1) {
+      hasWarn = true;
+      dupAbbrs.add(abbrKey);
+    }
+    if (nameCount.get(nameKey) > 1) {
+      hasWarn = true;
+      dupNames.add(c.name);
+    }
+    if (c.str < 44 || c.str > 92) hasWarn = true;
+
+    if (hasWarn) warningIds.add(c.id);
+  });
+
+  return {
+    divCounts,
+    warningIds,
+    dupAbbrs: [...dupAbbrs],
+    dupNames: [...dupNames],
+    customSvgCount,
+    total: studioState.clubs.length
+  };
+}
+
+/* ==========================================================================
+   GERADOR ALEATÓRIO & EXPANSÃO PARA 80 CLUBES
+   ========================================================================== */
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function generateRandomCrest() {
+  const pal = pickRandom(COLOR_PALETTES);
+  return normalizeCrestConfig({
+    shape: pickRandom(CREST_SHAPES).id,
+    c1: pal.c1,
+    c2: pal.c2,
+    c3: pal.c3,
+    pat: pickRandom(CREST_PATTERNS).id,
+    symbol: pickRandom(CREST_SYMBOLS).id,
+    symbolColor: pal.sym,
+    textMode: pickRandom(CREST_TEXT_MODES).id,
+    borderColor: pal.border
+  });
+}
+
+function generateUniqueAbbr(usedSet, divIdx, num) {
+  const prefixes = ['A', 'B', 'C', 'D'];
+  let attempt = num;
+  while (attempt < 999) {
+    const candidate = `${prefixes[divIdx]}${String(attempt).padStart(2, '0')}`;
+    if (!usedSet.has(candidate)) {
+      usedSet.add(candidate);
+      return candidate;
+    }
+    attempt += 1;
+  }
+  return `C${Math.floor(Math.random() * 90 + 10)}`;
+}
+
+function expandTo80Template() {
+  const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
+  const targetPerDiv = 20;
+  const strRanges = [
+    [72, 85],
+    [64, 74],
+    [56, 65],
+    [48, 57]
+  ];
+
+  let added = 0;
+  for (let divIdx = 0; divIdx < 4; divIdx++) {
+    const existing = studioState.clubs.filter(c => c.div === divIdx).length;
+    const missing = Math.max(0, targetPerDiv - existing);
+    const [minS, maxS] = strRanges[divIdx];
+
+    for (let i = 0; i < missing; i++) {
+      const slotNum = existing + i + 1;
+      const str = Math.round(maxS - ((maxS - minS) * (i / Math.max(1, missing - 1 || 1))));
+      const newClub = {
+        id: getNextClubId(),
+        name: `Clube ${DIV_SHORT[divIdx]}${String(slotNum).padStart(2, '0')} Paródia`,
+        abbr: generateUniqueAbbr(usedAbbrs, divIdx, slotNum),
+        city: BRAZILIAN_CITIES_POOL[(divIdx * 11 + slotNum) % BRAZILIAN_CITIES_POOL.length],
+        div: divIdx,
+        str,
+        crest: generateRandomCrest()
+      };
+      studioState.clubs.push(newClub);
+      added += 1;
+    }
   }
 
-  .preview-stage {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
+  if (added === 0) {
+    showToast('Todas as 4 séries já possuem 20 ou mais clubes!');
+    return;
   }
 
-  .contrast-bar {
-    grid-template-columns: 1fr;
+  saveDraft();
+  renderAll();
+  showToast(`${added} espaços adicionados! Catálogo agora com ${studioState.clubs.length} clubes.`);
+}
+
+/* ==========================================================================
+   MODO SVG PRÓPRIO (SANITIZAÇÃO, MEDIDOR DE KB E FEEDBACK)
+   ========================================================================== */
+function setDesignMode(mode) {
+  studioState.designMode = mode === 'svg' ? 'svg' : 'procedural';
+  const btnProc = document.getElementById('btnModeProcedural');
+  const btnSvg = document.getElementById('btnModeCustomSvg');
+  const panelProc = document.getElementById('panelProcedural');
+  const panelSvg = document.getElementById('panelCustomSvg');
+
+  if (btnProc) btnProc.classList.toggle('active', studioState.designMode === 'procedural');
+  if (btnSvg) btnSvg.classList.toggle('active', studioState.designMode === 'svg');
+  if (panelProc) panelProc.classList.toggle('hidden', studioState.designMode !== 'procedural');
+  if (panelSvg) panelSvg.classList.toggle('hidden', studioState.designMode !== 'svg');
+}
+
+function updateSvgMeter(svgText) {
+  const badge = document.getElementById('svgMeterBadge');
+  const fill = document.getElementById('svgMeterBarFill');
+  if (!badge || !fill) return;
+
+  if (!svgText || !svgText.trim()) {
+    badge.textContent = 'Sem SVG próprio (0 KB)';
+    badge.className = 'svg-meter-badge';
+    fill.style.width = '0%';
+    fill.style.background = 'var(--accent)';
+    return;
   }
 
-  .colors-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  const info = getSvgSizeInfo(svgText);
+  const pct = Math.min(100, Math.round((info.kb / SVG_LIMITS.maxKB) * 100));
+  const labels = {
+    ok: `🟢 ${info.kb} KB — Ideal`,
+    warn: `🟡 ${info.kb} KB — Aceitável`,
+    high: `🟠 ${info.kb} KB — Pesado`,
+    'too-large': `🔴 ${info.kb} KB — Acima do limite (${SVG_LIMITS.maxKB} KB)`
+  };
+  const colors = {
+    ok: 'var(--accent)',
+    warn: 'var(--gold)',
+    high: '#f97316',
+    'too-large': 'var(--red)'
+  };
+
+  badge.textContent = labels[info.level] || `${info.kb} KB`;
+  badge.className = `svg-meter-badge ${info.level}`;
+  fill.style.width = `${Math.max(4, pct)}%`;
+  fill.style.background = colors[info.level] || 'var(--accent)';
+}
+
+function showSvgFeedback(tone, lines) {
+  const box = document.getElementById('svgFeedbackBox');
+  if (!box) return;
+  if (!lines || lines.length === 0) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.className = `svg-feedback ${tone}`;
+  box.innerHTML = lines.map(l => `<div>${escapeHtml(l)}</div>`).join('');
+  box.classList.remove('hidden');
+}
+
+function applyCustomSvgToSelectedClub(rawSvgText) {
+  const club = getSelectedClub();
+  if (!club) return;
+
+  const res = sanitizeCustomSvg(rawSvgText);
+  if (!res.ok) {
+    updateSvgMeter(rawSvgText);
+    showSvgFeedback('error', [res.error, ...res.warnings]);
+    showToast('Não foi possível aplicar o SVG. Veja o aviso abaixo.');
+    return;
   }
 
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
+  club.crest.customSvg = res.svg;
+  const textarea = document.getElementById('customSvgInput');
+  if (textarea) textarea.value = res.svg;
 
-  .field.span-2 {
-    grid-column: span 1;
+  const savedBytes = Math.max(0, res.rawBytes - res.bytes);
+  const rawKB = (res.rawBytes / 1024).toFixed(2);
+  const summaryLine = savedBytes > 80
+    ? `✅ SVG sanitizado e minificado: ${rawKB} KB → ${res.kb} KB.`
+    : `✅ SVG aplicado com segurança (${res.kb} KB).`;
+
+  updateSvgMeter(res.svg);
+  showSvgFeedback(res.warnings.length > 0 ? 'warn' : 'ok', [summaryLine, ...res.warnings]);
+  saveDraft();
+  renderAll(false);
+  showToast(`Escudo SVG aplicado em "${club.name}"!`);
+}
+
+/* ==========================================================================
+   POPULAÇÃO INICIAL DOS SELECTS E PALETAS
+   ========================================================================== */
+function initStaticControls() {
+  const fillSelect = (id, list, getVal, getLabel) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = list.map(item => `<option value="${escapeHtml(getVal(item))}">${escapeHtml(getLabel(item))}</option>`).join('');
+  };
+
+  const divList = DIV_NAMES.map((name, i) => ({ id: i, name }));
+  fillSelect('fieldDiv', divList, x => x.id, x => x.name);
+  fillSelect('sendNewDivSelect', divList, x => x.id, x => x.name);
+  fillSelect('sendReplaceDivSelect', divList, x => x.id, x => x.name);
+  fillSelect('fieldShape', CREST_SHAPES, x => x.id, x => x.label);
+  fillSelect('fieldPat', CREST_PATTERNS, x => x.id, x => x.label);
+  fillSelect('fieldTextMode', CREST_TEXT_MODES, x => x.id, x => x.label);
+  fillSelect('fieldSymbol', CREST_SYMBOLS, x => x.id, x => x.label);
+
+  const palWrap = document.getElementById('palettePresets');
+  if (palWrap) {
+    palWrap.innerHTML = COLOR_PALETTES.map((p, idx) => `
+      <button type="button" class="palette-btn" data-palette-idx="${idx}">
+        <span class="palette-dots">
+          <span class="palette-dot" style="background:${p.c1}"></span>
+          <span class="palette-dot" style="background:${p.c2}"></span>
+          <span class="palette-dot" style="background:${p.c3}"></span>
+        </span>
+        ${escapeHtml(p.name)}
+      </button>
+    `).join('');
   }
 }
+
+/* ==========================================================================
+   RENDERIZAÇÃO
+   ========================================================================== */
+function syncFormFromSelectedClub() {
+  const club = getSelectedClub();
+  if (!club) return;
+
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+
+  setVal('fieldName', club.name);
+  setVal('fieldAbbr', club.abbr);
+  setVal('fieldCity', club.city);
+  setVal('fieldDiv', String(club.div));
+  setVal('fieldStr', String(club.str));
+  const strLbl = document.getElementById('fieldStrVal');
+  if (strLbl) strLbl.textContent = String(club.str);
+
+  setVal('fieldShape', club.crest.shape);
+  setVal('fieldPat', club.crest.pat);
+  setVal('fieldTextMode', club.crest.textMode);
+  setVal('fieldSymbol', club.crest.symbol);
+
+  const syncColor = (pickerId, hexId, hex) => {
+    const norm = normalizeHex(hex, '#1e293b');
+    setVal(pickerId, norm);
+    setVal(hexId, norm);
+  };
+
+  syncColor('fieldC1', 'fieldC1Hex', club.crest.c1);
+  syncColor('fieldC2', 'fieldC2Hex', club.crest.c2);
+  syncColor('fieldC3', 'fieldC3Hex', club.crest.c3);
+  syncColor('fieldSymColor', 'fieldSymColorHex', club.crest.symbolColor);
+  syncColor('fieldBorderColor', 'fieldBorderColorHex', club.crest.borderColor);
+
+  const hasCustomSvg = Boolean(club.crest.customSvg);
+  setVal('customSvgInput', club.crest.customSvg || '');
+  updateSvgMeter(club.crest.customSvg || '');
+  showSvgFeedback('ok', []);
+  setDesignMode(hasCustomSvg ? 'svg' : 'procedural');
+}
+
+function renderPreview() {
+  const club = getSelectedClub();
+  if (!club) return;
+
+  const hasCustomSvg = Boolean(club.crest.customSvg);
+  const previewClub = {
+    ...club,
+    titles: { serieA: studioState.previewStars }
+  };
+
+  const titleEl = document.getElementById('previewClubTitle');
+  const metaEl = document.getElementById('previewClubMeta');
+  const svgBadge = document.getElementById('previewSvgBadge');
+  const procNotice = document.getElementById('proceduralSvgNotice');
+
+  if (titleEl) titleEl.textContent = `${club.name} (${club.abbr})`;
+  if (metaEl) metaEl.textContent = `${club.city} • ${DIV_NAMES[club.div]} • Força ${club.str}`;
+  if (svgBadge) svgBadge.classList.toggle('hidden', !hasCustomSvg);
+  if (procNotice) procNotice.classList.toggle('hidden', !hasCustomSvg);
+
+  const slots = [
+    ['previewSize128', 112],
+    ['previewSize46', 46],
+    ['previewSize24', 24],
+    ['previewSize18', 18]
+  ];
+  slots.forEach(([id, size]) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = renderCrest(previewClub, size);
+  });
+
+  const stage = document.getElementById('previewStage');
+  if (stage) {
+    stage.classList.toggle('theme-dark', studioState.previewBg === 'dark');
+    stage.classList.toggle('theme-light', studioState.previewBg === 'light');
+  }
+
+  const bgBtn = document.getElementById('previewBgToggle');
+  if (bgBtn) {
+    bgBtn.textContent = studioState.previewBg === 'dark' ? 'Fundo: Escuro' : 'Fundo: Claro';
+  }
+
+  const darkCol = getAccessibleClubColor(club, 'dark');
+  const lightCol = getAccessibleClubColor(club, 'light');
+  const darkEl = document.getElementById('previewContrastDark');
+  const lightEl = document.getElementById('previewContrastLight');
+
+  if (darkEl) {
+    darkEl.innerHTML = `<span class="contrast-line" style="background:${darkCol}"></span><span>${darkCol}</span>`;
+  }
+  if (lightEl) {
+    lightEl.innerHTML = `<span class="contrast-line" style="background:${lightCol}"></span><span>${lightCol}</span>`;
+  }
+}
+
+function renderStatusBar(analysis) {
+  const countersEl = document.getElementById('statusCounters');
+  const alertsEl = document.getElementById('statusAlerts');
+  if (!countersEl || !alertsEl) return;
+
+  const target = analysis.total > 32 ? 20 : 8;
+  countersEl.innerHTML = [
+    `<span class="counter-pill">Total: ${analysis.total}</span>`,
+    ...DIV_NAMES.map((name, idx) => {
+      const count = analysis.divCounts[idx];
+      const ok = count === target;
+      return `<span class="counter-pill ${ok ? 'ok' : ''}">${name}: ${count}/${target}</span>`;
+    }),
+    analysis.customSvgCount > 0 ? `<span class="counter-pill">🧩 SVGs: ${analysis.customSvgCount}</span>` : ''
+  ].join('');
+
+  const alerts = [];
+  if (analysis.dupAbbrs.length > 0) {
+    alerts.push(`<span class="alert-badge warn">⚠️ Siglas duplicadas: ${escapeHtml(analysis.dupAbbrs.join(', '))}</span>`);
+  }
+  if (analysis.dupNames.length > 0) {
+    alerts.push(`<span class="alert-badge warn">⚠️ Nomes repetidos: ${analysis.dupNames.length}</span>`);
+  }
+  if (analysis.warningIds.size === 0) {
+    alerts.push('<span class="alert-badge ok">✅ Sem siglas duplicadas ou campos inválidos</span>');
+  }
+
+  alertsEl.innerHTML = alerts.join('');
+}
+
+function renderCatalog(analysis) {
+  const filtersEl = document.getElementById('catalogDivFilters');
+  const gridEl = document.getElementById('catalogGrid');
+  const countEl = document.getElementById('catalogCountLabel');
+  if (!filtersEl || !gridEl) return;
+
+  const filterDefs = [
+    { key: 'all', label: `Todas (${studioState.clubs.length})` },
+    ...DIV_SHORT.map((s, i) => ({ key: String(i), label: `Série ${s} (${analysis.divCounts[i]})` })),
+    { key: 'svg', label: `🧩 SVG (${analysis.customSvgCount})` },
+    { key: 'warn', label: `⚠️ Alertas (${analysis.warningIds.size})` }
+  ];
+
+  filtersEl.innerHTML = filterDefs.map(f => `
+    <button type="button" class="filter-pill ${studioState.filterDiv === f.key ? 'active' : ''}" data-filter-div="${f.key}">
+      ${escapeHtml(f.label)}
+    </button>
+  `).join('');
+
+  const q = studioState.searchQuery.trim().toLowerCase();
+  const filtered = studioState.clubs
+    .filter(c => {
+      if (studioState.filterDiv === 'warn') {
+        if (!analysis.warningIds.has(c.id)) return false;
+      } else if (studioState.filterDiv === 'svg') {
+        if (!c.crest || !c.crest.customSvg) return false;
+      } else if (studioState.filterDiv !== 'all') {
+        if (String(c.div) !== studioState.filterDiv) return false;
+      }
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.abbr.toLowerCase().includes(q) ||
+        c.city.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => (a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')));
+
+  if (countEl) {
+    countEl.textContent = `${filtered.length} de ${studioState.clubs.length} clubes`;
+  }
+
+  if (filtered.length === 0) {
+    gridEl.innerHTML = '<div style="grid-column:1/-1; color:var(--text-muted); font-size:13px; padding:18px; text-align:center;">Nenhum clube encontrado para este filtro.</div>';
+    return;
+  }
+
+  gridEl.innerHTML = filtered.map(c => {
+    const isSel = c.id === studioState.selectedId;
+    const hasWarn = analysis.warningIds.has(c.id);
+    const hasSvg = Boolean(c.crest && c.crest.customSvg);
+    return `
+      <button type="button" class="club-item ${isSel ? 'selected' : ''} ${hasWarn ? 'has-warning' : ''}" data-select-club="${c.id}">
+        ${renderCrest(c, 30)}
+        <div class="club-item-info">
+          <div class="club-item-name">${escapeHtml(c.name)}</div>
+          <div class="club-item-sub">
+            <span class="div-tag div-${c.div}">${DIV_SHORT[c.div]}</span>
+            <span>${escapeHtml(c.abbr)}</span>
+            <span>• F${c.str}</span>
+            ${hasSvg ? '<span class="svg-mini-tag">SVG</span>' : ''}
+          </div>
+        </div>
+        ${hasWarn ? '<span class="warn-icon" title="Verifique sigla duplicada ou dados">⚠️</span>' : ''}
+      </button>`;
+  }).join('');
+}
+
+function renderAll(syncForm = true) {
+  const analysis = analyzeCatalog();
+  if (syncForm) syncFormFromSelectedClub();
+  renderPreview();
+  renderStatusBar(analysis);
+  renderCatalog(analysis);
+}
+
+/* ==========================================================================
+   FLUXO "ENVIAR CLUBE PARA O JOGO" (NOVO UNIVERSO / PACK 80 / SAVE ATUAL)
+   ========================================================================== */
+function fillSlotOptions(selectId, clubsList, divIdx) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const list = clubsList
+    .filter(c => c.div === Number(divIdx))
+    .sort((a, b) => b.str - a.str || a.name.localeCompare(b.name, 'pt-BR'));
+  sel.innerHTML = list.map(c =>
+    `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.abbr)} • Força ${c.str})</option>`
+  ).join('');
+}
+
+function openSendToGameModal() {
+  const club = getSelectedClub();
+  if (!club) return;
+
+  const modal = document.getElementById('sendGameModal');
+  const previewEl = document.getElementById('sendModalClubPreview');
+  const newDivSel = document.getElementById('sendNewDivSelect');
+  const fullPackBox = document.getElementById('sendFullPackBox');
+  const replaceStatus = document.getElementById('sendReplaceStatus');
+  const replaceFields = document.getElementById('sendReplaceFields');
+  const replaceDivSel = document.getElementById('sendReplaceDivSelect');
+  const replaceBtn = document.getElementById('btnConfirmSendReplace');
+
+  const hasSvg = Boolean(club.crest && club.crest.customSvg);
+  if (previewEl) {
+    previewEl.innerHTML = `
+      ${renderCrest(club, 54)}
+      <div>
+        <div style="font-size:16px; font-weight:800;">${escapeHtml(club.name)} (${escapeHtml(club.abbr)})</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+          📍 ${escapeHtml(club.city)} • ${DIV_NAMES[club.div]} • Força <strong>${club.str}</strong>
+          ${hasSvg ? ' • <span class="svg-active-pill">🧩 SVG Próprio</span>' : ''}
+        </div>
+      </div>`;
+  }
+
+  // Opção 1: Novo universo (slots dos 80 clubes padrão)
+  if (newDivSel) newDivSel.value = String(club.div);
+  fillSlotOptions('sendNewSlotSelect', INITIAL_CLUBS_DATA, club.div);
+
+  // Opção bônus: enviar catálogo completo se tiver 80 clubes válidos (20 por série)
+  const packValid = validateLeaguePack80(studioState.clubs).ok;
+  if (fullPackBox) fullPackBox.classList.toggle('hidden', !packValid);
+
+  // Opção 2: Atualizar identidade no save atual
+  const existingSave = loadExistingStateOrNull();
+  studioState.cachedGameSave = existingSave;
+
+  if (existingSave && Array.isArray(existingSave.clubs) && existingSave.clubs.length > 0) {
+    if (replaceStatus) {
+      replaceStatus.textContent = `Save ativo encontrado (Temporada ${existingSave.year} • ${existingSave.clubs.length} clubes). Atualiza nome, sigla, cidade e escudo preservando tabela e histórico.`;
+    }
+    if (replaceFields) replaceFields.classList.remove('hidden');
+    if (replaceDivSel) replaceDivSel.value = String(club.div);
+    fillSlotOptions('sendReplaceSlotSelect', existingSave.clubs, club.div);
+    if (replaceBtn) replaceBtn.disabled = false;
+  } else {
+    if (replaceStatus) {
+      replaceStatus.textContent = 'Nenhum save ativo encontrado neste navegador ainda. Use a opção "Iniciar Novo Universo" acima para começar!';
+    }
+    if (replaceFields) replaceFields.classList.add('hidden');
+    if (replaceBtn) replaceBtn.disabled = true;
+  }
+
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeSendToGameModal() {
+  const modal = document.getElementById('sendGameModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+/* ==========================================================================
+   MANUAL MODAL (📖)
+   ========================================================================== */
+function openStudioManualModal(topicId = 'svg') {
+  const modal = document.getElementById('manualModal');
+  const box = document.getElementById('manualModalBox');
+  if (!modal || !box) return;
+  box.innerHTML = renderManualModalHtml(topicId);
+  modal.classList.remove('hidden');
+}
+
+function closeStudioManualModal() {
+  const modal = document.getElementById('manualModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+/* ==========================================================================
+   EXPORTAÇÃO (CLUBE ÚNICO, PACK DE LIGA JSON E CÓDIGO JS)
+   ========================================================================== */
+function getNormalizedExportList() {
+  const sorted = [...studioState.clubs].sort((a, b) =>
+    a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')
+  );
+  return sorted.map((c, idx) => sanitizeClubPayload(c, idx));
+}
+
+function buildJsExportCode(clubs) {
+  const lines = [];
+  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v5)`);
+  lines.push('export const INITIAL_CLUBS_DATA = [');
+
+  let currentDiv = -1;
+  clubs.forEach((c, idx) => {
+    if (c.div !== currentDiv) {
+      currentDiv = c.div;
+      const countInDiv = clubs.filter(x => x.div === currentDiv).length;
+      if (idx > 0) lines.push('');
+      lines.push(`  // ${DIV_NAMES[currentDiv].toUpperCase()} (${countInDiv} clubes)`);
+    }
+    const comma = idx < clubs.length - 1 ? ',' : '';
+    const cr = c.crest;
+    const svgPart = cr.customSvg ? `, customSvg: ${JSON.stringify(cr.customSvg)}` : '';
+    lines.push(
+      `  { id: ${c.id}, name: ${JSON.stringify(c.name)}, abbr: ${JSON.stringify(c.abbr)}, city: ${JSON.stringify(c.city)}, div: ${c.div}, str: ${c.str}, ` +
+      `crest: { shape: ${JSON.stringify(cr.shape)}, c1: ${JSON.stringify(cr.c1)}, c2: ${JSON.stringify(cr.c2)}, c3: ${JSON.stringify(cr.c3)}, pat: ${JSON.stringify(cr.pat)}, symbol: ${JSON.stringify(cr.symbol)}, symbolColor: ${JSON.stringify(cr.symbolColor)}, textMode: ${JSON.stringify(cr.textMode)}, borderColor: ${JSON.stringify(cr.borderColor)}${svgPart} } }${comma}`
+    );
+  });
+
+  lines.push('];');
+  return lines.join('\n');
+}
+
+function openExportModal(mode) {
+  const modal = document.getElementById('exportModal');
+  const titleEl = document.getElementById('exportModalTitle');
+  const descEl = document.getElementById('exportModalDesc');
+  const areaEl = document.getElementById('exportCodeArea');
+
+  if (mode === 'club') {
+    const club = getSelectedClub();
+    if (!club) return;
+    const payload = buildSingleClubExport(club);
+    const content = JSON.stringify(payload, null, 2);
+    const safeAbbr = (club.abbr || 'clube').toLowerCase().replace(/[^a-z0-9]/g, '');
+    studioState.lastExport = {
+      filename: `golmanager_clube_${safeAbbr}.json`,
+      mime: 'application/json',
+      content
+    };
+    titleEl.textContent = `🛡️ Exportar Clube Único — ${club.name}`;
+    descEl.textContent = 'Arquivo leve com dados e escudo deste clube (incluindo SVG próprio). Pode ser importado em Configurações no jogo ou na Oficina.';
+    areaEl.value = content;
+  } else if (mode === 'js') {
+    const list = getNormalizedExportList();
+    const content = buildJsExportCode(list);
+    studioState.lastExport = {
+      filename: `golmanager_clubs_${list.length}.js`,
+      mime: 'text/javascript',
+      content
+    };
+    titleEl.textContent = `⚡ Exportar Código JS (${list.length} clubes)`;
+    descEl.textContent = 'IDs normalizados (0 a N-1) por divisão e força. Pronto para substituir INITIAL_CLUBS_DATA em js/config.js.';
+    areaEl.value = content;
+  } else {
+    const list = getNormalizedExportList();
+    const packObj = buildLeaguePackExport(list);
+    const content = JSON.stringify(packObj, null, 2);
+    studioState.lastExport = {
+      filename: `golmanager_pack_${list.length}.json`,
+      mime: 'application/json',
+      content
+    };
+    titleEl.textContent = `💾 Exportar Pack de Liga JSON (${list.length} clubes)`;
+    descEl.textContent = 'Salve seu catálogo completo ou importe diretamente em Configurações no jogo (quando tiver 80 clubes, 20 por série).';
+    areaEl.value = content;
+  }
+
+  modal.classList.remove('hidden');
+}
+
+function closeExportModal() {
+  const modal = document.getElementById('exportModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+/* ==========================================================================
+   EVENTOS
+   ========================================================================== */
+function bindColorPair(pickerId, hexId, prop) {
+  const picker = document.getElementById(pickerId);
+  const hexInput = document.getElementById(hexId);
+  if (!picker || !hexInput) return;
+
+  picker.addEventListener('input', () => {
+    const club = getSelectedClub();
+    if (!club) return;
+    const val = normalizeHex(picker.value, club.crest[prop]);
+    club.crest[prop] = val;
+    hexInput.value = val;
+    saveDraft();
+    renderAll(false);
+  });
+
+  hexInput.addEventListener('input', () => {
+    const club = getSelectedClub();
+    if (!club) return;
+    const raw = hexInput.value.trim();
+    if (isValidHexColor(raw)) {
+      const val = normalizeHex(raw, club.crest[prop]);
+      club.crest[prop] = val;
+      picker.value = val;
+      saveDraft();
+      renderAll(false);
+    }
+  });
+}
+
+function setupEvents() {
+  // Tema da Oficina
+  document.getElementById('btnStudioTheme')?.addEventListener('click', () => {
+    studioState.theme = studioState.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', studioState.theme);
+    const btn = document.getElementById('btnStudioTheme');
+    if (btn) btn.textContent = studioState.theme === 'dark' ? '🌙' : '☀️';
+  });
+
+  // Botões do Sistema de Manuais (📖)
+  document.getElementById('btnStudioManual')?.addEventListener('click', () => openStudioManualModal('overview'));
+  document.getElementById('btnManualSvgHeader')?.addEventListener('click', () => openStudioManualModal('svg'));
+  document.getElementById('btnManualSvgInline')?.addEventListener('click', () => openStudioManualModal('svg'));
+  document.getElementById('btnManualSendModal')?.addEventListener('click', () => openStudioManualModal('club-to-league'));
+
+  document.getElementById('manualModal')?.addEventListener('click', e => {
+    if (e.target && e.target.id === 'manualModal') {
+      closeStudioManualModal();
+      return;
+    }
+    const tabBtn = e.target.closest('[data-manual-tab]');
+    if (tabBtn) {
+      openStudioManualModal(tabBtn.dataset.manualTab);
+      return;
+    }
+    if (e.target.closest('[data-manual-close]')) {
+      closeStudioManualModal();
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeStudioManualModal();
+      closeSendToGameModal();
+      closeExportModal();
+    }
+  });
+
+  // Preview background & stars
+  document.getElementById('previewBgToggle')?.addEventListener('click', () => {
+    studioState.previewBg = studioState.previewBg === 'dark' ? 'light' : 'dark';
+    renderPreview();
+  });
+
+  document.getElementById('previewStarsRange')?.addEventListener('input', e => {
+    studioState.previewStars = Number(e.target.value) || 0;
+    const lbl = document.getElementById('previewStarsLabel');
+    if (lbl) lbl.textContent = String(studioState.previewStars);
+    renderPreview();
+  });
+
+  // Alternador Procedural vs SVG Próprio
+  document.getElementById('btnModeProcedural')?.addEventListener('click', () => setDesignMode('procedural'));
+  document.getElementById('btnModeCustomSvg')?.addEventListener('click', () => setDesignMode('svg'));
+  document.getElementById('btnSwitchToSvgNotice')?.addEventListener('click', () => setDesignMode('svg'));
+
+  // Upload de arquivo .svg
+  document.getElementById('uploadSvgInput')?.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const area = document.getElementById('customSvgInput');
+      if (area) area.value = raw;
+      applyCustomSvgToSelectedClub(raw);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // Medidor em tempo real enquanto cola/digita SVG
+  document.getElementById('customSvgInput')?.addEventListener('input', e => {
+    updateSvgMeter(e.target.value);
+  });
+
+  document.getElementById('btnApplyCustomSvg')?.addEventListener('click', () => {
+    const area = document.getElementById('customSvgInput');
+    if (!area) return;
+    applyCustomSvgToSelectedClub(area.value);
+  });
+
+  document.getElementById('btnRemoveCustomSvg')?.addEventListener('click', () => {
+    const club = getSelectedClub();
+    if (!club) return;
+    delete club.crest.customSvg;
+    const area = document.getElementById('customSvgInput');
+    if (area) area.value = '';
+    updateSvgMeter('');
+    showSvgFeedback('ok', []);
+    saveDraft();
+    renderAll(false);
+    setDesignMode('procedural');
+    showToast('SVG próprio removido. Usando escudo procedural.');
+  });
+
+  // Campos de texto/número do clube
+  document.getElementById('fieldName')?.addEventListener('input', e => {
+    const club = getSelectedClub();
+    if (!club) return;
+    club.name = e.target.value;
+    saveDraft();
+    renderAll(false);
+  });
+
+  document.getElementById('fieldAbbr')?.addEventListener('input', e => {
+    const club = getSelectedClub();
+    if (!club) return;
+    const clean = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    e.target.value = clean;
+    club.abbr = clean;
+    saveDraft();
+    renderAll(false);
+  });
+
+  document.getElementById('fieldCity')?.addEventListener('input', e => {
+    const club = getSelectedClub();
+    if (!club) return;
+    club.city = e.target.value;
+    saveDraft();
+    renderAll(false);
+  });
+
+  document.getElementById('fieldDiv')?.addEventListener('change', e => {
+    const club = getSelectedClub();
+    if (!club) return;
+    club.div = Number(e.target.value) || 0;
+    saveDraft();
+    renderAll(false);
+  });
+
+  document.getElementById('fieldStr')?.addEventListener('input', e => {
+    const club = getSelectedClub();
+    if (!club) return;
+    club.str = Number(e.target.value) || 60;
+    const lbl = document.getElementById('fieldStrVal');
+    if (lbl) lbl.textContent = String(club.str);
+    saveDraft();
+    renderAll(false);
+  });
+
+  // Selects do escudo procedural
+  const bindCrestSelect = (id, prop) => {
+    document.getElementById(id)?.addEventListener('change', e => {
+      const club = getSelectedClub();
+      if (!club) return;
+      club.crest[prop] = e.target.value;
+      saveDraft();
+      renderAll(false);
+    });
+  };
+  bindCrestSelect('fieldShape', 'shape');
+  bindCrestSelect('fieldPat', 'pat');
+  bindCrestSelect('fieldTextMode', 'textMode');
+  bindCrestSelect('fieldSymbol', 'symbol');
+
+  // Cores do escudo
+  bindColorPair('fieldC1', 'fieldC1Hex', 'c1');
+  bindColorPair('fieldC2', 'fieldC2Hex', 'c2');
+  bindColorPair('fieldC3', 'fieldC3Hex', 'c3');
+  bindColorPair('fieldSymColor', 'fieldSymColorHex', 'symbolColor');
+  bindColorPair('fieldBorderColor', 'fieldBorderColorHex', 'borderColor');
+
+  // Paletas rápidas
+  document.getElementById('palettePresets')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-palette-idx]');
+    const club = getSelectedClub();
+    if (!btn || !club) return;
+    const pal = COLOR_PALETTES[Number(btn.dataset.paletteIdx)];
+    if (!pal) return;
+    club.crest.c1 = pal.c1;
+    club.crest.c2 = pal.c2;
+    club.crest.c3 = pal.c3;
+    club.crest.symbolColor = pal.sym;
+    club.crest.borderColor = pal.border;
+    saveDraft();
+    renderAll(true);
+  });
+
+  // Ações do editor procedural
+  document.getElementById('btnSwapColors')?.addEventListener('click', () => {
+    const club = getSelectedClub();
+    if (!club) return;
+    const tmp = club.crest.c1;
+    club.crest.c1 = club.crest.c2;
+    club.crest.c2 = tmp;
+    saveDraft();
+    renderAll(true);
+  });
+
+  document.getElementById('btnRandomCrest')?.addEventListener('click', () => {
+    const club = getSelectedClub();
+    if (!club) return;
+    const keepSvg = club.crest.customSvg;
+    club.crest = generateRandomCrest();
+    if (keepSvg) club.crest.customSvg = keepSvg;
+    saveDraft();
+    renderAll(true);
+  });
+
+  // Enviar Clube para o Jogo
+  document.getElementById('btnSendToGame')?.addEventListener('click', openSendToGameModal);
+  document.getElementById('btnSendClubQuick')?.addEventListener('click', openSendToGameModal);
+  document.getElementById('btnCloseSendModal')?.addEventListener('click', closeSendToGameModal);
+  document.getElementById('sendGameModal')?.addEventListener('click', e => {
+    if (e.target && e.target.id === 'sendGameModal') closeSendToGameModal();
+  });
+
+  document.getElementById('sendNewDivSelect')?.addEventListener('change', e => {
+    fillSlotOptions('sendNewSlotSelect', INITIAL_CLUBS_DATA, Number(e.target.value) || 0);
+  });
+
+  document.getElementById('sendReplaceDivSelect')?.addEventListener('change', e => {
+    const save = studioState.cachedGameSave;
+    if (save && Array.isArray(save.clubs)) {
+      fillSlotOptions('sendReplaceSlotSelect', save.clubs, Number(e.target.value) || 0);
+    }
+  });
+
+  document.getElementById('btnConfirmSendNew')?.addEventListener('click', () => {
+    const club = getSelectedClub();
+    const slotSel = document.getElementById('sendNewSlotSelect');
+    if (!club || !slotSel) return;
+    const slotId = Number(slotSel.value);
+
+    const existing = loadExistingStateOrNull();
+    if (existing && !window.confirm(`Iniciar um novo universo em 2026 com "${club.name}"? O save atual (Temporada ${existing.year}) será substituído.`)) {
+      return;
+    }
+
+    const created = createUniverseWithCustomClub(club, slotId);
+    const saved = saveState(created.state);
+    if (!saved.ok) {
+      showToast('⚠️ Erro ao salvar no localStorage (espaço insuficiente). Reduza o peso do SVG.');
+      return;
+    }
+    window.location.href = `../index.html?pickClub=${created.injectedClubId}`;
+  });
+
+  document.getElementById('btnConfirmSendFullPack')?.addEventListener('click', () => {
+    const check = validateLeaguePack80(studioState.clubs);
+    if (!check.ok) {
+      showToast(`Catálogo inválido: ${check.errors[0]}`);
+      return;
+    }
+    if (!window.confirm('Iniciar um novo universo em 2026 usando todos os 80 clubes da Oficina? O save atual será substituído.')) {
+      return;
+    }
+    const selected = getSelectedClub();
+    const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
+    const saved = saveState(nextState);
+    if (!saved.ok) {
+      showToast('⚠️ Erro ao salvar o pack de 80 clubes no localStorage (espaço insuficiente).');
+      return;
+    }
+    const matchClub = selected
+      ? nextState.clubs.find(c => c.name === selected.name.trim()) || nextState.clubs[0]
+      : nextState.clubs[0];
+    window.location.href = `../index.html?pickClub=${matchClub.id}`;
+  });
+
+  document.getElementById('btnConfirmSendReplace')?.addEventListener('click', () => {
+    const club = getSelectedClub();
+    const save = studioState.cachedGameSave;
+    const slotSel = document.getElementById('sendReplaceSlotSelect');
+    if (!club || !save || !slotSel) return;
+
+    const slotId = Number(slotSel.value);
+    const res = injectClubIntoExistingState(save, club, slotId, { updateStrength: false });
+    if (!res.ok) {
+      showToast(res.error || 'Não foi possível atualizar o clube.');
+      return;
+    }
+    const saved = saveState(save);
+    if (!saved.ok) {
+      showToast('⚠️ Erro ao gravar no localStorage (espaço insuficiente).');
+      return;
+    }
+    window.location.href = '../index.html';
+  });
+
+  // Ações de clube (Novo, Duplicar, Remover, Completar 80, Restaurar)
+  document.getElementById('btnAddClub')?.addEventListener('click', () => {
+    const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
+    const targetDiv =
+      studioState.filterDiv !== 'all' &&
+      studioState.filterDiv !== 'warn' &&
+      studioState.filterDiv !== 'svg'
+        ? Number(studioState.filterDiv)
+        : 3;
+    const newId = getNextClubId();
+    const club = {
+      id: newId,
+      name: `Novo Clube ${newId + 1}`,
+      abbr: generateUniqueAbbr(usedAbbrs, targetDiv, studioState.clubs.length + 1),
+      city: pickRandom(BRAZILIAN_CITIES_POOL),
+      div: targetDiv,
+      str: [78, 70, 61, 52][targetDiv],
+      crest: generateRandomCrest()
+    };
+    studioState.clubs.push(club);
+    studioState.selectedId = club.id;
+    saveDraft();
+    renderAll(true);
+    showToast(`Clube "${club.name}" criado!`);
+  });
+
+  document.getElementById('btnDuplicateClub')?.addEventListener('click', () => {
+    const src = getSelectedClub();
+    if (!src) return;
+    const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
+    const clone = {
+      ...src,
+      id: getNextClubId(),
+      name: `${src.name} II`.slice(0, 36),
+      abbr: generateUniqueAbbr(usedAbbrs, src.div, studioState.clubs.length + 1),
+      crest: { ...src.crest }
+    };
+    studioState.clubs.push(clone);
+    studioState.selectedId = clone.id;
+    saveDraft();
+    renderAll(true);
+    showToast('Clube duplicado!');
+  });
+
+  document.getElementById('btnDeleteClub')?.addEventListener('click', () => {
+    if (studioState.clubs.length <= 1) {
+      showToast('Mantenha pelo menos 1 clube no catálogo.');
+      return;
+    }
+    const club = getSelectedClub();
+    if (!club) return;
+    if (!window.confirm(`Remover "${club.name}" do rascunho da Oficina?`)) return;
+    studioState.clubs = studioState.clubs.filter(c => c.id !== club.id);
+    studioState.selectedId = studioState.clubs[0].id;
+    saveDraft();
+    renderAll(true);
+    showToast('Clube removido do rascunho.');
+  });
+
+  document.getElementById('btnExpand80')?.addEventListener('click', expandTo80Template);
+
+  document.getElementById('btnResetDefaults')?.addEventListener('click', () => {
+    const count = INITIAL_CLUBS_DATA.length;
+    if (!window.confirm(`Descartar o rascunho atual da Oficina e recarregar os ${count} clubes padrão do jogo?`)) return;
+    studioState.clubs = cloneDefaultClubs();
+    studioState.selectedId = studioState.clubs[0].id;
+    saveDraft();
+    renderAll(true);
+    showToast(`${count} clubes padrão restaurados.`);
+  });
+
+  // Catálogo (busca, filtro e seleção)
+  document.getElementById('catalogSearch')?.addEventListener('input', e => {
+    studioState.searchQuery = e.target.value;
+    renderCatalog(analyzeCatalog());
+  });
+
+  document.getElementById('catalogDivFilters')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-filter-div]');
+    if (!btn) return;
+    studioState.filterDiv = btn.dataset.filterDiv;
+    renderCatalog(analyzeCatalog());
+  });
+
+  document.getElementById('catalogGrid')?.addEventListener('click', e => {
+    const item = e.target.closest('[data-select-club]');
+    if (!item) return;
+    studioState.selectedId = Number(item.dataset.selectClub);
+    renderAll(true);
+  });
+
+  // Importação (Clube Único ou Pack de Liga JSON) e Exportação
+  document.getElementById('importJsonInput')?.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const res = parseClubOrPackJson(reader.result);
+        if (res.kind === 'club') {
+          const imported = {
+            ...res.club,
+            id: getNextClubId()
+          };
+          studioState.clubs.push(imported);
+          studioState.selectedId = imported.id;
+          saveDraft();
+          renderAll(true);
+          showToast(`Clube "${imported.name}" adicionado ao catálogo da Oficina!`);
+        } else if (res.kind === 'pack') {
+          studioState.clubs = res.clubs.map((c, idx) => sanitizeDraftClub(c, idx));
+          studioState.selectedId = studioState.clubs[0]?.id ?? 0;
+          saveDraft();
+          renderAll(true);
+          showToast(`${studioState.clubs.length} clubes importados para a Oficina!`);
+        } else {
+          showToast('Este arquivo é um Save Completo. Importe-o em ⚙️ Configurações no jogo.');
+        }
+      } catch (err) {
+        showToast('Erro ao importar JSON: formato inválido.');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('btnExportSingleClub')?.addEventListener('click', () => openExportModal('club'));
+  document.getElementById('btnExportJson')?.addEventListener('click', () => openExportModal('json'));
+  document.getElementById('btnExportJs')?.addEventListener('click', () => openExportModal('js'));
+  document.getElementById('btnCloseExportModal')?.addEventListener('click', closeExportModal);
+  document.getElementById('exportModal')?.addEventListener('click', e => {
+    if (e.target && e.target.id === 'exportModal') closeExportModal();
+  });
+
+  document.getElementById('btnCopyExport')?.addEventListener('click', async () => {
+    const area = document.getElementById('exportCodeArea');
+    if (!area) return;
+    try {
+      await navigator.clipboard.writeText(area.value);
+      showToast('Código copiado para a área de transferência!');
+    } catch (err) {
+      area.select();
+      document.execCommand('copy');
+      showToast('Código selecionado e copiado!');
+    }
+  });
+
+  document.getElementById('btnDownloadExport')?.addEventListener('click', () => {
+    const exp = studioState.lastExport;
+    const blob = new Blob([exp.content], { type: exp.mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = exp.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Arquivo ${exp.filename} baixado!`);
+  });
+}
+
+/* ==========================================================================
+   BOOT
+   ========================================================================== */
+initStaticControls();
+studioState.clubs = loadDraft();
+studioState.selectedId = studioState.clubs[0]?.id ?? 0;
+setupEvents();
+renderAll(true);
+saveDraft();
