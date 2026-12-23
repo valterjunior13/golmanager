@@ -1,5 +1,5 @@
 /* ==========================================================================
-   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v5, CLUBES & PACKS)
+   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v6, CLUBES & PACKS)
    ========================================================================== */
 
 import {
@@ -114,7 +114,7 @@ function ensureUniqueAbbrInList(desiredAbbr, existingClubs, ignoreId = -1) {
 }
 
 /**
- * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v5).
+ * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v6).
  * Aceita opcionalmente um catálogo customizado de 80 clubes (20 por divisão).
  */
 export function createNewUniverse(customClubsData = null, options = {}) {
@@ -163,6 +163,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     leagues: null,
     cup: null,
     supercup: null,
+    gazette: null,
     headlines: [`Bem-vindo ao GolManager! 80 clubes nas Séries A–D prontos para a temporada ${INITIAL_YEAR}.`],
     history: [],
     records: {
@@ -270,7 +271,6 @@ export function validateLeaguePack80(rawClubs) {
     return { ok: false, errors, normalizedClubs: [] };
   }
 
-  // Ordena por divisão e força descrescente e garante siglas únicas
   normalized.sort((a, b) =>
     a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')
   );
@@ -332,24 +332,20 @@ export function parseClubOrPackJson(jsonText) {
     throw new Error('JSON inválido.');
   }
 
-  // Save completo
   if (Array.isArray(parsed.leagues) && parsed.cup && Array.isArray(parsed.calendar)) {
     const migrated = migrateState(parsed);
     if (!isValidStateShape(migrated)) throw new Error('Estrutura de save inválida.');
     return { kind: 'save', state: migrated };
   }
 
-  // Clube único explícito
   if (parsed.type === 'golmanager_club' && parsed.club) {
     return { kind: 'club', club: sanitizeClubPayload(parsed.club, 0) };
   }
 
-  // Pack de liga explícito
   if (parsed.type === 'golmanager_league_pack' && Array.isArray(parsed.clubs)) {
     return { kind: 'pack', clubs: parsed.clubs.map((c, idx) => sanitizeClubPayload(c, idx)) };
   }
 
-  // Array direto (exportação da Oficina)
   if (Array.isArray(parsed) && parsed.length > 0) {
     if (parsed.length === 1) {
       return { kind: 'club', club: sanitizeClubPayload(parsed[0], 0) };
@@ -357,7 +353,6 @@ export function parseClubOrPackJson(jsonText) {
     return { kind: 'pack', clubs: parsed.map((c, idx) => sanitizeClubPayload(c, idx)) };
   }
 
-  // Objeto de clube único solto
   if (parsed.name && (parsed.crest || parsed.c1)) {
     return { kind: 'club', club: sanitizeClubPayload(parsed, 0) };
   }
@@ -375,11 +370,16 @@ function normalizeEvents(events) {
 
 /**
  * Compacta campos redundantes antes de serializar no localStorage (sem perder dados).
+ * O log detalhado da Tela de Partida fica apenas em memória; apenas state.gazette
+ * (a última capa da Gazeta do Gol, ~1 KB) é persistido.
  */
 function compactStateForStorage(state) {
   if (!state || typeof state !== 'object') return state;
   if (Array.isArray(state.headlines) && state.headlines.length > 14) {
     state.headlines.length = 14;
+  }
+  if (state.gazette && Array.isArray(state.gazette.stories) && state.gazette.stories.length > 4) {
+    state.gazette.stories.length = 4;
   }
   if (Array.isArray(state.clubs)) {
     for (const c of state.clubs) {
@@ -409,7 +409,7 @@ function compactStateForStorage(state) {
 export function getStateStorageStats(state) {
   try {
     const serialized = JSON.stringify(state);
-    const bytes = serialized.length * 2; // UTF-16 no localStorage (estimativa conservadora)
+    const bytes = serialized.length * 2;
     const jsonKB = Number((serialized.length / 1024).toFixed(1));
     const utf16KB = Number((bytes / 1024).toFixed(1));
     const pctOf5MB = Math.min(100, Number(((bytes / (5 * 1024 * 1024)) * 100).toFixed(1)));
@@ -420,7 +420,7 @@ export function getStateStorageStats(state) {
 }
 
 /**
- * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4 -> v5) sem corromper histórico.
+ * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4 -> v5 -> v6) sem corromper histórico.
  */
 export function migrateState(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -671,16 +671,27 @@ export function migrateState(raw) {
       migrated.needsClubSelection = false;
     }
 
-    compactStateForStorage(migrated);
+    version = 5;
+    migrated.saveVersion = 5;
+  }
+
+  // Migração v5 -> v6 (Sprint 5: Gazeta do Gol compacta no estado)
+  if (version < 6) {
+    if (migrated.gazette === undefined) {
+      migrated.gazette = null;
+    }
     migrated.saveVersion = CURRENT_SAVE_VERSION;
-  } else if (Array.isArray(migrated.clubs)) {
-    // Re-sanitiza customSvg mesmo em arquivos v5 importados externamente (defesa em profundidade)
+  }
+
+  // Re-sanitiza customSvg em qualquer importação (defesa em profundidade)
+  if (Array.isArray(migrated.clubs)) {
     migrated.clubs = migrated.clubs.map(c => ({
       ...c,
       crest: sanitizeCrestObject(c.crest)
     }));
   }
 
+  compactStateForStorage(migrated);
   return migrated;
 }
 

@@ -1,18 +1,30 @@
 /* ==========================================================================
-   CAMADA DE INTERFACE (ABAS, TELA CLÁSSICA DE SELEÇÃO, MANUAIS 📖 E MODAIS)
-   Adaptada para 80 clubes (4x20), Copa de 7 fases, SVG próprio e Packs JSON.
+   CAMADA DE INTERFACE (ABAS, TELA DE PARTIDA, TÁTICAS, GAZETA DO GOL & MODAIS)
+   Sprint 5 (v0.7): Tela de Partida Híbrida, 5 Táticas ao Vivo, 3 Canais de
+   Narração, Card "Próximo Jogo do Seu Clube" e Gazeta do Gol.
    ========================================================================== */
 
-import { DIV_NAMES, DIV_SHORT } from './config.js';
+import {
+  DIV_NAMES,
+  DIV_SHORT,
+  TACTICS_ORDER,
+  TACTICS_CONFIG
+} from './config.js';
 import { renderCrest } from './crests.js';
 import { renderManualModalHtml } from './manuals.js';
+import {
+  COMMENTATOR_STYLES,
+  COMMENTATOR_ORDER,
+  generatePreMatchIntro
+} from './commentary.js';
 import {
   getDivisionsConfig,
   getCupFormat,
   getClubById,
   getNationalRanking,
   getSortedStandings,
-  simulateMatchResult
+  simulateMatchResult,
+  createLiveMatchSession
 } from './engine.js';
 import { isLegacyUniverse, getStateStorageStats } from './state.js';
 import {
@@ -23,6 +35,7 @@ import {
 } from './charts.js';
 
 const LIVE_SPEED_SESSION_KEY = 'golmanager_live_speed_v1';
+const COMMENTATOR_SESSION_KEY = 'golmanager_commentator_style_v1';
 
 const CHEVRON_LEFT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
 const CHEVRON_RIGHT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
@@ -45,11 +58,32 @@ function loadSessionLiveSpeed() {
   return 1;
 }
 
+function loadSessionCommentatorStyle() {
+  try {
+    const raw = sessionStorage.getItem(COMMENTATOR_SESSION_KEY);
+    if (raw && COMMENTATOR_STYLES[raw]) return raw;
+  } catch (e) {
+    // Ignora bloqueios de sessionStorage
+  }
+  return 'classico';
+}
+
 export function setLiveSpeed(speed) {
   const valid = speed === 2 || speed === 4 ? speed : 1;
   uiState.liveSpeed = valid;
   try {
     sessionStorage.setItem(LIVE_SPEED_SESSION_KEY, String(valid));
+  } catch (e) {
+    // Ignora bloqueios de sessionStorage
+  }
+  return valid;
+}
+
+export function setCommentatorStyle(styleId) {
+  const valid = COMMENTATOR_STYLES[styleId] ? styleId : 'classico';
+  uiState.commentatorStyle = valid;
+  try {
+    sessionStorage.setItem(COMMENTATOR_SESSION_KEY, valid);
   } catch (e) {
     // Ignora bloqueios de sessionStorage
   }
@@ -75,14 +109,16 @@ export const uiState = {
   rankingSearch: '',
   selectorSearch: '',
   selectorDivFilter: '0',     // '0' | '1' | '2' | '3' | 'all'
-  selectorSelectedId: null,   // clube fixado ao clicar 1x (usado no botão Confirmar)
-  selectorHoverId: null,      // clube em prévia ao passar o mouse (PC)
-  selectorIsInitial: false,   // true na escolha inicial antes da temporada
-  pendingClubImport: null,    // clube único carregado via JSON aguardando slot
+  selectorSelectedId: null,
+  selectorHoverId: null,
+  selectorIsInitial: false,
+  pendingClubImport: null,
   legacyBannerDismissed: false,
   soundEnabled: true,
   theme: 'dark',
   liveSpeed: loadSessionLiveSpeed(),
+  commentatorStyle: loadSessionCommentatorStyle(),
+  lastTactic: 'equilibrado',
   live: null
 };
 
@@ -210,22 +246,122 @@ export function updateSoundButton() {
 }
 
 /* ==========================================================================
-   MODO AO VIVO (0' A 90')
+   MODO AO VIVO HÍBRIDO (TELA DE PARTIDA INTERATIVA + AO VIVO CLÁSSICO)
    ========================================================================== */
+function findFollowedMatchOnDate(state, dateObj) {
+  if (state.followedClubId === null || !dateObj) return null;
+  const fid = state.followedClubId;
+
+  if (dateObj.type === 'league') {
+    const r = dateObj.round;
+    for (const lg of state.leagues) {
+      const roundMatches = lg.rounds[r] || [];
+      for (let idx = 0; idx < roundMatches.length; idx++) {
+        const m = roundMatches[idx];
+        if (m.homeId === fid || m.awayId === fid) {
+          return {
+            key: `L_${lg.div}_${idx}`,
+            div: lg.div,
+            compLabel: `${lg.name} — ${r + 1}ª Rodada`,
+            homeId: m.homeId,
+            awayId: m.awayId,
+            isNeutral: false,
+            isKnockout: false,
+            userSide: m.homeId === fid ? 'home' : 'away',
+            homeLeague: lg,
+            awayLeague: lg
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  if (dateObj.type === 'cup') {
+    const sIdx = dateObj.stage;
+    const stage = state.cup.stages[sIdx];
+    if (!stage || !Array.isArray(stage.matches)) return null;
+    for (let idx = 0; idx < stage.matches.length; idx++) {
+      const m = stage.matches[idx];
+      if (m.homeId === fid || m.awayId === fid) {
+        const cH = getClubById(state, m.homeId);
+        const cA = getClubById(state, m.awayId);
+        return {
+          key: `C_${sIdx}_${idx}`,
+          div: -1,
+          compLabel: `Copa Nacional — ${stage.name}`,
+          homeId: m.homeId,
+          awayId: m.awayId,
+          isNeutral: Boolean(m.isNeutral),
+          isKnockout: true,
+          userSide: m.homeId === fid ? 'home' : 'away',
+          homeLeague: state.leagues[cH?.div] || null,
+          awayLeague: state.leagues[cA?.div] || null
+        };
+      }
+    }
+    return null;
+  }
+
+  if (dateObj.type === 'supercup') {
+    const sc = state.supercup;
+    if (sc && (sc.homeId === fid || sc.awayId === fid)) {
+      const cH = getClubById(state, sc.homeId);
+      const cA = getClubById(state, sc.awayId);
+      return {
+        key: 'SC_0',
+        div: -2,
+        compLabel: 'Supercopa Nacional — Decisão',
+        homeId: sc.homeId,
+        awayId: sc.awayId,
+        isNeutral: true,
+        isKnockout: true,
+        userSide: sc.homeId === fid ? 'home' : 'away',
+        homeLeague: state.leagues[cH?.div] || null,
+        awayLeague: state.leagues[cA?.div] || null
+      };
+    }
+  }
+
+  return null;
+}
+
 export function prepareLiveSimulation(state) {
   if (state.dateIndex >= state.calendar.length) return null;
   const dateObj = state.calendar[state.dateIndex];
   const precomputed = {};
   const liveMatches = [];
 
+  const userMatchInfo = findFollowedMatchOnDate(state, dateObj);
+  let matchSession = null;
+  let feed = [];
+
+  if (userMatchInfo) {
+    const clubH = getClubById(state, userMatchInfo.homeId);
+    const clubA = getClubById(state, userMatchInfo.awayId);
+    matchSession = createLiveMatchSession(clubH, clubA, {
+      matchKey: userMatchInfo.key,
+      compLabel: userMatchInfo.compLabel,
+      isNeutral: userMatchInfo.isNeutral,
+      isKnockout: userMatchInfo.isKnockout,
+      userSide: userMatchInfo.userSide,
+      homeLeague: userMatchInfo.homeLeague,
+      awayLeague: userMatchInfo.awayLeague,
+      initialTactic: uiState.lastTactic || 'equilibrado'
+    });
+    const introLines = generatePreMatchIntro(matchSession, uiState.commentatorStyle);
+    feed = [...introLines].reverse();
+  }
+
   if (dateObj.type === 'league') {
     const r = dateObj.round;
     state.leagues.forEach(lg => {
       lg.rounds[r].forEach((m, idx) => {
+        const key = `L_${lg.div}_${idx}`;
+        if (userMatchInfo && userMatchInfo.key === key) return;
         const clubH = getClubById(state, m.homeId);
         const clubA = getClubById(state, m.awayId);
         const res = simulateMatchResult(clubH, clubA, false, false, lg, lg);
-        const key = `L_${lg.div}_${idx}`;
         precomputed[key] = res;
         liveMatches.push({
           key,
@@ -245,6 +381,8 @@ export function prepareLiveSimulation(state) {
     const sIdx = dateObj.stage;
     const stage = state.cup.stages[sIdx];
     stage.matches.forEach((m, idx) => {
+      const key = `C_${sIdx}_${idx}`;
+      if (userMatchInfo && userMatchInfo.key === key) return;
       const clubH = getClubById(state, m.homeId);
       const clubA = getClubById(state, m.awayId);
       const res = simulateMatchResult(
@@ -255,7 +393,6 @@ export function prepareLiveSimulation(state) {
         state.leagues[clubH.div] || null,
         state.leagues[clubA.div] || null
       );
-      const key = `C_${sIdx}_${idx}`;
       precomputed[key] = res;
       liveMatches.push({
         key,
@@ -272,39 +409,48 @@ export function prepareLiveSimulation(state) {
     });
   } else if (dateObj.type === 'supercup') {
     const sc = state.supercup;
-    const clubH = getClubById(state, sc.homeId);
-    const clubA = getClubById(state, sc.awayId);
-    const res = simulateMatchResult(
-      clubH,
-      clubA,
-      true,
-      true,
-      state.leagues[clubH.div] || null,
-      state.leagues[clubA.div] || null
-    );
     const key = 'SC_0';
-    precomputed[key] = res;
-    liveMatches.push({
-      key,
-      div: -2,
-      homeId: sc.homeId,
-      awayId: sc.awayId,
-      isKnockout: true,
-      res,
-      curH: 0,
-      curA: 0,
-      shownEvents: [],
-      flash: false
-    });
+    if (!userMatchInfo || userMatchInfo.key !== key) {
+      const clubH = getClubById(state, sc.homeId);
+      const clubA = getClubById(state, sc.awayId);
+      const res = simulateMatchResult(
+        clubH,
+        clubA,
+        true,
+        true,
+        state.leagues[clubH.div] || null,
+        state.leagues[clubA.div] || null
+      );
+      precomputed[key] = res;
+      liveMatches.push({
+        key,
+        div: -2,
+        homeId: sc.homeId,
+        awayId: sc.awayId,
+        isKnockout: true,
+        res,
+        curH: 0,
+        curA: 0,
+        shownEvents: [],
+        flash: false
+      });
+    }
   }
 
   return {
+    isMatchScreen: Boolean(matchSession),
+    completed: false,
     dateObj,
     minute: 0,
     paused: false,
     speed: uiState.liveSpeed,
     timerId: null,
     precomputed,
+    matchSession,
+    feed,
+    feedDirty: true,
+    showOthers: false,
+    goalFlash: false,
     matches: liveMatches
   };
 }
@@ -314,6 +460,284 @@ export function stopLiveTimer() {
     clearInterval(uiState.live.timerId);
     uiState.live.timerId = null;
   }
+}
+
+function renderCommentaryFeedItemsHtml(feed) {
+  if (!Array.isArray(feed) || feed.length === 0) {
+    return '<div class="feed-empty">Aguardando o apito inicial...</div>';
+  }
+  return feed.map(item => {
+    const minBadge = item.min > 0 ? `${item.min}'` : 'PRÉ';
+    const toneCls = item.tone ? `feed-tone-${item.tone}` : 'feed-tone-neutral';
+    return `
+      <div class="feed-item ${toneCls}">
+        <span class="feed-min num">${minBadge}</span>
+        <span class="feed-text">${escapeHtml(item.text)}</span>
+      </div>`;
+  }).join('');
+}
+
+function renderMatchCardsTags(yellows, reds) {
+  const parts = [];
+  if (yellows > 0) parts.push(`<span class="card-pill yellow">🟨 ${yellows}</span>`);
+  if (reds > 0) parts.push(`<span class="card-pill red">🟥 ${reds}</span>`);
+  return parts.join(' ');
+}
+
+function renderMatchScreenOtherGamesHtml(state, live) {
+  if (!live || !Array.isArray(live.matches) || live.matches.length === 0) {
+    return '<div style="color:var(--text-muted); font-size:12.5px; padding:10px 0;">Nenhum outro jogo simultâneo nesta data.</div>';
+  }
+
+  const userDiv = live.matchSession?.userSide === 'home'
+    ? live.matchSession.homeDiv
+    : live.matchSession?.awayDiv;
+
+  // Na liga, mostra primeiro os jogos da mesma divisão do jogador
+  if (live.dateObj.type === 'league') {
+    const sameDiv = live.matches.filter(m => m.div === userDiv);
+    const otherDivs = live.matches.filter(m => m.div !== userDiv);
+    const ordered = [...sameDiv, ...otherDivs];
+    return `
+      <div class="other-live-grid">
+        ${ordered.map(lm => {
+          const cH = getClubById(state, lm.homeId);
+          const cA = getClubById(state, lm.awayId);
+          return `
+            <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}">
+              <span class="div-badge div-${lm.div}">${DIV_SHORT[lm.div]}</span>
+              <span class="other-live-team home">${escapeHtml(cH.abbr)} ${renderCrest(cH, 16)}</span>
+              <span class="other-live-score num">${lm.curH} x ${lm.curA}</span>
+              <span class="other-live-team away">${renderCrest(cA, 16)} ${escapeHtml(cA.abbr)}</span>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  return `
+    <div class="other-live-grid">
+      ${live.matches.map(lm => {
+        const cH = getClubById(state, lm.homeId);
+        const cA = getClubById(state, lm.awayId);
+        const penTxt = live.completed && lm.res.ph != null ? ` (${lm.res.ph}x${lm.res.pa})` : '';
+        return `
+          <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}">
+            <span class="other-live-team home">${escapeHtml(cH.abbr)} ${renderCrest(cH, 16)}</span>
+            <span class="other-live-score num">${lm.curH} x ${lm.curA}${penTxt}</span>
+            <span class="other-live-team away">${renderCrest(cA, 16)} ${escapeHtml(cA.abbr)}</span>
+          </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderInteractiveMatchScreen(state, live) {
+  const s = live.matchSession;
+  const clubH = getClubById(state, s.homeId);
+  const clubA = getClubById(state, s.awayId);
+  const activeTac = TACTICS_CONFIG[s.tactic] || TACTICS_CONFIG.equilibrado;
+  const fatiguePct = Math.round(s.fatigue);
+  const fatigueColor = fatiguePct >= 70 ? 'var(--red)' : fatiguePct >= 45 ? 'var(--gold)' : 'var(--pitch)';
+  const fatigueLabel = fatiguePct >= 70 ? 'Crítico' : fatiguePct >= 45 ? 'Alto' : 'Bom';
+
+  const venueBadge = s.isNeutral
+    ? '<span class="venue-badge neutral">⚖️ Campo Neutro</span>'
+    : s.userSide === 'home'
+      ? '<span class="venue-badge home">🏟️ Em Casa</span>'
+      : '<span class="venue-badge away">✈️ Fora de Casa</span>';
+
+  const homeEv = s.events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
+  const awayEv = s.events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
+
+  const channelButtonsHtml = COMMENTATOR_ORDER.map(cid => {
+    const st = COMMENTATOR_STYLES[cid];
+    return `
+      <button
+        type="button"
+        class="channel-btn ${uiState.commentatorStyle === cid ? 'active' : ''}"
+        data-action="set-commentator-style"
+        data-style="${cid}"
+        title="${escapeHtml(st.desc)}"
+      >${st.shortName}</button>`;
+  }).join('');
+
+  const tacticButtonsHtml = TACTICS_ORDER.map(tid => {
+    const t = TACTICS_CONFIG[tid];
+    return `
+      <button
+        type="button"
+        class="tactic-btn ${s.tactic === tid ? 'active' : ''}"
+        data-action="set-live-tactic"
+        data-tactic="${tid}"
+        ${live.completed ? 'disabled' : ''}
+        title="${escapeHtml(t.summary)}"
+      >
+        <div class="tactic-btn-top">
+          <span class="tactic-icon">${t.icon}</span>
+          <span class="tactic-name">${t.shortName}</span>
+          <span class="tactic-key">${t.hotkey}</span>
+        </div>
+        <div class="tactic-badge">${t.badge}</div>
+      </button>`;
+  }).join('');
+
+  const penHtml = s.ph != null && s.pa != null
+    ? `<div class="match-pen-banner" id="matchPenTag">🎯 Pênaltis: ${s.ph} x ${s.pa}</div>`
+    : '<div class="match-pen-banner hidden" id="matchPenTag"></div>';
+
+  const finishedBannerHtml = live.completed
+    ? `
+      <div class="match-finished-banner" id="matchFinishedBanner">
+        <div>
+          <div class="match-finished-title">🏁 Apito Final — Resultados Consolidados</div>
+          <div class="match-finished-sub">
+            ${s.anomaly
+              ? `🤯 <strong>${escapeHtml(s.anomaly.label)}:</strong> ${escapeHtml(s.anomaly.summary)}`
+              : 'A tabela, o ranking e a edição da Gazeta do Gol já foram atualizados.'}
+          </div>
+        </div>
+        <div class="match-finished-actions">
+          <button type="button" class="btn btn-gold" data-action="live-open-gazette">📰 Ler Gazeta da Rodada</button>
+          <button type="button" class="btn btn-primary" data-action="live-exit">✅ Voltar à Central</button>
+        </div>
+      </div>`
+    : '';
+
+  return `
+    <div class="match-screen">
+      <!-- BARRA SUPERIOR DA TRANSMISSÃO -->
+      <div class="match-topbar">
+        <div class="match-topbar-left">
+          <span class="live-clock num ${live.completed ? 'done' : ''}" id="matchClockValue">${live.completed ? 'FIM' : `${s.minute}'`}</span>
+          <div>
+            <div class="match-comp-title">${escapeHtml(s.compLabel)} ${venueBadge}</div>
+            <div class="match-channel-row" id="matchChannelRow">
+              ${channelButtonsHtml}
+            </div>
+          </div>
+        </div>
+        <div class="match-topbar-controls">
+          ${live.completed ? '' : `
+            <button type="button" class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${live.paused ? '▶ Retomar' : '⏸ Pausar'}</button>
+            <button type="button" class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">Velocidade: ${live.speed}x</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="live-skip">⏭ Ir p/ Final</button>
+          `}
+        </div>
+      </div>
+
+      ${finishedBannerHtml}
+
+      <!-- PLACAR PRINCIPAL -->
+      <div class="match-scoreboard ${live.goalFlash ? 'goal-flash' : ''}" id="matchScoreboardCard">
+        <div class="scoreboard-side home ${s.userSide === 'home' ? 'is-user' : ''}">
+          <div class="scoreboard-meta">
+            <div class="scoreboard-name">${escapeHtml(clubH.name)}</div>
+            <div class="scoreboard-sub">
+              <span class="div-badge div-${clubH.div}">${DIV_SHORT[clubH.div]}</span>
+              <span>F${clubH.str}</span>
+              ${s.userSide === 'home' ? '<span class="user-star-tag">★ Seu Clube</span>' : ''}
+              <span id="matchCardsHome">${renderMatchCardsTags(s.yellowHome, s.redHome)}</span>
+            </div>
+          </div>
+          ${renderCrest(clubH, 52)}
+        </div>
+
+        <div class="scoreboard-center">
+          <div class="scoreboard-digits num">
+            <span id="matchScoreH">${s.hg}</span>
+            <span class="scoreboard-x">x</span>
+            <span id="matchScoreA">${s.ag}</span>
+          </div>
+          ${penHtml}
+        </div>
+
+        <div class="scoreboard-side away ${s.userSide === 'away' ? 'is-user' : ''}">
+          ${renderCrest(clubA, 52)}
+          <div class="scoreboard-meta">
+            <div class="scoreboard-name">${escapeHtml(clubA.name)}</div>
+            <div class="scoreboard-sub">
+              <span class="div-badge div-${clubA.div}">${DIV_SHORT[clubA.div]}</span>
+              <span>F${clubA.str}</span>
+              ${s.userSide === 'away' ? '<span class="user-star-tag">★ Seu Clube</span>' : ''}
+              <span id="matchCardsAway">${renderMatchCardsTags(s.yellowAway, s.redAway)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scoreboard-scorers" id="matchScorersRow">
+        <div class="events-home">${homeEv ? '⚽ ' + escapeHtml(homeEv) : ''}</div>
+        <div class="events-away">${awayEv ? '⚽ ' + escapeHtml(awayEv) : ''}</div>
+      </div>
+
+      <!-- GRADE PRINCIPAL: PRANCHETA TÁTICA + FEED DE NARRAÇÃO -->
+      <div class="match-main-grid">
+        <div class="card match-tactics-card">
+          <div class="card-header">
+            <div class="card-title">📋 Prancheta ao Vivo</div>
+            <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics" title="Entender trade-offs das 5 táticas">📖 Guia</button>
+          </div>
+
+          <div class="tactics-grid" id="matchTacticsGrid">
+            ${tacticButtonsHtml}
+          </div>
+
+          <div class="tactic-active-desc" id="activeTacticSummary">
+            <strong>${activeTac.icon} ${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}
+          </div>
+
+          <div class="match-meters">
+            <div class="meter-block">
+              <div class="meter-header">
+                <span>⚡ Pressão / Momento</span>
+                <span class="num" id="matchMomentumText">${escapeHtml(clubH.abbr)} ${s.momentum}% • ${100 - s.momentum}% ${escapeHtml(clubA.abbr)}</span>
+              </div>
+              <div class="momentum-bar">
+                <div class="momentum-fill" id="matchMomentumFill" style="width:${s.momentum}%;"></div>
+              </div>
+            </div>
+
+            <div class="meter-block">
+              <div class="meter-header">
+                <span>🫁 Desgaste Físico (Seu Clube)</span>
+                <strong class="num" id="matchFatigueValue" style="color:${fatigueColor};">${fatiguePct}% (${fatigueLabel})</strong>
+              </div>
+              <div class="fatigue-bar">
+                <div class="fatigue-fill" id="matchFatigueFill" style="width:${fatiguePct}%; background:${fatigueColor};"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="match-stats-mini" id="matchStatsMini">
+            <span>🎯 Perigo: <strong class="num">${s.chancesHome}</strong> x <strong class="num">${s.chancesAway}</strong></span>
+            <span>🥅 Trave: <strong class="num">${s.woodworkHome}</strong> x <strong class="num">${s.woodworkAway}</strong></span>
+            <span>🧤 Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>
+          </div>
+        </div>
+
+        <div class="card match-feed-card">
+          <div class="card-header">
+            <div class="card-title">🎙️ Lance a Lance (${escapeHtml(COMMENTATOR_STYLES[uiState.commentatorStyle].name)})</div>
+            <span style="font-size:11.5px; color:var(--text-muted);">Mais recentes no topo</span>
+          </div>
+          <div class="commentary-feed" id="matchCommentaryFeed">
+            ${renderCommentaryFeedItemsHtml(live.feed)}
+          </div>
+        </div>
+      </div>
+
+      <!-- BLOCO RECOLHÍVEL: OUTROS JOGOS DA RODADA -->
+      <div class="card match-others-card">
+        <div class="match-others-header">
+          <button type="button" class="btn btn-sm" data-action="toggle-live-others">
+            ${live.showOthers ? '▼ Ocultar' : '▶ Espiar'} Outros Jogos da Rodada (${live.matches.length})
+          </button>
+          <span style="font-size:12px; color:var(--text-muted);">Atualizados em paralelo ao seu jogo</span>
+        </div>
+        <div id="matchOtherGamesList" class="${live.showOthers ? '' : 'hidden'}" style="margin-top:10px;">
+          ${live.showOthers ? renderMatchScreenOtherGamesHtml(state, live) : ''}
+        </div>
+      </div>
+    </div>`;
 }
 
 function renderLiveMatchesHtml(state) {
@@ -367,19 +791,329 @@ function renderLiveMatchesHtml(state) {
 }
 
 export function updateLiveView(state) {
-  if (!uiState.live) return;
+  const live = uiState.live;
+  if (!live) return;
 
+  if (live.isMatchScreen && live.matchSession) {
+    const s = live.matchSession;
+    const activeTac = TACTICS_CONFIG[s.tactic] || TACTICS_CONFIG.equilibrado;
+
+    const clockEl = document.getElementById('matchClockValue');
+    if (clockEl) {
+      clockEl.textContent = live.completed ? 'FIM' : `${s.minute}'`;
+      clockEl.classList.toggle('done', Boolean(live.completed));
+    }
+
+    const scoreHEl = document.getElementById('matchScoreH');
+    const scoreAEl = document.getElementById('matchScoreA');
+    if (scoreHEl) scoreHEl.textContent = String(s.hg);
+    if (scoreAEl) scoreAEl.textContent = String(s.ag);
+
+    const penEl = document.getElementById('matchPenTag');
+    if (penEl) {
+      if (s.ph != null && s.pa != null) {
+        penEl.textContent = `🎯 Pênaltis: ${s.ph} x ${s.pa}`;
+        penEl.classList.remove('hidden');
+      } else {
+        penEl.classList.add('hidden');
+      }
+    }
+
+    const sbCard = document.getElementById('matchScoreboardCard');
+    if (sbCard) {
+      sbCard.classList.toggle('goal-flash', Boolean(live.goalFlash));
+    }
+
+    const cardsH = document.getElementById('matchCardsHome');
+    const cardsA = document.getElementById('matchCardsAway');
+    if (cardsH) cardsH.innerHTML = renderMatchCardsTags(s.yellowHome, s.redHome);
+    if (cardsA) cardsA.innerHTML = renderMatchCardsTags(s.yellowAway, s.redAway);
+
+    const scorersEl = document.getElementById('matchScorersRow');
+    if (scorersEl) {
+      const homeEv = s.events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
+      const awayEv = s.events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
+      scorersEl.innerHTML = `
+        <div class="events-home">${homeEv ? '⚽ ' + escapeHtml(homeEv) : ''}</div>
+        <div class="events-away">${awayEv ? '⚽ ' + escapeHtml(awayEv) : ''}</div>`;
+    }
+
+    const pauseBtn = document.getElementById('btnLivePause');
+    if (pauseBtn) pauseBtn.textContent = live.paused ? '▶ Retomar' : '⏸ Pausar';
+
+    const speedBtn = document.getElementById('btnLiveSpeed');
+    if (speedBtn) speedBtn.textContent = `Velocidade: ${live.speed}x`;
+
+    const momFill = document.getElementById('matchMomentumFill');
+    const momTxt = document.getElementById('matchMomentumText');
+    if (momFill) momFill.style.width = `${s.momentum}%`;
+    if (momTxt) momTxt.textContent = `${s.homeAbbr} ${s.momentum}% • ${100 - s.momentum}% ${s.awayAbbr}`;
+
+    const fatiguePct = Math.round(s.fatigue);
+    const fatigueColor = fatiguePct >= 70 ? 'var(--red)' : fatiguePct >= 45 ? 'var(--gold)' : 'var(--pitch)';
+    const fatigueLabel = fatiguePct >= 70 ? 'Crítico' : fatiguePct >= 45 ? 'Alto' : 'Bom';
+    const fatFill = document.getElementById('matchFatigueFill');
+    const fatVal = document.getElementById('matchFatigueValue');
+    if (fatFill) {
+      fatFill.style.width = `${fatiguePct}%`;
+      fatFill.style.background = fatigueColor;
+    }
+    if (fatVal) {
+      fatVal.textContent = `${fatiguePct}% (${fatigueLabel})`;
+      fatVal.style.color = fatigueColor;
+    }
+
+    const statsMini = document.getElementById('matchStatsMini');
+    if (statsMini) {
+      statsMini.innerHTML = `
+        <span>🎯 Perigo: <strong class="num">${s.chancesHome}</strong> x <strong class="num">${s.chancesAway}</strong></span>
+        <span>🥅 Trave: <strong class="num">${s.woodworkHome}</strong> x <strong class="num">${s.woodworkAway}</strong></span>
+        <span>🧤 Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>`;
+    }
+
+    document.querySelectorAll('#matchTacticsGrid .tactic-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tactic === s.tactic);
+      btn.disabled = Boolean(live.completed);
+    });
+
+    const tacSummaryEl = document.getElementById('activeTacticSummary');
+    if (tacSummaryEl) {
+      tacSummaryEl.innerHTML = `<strong>${activeTac.icon} ${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}`;
+    }
+
+    document.querySelectorAll('#matchChannelRow .channel-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.style === uiState.commentatorStyle);
+    });
+
+    const feedTitle = document.querySelector('.match-feed-card .card-title');
+    if (feedTitle) {
+      feedTitle.textContent = `🎙️ Lance a Lance (${COMMENTATOR_STYLES[uiState.commentatorStyle].name})`;
+    }
+
+    if (live.feedDirty) {
+      const feedEl = document.getElementById('matchCommentaryFeed');
+      if (feedEl) {
+        feedEl.innerHTML = renderCommentaryFeedItemsHtml(live.feed);
+      }
+      live.feedDirty = false;
+    }
+
+    if (live.showOthers) {
+      const othersEl = document.getElementById('matchOtherGamesList');
+      if (othersEl) {
+        othersEl.innerHTML = renderMatchScreenOtherGamesHtml(state, live);
+      }
+    }
+    return;
+  }
+
+  // Modo Ao Vivo clássico (Comissário ou data sem o clube acompanhado)
   const clockEl = document.getElementById('liveClockValue');
-  if (clockEl) clockEl.textContent = `${uiState.live.minute}'`;
+  if (clockEl) clockEl.textContent = `${live.minute}'`;
 
   const pauseBtn = document.getElementById('btnLivePause');
-  if (pauseBtn) pauseBtn.textContent = uiState.live.paused ? '▶ Retomar' : '⏸ Pausar';
+  if (pauseBtn) pauseBtn.textContent = live.paused ? '▶ Retomar' : '⏸ Pausar';
 
   const speedBtn = document.getElementById('btnLiveSpeed');
-  if (speedBtn) speedBtn.textContent = `Velocidade: ${uiState.live.speed}x`;
+  if (speedBtn) speedBtn.textContent = `Velocidade: ${live.speed}x`;
 
   const listEl = document.getElementById('liveMatchesList');
   if (listEl) listEl.innerHTML = renderLiveMatchesHtml(state);
+}
+
+/* ==========================================================================
+   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE" & CAPA DA GAZETA DO GOL
+   ========================================================================== */
+function renderClubFormMini(state, clubId) {
+  const club = getClubById(state, clubId);
+  if (!club) return '';
+  const league = state.leagues[club.div];
+  const form = league?.table?.[clubId]?.form?.slice(-5) || [];
+  if (form.length === 0) return '<span style="color:var(--text-dim); font-size:11px;">Estreia</span>';
+  return `<div class="form-dots">${form.map(f => `<span class="dot dot-${f}">${f}</span>`).join('')}</div>`;
+}
+
+function getLeaguePosLabel(state, clubId) {
+  const club = getClubById(state, clubId);
+  if (!club) return '';
+  const league = state.leagues[club.div];
+  if (!league) return '';
+  const sorted = getSortedStandings(league, state.clubs);
+  const pos = sorted.findIndex(r => r.clubId === clubId) + 1;
+  return pos > 0 ? `${pos}º na ${DIV_NAMES[club.div]}` : DIV_NAMES[club.div];
+}
+
+function renderFollowedClubNextMatchCard(state) {
+  if (state.followedClubId === null || state.dateIndex >= state.calendar.length) return '';
+  const club = getClubById(state, state.followedClubId);
+  if (!club) return '';
+
+  const nextDate = state.calendar[state.dateIndex];
+  const matchInfo = findFollowedMatchOnDate(state, nextDate);
+
+  if (!matchInfo) {
+    let reason = `Seu clube não entra em campo na data atual (${nextDate.label}).`;
+    if (nextDate.type === 'cup') {
+      const seeded = new Set(state.cup?.seededSerieAIds || []);
+      if (seeded.has(club.id) && nextDate.stage < 2) {
+        reason = `${club.name} é remanescente da Série A e estreia direto em casa na 3ª Fase da Copa Nacional.`;
+      } else {
+        reason = `${club.name} já se despediu desta edição da Copa Nacional.`;
+      }
+    } else if (nextDate.type === 'supercup') {
+      reason = `${club.name} não disputa a decisão da Supercopa Nacional ${state.year}.`;
+    }
+
+    return `
+      <div class="next-match-hero idle">
+        <div class="next-match-idle-left">
+          ${renderCrest(club, 36)}
+          <div>
+            <div class="next-match-kicker">⭐ SEU CLUBE • ${escapeHtml(nextDate.label)}</div>
+            <div style="font-size:13px; color:var(--text-muted);">${escapeHtml(reason)}</div>
+          </div>
+        </div>
+        <div class="next-match-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-action="sim-round">▶ Simular Data</button>
+          <button type="button" class="btn btn-live btn-sm" data-action="watch-live">📺 Assistir Rodada</button>
+        </div>
+      </div>`;
+  }
+
+  const clubH = getClubById(state, matchInfo.homeId);
+  const clubA = getClubById(state, matchInfo.awayId);
+  const venueTxt = matchInfo.isNeutral
+    ? '⚖️ Campo Neutro'
+    : matchInfo.userSide === 'home'
+      ? '🏟️ Mandante (Em Casa)'
+      : '✈️ Visitante (Fora)';
+
+  return `
+    <div class="next-match-hero">
+      <div class="next-match-top">
+        <span class="next-match-kicker">⭐ PRÓXIMO JOGO DO SEU CLUBE • ${escapeHtml(matchInfo.compLabel)}</span>
+        <span class="next-match-venue">${venueTxt}</span>
+      </div>
+
+      <div class="next-match-body">
+        <div class="next-match-team home ${matchInfo.userSide === 'home' ? 'is-user' : ''}">
+          <div class="next-match-team-info">
+            <div class="next-match-team-name clickable" data-action="open-club-modal" data-club-id="${clubH.id}">${escapeHtml(clubH.name)}</div>
+            <div class="next-match-team-meta">${getLeaguePosLabel(state, clubH.id)} • Força <strong>${clubH.str}</strong></div>
+            <div class="next-match-form">${renderClubFormMini(state, clubH.id)}</div>
+          </div>
+          ${renderCrest(clubH, 44)}
+        </div>
+
+        <div class="next-match-vs">
+          <span class="vs-pill">VS</span>
+          <span class="vs-str-diff num">F${clubH.str} × F${clubA.str}</span>
+        </div>
+
+        <div class="next-match-team away ${matchInfo.userSide === 'away' ? 'is-user' : ''}">
+          ${renderCrest(clubA, 44)}
+          <div class="next-match-team-info">
+            <div class="next-match-team-name clickable" data-action="open-club-modal" data-club-id="${clubA.id}">${escapeHtml(clubA.name)}</div>
+            <div class="next-match-team-meta">${getLeaguePosLabel(state, clubA.id)} • Força <strong>${clubA.str}</strong></div>
+            <div class="next-match-form">${renderClubFormMini(state, clubA.id)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="next-match-actions">
+        <button type="button" class="btn btn-live" data-action="watch-live">📺 Comandar Ao Vivo (Táticas)</button>
+        <button type="button" class="btn btn-primary" data-action="sim-round">▶ Simular Rápido</button>
+      </div>
+    </div>`;
+}
+
+function renderGazetteCoverCard(state) {
+  const g = state.gazette;
+  if (!g || !g.headline) return '';
+
+  const cH = g.headline.homeId != null ? getClubById(state, g.headline.homeId) : null;
+  const cA = g.headline.awayId != null ? getClubById(state, g.headline.awayId) : null;
+  const toneCls = g.headline.tone ? `tone-${g.headline.tone}` : '';
+
+  return `
+    <div class="gazette-card ${toneCls}">
+      <div class="gazette-masthead">
+        <span class="gazette-paper-name">📰 GAZETA DO GOL</span>
+        <span class="gazette-edition num">Ed. #${g.editionNumber} • ${g.year}</span>
+      </div>
+      <div class="gazette-badge-row">
+        <span class="gazette-kicker">${escapeHtml(g.headline.badge)}</span>
+        ${g.headline.score ? `<span class="gazette-score-chip num">${escapeHtml(g.headline.score)}</span>` : ''}
+      </div>
+      <h3 class="gazette-headline">${escapeHtml(g.headline.title)}</h3>
+      <p class="gazette-sub">${escapeHtml(g.headline.subtitle)}</p>
+      <div class="gazette-cover-footer">
+        <div class="gazette-crests-mini">
+          ${cH ? renderCrest(cH, 22) : ''}
+          ${cH && cA ? '<span style="font-size:11px; color:var(--text-dim); font-weight:800;">×</span>' : ''}
+          ${cA ? renderCrest(cA, 22) : ''}
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" data-action="open-gazette">📰 Ler Edição Completa</button>
+      </div>
+    </div>`;
+}
+
+export function openGazetteModal(state) {
+  const g = state.gazette;
+  if (!g || !g.headline) return;
+
+  const cH = g.headline.homeId != null ? getClubById(state, g.headline.homeId) : null;
+  const cA = g.headline.awayId != null ? getClubById(state, g.headline.awayId) : null;
+
+  const storiesHtml = (g.stories || []).map(st => `
+    <article class="gazette-story-box">
+      <span class="gazette-story-tag">${escapeHtml(st.tag)}</span>
+      <h4>${escapeHtml(st.title)}</h4>
+      <p>${escapeHtml(st.text)}</p>
+    </article>`).join('');
+
+  openModal(`
+    <div class="gazette-modal-paper">
+      <div class="gazette-modal-top">
+        <div>
+          <div class="gazette-modal-title">📰 GAZETA DO GOL</div>
+          <div class="gazette-modal-meta">Edição #${g.editionNumber} • ${escapeHtml(g.dateLabel)} • Temporada ${g.year} • "O diário esportivo que nunca perde a piada"</div>
+        </div>
+        <button type="button" class="modal-close" data-action="close-modal">✕</button>
+      </div>
+
+      <section class="gazette-lead-article">
+        <div class="gazette-badge-row">
+          <span class="gazette-kicker">${escapeHtml(g.headline.badge)}</span>
+          ${g.headline.score ? `<span class="gazette-score-chip num">${escapeHtml(g.headline.score)}</span>` : ''}
+        </div>
+        <h2 class="gazette-lead-title">${escapeHtml(g.headline.title)}</h2>
+        <p class="gazette-lead-sub">${escapeHtml(g.headline.subtitle)}</p>
+        ${(cH || cA) ? `
+          <div class="gazette-lead-clubs">
+            ${cH ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cH.id}">${renderCrest(cH, 28)} <strong>${escapeHtml(cH.name)}</strong></span>` : ''}
+            ${cH && cA ? '<span style="opacity:0.5; font-weight:800;">VS</span>' : ''}
+            ${cA ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cA.id}">${renderCrest(cA, 28)} <strong>${escapeHtml(cA.name)}</strong></span>` : ''}
+          </div>` : ''}
+      </section>
+
+      <div class="gazette-stories-grid">
+        ${storiesHtml}
+      </div>
+
+      ${g.corneta ? `
+        <aside class="gazette-corneta">
+          <div class="gazette-corneta-label">🎺 CORNETA DA REDAÇÃO</div>
+          <strong>${escapeHtml(g.corneta.title)}:</strong> ${escapeHtml(g.corneta.text)}
+        </aside>` : ''}
+
+      ${g.sponsor ? `
+        <footer class="gazette-ad-strip">
+          <span class="gazette-ad-tag">CLASSIFICADO</span>
+          <span><strong>${escapeHtml(g.sponsor.brand)}</strong> — "${escapeHtml(g.sponsor.tagline)}"</span>
+        </footer>` : ''}
+    </div>
+  `, { wide: true });
 }
 
 /* ==========================================================================
@@ -567,7 +1301,7 @@ function getDateDescription(state, dateObj) {
     if (cupFormat.mode === '80-7' && dateObj.stage === 2) {
       return 'Jogo único eliminatório. Entrada dos 16 remanescentes da Série A, que jogam em casa.';
     }
-    return 'Jogo único eliminatório. Clube de menor divisão (ou melhor ranqueado na mesma divisão) joga em casa.';
+    return 'Jogo único eliminatório. Clube de divisão superior (ou melhor ranqueado na mesma divisão) joga em casa.';
   }
   return 'Decisão única em campo neutro entre o Campeão da Série A e o Campeão da Copa.';
 }
@@ -612,6 +1346,12 @@ function renderLegacyUniverseBanner(state) {
    ========================================================================== */
 function renderCentralTab(state) {
   const live = uiState.live;
+
+  // Quando o clube acompanhado está em campo no Ao Vivo, abre a Tela de Partida Interativa
+  if (live && live.isMatchScreen && live.matchSession) {
+    return renderInteractiveMatchScreen(state, live);
+  }
+
   const totalDates = state.calendar.length;
   const seasonFinished = state.dateIndex >= totalDates;
   const defaultIdx = getDefaultCentralDateIndex(state);
@@ -770,7 +1510,7 @@ function renderCentralTab(state) {
       <button class="btn stepper-btn" data-action="step-central-table-div" data-delta="1" ${nextDivDisabled} title="Próxima divisão" aria-label="Próxima divisão">${CHEVRON_RIGHT_SVG}</button>
     </div>`;
 
-  const headlinesHtml = (state.headlines || []).slice(0, 7).map(h => {
+  const headlinesHtml = (state.headlines || []).slice(0, 6).map(h => {
     const text = typeof h === 'string' ? h : h.text;
     const tone = typeof h === 'string' ? '' : (h.tone || '');
     return `<div class="headline-item ${tone}">${text}</div>`;
@@ -792,7 +1532,7 @@ function renderCentralTab(state) {
       </div>
     </div>
 
-    ${liveBarHtml}
+    ${live ? liveBarHtml : renderFollowedClubNextMatchCard(state)}
 
     <div class="grid-2">
       <div class="card">
@@ -807,6 +1547,8 @@ function renderCentralTab(state) {
       </div>
 
       <div style="display:flex; flex-direction:column; gap:16px;">
+        ${renderGazetteCoverCard(state)}
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">📊 Classificação${!isViewingDefault ? ' <span class="date-status-badge done">Atual</span>' : ''}</div>
@@ -820,7 +1562,7 @@ function renderCentralTab(state) {
 
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📰 Manchetes da Temporada</div>
+            <div class="card-title">📌 Plantão da Temporada</div>
           </div>
           <div class="headline-list">${headlinesHtml}</div>
         </div>
@@ -996,7 +1738,7 @@ function renderCupTab(state) {
         <div class="card-header">
           <div class="card-title">🏅 Chaveamento da Copa Nacional (${state.year})</div>
           <div class="card-header-actions">
-            <span style="font-size:12px; color:var(--text-muted);">Jogo único • Mando por divisão/ranking</span>
+            <span style="font-size:12px; color:var(--text-muted);">Jogo único • Mando da divisão superior / Ranking</span>
             <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Abrir regras da Copa no Manual">📖 Regras</button>
           </div>
         </div>
@@ -1011,9 +1753,9 @@ function renderCupTab(state) {
   const prelimIdx = Math.max(0, Math.min(2, uiState.cupPrelimStage));
 
   const prelimNotes = [
-    '1ª Fase (64 clubes → 32 jogos): 4 recém-promovidos à Série A + 60 clubes das Séries B, C e D. Menor divisão (ou melhor Ranking na mesma série) joga em casa.',
-    '2ª Fase (32 clubes → 16 jogos): os 32 vencedores da 1ª Fase. Menor divisão (ou melhor Ranking na mesma série) joga em casa.',
-    '3ª Fase (32 clubes → 16 jogos): entram os 16 remanescentes da Série A do ano anterior — exclusivamente nesta fase, todos os 16 jogam em casa contra os classificados da 2ª Fase.'
+    '1ª Fase (64 clubes → 32 jogos): 4 recém-promovidos à Série A + 60 clubes das Séries B, C e D. Divisão superior (ou melhor Ranking na mesma série) joga em casa.',
+    '2ª Fase (32 clubes → 16 jogos): os 32 vencedores da 1ª Fase. Divisão superior (ou melhor Ranking na mesma série) joga em casa.',
+    '3ª Fase (32 clubes → 16 jogos): entram os 16 remanescentes da Série A do ano anterior — todos os 16 jogam em casa contra os classificados da 2ª Fase.'
   ];
 
   const viewSwitchHtml = `
@@ -1052,7 +1794,7 @@ function renderCupTab(state) {
   } else {
     cupBodyHtml = `
       <div class="cup-stage-note">
-        Oitavas, Quartas e Semifinais em jogo único com mando do clube de menor divisão (ou melhor Ranking Nacional na mesma série). Grande Final em campo neutro.
+        Oitavas, Quartas e Semifinais em jogo único com mando do clube de divisão superior (ou melhor Ranking Nacional na mesma série). Grande Final em campo neutro.
       </div>
       <div class="bracket-scroll">
         <div class="bracket-grid-4">${renderBracketColumns(state, state.cup.stages.slice(3))}</div>
@@ -1620,8 +2362,6 @@ function getClubDossierProfile(state, club) {
 function getFilteredPickerClubs(state) {
   const q = uiState.selectorSearch.trim().toLowerCase();
   const divF = uiState.selectorDivFilter;
-
-  // Ao digitar na busca, procura em todas as divisões para achar rápido
   const activeDivFilter = q ? 'all' : divF;
 
   return state.clubs
@@ -1942,7 +2682,7 @@ export function openSettingsModal(state) {
     </div>
 
     <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:12px; font-size:12px; color:var(--text-muted);">
-      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para validar 50 temporadas (80 clubes, Copa 7 fases, SVG próprio, storage, migração v5 e calibração de 10.000 partidas).
+      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para validar 50 temporadas (80 clubes, revezamento casa/fora, Copa 7 fases, motor ao vivo + 5 táticas, 3 canais de narração, Gazeta, SVG próprio, storage, migração v6 e calibração de 10.000 partidas).
     </div>
   `);
 }
@@ -2034,7 +2774,7 @@ export function renderApp(state) {
   }
 
   const seasonFinished = state.dateIndex >= state.calendar.length;
-  const isLive = Boolean(uiState.live);
+  const isLiveRunning = Boolean(uiState.live && !uiState.live.completed);
 
   const btnSimRound = document.getElementById('btnSimRound');
   const btnWatchLive = document.getElementById('btnWatchLive');
@@ -2043,23 +2783,23 @@ export function renderApp(state) {
   const btnSim5 = document.getElementById('btnSim5Seasons');
 
   if (btnSimRound) {
-    btnSimRound.disabled = seasonFinished || isLive;
+    btnSimRound.disabled = seasonFinished || isLiveRunning;
     btnSimRound.classList.toggle('hidden', seasonFinished);
   }
   if (btnWatchLive) {
-    btnWatchLive.disabled = seasonFinished || isLive;
+    btnWatchLive.disabled = seasonFinished || isLiveRunning;
     btnWatchLive.classList.toggle('hidden', seasonFinished);
   }
   if (btnSimSeason) {
-    btnSimSeason.disabled = seasonFinished || isLive;
+    btnSimSeason.disabled = seasonFinished || isLiveRunning;
     btnSimSeason.classList.toggle('hidden', seasonFinished);
   }
   if (btnNextSeason) {
     btnNextSeason.classList.toggle('hidden', !seasonFinished);
-    btnNextSeason.disabled = isLive;
+    btnNextSeason.disabled = isLiveRunning;
   }
   if (btnSim5) {
-    btnSim5.disabled = isLive;
+    btnSim5.disabled = isLiveRunning;
   }
 
   document.querySelectorAll('.nav-tab').forEach(tab => {

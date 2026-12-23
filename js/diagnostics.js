@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, COPA 7 FASES, SVG PRÓPRIO & STORAGE
+   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, TÁTICAS AO VIVO, NARRAÇÃO & STORAGE
    Executa em universo isolado sem alterar o save ativo do jogador.
    ========================================================================== */
 
@@ -20,6 +20,13 @@ import {
 } from './crests.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
 import {
+  COMMENTATOR_ORDER,
+  generatePreMatchIntro,
+  narrateMatchEvent,
+  evaluateMatchAnomaly,
+  buildRoundGazette
+} from './commentary.js';
+import {
   createNewUniverse,
   createUniverseWithCustomClub,
   migrateState,
@@ -31,6 +38,10 @@ import {
   getClubById,
   compareClubRanking,
   simulateMatchResult,
+  createLiveMatchSession,
+  stepLiveMatchMinute,
+  finalizeLiveMatch,
+  simulateLiveMatchFull,
   executeCurrentDate,
   advanceToNextSeason,
   getSortedStandings
@@ -111,7 +122,6 @@ function validateCrestsAndCatalogIntegrity(state, errors) {
 }
 
 function validateCustomSvgAndLeagueUpload(errors) {
-  // 1. Sanitização XSS, remoção de raster e escopo de estilos/IDs
   const hostileSvg = `
     <?xml version="1.0" encoding="UTF-8"?>
     <svg width="100" height="100" onload="alert('xss')" xmlns="http://www.w3.org/2000/svg">
@@ -147,7 +157,6 @@ function validateCustomSvgAndLeagueUpload(errors) {
     errors.push('[SVG Próprio] Inferência automática de viewBox falhou.');
   }
 
-  // 2. Renderização híbrida + isolamento de IDs e <style> entre duas instâncias
   const customClub = {
     id: 777,
     name: 'Clube Teste SVG',
@@ -189,7 +198,6 @@ function validateCustomSvgAndLeagueUpload(errors) {
     errors.push('[SVG Próprio] Escopo automático de <style> falhou.');
   }
 
-  // 3. Fallback procedural quando customSvg está vazio ou inválido
   const fallbackClub = {
     ...customClub,
     crest: { ...customClub.crest, customSvg: 'texto-invalido' }
@@ -199,7 +207,6 @@ function validateCustomSvgAndLeagueUpload(errors) {
     errors.push('[SVG Próprio] Fallback automático para escudo procedural falhou.');
   }
 
-  // 4. Fluxo de criação de universo com clube customizado + simulação de 1 temporada completa
   const created = createUniverseWithCustomClub(customClub, 45);
   const customState = created.state;
   const injected = customState.clubs.find(c => c.id === created.injectedClubId);
@@ -229,10 +236,24 @@ function validateCustomSvgAndLeagueUpload(errors) {
 function validateSaveMigration(errors) {
   const base80 = createNewUniverse(null, { needsClubSelection: false });
 
-  // 1. Testa migração de save v4 (80 clubes) -> v5 incluindo re-sanitização de customSvg inseguro
+  // 1. Migração v5 -> v6
+  const mockV5 = structuredClone(base80);
+  mockV5.saveVersion = 5;
+  delete mockV5.gazette;
+  const migratedV5 = migrateState(mockV5);
+  if (!migratedV5 || migratedV5.saveVersion !== CURRENT_SAVE_VERSION) {
+    errors.push(`[Migração] v5 -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedV5?.saveVersion}).`);
+    return false;
+  }
+  if (migratedV5.gazette !== null) {
+    errors.push('[Migração] v5 -> v6 deveria inicializar gazette = null.');
+  }
+
+  // 2. Migração v4 (80 clubes) -> v6 incluindo re-sanitização de customSvg inseguro
   const mockV4 = structuredClone(base80);
   mockV4.saveVersion = 4;
   delete mockV4.needsClubSelection;
+  delete mockV4.gazette;
   mockV4.clubs[0].crest.customSvg = '<svg viewBox="0 0 40 40"><script>evil()</script><circle cx="20" cy="20" r="15" fill="#d90429"/></svg>';
 
   const migratedV4 = migrateState(mockV4);
@@ -241,13 +262,13 @@ function validateSaveMigration(errors) {
     return false;
   }
   if (migratedV4.needsClubSelection !== false) {
-    errors.push('[Migração] Save migrado v4 -> v5 não deve forçar seleção inicial.');
+    errors.push('[Migração] Save migrado v4 -> v6 não deve forçar seleção inicial.');
   }
   if (!migratedV4.clubs[0].crest.customSvg || migratedV4.clubs[0].crest.customSvg.toLowerCase().includes('<script')) {
-    errors.push('[Migração] Re-sanitização de customSvg na migração v4 -> v5 falhou.');
+    errors.push('[Migração] Re-sanitização de customSvg na migração v4 -> v6 falhou.');
   }
 
-  // 2. Testa migração de save legado v3 (32 clubes) -> v5 (preservando 32 clubes jogáveis)
+  // 3. Migração de save legado v3 (32 clubes) -> v6 (preservando 32 clubes jogáveis)
   const legacyClubs = [0, 1, 2, 3].flatMap(div =>
     base80.clubs.filter(c => c.div === div).slice(0, 8)
   );
@@ -286,7 +307,7 @@ function validateSaveMigration(errors) {
     return false;
   }
 
-  // 3. Testa migração de save v2 (escudo básico) -> v5
+  // 4. Migração de save v2 (escudo básico) -> v6
   const mockV2 = structuredClone(mockV3Legacy);
   mockV2.saveVersion = 2;
   mockV2.clubs = mockV2.clubs.map(c => ({
@@ -304,6 +325,180 @@ function validateSaveMigration(errors) {
       errors.push(`[Migração] Clube ${club.name} não foi normalizado na migração v2 -> v${CURRENT_SAVE_VERSION}.`);
       return false;
     }
+  }
+
+  return true;
+}
+
+function validateLiveEngineAndTactics(errors) {
+  const clubA = { id: 901, name: 'Clube Alfa', abbr: 'ALF', str: 75, div: 0 };
+  const clubB = { id: 902, name: 'Clube Beta', abbr: 'BET', str: 75, div: 0 };
+  const strongB = { id: 903, name: 'Clube Forte', abbr: 'FOR', str: 84, div: 0 };
+
+  // 1. Equivalência em postura Equilibrado (4.000 partidas minuto a minuto)
+  const sampleN = 4000;
+  let eqHomeW = 0;
+  let eqDraw = 0;
+  let eqAwayW = 0;
+  let eqGF = 0;
+  let eqGA = 0;
+
+  for (let i = 0; i < sampleN; i++) {
+    const { result } = simulateLiveMatchFull(clubA, clubB, {
+      userSide: 'home',
+      initialTactic: 'equilibrado',
+      isNeutral: false,
+      isKnockout: false
+    });
+    eqGF += result.hg;
+    eqGA += result.ag;
+    if (result.hg > result.ag) eqHomeW++;
+    else if (result.hg === result.ag) eqDraw++;
+    else eqAwayW++;
+  }
+
+  const liveHomePct = (eqHomeW / sampleN) * 100;
+  const liveDrawPct = (eqDraw / sampleN) * 100;
+  const liveAwayPct = (eqAwayW / sampleN) * 100;
+
+  if (liveHomePct < 43 || liveHomePct > 51 || liveDrawPct < 22 || liveDrawPct > 30 || liveAwayPct < 23 || liveAwayPct > 31) {
+    errors.push(`[Motor Ao Vivo] Calibração em Equilibrado fora da faixa: Casa ${liveHomePct.toFixed(1)}% / Emp ${liveDrawPct.toFixed(1)}% / Fora ${liveAwayPct.toFixed(1)}%.`);
+  }
+
+  // 2. Trade-offs reais das 5 posturas táticas (1.200 partidas cada)
+  const tacN = 1200;
+  const avgFor = (tacticId, opp) => {
+    let gf = 0;
+    let ga = 0;
+    let fatigueSum = 0;
+    for (let i = 0; i < tacN; i++) {
+      const { session, result } = simulateLiveMatchFull(clubA, opp, {
+        userSide: 'home',
+        initialTactic: tacticId,
+        isNeutral: false,
+        isKnockout: false
+      });
+      gf += result.hg;
+      ga += result.ag;
+      fatigueSum += session.fatigue;
+    }
+    return { gf: gf / tacN, ga: ga / tacN, fatigue: fatigueSum / tacN };
+  };
+
+  const mRetranca = avgFor('retranca', clubB);
+  const mEquil = { gf: eqGF / sampleN, ga: eqGA / sampleN, fatigue: 0 };
+  const mOfensivo = avgFor('ofensivo', clubB);
+  const mAllOut = avgFor('tudo_ou_nada', clubB);
+  const mCounterVsStrong = avgFor('contra_ataque', strongB);
+  const mRetrancaVsStrong = avgFor('retranca', strongB);
+
+  if (!(mRetranca.gf < mEquil.gf && mRetranca.ga < mEquil.ga)) {
+    errors.push(`[Táticas] Retranca sem trade-off esperado (GF ${mRetranca.gf.toFixed(2)} vs ${mEquil.gf.toFixed(2)}, GA ${mRetranca.ga.toFixed(2)} vs ${mEquil.ga.toFixed(2)}).`);
+  }
+  if (!(mOfensivo.gf > mEquil.gf && mOfensivo.ga > mEquil.ga)) {
+    errors.push(`[Táticas] Ofensivo sem trade-off esperado (GF ${mOfensivo.gf.toFixed(2)} vs ${mEquil.gf.toFixed(2)}, GA ${mOfensivo.ga.toFixed(2)} vs ${mEquil.ga.toFixed(2)}).`);
+  }
+  if (!(mAllOut.gf > mEquil.gf && mAllOut.ga > mOfensivo.ga && mAllOut.fatigue > 50)) {
+    errors.push(`[Táticas] Tudo ou Nada sem trade-off/desgaste esperado (GF ${mAllOut.gf.toFixed(2)}, GA ${mAllOut.ga.toFixed(2)}, Fadiga ${mAllOut.fatigue.toFixed(1)}).`);
+  }
+  if (!(mCounterVsStrong.gf > mRetrancaVsStrong.gf)) {
+    errors.push(`[Táticas] Contra-ataque vs time mais forte não superou Retranca no ataque (${mCounterVsStrong.gf.toFixed(2)} vs ${mRetrancaVsStrong.gf.toFixed(2)}).`);
+  }
+
+  // 3. Preservação do placar parcial ao clicar em "Ir p/ Final" aos 45' + pênaltis em mata-mata
+  const koSess = createLiveMatchSession(clubA, clubB, {
+    userSide: 'home',
+    initialTactic: 'ofensivo',
+    isNeutral: true,
+    isKnockout: true
+  });
+  for (let m = 0; m < 45; m++) stepLiveMatchMinute(koSess);
+  const halfH = koSess.hg;
+  const halfA = koSess.ag;
+  const finalKo = finalizeLiveMatch(koSess);
+  if (finalKo.hg < halfH || finalKo.ag < halfA || koSess.minute !== 90 || !koSess.finished) {
+    errors.push('[Motor Ao Vivo] Finalização antecipada ("Ir p/ Final") violou placar parcial ou minuto final.');
+  }
+  if (finalKo.winnerId !== clubA.id && finalKo.winnerId !== clubB.id) {
+    errors.push('[Motor Ao Vivo] Mata-mata no motor minuto a minuto não definiu vencedor válido.');
+  }
+  if (finalKo.hg === finalKo.ag && (finalKo.ph == null || finalKo.pa == null || finalKo.ph === finalKo.pa)) {
+    errors.push('[Motor Ao Vivo] Empate em mata-mata não resolveu disputa de pênaltis corretamente.');
+  }
+
+  return {
+    liveHomePct,
+    liveDrawPct,
+    liveAwayPct,
+    mRetranca,
+    mEquil,
+    mOfensivo,
+    mAllOut
+  };
+}
+
+function validateCommentaryAndGazette(state, errors) {
+  const clubA = state.clubs[0];
+  const clubB = state.clubs[1];
+  const sess = createLiveMatchSession(clubA, clubB, {
+    userSide: 'home',
+    initialTactic: 'tudo_ou_nada',
+    isNeutral: false,
+    isKnockout: true,
+    compLabel: 'Série A — 1ª Rodada'
+  });
+  sess.hg = 2;
+  sess.ag = 1;
+  sess.tacticMinutes.tudo_ou_nada = 35;
+  sess.winnerId = clubA.id;
+  sess.anomaly = evaluateMatchAnomaly(sess);
+
+  if (!sess.anomaly || sess.anomaly.code !== 'suicidal_genius') {
+    errors.push('[Narração] Detector de anomalia narrativa (suicidal_genius) não disparou.');
+  }
+
+  const sampleEvents = [
+    { type: 'goal', side: 'home', min: 14, scorer: 'Gabriel', kind: 'long_shot' },
+    { type: 'chance', side: 'away', min: 27, actor: 'Lucas', kind: 'woodwork' },
+    { type: 'chance', side: 'home', min: 32, actor: 'Pedro', kind: 'save' },
+    { type: 'yellow_card', side: 'away', min: 41, actor: 'Diego' },
+    { type: 'red_card', side: 'away', min: 58, actor: 'Bruno' },
+    { type: 'tactic_change', side: 'home', min: 60, tacticId: 'contra_ataque' },
+    { type: 'tactical_hint', side: 'home', min: 65, code: 'early_all_out' },
+    { type: 'halftime', min: 45 },
+    { type: 'fulltime', min: 90 }
+  ];
+
+  for (const styleId of COMMENTATOR_ORDER) {
+    const intro = generatePreMatchIntro(sess, styleId);
+    if (!Array.isArray(intro) || intro.length === 0 || !intro[0].text) {
+      errors.push(`[Narração] Pré-jogo vazio no estilo "${styleId}".`);
+    }
+    for (const ev of sampleEvents) {
+      const lines = narrateMatchEvent(ev, sess, styleId);
+      if (!Array.isArray(lines) || lines.length === 0) {
+        errors.push(`[Narração] Evento "${ev.type}" retornou vazio no estilo "${styleId}".`);
+        continue;
+      }
+      for (const ln of lines) {
+        if (!ln.text || ln.text.includes('undefined') || ln.text.includes('NaN')) {
+          errors.push(`[Narração] Texto corrompido no estilo "${styleId}" (${ev.type}): ${ln.text}`);
+        }
+      }
+    }
+  }
+
+  // Testa geração da Gazeta do Gol
+  const copyState = structuredClone(state);
+  const resLeague = executeCurrentDate(copyState);
+  const gazette = buildRoundGazette(copyState, resLeague, { matchAnomaly: sess.anomaly, liveSession: sess });
+  if (!gazette || !gazette.headline?.title || !Array.isArray(gazette.stories) || gazette.stories.length === 0 || !gazette.corneta?.text || !gazette.sponsor?.brand) {
+    errors.push('[Gazeta do Gol] Edição da rodada gerada com campos incompletos.');
+    return false;
+  }
+  const gazetteKB = JSON.stringify(gazette).length / 1024;
+  if (gazetteKB > 4) {
+    errors.push(`[Gazeta do Gol] Payload compacto acima do esperado (${gazetteKB.toFixed(1)} KB).`);
   }
 
   return true;
@@ -334,6 +529,7 @@ function validateDivisionsIntegrity(state, errors, seasonNum) {
 
 function validateLeagueTables(state, errors, seasonNum) {
   const divisions = getDivisionsConfig(state);
+  let maxObservedStreak = 0;
 
   for (const league of state.leagues) {
     const divCfg = divisions[league.div];
@@ -341,10 +537,14 @@ function validateLeagueTables(state, errors, seasonNum) {
     const expectedHomeAway = divCfg.clubCount - 1;
     const homeCount = {};
     const awayCount = {};
+    const lastSide = {};
+    const curStreak = {};
 
     league.clubIds.forEach(id => {
       homeCount[id] = 0;
       awayCount[id] = 0;
+      lastSide[id] = null;
+      curStreak[id] = 0;
     });
 
     for (const round of league.rounds) {
@@ -358,6 +558,21 @@ function validateLeagueTables(state, errors, seasonNum) {
         }
         homeCount[m.homeId] = (homeCount[m.homeId] || 0) + 1;
         awayCount[m.awayId] = (awayCount[m.awayId] || 0) + 1;
+
+        // Auditoria de revezamento casa/fora (máx. 2 jogos consecutivos na mesma condição)
+        curStreak[m.homeId] = lastSide[m.homeId] === 'H' ? curStreak[m.homeId] + 1 : 1;
+        lastSide[m.homeId] = 'H';
+        if (curStreak[m.homeId] > maxObservedStreak) maxObservedStreak = curStreak[m.homeId];
+        if (curStreak[m.homeId] > 2) {
+          errors.push(`[Temp ${seasonNum}] Revezamento violado na ${league.name}: clube ${m.homeId} teve ${curStreak[m.homeId]} jogos seguidos em casa.`);
+        }
+
+        curStreak[m.awayId] = lastSide[m.awayId] === 'A' ? curStreak[m.awayId] + 1 : 1;
+        lastSide[m.awayId] = 'A';
+        if (curStreak[m.awayId] > maxObservedStreak) maxObservedStreak = curStreak[m.awayId];
+        if (curStreak[m.awayId] > 2) {
+          errors.push(`[Temp ${seasonNum}] Revezamento violado na ${league.name}: clube ${m.awayId} teve ${curStreak[m.awayId]} jogos seguidos fora.`);
+        }
       }
     }
 
@@ -393,6 +608,8 @@ function validateLeagueTables(state, errors, seasonNum) {
       errors.push(`[Temp ${seasonNum}] Soma V (${sumV}) != Soma D (${sumD}) na ${league.name}.`);
     }
   }
+
+  return maxObservedStreak;
 }
 
 function validateKnockouts(state, errors, seasonNum) {
@@ -466,10 +683,12 @@ function validateKnockouts(state, errors, seasonNum) {
             errors.push(`[Temp ${seasonNum}] Regra da Fase 3 violada: dois remanescentes da Série A se enfrentaram na Fase 3.`);
           }
         } else {
+          // Regra atualizada (Sprint 5): divisão SUPERIOR (div menor) joga em casa;
+          // mesma divisão: melhor colocado no Ranking Nacional joga em casa.
           const clubH = getClubById(state, m.homeId);
           const clubA = getClubById(state, m.awayId);
-          if (clubH.div < clubA.div) {
-            errors.push(`[Temp ${seasonNum}] Regra de mando da Copa violada (${stage.name}): divisão superior (${clubH.div}) jogou em casa contra divisão inferior (${clubA.div}).`);
+          if (clubH.div > clubA.div) {
+            errors.push(`[Temp ${seasonNum}] Regra de mando da Copa violada (${stage.name}): divisão inferior (${clubH.div}) jogou em casa contra divisão superior (${clubA.div}).`);
           } else if (clubH.div === clubA.div && compareClubRanking(clubH, clubA) > 0) {
             errors.push(`[Temp ${seasonNum}] Regra de mando da Copa violada (${stage.name}): pior ranqueado jogou em casa na mesma divisão.`);
           }
@@ -552,21 +771,27 @@ export function runDiagnostics(seasons = 50) {
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
+  const liveStats = validateLiveEngineAndTactics(errors);
+  const commentaryOk = validateCommentaryAndGazette(simState, errors);
 
   if (simState.calendar.length !== 46) {
     errors.push(`[Calendário] Esperadas 46 datas para universo de 80 clubes, encontradas ${simState.calendar.length}.`);
   }
 
   let peakJsonKB = 0;
+  let maxStreakAllSeasons = 0;
 
   for (let s = 1; s <= seasons; s++) {
     validateDivisionsIntegrity(simState, errors, s);
 
+    let lastDateRes = null;
     while (simState.dateIndex < simState.calendar.length) {
-      executeCurrentDate(simState);
+      lastDateRes = executeCurrentDate(simState);
     }
+    simState.gazette = buildRoundGazette(simState, lastDateRes);
 
-    validateLeagueTables(simState, errors, s);
+    const streak = validateLeagueTables(simState, errors, s);
+    if (streak > maxStreakAllSeasons) maxStreakAllSeasons = streak;
     validateKnockouts(simState, errors, s);
 
     if (s === seasons) {
@@ -611,7 +836,7 @@ export function runDiagnostics(seasons = 50) {
   const elapsedMs = Math.round(performance.now() - t0);
   const passed = errors.length === 0;
 
-  console.group(`⚽ GolManager Diagnostics (80 Clubes • v5) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? '✅ APROVADO' : '❌ FALHOU'}`);
+  console.group(`⚽ GolManager Diagnostics (80 Clubes • v${CURRENT_SAVE_VERSION}) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? '✅ APROVADO' : '❌ FALHOU'}`);
   console.table([
     {
       Teste: 'Catálogo, Escudos & Contraste (Dark/Light)',
@@ -624,9 +849,24 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Zero XSS / zero colisão'
     },
     {
-      Teste: 'Copa 7 Fases (64→32→16+16A→Oit→Qua→Semi→Final)',
+      Teste: 'Revezamento Casa/Fora na Liga (Berger)',
+      Resultado: `Sequência máxima observada: ${maxStreakAllSeasons} jogo(s) seguido(s)`,
+      Meta: '<= 2 seguidos'
+    },
+    {
+      Teste: 'Copa 7 Fases (Divisão Superior + Ranking em Casa)',
       Resultado: `${seasons} edições validadas (Fase 3: 100% remanescentes Série A em casa)`,
       Meta: 'Zero violações de regra'
+    },
+    {
+      Teste: 'Motor Ao Vivo (Equilibrado + 5 Táticas + Fadiga)',
+      Resultado: `Casa ${liveStats.liveHomePct.toFixed(1)}% | Retranca ${liveStats.mRetranca.gf.toFixed(2)}/${liveStats.mRetranca.ga.toFixed(2)} | Tudo ou Nada ${liveStats.mAllOut.gf.toFixed(2)}/${liveStats.mAllOut.ga.toFixed(2)}`,
+      Meta: 'Trade-offs reais & equivalência'
+    },
+    {
+      Teste: 'Narração (3 Canais), Anomalias & Gazeta do Gol',
+      Resultado: commentaryOk ? 'OK (Rede Placar, Canal Resenha, Rádio Onda AM + Gazeta)' : 'FALHOU',
+      Meta: 'Zero undefined / compacto'
     },
     {
       Teste: `Tamanho no localStorage (Pico pós-${seasons} temps)`,
@@ -634,7 +874,7 @@ export function runDiagnostics(seasons = 50) {
       Meta: '< 2500 KB'
     },
     {
-      Teste: `Migração de Save (v2/v3/v4 → v${CURRENT_SAVE_VERSION})`,
+      Teste: `Migração de Save (v2/v3/v4/v5 → v${CURRENT_SAVE_VERSION})`,
       Resultado: migrationOk ? `OK (legado 32 preservado, saveVersion = ${CURRENT_SAVE_VERSION})` : 'FALHOU',
       Meta: `saveVersion = ${CURRENT_SAVE_VERSION}`
     },
@@ -656,7 +896,7 @@ export function runDiagnostics(seasons = 50) {
   ]);
 
   if (passed) {
-    console.log('✅ Todos os critérios de integridade (80 clubes, 38 rodadas, Copa 7 fases, SVG próprio, upload de clube, storage, migração v5 e calibração) passaram sem erros.');
+    console.log(`✅ Todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, 3 canais de narração, Gazeta, SVG próprio, storage e calibração) passaram sem erros.`);
   } else {
     console.error(`❌ ${errors.length} erro(s) encontrado(s):`);
     errors.slice(0, 20).forEach(err => console.error('  •', err));
@@ -669,6 +909,9 @@ export function runDiagnostics(seasons = 50) {
     elapsedMs,
     crestsChecked,
     customSvgOk,
+    maxStreakAllSeasons,
+    liveStats,
+    commentaryOk,
     peakJsonKB,
     migrationOk,
     initialAvgStr,

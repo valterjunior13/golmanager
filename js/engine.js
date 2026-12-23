@@ -1,7 +1,9 @@
 /* ==========================================================================
    MOTOR DE SIMULAÇÃO PURA (ZERO DEPENDÊNCIA DE DOM / WINDOW)
-   Suporta universo padrão de 80 clubes (4x20, 38 rodadas, Copa 7 fases)
-   e mantém retrocompatibilidade total com saves legados de 32 clubes (4x8).
+   - Universo padrão de 80 clubes (4x20, 38 rodadas, Copa 7 fases) + legado 32.
+   - Sprint 5: Motor Híbrido minuto a minuto (Poisson fracionado + táticas +
+     desgaste + expulsões), nova regra de mando na Copa (divisão superior
+     em casa) e revezamento casa/fora na Liga (máx. 2 jogos seguidos).
    ========================================================================== */
 
 import {
@@ -9,6 +11,7 @@ import {
   CUP_STAGE_NAMES,
   LEGACY_CUP_STAGE_NAMES,
   ENGINE_CONFIG,
+  TACTICS_CONFIG,
   SCORER_NAMES
 } from './config.js';
 
@@ -102,8 +105,6 @@ export function resolveSerieACupGroups(state) {
     }
   }
 
-  // 1º ano (ou fallback): os 16 de maior força/ranking inicial da Série A entram na 3ª Fase;
-  // os 4 de menor força/ranking inicial simulam os recém-promovidos na 1ª Fase.
   const ordered = [...serieAClubs].sort((a, b) => {
     if (b.str !== a.str) return b.str - a.str;
     if (b.rankPoints !== a.rankPoints) return b.rankPoints - a.rankPoints;
@@ -118,9 +119,6 @@ export function resolveSerieACupGroups(state) {
 
 /**
  * Gera o calendário dinâmico da temporada conforme as competições ativas.
- * - Universo padrão (80 clubes, 38 rodadas, 7 fases de Copa + Supercopa): 46 datas,
- *   encerrando o ano com Grande Final da Copa → Supercopa Nacional.
- * - Universo legado (32 clubes, 14 rodadas, 5 fases de Copa + Supercopa): 20 datas.
  */
 export function buildSeasonCalendar(config) {
   const divisions = (config && Array.isArray(config.divisions) && config.divisions.length > 0)
@@ -135,16 +133,14 @@ export function buildSeasonCalendar(config) {
   const cupStageNames = cupFormat.stageNames;
   const cupStageCount = hasCup ? cupFormat.stageCount : 0;
 
-  // Layout oficial de 46 datas (80 clubes: 38 rodadas + 7 fases da Copa + Supercopa)
-  // Encerramento: 38ª Rodada → Grande Final da Copa → Supercopa Nacional
   if (totalLeagueRounds === 38 && cupStageCount === 7) {
     const cupAfterRound = new Map([
-      [3, 0],   // Após 4ª rodada  -> 1ª Fase (64 clubes)
-      [8, 1],   // Após 9ª rodada  -> 2ª Fase (32 clubes)
-      [14, 2],  // Após 15ª rodada -> 3ª Fase (entrada dos 16 da Série A)
-      [20, 3],  // Após 21ª rodada -> Oitavas de Final
-      [26, 4],  // Após 27ª rodada -> Quartas de Final
-      [32, 5]   // Após 33ª rodada -> Semifinais
+      [3, 0],
+      [8, 1],
+      [14, 2],
+      [20, 3],
+      [26, 4],
+      [32, 5]
     ]);
 
     const calendar = [];
@@ -187,7 +183,6 @@ export function buildSeasonCalendar(config) {
     return calendar;
   }
 
-  // Layout clássico de 20 datas (saves legados de 32 clubes: 14 rodadas + 5 fases de Copa)
   if (totalLeagueRounds === 14 && cupStageCount === 5) {
     const calendar = [
       { type: 'league', round: 0,  label: '1ª Rodada — Ligas Nacionais' },
@@ -216,7 +211,6 @@ export function buildSeasonCalendar(config) {
     return calendar;
   }
 
-  // Fallback dinâmico genérico
   const calendar = [];
   const preFinalCupStages = Math.max(0, cupStageCount - 1);
   const cupInsertAfterRound = new Map();
@@ -286,8 +280,10 @@ export function shuffleArray(arr) {
 }
 
 /**
- * Gera tabela de pontos corridos turno e returno (método do círculo).
- * Garante exatamente (n - 1) jogos em casa e (n - 1) fora por clube.
+ * Gera tabela de pontos corridos turno e returno (algoritmo de Berger).
+ * Garante exatamente (n - 1) jogos em casa e (n - 1) fora por clube,
+ * e revezamento estrito casa/fora com no máximo 2 jogos consecutivos
+ * na mesma condição ao longo de toda a temporada (para n = 20 e n = 8).
  */
 export function generateRoundRobin(clubIds) {
   const list = shuffleArray(clubIds);
@@ -301,7 +297,9 @@ export function generateRoundRobin(clubIds) {
     for (let i = 0; i < half; i++) {
       const t1 = rotating[i];
       const t2 = rotating[n - 1 - i];
-      const swap = (i === 0) ? (r % 2 === 1) : ((r + i) % 2 === 1);
+      // i === 0 (pivô fixo): alterna a cada rodada (r par -> fora, r ímpar -> casa)
+      // i >= 1: alterna por paridade do índice no círculo, garantindo revezamento casa/fora
+      const swap = (i === 0) ? (r % 2 === 0) : (i % 2 === 0);
       matches.push({
         homeId: swap ? t2 : t1,
         awayId: swap ? t1 : t2,
@@ -313,14 +311,18 @@ export function generateRoundRobin(clubIds) {
     }
     firstHalf.push(matches);
 
-    // Rotaciona mantendo o índice 0 fixo
     const last = rotating.pop();
     rotating.splice(1, 0, last);
   }
 
-  // Returno: espelho com mandos invertidos
-  const secondHalf = firstHalf.map(roundMatches =>
-    roundMatches.map(m => ({
+  // Returno: espelho com mandos invertidos e deslocamento cíclico de 1 rodada
+  // para eliminar qualquer sequência de 3 jogos seguidos na virada do turno.
+  const orderedSecondIndices = [];
+  for (let r = 1; r < firstHalf.length; r++) orderedSecondIndices.push(r);
+  if (firstHalf.length > 0) orderedSecondIndices.push(0);
+
+  const secondHalf = orderedSecondIndices.map(srcIdx =>
+    firstHalf[srcIdx].map(m => ({
       homeId: m.awayId,
       awayId: m.homeId,
       hg: null,
@@ -334,11 +336,12 @@ export function generateRoundRobin(clubIds) {
 }
 
 /**
- * Regra oficial de mando na Copa Nacional:
+ * Regra oficial de mando na Copa Nacional (atualizada no Sprint 5):
  * - Grande Final: campo neutro (sem vantagem de mando).
- * - Fase 3 (formato 80 clubes): tratada explicitamente (16 remanescentes da Série A em casa).
- * - Demais fases (Fases 1, 2, Oitavas, Quartas e Semifinais): clube de menor divisão (div maior)
- *   joga em casa; mesma divisão: melhor colocado no Ranking Nacional joga em casa.
+ * - Fase 3 (formato 80 clubes): os 16 remanescentes da Série A jogam em casa.
+ * - Demais fases (Fases 1, 2, Oitavas, Quartas e Semifinais): clube de DIVISÃO SUPERIOR
+ *   (número de div menor) joga em casa; mesma divisão: melhor colocado no Ranking Nacional
+ *   (desempate por força atual e id) joga em casa.
  */
 export function resolveCupHomeAway(idA, idB, stageIndex, state) {
   const cupFormat = getCupFormat(state);
@@ -354,11 +357,11 @@ export function resolveCupHomeAway(idA, idB, stageIndex, state) {
     return { homeId: idA, awayId: idB, isNeutral: false };
   }
 
-  // Clube de divisão inferior (número de div maior) joga em casa
-  if (clubA.div > clubB.div) {
+  // Clube de divisão superior (número de div menor) joga em casa
+  if (clubA.div < clubB.div) {
     return { homeId: idA, awayId: idB, isNeutral: false };
   }
-  if (clubB.div > clubA.div) {
+  if (clubB.div < clubA.div) {
     return { homeId: idB, awayId: idA, isNeutral: false };
   }
 
@@ -432,8 +435,6 @@ export function initSeasonCompetitions(state) {
     const serieCOrdered = state.clubs.filter(c => c.div === 2).sort(compareClubRanking).map(c => c.id);
     const serieDIds = state.clubs.filter(c => c.div === 3).map(c => c.id);
 
-    // Fase 1: 64 clubes = 4 recém-promovidos da Série A + 60 clubes de B, C e D (32 confrontos)
-    // Sorteio em 2 potes equilibrados de 32 clubes para confrontos variados
     const potTop = shuffleArray([...serieAPromotedIds, ...serieBIds, ...serieCOrdered.slice(0, 8)]);
     const potBot = shuffleArray([...serieCOrdered.slice(8), ...serieDIds]);
     const stage0Matches = [];
@@ -453,7 +454,7 @@ export function initSeasonCompetitions(state) {
       clubProgress[c.id] = cupFormat.stageNames[0];
     });
     serieASeededIds.forEach(id => {
-      clubProgress[id] = cupFormat.stageNames[2]; // Entram direto na 3ª Fase
+      clubProgress[id] = cupFormat.stageNames[2];
     });
 
     state.cup = {
@@ -466,7 +467,6 @@ export function initSeasonCompetitions(state) {
       clubProgress
     };
   } else {
-    // Formato legado de 32 clubes em 5 fases (compatibilidade com saves v1–v3)
     const potTop = shuffleArray(state.clubs.filter(c => c.div <= 1).map(c => c.id));
     const potBot = shuffleArray(state.clubs.filter(c => c.div >= 2).map(c => c.id));
     const stage0Matches = [];
@@ -497,7 +497,7 @@ export function initSeasonCompetitions(state) {
     };
   }
 
-  // 3. Supercopa Nacional (definida após encerramento da Série A e da Copa)
+  // 3. Supercopa Nacional
   state.supercup = {
     homeId: null,
     awayId: null,
@@ -542,6 +542,10 @@ export function samplePoisson(lambda) {
   return Math.min(k - 1, ENGINE_CONFIG.maxGoalsPerTeam);
 }
 
+function randomScorerName() {
+  return SCORER_NAMES[Math.floor(Math.random() * SCORER_NAMES.length)];
+}
+
 /**
  * Gera eventos de gol (minuto e autor fictício) para o placar simulado.
  */
@@ -552,14 +556,14 @@ export function generateMatchEvents(hg, ag) {
     events.push({
       side: 'home',
       min: 1 + Math.floor(Math.random() * 90),
-      scorer: SCORER_NAMES[Math.floor(Math.random() * SCORER_NAMES.length)]
+      scorer: randomScorerName()
     });
   }
   for (let i = 0; i < ag; i++) {
     events.push({
       side: 'away',
       min: 1 + Math.floor(Math.random() * 90),
-      scorer: SCORER_NAMES[Math.floor(Math.random() * SCORER_NAMES.length)]
+      scorer: randomScorerName()
     });
   }
   events.sort((a, b) => a.min - b.min);
@@ -594,12 +598,10 @@ export function simulatePenalties() {
 }
 
 /**
- * Simula uma única partida respeitando:
- * - Força atual e fase recente dos clubes sempre ativas.
- * - Mando de campo (+homeAdvantage e base 1.32 vs 1.15) desligado em campo neutro
- *   (Final da Copa e Supercopa usam 1.23 vs 1.23 totalmente simétrico).
+ * Calcula as expectativas base de gols (lambdaH, lambdaA) para uma partida.
+ * Compartilhado entre simulação instantânea e motor minuto a minuto.
  */
-export function simulateMatchResult(homeClub, awayClub, isNeutral = false, isKnockout = false, homeLeague = null, awayLeague = null) {
+export function computeMatchBaseLambdas(homeClub, awayClub, isNeutral = false, homeLeague = null, awayLeague = null) {
   const formH = getClubFormBonus(homeClub.id, homeLeague);
   const formA = getClubFormBonus(awayClub.id, awayLeague || homeLeague);
 
@@ -632,6 +634,15 @@ export function simulateMatchResult(homeClub, awayClub, isNeutral = false, isKno
     );
   }
 
+  return { lambdaH, lambdaA, effH, effA };
+}
+
+/**
+ * Simula uma única partida instantaneamente (usada nos 39 jogos paralelos e simulação rápida).
+ */
+export function simulateMatchResult(homeClub, awayClub, isNeutral = false, isKnockout = false, homeLeague = null, awayLeague = null) {
+  const { lambdaH, lambdaA } = computeMatchBaseLambdas(homeClub, awayClub, isNeutral, homeLeague, awayLeague);
+
   const hg = samplePoisson(lambdaH);
   const ag = samplePoisson(lambdaA);
   const events = generateMatchEvents(hg, ag);
@@ -654,6 +665,383 @@ export function simulateMatchResult(homeClub, awayClub, isNeutral = false, isKno
   }
 
   return { hg, ag, ph, pa, winnerId, events };
+}
+
+/* ==========================================================================
+   MOTOR HÍBRIDO MINUTO A MINUTO (APENAS PARA A PARTIDA DO CLUBE ACOMPANHADO)
+   100% puro, zero DOM, com táticas ao vivo, desgaste, expulsões e quase-gols.
+   ========================================================================== */
+export function createLiveMatchSession(homeClub, awayClub, options = {}) {
+  const isNeutral = Boolean(options.isNeutral);
+  const isKnockout = Boolean(options.isKnockout);
+  const { lambdaH, lambdaA, effH, effA } = computeMatchBaseLambdas(
+    homeClub,
+    awayClub,
+    isNeutral,
+    options.homeLeague || null,
+    options.awayLeague || null
+  );
+
+  const initialTactic = TACTICS_CONFIG[options.initialTactic] ? options.initialTactic : 'equilibrado';
+
+  return {
+    matchKey: options.matchKey || null,
+    compLabel: options.compLabel || 'Campeonato Nacional',
+    homeId: homeClub.id,
+    awayId: awayClub.id,
+    homeName: homeClub.name || 'Mandante',
+    awayName: awayClub.name || 'Visitante',
+    homeAbbr: homeClub.abbr || 'MAN',
+    awayAbbr: awayClub.abbr || 'VIS',
+    homeStr: homeClub.str,
+    awayStr: awayClub.str,
+    homeDiv: homeClub.div ?? 0,
+    awayDiv: awayClub.div ?? 0,
+    isNeutral,
+    isKnockout,
+    userSide: options.userSide === 'home' || options.userSide === 'away' ? options.userSide : null,
+    baseLambdaH: lambdaH,
+    baseLambdaA: lambdaA,
+    effH,
+    effA,
+    minute: 0,
+    finished: false,
+    hg: 0,
+    ag: 0,
+    ph: null,
+    pa: null,
+    winnerId: null,
+    tactic: initialTactic,
+    lastTacticChangeMinute: -10,
+    tacticMinutes: {
+      retranca: 0,
+      contra_ataque: 0,
+      equilibrado: 0,
+      ofensivo: 0,
+      tudo_ou_nada: 0
+    },
+    fatigue: 0,
+    redHome: 0,
+    redAway: 0,
+    yellowHome: 0,
+    yellowAway: 0,
+    chancesHome: 0,
+    chancesAway: 0,
+    woodworkHome: 0,
+    woodworkAway: 0,
+    savesHome: 0,
+    savesAway: 0,
+    momentum: 50,
+    events: [],
+    tacticalHintsGiven: {},
+    lastHintMinute: -15,
+    anomaly: null
+  };
+}
+
+/**
+ * Altera a postura tática da sessão ao vivo.
+ * Retorna metadados para controle de log (evita spam ao trocar freneticamente).
+ */
+export function setLiveMatchTactic(session, tacticId) {
+  if (!session || session.finished || !TACTICS_CONFIG[tacticId]) {
+    return { changed: false, shouldLog: false };
+  }
+  const prevTactic = session.tactic;
+  if (prevTactic === tacticId) {
+    return { changed: false, shouldLog: false };
+  }
+  session.tactic = tacticId;
+  const shouldLog = session.minute > 0 && (session.minute - session.lastTacticChangeMinute) >= 2;
+  if (shouldLog) {
+    session.lastTacticChangeMinute = session.minute;
+  }
+  return { changed: true, prevTactic, nextTactic: tacticId, shouldLog };
+}
+
+function pickGoalKind(session, side) {
+  const isUser = session.userSide === side;
+  const r = Math.random();
+  if (isUser && session.tactic === 'contra_ataque' && r < 0.42) return 'counter';
+  if (r < 0.16) return 'long_shot';
+  if (r < 0.34) return 'header';
+  if (r < 0.50) return 'counter';
+  if (r < 0.60) return 'keeper_error';
+  if (r < 0.68) return 'penalty';
+  return 'placed';
+}
+
+function pickChanceKind() {
+  const r = Math.random();
+  if (r < 0.22) return 'woodwork';
+  if (r < 0.64) return 'save';
+  return 'wide';
+}
+
+function computeMinuteLambdas(session) {
+  let lH = session.baseLambdaH;
+  let lA = session.baseLambdaA;
+
+  const tac = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
+  const userSide = session.userSide;
+
+  if (userSide) {
+    const isHome = userSide === 'home';
+    const userGoals = isHome ? session.hg : session.ag;
+    const oppGoals = isHome ? session.ag : session.hg;
+    const userStr = isHome ? session.homeStr : session.awayStr;
+    const oppStr = isHome ? session.awayStr : session.homeStr;
+
+    let userAtkMult = tac.atkMult;
+    let oppAtkMult = tac.oppAtkMult;
+
+    // Bônus de contra-ataque quando o adversário é mais forte ou está correndo atrás do placar
+    if (tac.counterBonus > 0 && (oppStr >= userStr + 3 || userGoals > oppGoals)) {
+      userAtkMult += tac.counterBonus;
+    }
+
+    // Penalidade progressiva por desgaste físico acumulado acima do limiar
+    if (session.fatigue > ENGINE_CONFIG.liveFatigueThreshold) {
+      const excess = (session.fatigue - ENGINE_CONFIG.liveFatigueThreshold) / (100 - ENGINE_CONFIG.liveFatigueThreshold);
+      userAtkMult *= (1 - excess * ENGINE_CONFIG.liveFatigueAtkPenaltyMax);
+      oppAtkMult *= (1 + excess * ENGINE_CONFIG.liveFatigueDefPenaltyMax);
+    }
+
+    if (isHome) {
+      lH *= userAtkMult;
+      lA *= oppAtkMult;
+    } else {
+      lA *= userAtkMult;
+      lH *= oppAtkMult;
+    }
+  }
+
+  // Impacto de expulsões
+  if (session.redHome > 0) {
+    lH *= ENGINE_CONFIG.liveRedCardAtkMult;
+    lA *= ENGINE_CONFIG.liveRedCardOppAtkMult;
+  }
+  if (session.redAway > 0) {
+    lA *= ENGINE_CONFIG.liveRedCardAtkMult;
+    lH *= ENGINE_CONFIG.liveRedCardOppAtkMult;
+  }
+
+  return {
+    lH: Math.max(0.12, lH),
+    lA: Math.max(0.12, lA)
+  };
+}
+
+function maybeEmitTacticalHint(session) {
+  if (!session.userSide) return null;
+  if (session.minute - session.lastHintMinute < 12) return null;
+
+  const isHome = session.userSide === 'home';
+  const userGoals = isHome ? session.hg : session.ag;
+  const oppGoals = isHome ? session.ag : session.hg;
+  const userStr = isHome ? session.homeStr : session.awayStr;
+  const oppStr = isHome ? session.awayStr : session.homeStr;
+  const tac = session.tactic;
+  const given = session.tacticalHintsGiven;
+
+  let code = null;
+  if (tac === 'tudo_ou_nada' && session.minute <= 40 && userGoals >= oppGoals && !given.early_all_out) {
+    code = 'early_all_out';
+  } else if (tac === 'retranca' && userGoals < oppGoals && session.minute >= 25 && !given.losing_retranca) {
+    code = 'losing_retranca';
+  } else if (tac === 'retranca' && session.minute <= 38 && userGoals <= oppGoals + 1 && (session.tacticMinutes.retranca || 0) >= 12 && !given.early_retranca) {
+    code = 'early_retranca';
+  } else if (session.fatigue >= 62 && !given.high_fatigue) {
+    code = 'high_fatigue';
+  } else if (tac === 'contra_ataque' && (oppStr >= userStr + 3 || userGoals > oppGoals) && (session.tacticMinutes.contra_ataque || 0) >= 14 && !given.counter_working) {
+    code = 'counter_working';
+  }
+
+  if (!code) return null;
+  given[code] = true;
+  session.lastHintMinute = session.minute;
+  return {
+    type: 'tactical_hint',
+    min: session.minute,
+    side: session.userSide,
+    code
+  };
+}
+
+/**
+ * Avança 1 minuto no motor ao vivo (1' até 90') e retorna os eventos estruturados do minuto.
+ */
+export function stepLiveMatchMinute(session) {
+  if (!session || session.finished || session.minute >= 90) return [];
+
+  session.minute += 1;
+  const min = session.minute;
+  const minuteEvents = [];
+
+  // Acumula tempo na postura e atualiza desgaste físico
+  if (session.userSide) {
+    const tac = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
+    session.tacticMinutes[tac.id] = (session.tacticMinutes[tac.id] || 0) + 1;
+    session.fatigue = Math.max(0, Math.min(100, session.fatigue + tac.fatiguePerMin));
+  }
+
+  const { lH, lA } = computeMinuteLambdas(session);
+  const pGoalH = 1 - Math.exp(-lH / 90);
+  const pGoalA = 1 - Math.exp(-lA / 90);
+
+  // Atualiza barra de momento (0..100, sendo 50 equilibrado)
+  const shareH = (lH / (lH + lA)) * 100;
+  session.momentum = Math.round(session.momentum * 0.85 + shareH * 0.15);
+
+  // Avalia gol do mandante
+  let homeScored = false;
+  if (session.hg < ENGINE_CONFIG.maxGoalsPerTeam && Math.random() < pGoalH) {
+    session.hg += 1;
+    homeScored = true;
+    const scorer = randomScorerName();
+    session.events.push({ side: 'home', min, scorer });
+    minuteEvents.push({
+      type: 'goal',
+      side: 'home',
+      min,
+      scorer,
+      kind: pickGoalKind(session, 'home')
+    });
+  }
+
+  // Avalia gol do visitante
+  let awayScored = false;
+  if (session.ag < ENGINE_CONFIG.maxGoalsPerTeam && Math.random() < pGoalA) {
+    session.ag += 1;
+    awayScored = true;
+    const scorer = randomScorerName();
+    session.events.push({ side: 'away', min, scorer });
+    minuteEvents.push({
+      type: 'goal',
+      side: 'away',
+      min,
+      scorer,
+      kind: pickGoalKind(session, 'away')
+    });
+  }
+
+  // Se não houve gol naquele lado, avalia quase-gol (bola na trave, defesaça, raspando)
+  if (!homeScored && Math.random() < pGoalH * ENGINE_CONFIG.liveChanceMultiplier) {
+    const kind = pickChanceKind();
+    session.chancesHome += 1;
+    if (kind === 'woodwork') session.woodworkHome += 1;
+    else if (kind === 'save') session.savesHome += 1;
+    minuteEvents.push({
+      type: 'chance',
+      side: 'home',
+      min,
+      actor: randomScorerName(),
+      kind
+    });
+  } else if (!awayScored && Math.random() < pGoalA * ENGINE_CONFIG.liveChanceMultiplier) {
+    const kind = pickChanceKind();
+    session.chancesAway += 1;
+    if (kind === 'woodwork') session.woodworkAway += 1;
+    else if (kind === 'save') session.savesAway += 1;
+    minuteEvents.push({
+      type: 'chance',
+      side: 'away',
+      min,
+      actor: randomScorerName(),
+      kind
+    });
+  }
+
+  // Disciplina (cartão amarelo e expulsão rara — máx. 1 vermelho por equipe)
+  if (minuteEvents.length === 0) {
+    const rDisc = Math.random();
+    if (rDisc < ENGINE_CONFIG.liveRedCardProbPerMin * 2) {
+      const side = Math.random() < 0.5 ? 'home' : 'away';
+      if ((side === 'home' && session.redHome === 0) || (side === 'away' && session.redAway === 0)) {
+        if (side === 'home') session.redHome += 1;
+        else session.redAway += 1;
+        minuteEvents.push({
+          type: 'red_card',
+          side,
+          min,
+          actor: randomScorerName()
+        });
+      }
+    } else if (rDisc < ENGINE_CONFIG.liveRedCardProbPerMin * 2 + ENGINE_CONFIG.liveYellowCardProbPerMin) {
+      const side = Math.random() < 0.5 ? 'home' : 'away';
+      if (side === 'home') session.yellowHome += 1;
+      else session.yellowAway += 1;
+      minuteEvents.push({
+        type: 'yellow_card',
+        side,
+        min,
+        actor: randomScorerName()
+      });
+    }
+  }
+
+  // Dica velada de memória tática (quando aplicável e sem spam)
+  const hint = maybeEmitTacticalHint(session);
+  if (hint) {
+    minuteEvents.push(hint);
+  }
+
+  if (min === 45) {
+    minuteEvents.push({ type: 'halftime', min: 45 });
+  }
+
+  return minuteEvents;
+}
+
+/**
+ * Conclui a sessão ao vivo até os 90 minutos (preservando placar atual e postura ativa
+ * caso o jogador clique em "Ir p/ Final" no meio do jogo) e resolve pênaltis em mata-mata.
+ */
+export function finalizeLiveMatch(session) {
+  if (!session) return null;
+
+  const extraEvents = [];
+  while (session.minute < 90) {
+    const stepEvs = stepLiveMatchMinute(session);
+    if (stepEvs.length > 0) extraEvents.push(...stepEvs);
+  }
+
+  if (!session.finished) {
+    if (session.isKnockout) {
+      if (session.hg > session.ag) {
+        session.winnerId = session.homeId;
+      } else if (session.ag > session.hg) {
+        session.winnerId = session.awayId;
+      } else {
+        const pens = simulatePenalties();
+        session.ph = pens.ph;
+        session.pa = pens.pa;
+        session.winnerId = pens.winnerSide === 'home' ? session.homeId : session.awayId;
+        extraEvents.push({ type: 'penalties', min: 90 });
+      }
+    }
+    session.finished = true;
+    extraEvents.push({ type: 'fulltime', min: 90 });
+  }
+
+  return {
+    hg: session.hg,
+    ag: session.ag,
+    ph: session.ph,
+    pa: session.pa,
+    winnerId: session.winnerId,
+    events: session.events.map(e => ({ ...e })),
+    extraEvents
+  };
+}
+
+/**
+ * Helper puro para simular uma partida completa pelo motor minuto a minuto (usado no diagnóstico).
+ */
+export function simulateLiveMatchFull(homeClub, awayClub, options = {}) {
+  const session = createLiveMatchSession(homeClub, awayClub, options);
+  const res = finalizeLiveMatch(session);
+  return { session, result: res };
 }
 
 /**
@@ -746,7 +1134,6 @@ function applyLeagueMatchToTable(state, league, match) {
     rowA.form.push('E');
   }
 
-  // Mantém apenas os últimos 8 jogos em form (motor usa últimos 5; reduz tamanho no localStorage)
   if (rowH.form.length > 8) rowH.form.shift();
   if (rowA.form.length > 8) rowA.form.shift();
 
@@ -779,7 +1166,7 @@ function prepareSupercup(state) {
 
 /**
  * Executa a data atual do calendário (liga, copa ou supercopa).
- * Aceita resultados pré-simulados (usado pelo Modo Ao Vivo) para manter 100% de fidelidade.
+ * Aceita resultados pré-simulados (usado pelo Modo Ao Vivo / Tela de Partida).
  */
 export function executeCurrentDate(state, precomputedResults = null) {
   if (state.dateIndex >= state.calendar.length) return null;
@@ -817,13 +1204,11 @@ export function executeCurrentDate(state, precomputedResults = null) {
         resultsSummary.push({ div: league.div, match: m });
       });
 
-      // Atualiza histórico de posição rodada a rodada
       const sorted = getSortedStandings(league, state.clubs);
       sorted.forEach((row, posIdx) => {
         league.table[row.clubId].posHistory.push(posIdx + 1);
       });
 
-      // Manchetes da última rodada da liga
       if (r === league.rounds.length - 1) {
         const champ = getClubById(state, sorted[0].clubId);
         if (league.div === 0) {
@@ -885,7 +1270,6 @@ export function executeCurrentDate(state, precomputedResults = null) {
       const loserClub = m.winnerId === clubH.id ? clubA : clubH;
       winners.push(m.winnerId);
 
-      // Zebra de copa (clube de 2+ divisões abaixo eliminando favorito)
       if (winnerClub.div - loserClub.div >= 2) {
         const divShort = divisions[winnerClub.div]?.shortName || 'D';
         pushHeadline(state, `⚡ ZEBRA NA COPA! ${winnerClub.name} (Série ${divShort}) elimina o ${loserClub.name}!`, 'red');
@@ -897,9 +1281,6 @@ export function executeCurrentDate(state, precomputedResults = null) {
       const nextStageName = state.cup.stages[nextStageIdx].name;
       const nextMatches = [];
 
-      // Regra exclusiva da Fase 3 (formato 80 clubes):
-      // Os 16 vencedores da Fase 2 enfrentam os 16 remanescentes da Série A,
-      // e os 16 remanescentes da Série A jogam EM CASA.
       if (cupFormat.mode === '80-7' && nextStageIdx === 2) {
         const seededPool = shuffleArray(state.cup.seededSerieAIds || []);
         const qualifiers = shuffleArray(winners);
@@ -977,9 +1358,11 @@ export function executeCurrentDate(state, precomputedResults = null) {
  * Simula todas as datas restantes da temporada atual sem avançar para o próximo ano.
  */
 export function simulateRemainingSeason(state) {
+  let lastRes = null;
   while (state.dateIndex < state.calendar.length) {
-    executeCurrentDate(state);
+    lastRes = executeCurrentDate(state);
   }
+  return lastRes;
 }
 
 /**
@@ -995,7 +1378,6 @@ export function advanceToNextSeason(state) {
   const cupFormat = getCupFormat(state);
   const year = state.year;
 
-  // Salva posição anterior no Ranking Nacional antes do recálculo
   const prevRanking = getNationalRanking(state);
   prevRanking.forEach((c, idx) => {
     c.prevRankPos = idx + 1;
@@ -1007,7 +1389,6 @@ export function advanceToNextSeason(state) {
   const relegatedIds = new Set();
   const championIds = new Set();
 
-  // 1. Títulos de Liga, estatísticas de temporada e definição de acessos/rebaixamentos
   standingsByDiv.forEach((sorted, divIdx) => {
     const divCfg = divisions[divIdx];
     const champId = sorted[0].clubId;
@@ -1044,7 +1425,6 @@ export function advanceToNextSeason(state) {
         cup: state.cup.clubProgress[club.id] || cupFormat.stageNames[0]
       });
 
-      // Atualiza pontos do Ranking Nacional (decaimento + pontuação da temporada)
       club.rankPoints = Math.round(
         club.rankPoints * ENGINE_CONFIG.rankDecayFactor +
         divCfg.rankDivBonus +
@@ -1052,14 +1432,12 @@ export function advanceToNextSeason(state) {
       );
     });
 
-    // Marca promovidos (exceto Série A)
     if (divIdx > 0 && divCfg.promoteCount > 0) {
       for (let i = 0; i < divCfg.promoteCount; i++) {
         if (sorted[i]) promotedIds.add(sorted[i].clubId);
       }
     }
 
-    // Marca rebaixados (exceto última divisão)
     if (divIdx < divisions.length - 1 && divCfg.relegateCount > 0) {
       for (let i = sorted.length - divCfg.relegateCount; i < sorted.length; i++) {
         if (sorted[i]) relegatedIds.add(sorted[i].clubId);
@@ -1067,9 +1445,6 @@ export function advanceToNextSeason(state) {
     }
   });
 
-  // 2. Define qualificação da Copa para o próximo ano (formato 80 clubes):
-  // - 16 remanescentes da Série A (1º ao 16º) entram na 3ª Fase jogando em casa.
-  // - 4 recém-promovidos da Série B (1º ao 4º da Série B) entram na 1ª Fase.
   if (cupFormat.mode === '80-7') {
     const serieARemainingIds = standingsByDiv[0]
       .slice(0, divisions[0].clubCount - divisions[0].relegateCount)
@@ -1086,7 +1461,6 @@ export function advanceToNextSeason(state) {
     state.cupQualification = null;
   }
 
-  // 3. Títulos de Copa e Supercopa + bônus no Ranking
   const serieAChamp = getClubById(state, championsByDiv[0]);
   if (serieAChamp) serieAChamp.rankPoints += ENGINE_CONFIG.rankSerieAChampBonus;
 
@@ -1109,7 +1483,6 @@ export function advanceToNextSeason(state) {
     supercupChamp.rankPoints += ENGINE_CONFIG.rankSupercupChampBonus;
   }
 
-  // 4. Registra resumo anual no histórico global
   state.history.unshift({
     year,
     serieA: championsByDiv[0],
@@ -1124,7 +1497,6 @@ export function advanceToNextSeason(state) {
     relegated: [...relegatedIds]
   });
 
-  // 5. Aplica acessos e rebaixamentos simultaneamente
   for (const club of state.clubs) {
     if (promotedIds.has(club.id)) {
       club.div = Math.max(0, club.div - 1);
@@ -1133,7 +1505,6 @@ export function advanceToNextSeason(state) {
     }
   }
 
-  // 6. Evolução de força entre temporadas
   for (const club of state.clubs) {
     const target = divisions[club.div].targetStr;
     let nextStr = club.str + (target - club.str) * ENGINE_CONFIG.meanReversionFactor;
@@ -1153,9 +1524,9 @@ export function advanceToNextSeason(state) {
     );
   }
 
-  // 7. Inicia nova temporada
   state.year += 1;
   state.dateIndex = 0;
+  state.gazette = null;
   state.headlines = [
     `Nova temporada ${state.year} aberta! ${serieAChamp.name} entra como atual campeão nacional.`
   ];

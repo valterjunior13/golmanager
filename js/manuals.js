@@ -11,6 +11,12 @@ export const MANUAL_TOPICS = [
     subtitle: 'Como funciona o universo de 80 clubes, a navegação e a evolução entre temporadas.'
   },
   {
+    id: 'tactics',
+    shortLabel: '📋 Táticas & Partida',
+    title: '📋 Tela de Partida, 5 Táticas ao Vivo & Narração',
+    subtitle: 'Trade-offs reais de cada postura, desgaste físico, canais de transmissão e Gazeta do Gol.'
+  },
+  {
     id: 'cup',
     shortLabel: '🏅 Copa & Supercopa',
     title: '🏅 Regras da Copa Nacional (7 Fases) & Supercopa',
@@ -38,6 +44,44 @@ export const MANUAL_TOPICS = [
 
 function renderTopicBody(topicId) {
   switch (topicId) {
+    case 'tactics':
+      return `
+        <div class="manual-section">
+          <h4>🏟️ Como funciona a Tela de Partida (Motor Híbrido)</h4>
+          <p>Quando você acompanha um clube e clica em <strong>📺 Assistir Ao Vivo</strong> (ou no card <strong>Próximo Jogo do Seu Clube</strong>), a partida do seu time entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto os outros 39 jogos da rodada correm em paralelo. Você pode pausar, acelerar (1x, 2x ou 4x) e alterar a postura tática em tempo real — e se clicar em <strong>⏭ Ir p/ Final</strong>, o placar já construído e a sua tática ativa são respeitados até o apito final.</p>
+          <p style="margin-top:6px;"><em>Nota: no Modo Comissário ou em datas da Copa/Supercopa em que seu clube não está em campo, o jogo abre automaticamente o Ao Vivo clássico da rodada.</em></p>
+        </div>
+
+        <div class="manual-section">
+          <h4>📋 As 5 Posturas Táticas (Trade-offs Reais)</h4>
+          <ul class="manual-list">
+            <li><strong>🛡️ Retranca (<code>ATA ▼▼ | DEF ▲▲</code>):</strong> reduz bastante o perigo adversário, mas sacrifica seu próprio ataque. Excelente para segurar uma vantagem nos 15–20 minutos finais; usada cedo demais convida pressão constante.</li>
+            <li><strong>⚡ Contra-ataque (<code>DEF ▲ | Contra ▲</code>):</strong> compacta o meio e ganha <strong>bônus real de finalização</strong> quando o adversário é mais forte ou está correndo atrás do placar. Excelente controle de fôlego.</li>
+            <li><strong>⚖️ Equilibrado (<code>ATA ▬ | DEF ▬</code>):</strong> linha de base natural da equipe. Mantém o rendimento estável e recupera o desgaste físico aos poucos.</li>
+            <li><strong>⚔️ Ofensivo (<code>ATA ▲ | DEF ▼</code>):</strong> adianta as linhas para buscar o gol, abrindo espaço moderado nas costas da defesa e acumulando desgaste gradual.</li>
+            <li><strong>🔥 Tudo ou Nada (<code>ATA ▲▲ | DEF ▼▼ | Fôlego ▼</code>):</strong> abafa total nos minutos decisivos. Dispara a criação de chances, mas escancara a retaguarda e drena o fôlego rapidamente — após ~20–25 minutos seguidos, o cansaço começa a derrubar tanto o ataque quanto a marcação.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>🧠 Memória Tática, Dicas Veladas &amp; Anomalias</h4>
+          <ul class="manual-list">
+            <li><strong>Dicas veladas na narração:</strong> se você se expuser cedo demais, mantiver Retranca perdendo o jogo ou estourar o desgaste físico, a cabine comenta o cenário naturalmente durante a transmissão.</li>
+            <li><strong>Quando o absurdo dá certo:</strong> o futebol continua probabilístico! Se uma postura improvável funcionar (como vencer jogando quase metade do jogo no <em>Tudo ou Nada</em> ou sobreviver a um bombardeio na <em>Retranca</em>), a transmissão reage com espanto e o feito vira <strong>manchete na Gazeta do Gol</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>📻 3 Canais de Transmissão &amp; 📰 Gazeta do Gol</h4>
+          <ul class="manual-list">
+            <li><strong>📺 Rede Placar (Clássica):</strong> transmissão formal e cadenciada de TV aberta, valorizando os grandes momentos.</li>
+            <li><strong>🎙️ Canal Resenha (Debochado):</strong> tiradas bem-humoradas e sarcasmo leve com frangos, retrancas e sustos.</li>
+            <li><strong>📻 Rádio Onda AM (Acelerada):</strong> ritmo frenético de rádio esportiva, prolixo, cheio de bordões e com inserções ocasionais de marcas paródia.</li>
+            <li><strong>📰 Gazeta do Gol:</strong> ao fim de cada rodada, a Central traz a capa com a manchete mais quente (títulos, goleadas, zebras ou anomalias táticas) e o botão <strong>Ler Edição Completa</strong> com notas curtas e a <em>Corneta da Redação</em>.</li>
+          </ul>
+        </div>
+      `;
+
     case 'cup':
       return `
         <div class="manual-section">
@@ -46,16 +90,16 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>1ª Fase (64 clubes → 32 jogos):</strong> disputada pelos 4 recém-promovidos à Série A + os 60 clubes das Séries B, C e D. (Na temporada inicial de 2026, os 4 clubes de menor força/ranking da Série A simulam os recém-promovidos.)</li>
             <li><strong>2ª Fase (32 clubes → 16 jogos):</strong> os 32 vencedores da 1ª Fase se enfrentam.</li>
-            <li><strong>3ª Fase (32 clubes → 16 jogos):</strong> entram os <strong>16 remanescentes da Série A</strong> do ano anterior contra os 16 classificados da 2ª Fase. <em>Regra exclusiva desta fase: os 16 remanescentes da Série A jogam em casa.</em></li>
+            <li><strong>3ª Fase (32 clubes → 16 jogos):</strong> entram os <strong>16 remanescentes da Série A</strong> do ano anterior contra os 16 classificados da 2ª Fase, todos jogando em casa.</li>
             <li><strong>Fase Final (Oitavas, Quartas, Semifinais e Grande Final):</strong> chaveamento em árvore até o campeão.</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>🏟️ Regra de Mando de Campo</h4>
+          <h4>🏟️ Regra Oficial de Mando de Campo</h4>
           <ul class="manual-list">
-            <li><strong>Fases 1, 2, Oitavas, Quartas e Semifinais:</strong> o clube de <strong>menor divisão</strong> joga em casa (favorecendo zebras). Se ambos forem da mesma divisão, o clube <strong>melhor colocado no Ranking Nacional</strong> manda o jogo.</li>
-            <li><strong>3ª Fase:</strong> exclusivamente os 16 remanescentes da Série A jogam em casa.</li>
+            <li><strong>Fases 1, 2, Oitavas, Quartas e Semifinais:</strong> o clube de <strong>divisão superior</strong> joga em casa (Série A manda sobre B/C/D; Série B sobre C/D; Série C sobre D). Quando ambos os clubes são da <strong>mesma divisão</strong>, o clube <strong>melhor colocado no Ranking Nacional</strong> manda o jogo.</li>
+            <li><strong>3ª Fase:</strong> os 16 remanescentes da Série A sempre jogam em casa contra os 16 classificados da 2ª Fase.</li>
             <li><strong>Grande Final e Supercopa Nacional:</strong> disputadas em <strong>campo neutro</strong> (sem bônus de mando de campo).</li>
           </ul>
         </div>
@@ -134,7 +178,7 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>🧠 Armazenamento no navegador (localStorage)</h4>
-          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada do rascunho da Oficina). Acompanhe a barra de uso em <strong>⚙️ Configurações</strong> e exporte um backup <code>.json</code> periodicamente se quiser guardar seu save fora do navegador ou jogar em outro aparelho.</p>
+          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada do rascunho da Oficina). O log detalhado da narração fica apenas em memória para não inflar seu navegador. Acompanhe a barra de uso em <strong>⚙️ Configurações</strong> e exporte um backup <code>.json</code> periodicamente.</p>
         </div>
       `;
 
@@ -144,7 +188,7 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>🏟️ Estrutura do Campeonato (80 Clubes)</h4>
           <ul class="manual-list">
-            <li><strong>4 Divisões (Séries A, B, C e D):</strong> 20 clubes em cada série jogando em turno e returno (<strong>38 rodadas</strong>).</li>
+            <li><strong>4 Divisões (Séries A, B, C e D):</strong> 20 clubes em cada série jogando em turno e returno (<strong>38 rodadas</strong>) com revezamento equilibrado casa/fora (no máximo 2 jogos seguidos na mesma condição).</li>
             <li><strong>Acesso e Rebaixamento:</strong> o <strong>G4</strong> (1º ao 4º) das Séries B, C e D sobe; o <strong>Z4</strong> (17º ao 20º) das Séries A, B e C cai.</li>
             <li><strong>Calendário Unificado:</strong> <strong>46 datas</strong> por ano intercalando as 38 rodadas de liga com as 7 fases da Copa Nacional e encerrando com a Supercopa Nacional.</li>
           </ul>
@@ -156,10 +200,10 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>▶️ Simulação, Ao Vivo e Navegação por Datas</h4>
+          <h4>▶️ Simulação, Tela de Partida &amp; Gazeta do Gol</h4>
           <ul class="manual-list">
-            <li><strong>▶ Simular Rodada:</strong> resolve a data atual instantaneamente e mantém os placares visíveis na Central.</li>
-            <li><strong>📺 Assistir Ao Vivo:</strong> acompanha os gols de 0' a 90' com som e velocidade ajustável (1x, 2x ou 4x, memorizada na sessão).</li>
+            <li><strong>▶ Simular Rodada:</strong> resolve a data atual instantaneamente, atualiza a <strong>Gazeta do Gol</strong> e mantém os placares visíveis na Central.</li>
+            <li><strong>📺 Assistir Ao Vivo / Tela de Partida:</strong> acompanhando um clube, você comanda as <strong>5 posturas táticas em tempo real</strong> com 3 canais de narrador (<em>Rede Placar</em>, <em>Canal Resenha</em> e <em>Rádio Onda AM</em>) e velocidade 1x/2x/4x memorizada na sessão.</li>
             <li><strong>Controles <code>&lt; &gt;</code> e <code>↩ Atual</code>:</strong> permitem consultar resultados passados ou datas futuras do calendário sem travar a simulação.</li>
             <li><strong>Evolução Anual:</strong> na virada de temporada, os clubes evoluem ou perdem força (faixa 44–92) conforme títulos, acessos, rebaixamentos e o nível da divisão.</li>
           </ul>

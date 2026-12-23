@@ -3,7 +3,7 @@
    ========================================================================== */
 
 export const STORAGE_KEY = 'golmanager_save_v1';
-export const CURRENT_SAVE_VERSION = 5;
+export const CURRENT_SAVE_VERSION = 6;
 export const INITIAL_YEAR = 2026;
 
 // Divisões orientadas a dados — Expansão Sprint 3 (4 Séries de 20 clubes, G4/Z4)
@@ -77,6 +77,88 @@ export const LEGACY_CUP_STAGE_NAMES = [
   'Grande Final'
 ];
 
+// 5 posturas táticas com trade-offs reais de ataque, defesa, contra-ataque e desgaste (Sprint 5)
+export const TACTICS_ORDER = [
+  'retranca',
+  'contra_ataque',
+  'equilibrado',
+  'ofensivo',
+  'tudo_ou_nada'
+];
+
+export const TACTICS_CONFIG = {
+  retranca: {
+    id: 'retranca',
+    name: 'Retranca',
+    shortName: 'Retranca',
+    icon: '🛡️',
+    hotkey: '1',
+    badge: 'ATA ▼▼ | DEF ▲▲',
+    summary: 'Fecha a casinha. Ótima para segurar vantagem no fim; usada cedo demais chama pressão.',
+    atkMult: 0.62,
+    oppAtkMult: 0.68,
+    counterBonus: 0,
+    fatiguePerMin: -0.45,
+    riskLevel: 1
+  },
+  contra_ataque: {
+    id: 'contra_ataque',
+    name: 'Contra-ataque',
+    shortName: 'Contra-atq',
+    icon: '⚡',
+    hotkey: '2',
+    badge: 'DEF ▲ | Contra ▲',
+    summary: 'Linhas compactas e saída em velocidade. Pune adversários mais fortes ou abertos.',
+    atkMult: 0.90,
+    oppAtkMult: 0.86,
+    counterBonus: 0.24,
+    fatiguePerMin: -0.15,
+    riskLevel: 2
+  },
+  equilibrado: {
+    id: 'equilibrado',
+    name: 'Equilibrado',
+    shortName: 'Equilibrado',
+    icon: '⚖️',
+    hotkey: '3',
+    badge: 'ATA ▬ | DEF ▬',
+    summary: 'Padrão natural do time. Mantém consistência sem sacrificar fôlego.',
+    atkMult: 1.00,
+    oppAtkMult: 1.00,
+    counterBonus: 0,
+    fatiguePerMin: -0.30,
+    riskLevel: 3
+  },
+  ofensivo: {
+    id: 'ofensivo',
+    name: 'Ofensivo',
+    shortName: 'Ofensivo',
+    icon: '⚔️',
+    hotkey: '4',
+    badge: 'ATA ▲ | DEF ▼',
+    summary: 'Adianta a marcação para buscar o gol, mas concede espaço nas costas da zaga.',
+    atkMult: 1.24,
+    oppAtkMult: 1.20,
+    counterBonus: 0,
+    fatiguePerMin: 0.85,
+    riskLevel: 4
+  },
+  tudo_ou_nada: {
+    id: 'tudo_ou_nada',
+    name: 'Tudo ou Nada',
+    shortName: 'Tudo ou Nada',
+    icon: '🔥',
+    hotkey: '5',
+    badge: 'ATA ▲▲ | DEF ▼▼ | Fôlego ▼',
+    summary: 'Abafa total! Dispara o volume ofensivo, mas cansa rápido e escancara a defesa.',
+    atkMult: 1.50,
+    oppAtkMult: 1.56,
+    counterBonus: 0,
+    fatiguePerMin: 2.35,
+    riskLevel: 5
+  }
+};
+
 // Parâmetros centralizados do motor de simulação
 export const ENGINE_CONFIG = {
   // Mando de campo e expectativas base de gols (lambda)
@@ -99,6 +181,16 @@ export const ENGINE_CONFIG = {
   noiseAmplitude: 0.55,
   awayNoiseFactor: 0.7,
   maxGoalsPerTeam: 7,
+
+  // Motor minuto a minuto (Tela de Partida do clube acompanhado — Sprint 5)
+  liveFatigueThreshold: 45,
+  liveFatigueAtkPenaltyMax: 0.28,
+  liveFatigueDefPenaltyMax: 0.25,
+  liveChanceMultiplier: 3.1,
+  liveYellowCardProbPerMin: 0.014,
+  liveRedCardProbPerMin: 0.0005,
+  liveRedCardAtkMult: 0.76,
+  liveRedCardOppAtkMult: 1.28,
 
   // Fase recente (últimos 5 jogos na liga)
   formWindow: 5,
