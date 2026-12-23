@@ -1,12 +1,16 @@
 /* ==========================================================================
-   PONTO DE ENTRADA (INICIALIZAÇÃO, EVENTOS E EXPOSIÇÃO DE DIAGNÓSTICOS)
+   PONTO DE ENTRADA (INICIALIZAÇÃO, EVENTOS, SELEÇÃO CLÁSSICA & MANUAIS)
    ========================================================================== */
 
 import {
   loadState,
   saveState,
   createNewUniverse,
-  parseImportedSave
+  createUniverseWithCustomClub,
+  injectClubIntoExistingState,
+  validateLeaguePack80,
+  parseImportedSave,
+  parseClubOrPackJson
 } from './state.js';
 import {
   executeCurrentDate,
@@ -23,6 +27,8 @@ import {
   updateCupPrelimView,
   updateRankingTableView,
   updateClubSelectorView,
+  updateClubDossierView,
+  updateImportClubSlotOptions,
   syncTableRoundToLatest,
   syncUiWithFollowedClub,
   getDefaultCentralDateIndex,
@@ -37,6 +43,8 @@ import {
   stopLiveTimer,
   openClubModal,
   openClubSelectorModal,
+  openManualModal,
+  openImportClubModal,
   openSettingsModal,
   closeModal
 } from './ui.js';
@@ -52,6 +60,29 @@ function persistAndRender() {
     showToast('⚠️ Limite do localStorage atingido! Exporte um backup em Configurações.');
   }
   renderApp(state);
+}
+
+function resetUiToFreshUniverse(nextState, highlightClubId = null) {
+  stopLiveTimer();
+  uiState.live = null;
+  state = nextState;
+  uiState.centralDateIndex = null;
+  uiState.centralTableDiv = 0;
+  uiState.tableDiv = 0;
+  uiState.cupView = null;
+  uiState.cupPrelimStage = 0;
+  uiState.cupSearch = '';
+  uiState.chartDiv = 0;
+  uiState.chartSelectedIds = [];
+  uiState.chartClubId = state.clubs[0]?.id ?? 0;
+  uiState.legacyBannerDismissed = false;
+  syncTableRoundToLatest(state);
+  closeModal();
+  persistAndRender();
+
+  if (state.needsClubSelection) {
+    openClubSelectorModal(state, { isInitialSetup: true, highlightClubId });
+  }
 }
 
 /* ==========================================================================
@@ -120,7 +151,7 @@ function startWatchLive() {
 }
 
 /* ==========================================================================
-   EXPORTAÇÃO, IMPORTAÇÃO E NOVO UNIVERSO 80 CLUBES
+   EXPORTAÇÃO, IMPORTAÇÃO (SAVE, CLUBE ÚNICO & PACK DE LIGA)
    ========================================================================== */
 function exportSaveJson() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -152,7 +183,49 @@ function handleImportFile(file) {
       persistAndRender();
       showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`);
     } catch (err) {
-      showToast('Erro ao importar arquivo JSON.');
+      showToast('Erro ao importar arquivo JSON de save.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function handleImportClubOrPackFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const res = parseClubOrPackJson(reader.result);
+      if (res.kind === 'save') {
+        stopLiveTimer();
+        uiState.live = null;
+        state = res.state;
+        syncUiWithFollowedClub(state, true);
+        closeModal();
+        persistAndRender();
+        showToast(`Save completo importado (Temporada ${state.year})!`);
+        return;
+      }
+
+      if (res.kind === 'club') {
+        openImportClubModal(state, res.club);
+        return;
+      }
+
+      if (res.kind === 'pack') {
+        const check = validateLeaguePack80(res.clubs);
+        if (!check.ok) {
+          showToast(`Pack inválido: ${check.errors[0]}`);
+          return;
+        }
+        if (!window.confirm('Iniciar um novo universo em 2026 com este Pack de 80 clubes (20 por série)? O save atual será substituído.')) {
+          return;
+        }
+        const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
+        resetUiToFreshUniverse(nextState);
+        showToast('Pack de 80 clubes carregado! Escolha seu clube.');
+      }
+    } catch (err) {
+      showToast('Erro ao importar arquivo: formato JSON inválido.');
     }
   };
   reader.readAsText(file);
@@ -160,23 +233,33 @@ function handleImportFile(file) {
 
 function resetToFresh80Universe(confirmMessage) {
   if (!window.confirm(confirmMessage)) return;
-  stopLiveTimer();
-  uiState.live = null;
-  state = createNewUniverse();
-  uiState.centralDateIndex = null;
-  uiState.centralTableDiv = 0;
-  uiState.tableDiv = 0;
-  uiState.cupView = null;
-  uiState.cupPrelimStage = 0;
-  uiState.cupSearch = '';
-  uiState.chartDiv = 0;
-  uiState.chartSelectedIds = [];
-  uiState.chartClubId = state.clubs[0]?.id ?? 0;
-  uiState.legacyBannerDismissed = false;
-  syncTableRoundToLatest(state);
+  const nextState = createNewUniverse(null, { needsClubSelection: true });
+  resetUiToFreshUniverse(nextState);
+  showToast('Novo universo de 80 clubes iniciado! Escolha seu time.');
+}
+
+function applyClubSelection(rawClubId) {
+  state.needsClubSelection = false;
+  if (rawClubId === '' || rawClubId === undefined) {
+    state.followedClubId = null;
+    showToast('Modo Comissário ativado.');
+  } else {
+    const club = getClubById(state, Number(rawClubId));
+    if (club) {
+      state.followedClubId = club.id;
+      uiState.centralTableDiv = club.div;
+      if (uiState.centralDiv !== 'all') {
+        uiState.centralDiv = club.div;
+      }
+      uiState.tableDiv = club.div;
+      uiState.chartDiv = club.div;
+      uiState.chartClubId = club.id;
+      showToast(`Acompanhando ${club.name}!`);
+    }
+  }
+  uiState.selectorIsInitial = false;
   closeModal();
   persistAndRender();
-  showToast('Novo universo de 80 clubes iniciado!');
 }
 
 /* ==========================================================================
@@ -184,9 +267,11 @@ function resetToFresh80Universe(confirmMessage) {
    ========================================================================== */
 function setupEventListeners() {
   document.addEventListener('click', evt => {
-    // Fechar modal clicando no backdrop
+    // Fechar modal clicando no backdrop (bloqueado na escolha inicial obrigatória)
     if (evt.target && evt.target.id === 'modalBackdrop') {
-      closeModal();
+      if (!uiState.selectorIsInitial) {
+        closeModal();
+      }
       return;
     }
 
@@ -277,6 +362,15 @@ function setupEventListeners() {
       case 'toggle-theme':
         applyTheme(uiState.theme === 'dark' ? 'light' : 'dark');
         if (!uiState.live) renderApp(state);
+        break;
+
+      case 'open-manual':
+        uiState.selectorIsInitial = false;
+        openManualModal(target.dataset.topic || 'overview');
+        break;
+
+      case 'switch-manual-tab':
+        openManualModal(target.dataset.manualTab || 'overview');
         break;
 
       case 'switch-tab': {
@@ -392,13 +486,17 @@ function setupEventListeners() {
         break;
 
       case 'set-selector-div': {
-        uiState.selectorDivFilter = target.dataset.div || 'all';
+        uiState.selectorDivFilter = target.dataset.div || '0';
         document.querySelectorAll('#clubSelectorDivTabs [data-action="set-selector-div"]').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.div === uiState.selectorDivFilter);
         });
         updateClubSelectorView(state);
         break;
       }
+
+      case 'preview-selector-club':
+        updateClubDossierView(state, Number(target.dataset.clubId));
+        break;
 
       case 'dismiss-legacy-banner':
         uiState.legacyBannerDismissed = true;
@@ -416,7 +514,7 @@ function setupEventListeners() {
         break;
 
       case 'open-club-selector':
-        openClubSelectorModal(state);
+        openClubSelectorModal(state, { isInitialSetup: false });
         break;
 
       case 'open-settings':
@@ -424,30 +522,51 @@ function setupEventListeners() {
         break;
 
       case 'close-modal':
+        uiState.selectorIsInitial = false;
         closeModal();
         break;
 
-      case 'follow-club': {
-        const rawId = target.dataset.clubId;
-        if (rawId === '' || rawId === undefined) {
-          state.followedClubId = null;
-          showToast('Modo Comissário ativado.');
-        } else {
-          const club = getClubById(state, Number(rawId));
-          if (club) {
-            state.followedClubId = club.id;
-            uiState.centralTableDiv = club.div;
-            if (uiState.centralDiv !== 'all') {
-              uiState.centralDiv = club.div;
-            }
-            uiState.tableDiv = club.div;
-            uiState.chartDiv = club.div;
-            uiState.chartClubId = club.id;
-            showToast(`Acompanhando ${club.name}!`);
-          }
+      case 'follow-club':
+        applyClubSelection(target.dataset.clubId);
+        break;
+
+      case 'confirm-import-club-new': {
+        const clubData = uiState.pendingClubImport;
+        const slotSel = document.getElementById('importClubSlotSelect');
+        if (!clubData || !slotSel) break;
+        const slotId = Number(slotSel.value);
+        if (!window.confirm(`Iniciar um novo universo em 2026 com "${clubData.name}" substituindo o clube selecionado?`)) {
+          break;
         }
+        const created = createUniverseWithCustomClub(clubData, slotId);
+        uiState.pendingClubImport = null;
+        resetUiToFreshUniverse(created.state, created.injectedClubId);
+        showToast(
+          created.adjustedAbbr
+            ? `"${clubData.name}" entrou na liga (sigla ajustada para ${created.adjustedAbbr})!`
+            : `"${clubData.name}" pronto na liga! Confirme seu clube.`
+        );
+        break;
+      }
+
+      case 'confirm-import-club-replace': {
+        const clubData = uiState.pendingClubImport;
+        const slotSel = document.getElementById('importClubSlotSelect');
+        if (!clubData || !slotSel) break;
+        const slotId = Number(slotSel.value);
+        const res = injectClubIntoExistingState(state, clubData, slotId, { updateStrength: false });
+        if (!res.ok) {
+          showToast(res.error || 'Erro ao atualizar clube.');
+          break;
+        }
+        uiState.pendingClubImport = null;
         closeModal();
         persistAndRender();
+        showToast(
+          res.adjustedAbbr
+            ? `Identidade atualizada para "${res.club.name}" (sigla ${res.adjustedAbbr})!`
+            : `Identidade de "${res.club.name}" atualizada no save atual!`
+        );
         break;
       }
 
@@ -463,6 +582,36 @@ function setupEventListeners() {
 
       default:
         break;
+    }
+  });
+
+  // Hover e foco instantâneo na Tela Clássica de Seleção de Clube (PC)
+  document.addEventListener('mouseover', evt => {
+    const tile = evt.target && evt.target.closest ? evt.target.closest('[data-hover-club]') : null;
+    if (tile) {
+      updateClubDossierView(state, Number(tile.dataset.hoverClub));
+    }
+  });
+
+  document.addEventListener('focusin', evt => {
+    const tile = evt.target && evt.target.closest ? evt.target.closest('[data-hover-club]') : null;
+    if (tile) {
+      updateClubDossierView(state, Number(tile.dataset.hoverClub));
+    }
+  });
+
+  // Clique duplo em um escudo da Tela Clássica já confirma o clube
+  document.addEventListener('dblclick', evt => {
+    const tile = evt.target && evt.target.closest ? evt.target.closest('[data-hover-club]') : null;
+    if (tile) {
+      applyClubSelection(tile.dataset.clubId);
+    }
+  });
+
+  // Fechar modais com tecla Escape (exceto seleção obrigatória de início)
+  document.addEventListener('keydown', evt => {
+    if (evt.key === 'Escape' && !uiState.selectorIsInitial) {
+      closeModal();
     }
   });
 
@@ -489,6 +638,13 @@ function setupEventListeners() {
 
     if (target.id === 'importSaveInput' && target.files && target.files[0]) {
       handleImportFile(target.files[0]);
+      target.value = '';
+      return;
+    }
+
+    if (target.id === 'importClubOrPackInput' && target.files && target.files[0]) {
+      handleImportClubOrPackFile(target.files[0]);
+      target.value = '';
       return;
     }
 
@@ -500,6 +656,8 @@ function setupEventListeners() {
     } else if (action === 'set-chart-club') {
       uiState.chartClubId = Number(target.value) || 0;
       renderApp(state);
+    } else if (action === 'change-import-club-div') {
+      updateImportClubSlotOptions(state, Number(target.value) || 0);
     }
   });
 
@@ -520,10 +678,25 @@ function setupEventListeners() {
 }
 
 /* ==========================================================================
-   BOOT
+   BOOT (INCLUINDO RETORNO DA OFICINA COM ?pickClub=ID E SELEÇÃO INICIAL)
    ========================================================================== */
 applyTheme('dark');
 updateSoundButton();
 syncUiWithFollowedClub(state, false);
 setupEventListeners();
 renderApp(state);
+
+const urlParams = new URLSearchParams(window.location.search);
+const pickClubParam = urlParams.get('pickClub');
+const hasPickClub = pickClubParam !== null && pickClubParam !== '' && !Number.isNaN(Number(pickClubParam));
+
+if (hasPickClub) {
+  const cleanUrl = window.location.pathname + window.location.hash;
+  window.history.replaceState({}, document.title, cleanUrl);
+  openClubSelectorModal(state, {
+    isInitialSetup: Boolean(state.needsClubSelection),
+    highlightClubId: Number(pickClubParam)
+  });
+} else if (state.needsClubSelection) {
+  openClubSelectorModal(state, { isInitialSetup: true });
+}

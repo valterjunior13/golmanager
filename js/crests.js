@@ -1,8 +1,10 @@
 /* ==========================================================================
    MOTOR DE RENDERIZAÇÃO DE ESCUDOS SVG & ACESSIBILIDADE DE CORES
+   Suporte híbrido: motor procedural v3 + customSvg sanitizado v5 (fallback).
    Reutilizável no jogo principal e na Oficina (tools/crest-studio.html).
-   Zero dependência de DOM / window.
    ========================================================================== */
+
+import { prepareCustomSvgForRender } from './svg-utils.js';
 
 let crestUidCounter = 0;
 
@@ -251,8 +253,7 @@ function mixHex(hexA, hexB, factor) {
 
 /**
  * Garante uma cor de alto contraste para linhas e barras nos gráficos SVG,
- * evitando clubes pretos invisíveis no modo escuro (ex.: Esporte Mineiro)
- * e clubes brancos invisíveis no modo claro (ex.: Vila do Porto).
+ * evitando clubes pretos invisíveis no modo escuro e brancos no modo claro.
  */
 export function getAccessibleClubColor(club, theme = 'dark') {
   const bg = theme === 'light' ? '#ffffff' : '#111923';
@@ -278,7 +279,7 @@ export function getAccessibleClubColor(club, theme = 'dark') {
 }
 
 /* ==========================================================================
-   NORMALIZAÇÃO DO CONTRATO club.crest (v3)
+   NORMALIZAÇÃO DO CONTRATO club.crest (v5 HÍBRIDO: PROCEDURAL + customSvg)
    ========================================================================== */
 
 export function normalizeCrestConfig(raw) {
@@ -294,7 +295,7 @@ export function normalizeCrestConfig(raw) {
   const textMode = TEXT_MODE_SET.has(src.textMode) ? src.textMode : 'band';
   const borderColor = normalizeHex(src.borderColor, '#e2e8f0');
 
-  return {
+  const normalized = {
     shape,
     c1,
     c2,
@@ -305,11 +306,20 @@ export function normalizeCrestConfig(raw) {
     textMode,
     borderColor
   };
+
+  if (typeof src.customSvg === 'string') {
+    const trimmedSvg = src.customSvg.trim();
+    if (trimmedSvg.startsWith('<svg') && trimmedSvg.endsWith('</svg>')) {
+      normalized.customSvg = trimmedSvg;
+    }
+  }
+
+  return normalized;
 }
 
 /**
  * Extrai a configuração visual normalizada do escudo suportando
- * v3 (completo), v2 (shape/c1/c2/pat) e v0.1 legado plano.
+ * v5 (híbrido com customSvg), v3 (completo), v2 e v0.1 legado plano.
  */
 export function getClubCrestConfig(club) {
   if (!club) return normalizeCrestConfig(null);
@@ -329,7 +339,6 @@ export function getClubCrestConfig(club) {
 function buildPatternSvg(pat, c1, c2, c3) {
   switch (pat) {
     case 'angled-four':
-      // 4 faixas inclinadas escalonadas (c1/c2 alternadas) sobre fundo c3, liberando o cantão superior esquerdo
       return `
         <rect width="40" height="46" fill="${c3}" />
         <polygon points="5,31.5 38,8.5 38,13.5 8.8,34.2" fill="${c1}" />
@@ -469,7 +478,6 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <polygon points="4,-2 46,40 36,50 -6,8" fill="${c2}" />`;
 
     case 'sash-over-stripes':
-      // Base listrada vertical (c1/c2), cantão superior esquerdo limpo (c2) e faixa diagonal ↗ (c3)
       return `
         <rect width="40" height="46" fill="${c2}" />
         <rect x="5" width="4.6" height="46" fill="${c1}" />
@@ -551,7 +559,6 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <rect x="18.8" y="22.2" width="2.4" height="24" fill="${c3}" />`;
 
     case 'top-t-split':
-      // Topo c1 + separação branca em T + base esquerda c2 + base direita c3
       return `
         <rect width="40" height="46" fill="#ffffff" />
         <rect x="0" y="0" width="40" height="18.6" fill="${c1}" />
@@ -592,7 +599,6 @@ function buildPatternSvg(pat, c1, c2, c3) {
         <polygon points="38,4 42,8 2,48 -2,44" fill="${c3}" />`;
 
     case 'side-rays':
-      // Catavento lateral estilo serra gaúcha com núcleo à esquerda e faixa limpa à direita
       return `
         <rect width="40" height="46" fill="${c1}" />
         <polygon points="12.5,25.5 0,9 14,6" fill="${c2}" />
@@ -635,10 +641,6 @@ function miniStar(cx, cy, r, fill, stroke) {
   return `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="0.45" stroke-linejoin="round" />`;
 }
 
-/**
- * Símbolos vetoriais centrados em (0, 0) dentro de uma caixa aproximada de 16x16.
- * accent recebe cfg.c3 para símbolos compostos (bandeira, touros+sol, anel).
- */
 function buildSymbolShape(symbolId, fill, stroke, accent = '#facc15') {
   switch (symbolId) {
     case 'star':
@@ -827,15 +829,49 @@ function escapeXml(text) {
     .replace(/>/g, '&gt;');
 }
 
+function buildStarsSvg(club, size) {
+  const titlesA = club && club.titles ? club.titles.serieA : 0;
+  if (titlesA <= 0 || size < 22) return { html: '', hasStars: false };
+  const count = Math.min(titlesA, 5);
+  const startX = 20 - ((count - 1) * 5.8) / 2;
+  let html = '';
+  for (let i = 0; i < count; i++) {
+    html += `<circle cx="${startX + i * 5.8}" cy="4.2" r="2.1" fill="#facc15" stroke="#78350f" stroke-width="0.6" />`;
+  }
+  return { html, hasStars: true };
+}
+
 /**
- * Renderiza o escudo SVG inline do clube com suporte a formatos, 3 cores,
- * padrões, símbolos vetoriais, modos de sigla e estrelas de título da Série A.
+ * Renderiza o escudo SVG inline do clube em modo híbrido:
+ * - Se club.crest.customSvg estiver definido e válido, renderiza o SVG próprio
+ *   com IDs/estilos isolados por instância e margem segura para estrelas de título.
+ * - Caso contrário (ou se o SVG próprio falhar), usa o motor procedural v3.
  */
 export function renderCrest(club, size = 26) {
   if (!club) return '';
   crestUidCounter += 1;
   const uid = `cr_${club.id ?? 'x'}_${size}_${crestUidCounter}`;
   const cfg = getClubCrestConfig(club);
+  const height = Math.round(size * 1.15);
+  const stars = buildStarsSvg(club, size);
+
+  // Modo SVG Próprio (híbrido v5)
+  if (cfg.customSvg) {
+    const prepared = prepareCustomSvgForRender(cfg.customSvg, uid);
+    if (prepared) {
+      const yOffset = stars.hasStars ? 8.5 : 3;
+      const innerH = stars.hasStars ? 35.5 : 40;
+      return `
+        <svg width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
+          <svg x="2" y="${yOffset}" width="36" height="${innerH}" viewBox="${prepared.viewBox}" preserveAspectRatio="xMidYMid meet" class="${prepared.scopedClass}" ${prepared.inheritedAttrs}>
+            ${prepared.innerMarkup}
+          </svg>
+          ${stars.html}
+        </svg>`;
+    }
+  }
+
+  // Modo Procedural (v3 — padrão e fallback automático)
   const shapeObj = SHAPE_MAP.get(cfg.shape) || SHAPE_MAP.get('shield') || CREST_SHAPES[0];
   const abbr = escapeXml((club.abbr || 'CLB').slice(0, 4).toUpperCase());
   const isMicro = size < 21;
@@ -885,7 +921,6 @@ export function renderCrest(club, size = 26) {
       foregroundSvg += `<g transform="translate(20, 30.8) scale(${scale})">${symSvg}</g>`;
     }
   } else if (cfg.textMode === 'top-clean') {
-    // Sigla no topo sem cobrir o padrão abaixo (ideal para São Paulo, Atlético-MG, Fortaleza, Bragantino)
     const topBg = cfg.pat === 'angled-four' ? cfg.c3 : cfg.c1;
     const textColor = getContrastRatio(cfg.symbolColor, topBg) >= 3.0 ? cfg.symbolColor : getBestTextColor(topBg);
     const isNarrowTop = cfg.shape === 'diamond' || cfg.shape === 'hexagon' || cfg.shape === 'oval';
@@ -901,7 +936,6 @@ export function renderCrest(club, size = 26) {
       foregroundSvg += `<g transform="translate(20, 30.2) scale(${scale})">${symSvg}</g>`;
     }
   } else if (cfg.textMode === 'canton') {
-    // Sigla compacta no quadrante superior esquerdo (Flamengo, Athletico-PR)
     const cantonBg = cfg.pat === 'angled-four' ? cfg.c3 : cfg.c1;
     const textColor = getContrastRatio(cfg.symbolColor, cantonBg) >= 3.0 ? cfg.symbolColor : getBestTextColor(cantonBg);
     foregroundSvg = `
@@ -912,7 +946,6 @@ export function renderCrest(club, size = 26) {
       foregroundSvg += `<g transform="translate(26.5, 31) scale(0.65)">${symSvg}</g>`;
     }
   } else if (cfg.textMode === 'diagonal') {
-    // Sigla inclinada acompanhando a faixa diagonal (Santos, Novorizontino, Vila Nova)
     const isOverStripes = cfg.pat === 'sash-over-stripes';
     const isRev = cfg.pat === 'sash-rev' || cfg.pat === 'sash-rev-multi';
     const angle = isOverStripes ? -29 : isRev ? 42 : -42;
@@ -957,7 +990,6 @@ export function renderCrest(club, size = 26) {
         <text x="20" y="29.4" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.4" paint-order="stroke" font-size="11.2" font-weight="900" font-family="sans-serif" letter-spacing="0.3">${abbr}</text>`;
     }
   } else {
-    // Modo 'clean' (foco no símbolo ou brasão puro)
     if (hasSymbol) {
       const symSvg = buildSymbolShape(cfg.symbol, cfg.symbolColor, symStroke, cfg.c3);
       foregroundSvg = `<g transform="translate(20, 26.5) scale(1.08)">${symSvg}</g>`;
@@ -968,19 +1000,6 @@ export function renderCrest(club, size = 26) {
         <text x="20" y="29" text-anchor="middle" fill="${txtColor}" stroke="${txtStroke}" stroke-width="2.2" paint-order="stroke" font-size="9.5" font-weight="900" font-family="sans-serif">${abbr}</text>`;
     }
   }
-
-  // Estrelas de títulos da Série A em zona superior dedicada (y=4.2), sem colidir com nenhum formato
-  const titlesA = club.titles ? club.titles.serieA : 0;
-  let starsSvg = '';
-  if (titlesA > 0 && size >= 22) {
-    const count = Math.min(titlesA, 5);
-    const startX = 20 - ((count - 1) * 5.8) / 2;
-    for (let i = 0; i < count; i++) {
-      starsSvg += `<circle cx="${startX + i * 5.8}" cy="4.2" r="2.1" fill="#facc15" stroke="#78350f" stroke-width="0.6" />`;
-    }
-  }
-
-  const height = Math.round(size * 1.15);
 
   return `
     <svg width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
@@ -995,6 +1014,6 @@ export function renderCrest(club, size = 26) {
       </g>
       <path d="${shapeObj.path}" fill="none" stroke="${cfg.borderColor}" stroke-width="1.8" stroke-linejoin="round" />
       ${foregroundSvg}
-      ${starsSvg}
+      ${stars.html}
     </svg>`;
 }

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO, MIGRAÇÕES E QUOTA)
+   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v5, CLUBES & PACKS)
    ========================================================================== */
 
 import {
@@ -11,6 +11,7 @@ import {
   INITIAL_CLUBS_DATA
 } from './config.js';
 import { normalizeCrestConfig } from './crests.js';
+import { sanitizeCustomSvg } from './svg-utils.js';
 import {
   buildSeasonCalendar,
   initSeasonCompetitions,
@@ -47,39 +48,114 @@ export function isLegacyUniverse(state) {
 }
 
 /**
- * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v4).
+ * Sanitiza um objeto crest completo (incluindo re-sanitização segura de customSvg).
  */
-export function createNewUniverse() {
+export function sanitizeCrestObject(rawCrest) {
+  const norm = normalizeCrestConfig(rawCrest);
+  if (rawCrest && typeof rawCrest.customSvg === 'string' && rawCrest.customSvg.trim()) {
+    const res = sanitizeCustomSvg(rawCrest.customSvg);
+    if (res.ok && res.svg) {
+      norm.customSvg = res.svg;
+    } else {
+      delete norm.customSvg;
+    }
+  } else {
+    delete norm.customSvg;
+  }
+  return norm;
+}
+
+/**
+ * Normaliza e sanitiza os dados de entrada de um clube (Oficina ou JSON externo).
+ */
+export function sanitizeClubPayload(raw, fallbackId = 0) {
+  const div = Number.isInteger(Number(raw?.div)) && Number(raw.div) >= 0 && Number(raw.div) <= 3
+    ? Number(raw.div)
+    : 3;
+  const str = Number.isFinite(Number(raw?.str))
+    ? Math.max(44, Math.min(92, Math.round(Number(raw.str))))
+    : 65;
+
+  const cleanAbbr = String(raw?.abbr || `C${String(fallbackId + 1).padStart(2, '0')}`)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 4) || 'CLB';
+
+  return {
+    id: Number.isInteger(raw?.id) ? raw.id : fallbackId,
+    name: String(raw?.name || `Clube ${fallbackId + 1}`).trim().slice(0, 36) || `Clube ${fallbackId + 1}`,
+    abbr: cleanAbbr,
+    city: String(raw?.city || 'Brasil/BR').trim().slice(0, 32) || 'Brasil/BR',
+    div,
+    str,
+    crest: sanitizeCrestObject(raw?.crest || raw)
+  };
+}
+
+function ensureUniqueAbbrInList(desiredAbbr, existingClubs, ignoreId = -1) {
+  const used = new Set(
+    existingClubs
+      .filter(c => c.id !== ignoreId)
+      .map(c => (c.abbr || '').toUpperCase())
+  );
+  const base = (desiredAbbr || 'CLB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'CLB';
+  if (!used.has(base)) return base;
+
+  const prefix = base.slice(0, 3);
+  for (let i = 1; i <= 9; i++) {
+    const cand = `${prefix}${i}`.slice(0, 4);
+    if (!used.has(cand)) return cand;
+  }
+  for (let i = 10; i <= 99; i++) {
+    const cand = `${base.slice(0, 2)}${i}`;
+    if (!used.has(cand)) return cand;
+  }
+  return base;
+}
+
+/**
+ * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v5).
+ * Aceita opcionalmente um catálogo customizado de 80 clubes (20 por divisão).
+ */
+export function createNewUniverse(customClubsData = null, options = {}) {
   const config = createDefaultConfigSnapshot();
-  const clubs = INITIAL_CLUBS_DATA.map(c => ({
-    // Camada 1: Identidade
-    id: c.id,
-    name: c.name,
-    abbr: c.abbr,
-    city: c.city,
-    crest: normalizeCrestConfig(c.crest),
+  const sourceList = Array.isArray(customClubsData) && customClubsData.length === 80
+    ? customClubsData
+    : INITIAL_CLUBS_DATA;
 
-    // Camada 2: Desempenho e Ranking
-    div: c.div,
-    str: c.str,
-    baseStr: c.str,
-    rankPoints: (DIVISIONS_CONFIG.length - 1 - c.div) * 180 + (c.str - 45) * 4,
-    prevRankPos: c.id + 1,
+  const clubs = sourceList.map((raw, idx) => {
+    const c = sanitizeClubPayload(raw, idx);
+    return {
+      // Camada 1: Identidade
+      id: idx,
+      name: c.name,
+      abbr: c.abbr,
+      city: c.city,
+      crest: c.crest,
 
-    // Camada 3: Histórico e Troféus
-    titles: { serieA: 0, serieB: 0, serieC: 0, serieD: 0, cup: 0, supercup: 0 },
-    titleYears: { serieA: [], serieB: [], serieC: [], serieD: [], cup: [], supercup: [] },
-    allTime: createEmptyStats(),
-    serieAStats: createEmptyStats(),
-    cupStats: createEmptyStats(),
-    seasonHistory: []
-  }));
+      // Camada 2: Desempenho e Ranking
+      div: c.div,
+      str: c.str,
+      baseStr: c.str,
+      rankPoints: (DIVISIONS_CONFIG.length - 1 - c.div) * 180 + (c.str - 45) * 4,
+      prevRankPos: idx + 1,
+
+      // Camada 3: Histórico e Troféus
+      titles: { serieA: 0, serieB: 0, serieC: 0, serieD: 0, cup: 0, supercup: 0 },
+      titleYears: { serieA: [], serieB: [], serieC: [], serieD: [], cup: [], supercup: [] },
+      allTime: createEmptyStats(),
+      serieAStats: createEmptyStats(),
+      cupStats: createEmptyStats(),
+      seasonHistory: []
+    };
+  });
 
   const newState = {
     saveVersion: CURRENT_SAVE_VERSION,
     year: INITIAL_YEAR,
     dateIndex: 0,
     followedClubId: null,
+    needsClubSelection: options.needsClubSelection !== undefined ? Boolean(options.needsClubSelection) : true,
     config,
     calendar: [],
     clubs,
@@ -95,10 +171,198 @@ export function createNewUniverse() {
     }
   };
 
-  // Define a divisão inicial da Copa (16 maiores força/ranking da Série A na 3ª Fase, 4 menores na 1ª Fase)
   newState.cupQualification = resolveSerieACupGroups(newState);
   initSeasonCompetitions(newState);
   return newState;
+}
+
+/**
+ * Cria um novo universo de 80 clubes substituindo um slot específico pelo clube customizado.
+ * Mantém exatamente 20 clubes por divisão (o clube assume a divisão do slot escolhido).
+ */
+export function createUniverseWithCustomClub(clubPayload, targetSlotId, baseCatalog = null) {
+  const base = Array.isArray(baseCatalog) && baseCatalog.length === 80
+    ? baseCatalog.map((c, idx) => sanitizeClubPayload(c, idx))
+    : INITIAL_CLUBS_DATA.map((c, idx) => sanitizeClubPayload(c, idx));
+
+  const slotIndex = base.findIndex(c => c.id === targetSlotId);
+  const resolvedIdx = slotIndex >= 0 ? slotIndex : 0;
+  const targetSlot = base[resolvedIdx];
+
+  const cleanClub = sanitizeClubPayload(clubPayload, resolvedIdx);
+  const uniqueAbbr = ensureUniqueAbbrInList(cleanClub.abbr, base, targetSlot.id);
+
+  base[resolvedIdx] = {
+    ...cleanClub,
+    id: resolvedIdx,
+    div: targetSlot.div,
+    abbr: uniqueAbbr
+  };
+
+  const state = createNewUniverse(base, { needsClubSelection: true });
+  return {
+    state,
+    injectedClubId: resolvedIdx,
+    adjustedAbbr: uniqueAbbr !== cleanClub.abbr ? uniqueAbbr : null
+  };
+}
+
+/**
+ * Atualiza a identidade (nome, sigla, cidade, escudo e opcionalmente força) de um clube
+ * dentro de um save já existente, preservando o ID interno, tabelas, calendário e histórico.
+ */
+export function injectClubIntoExistingState(state, clubPayload, targetClubId, options = {}) {
+  if (!state || !Array.isArray(state.clubs)) {
+    return { ok: false, error: 'Estado do jogo inválido.' };
+  }
+  const target = state.clubs.find(c => c.id === Number(targetClubId));
+  if (!target) {
+    return { ok: false, error: 'Clube alvo não encontrado no save atual.' };
+  }
+
+  const clean = sanitizeClubPayload(clubPayload, target.id);
+  const uniqueAbbr = ensureUniqueAbbrInList(clean.abbr, state.clubs, target.id);
+
+  target.name = clean.name;
+  target.abbr = uniqueAbbr;
+  target.city = clean.city;
+  target.crest = clean.crest;
+
+  if (options.updateStrength) {
+    target.str = clean.str;
+    target.baseStr = clean.str;
+  }
+
+  return {
+    ok: true,
+    club: target,
+    adjustedAbbr: uniqueAbbr !== clean.abbr ? uniqueAbbr : null
+  };
+}
+
+/**
+ * Valida um Pack de Liga de 80 clubes (20 por divisão A–D) antes de criar um universo.
+ */
+export function validateLeaguePack80(rawClubs) {
+  if (!Array.isArray(rawClubs)) {
+    return { ok: false, errors: ['Arquivo não contém uma lista de clubes.'], normalizedClubs: [] };
+  }
+
+  const errors = [];
+  if (rawClubs.length !== 80) {
+    errors.push(`O pack precisa ter exatamente 80 clubes (encontrados: ${rawClubs.length}).`);
+  }
+
+  const divCounts = [0, 0, 0, 0];
+  const normalized = rawClubs.map((raw, idx) => {
+    const c = sanitizeClubPayload(raw, idx);
+    divCounts[c.div] += 1;
+    return c;
+  });
+
+  divCounts.forEach((count, idx) => {
+    if (count !== 20) {
+      errors.push(`${DIVISIONS_CONFIG[idx].name} tem ${count} clube(s) (necessário: 20).`);
+    }
+  });
+
+  if (errors.length > 0) {
+    return { ok: false, errors, normalizedClubs: [] };
+  }
+
+  // Ordena por divisão e força descrescente e garante siglas únicas
+  normalized.sort((a, b) =>
+    a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')
+  );
+
+  const usedAbbrs = new Set();
+  const finalClubs = normalized.map((c, idx) => {
+    let abbr = c.abbr;
+    if (usedAbbrs.has(abbr)) {
+      const prefix = abbr.slice(0, 3);
+      for (let n = 1; n <= 99; n++) {
+        const cand = `${prefix.slice(0, n >= 10 ? 2 : 3)}${n}`;
+        if (!usedAbbrs.has(cand)) {
+          abbr = cand;
+          break;
+        }
+      }
+    }
+    usedAbbrs.add(abbr);
+    return { ...c, id: idx, abbr };
+  });
+
+  return { ok: true, errors: [], normalizedClubs: finalClubs };
+}
+
+export function buildSingleClubExport(club) {
+  const clean = sanitizeClubPayload(club, club?.id ?? 0);
+  return {
+    type: 'golmanager_club',
+    formatVersion: 1,
+    exportedAt: new Date().toISOString(),
+    club: {
+      name: clean.name,
+      abbr: clean.abbr,
+      city: clean.city,
+      div: clean.div,
+      str: clean.str,
+      crest: clean.crest
+    }
+  };
+}
+
+export function buildLeaguePackExport(clubsList) {
+  const list = Array.isArray(clubsList) ? clubsList.map((c, idx) => sanitizeClubPayload(c, idx)) : [];
+  return {
+    type: 'golmanager_league_pack',
+    formatVersion: 1,
+    exportedAt: new Date().toISOString(),
+    count: list.length,
+    clubs: list
+  };
+}
+
+/**
+ * Identifica automaticamente se um JSON importado é Clube Único, Pack de Liga ou Save Completo.
+ */
+export function parseClubOrPackJson(jsonText) {
+  const parsed = JSON.parse(jsonText);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('JSON inválido.');
+  }
+
+  // Save completo
+  if (Array.isArray(parsed.leagues) && parsed.cup && Array.isArray(parsed.calendar)) {
+    const migrated = migrateState(parsed);
+    if (!isValidStateShape(migrated)) throw new Error('Estrutura de save inválida.');
+    return { kind: 'save', state: migrated };
+  }
+
+  // Clube único explícito
+  if (parsed.type === 'golmanager_club' && parsed.club) {
+    return { kind: 'club', club: sanitizeClubPayload(parsed.club, 0) };
+  }
+
+  // Pack de liga explícito
+  if (parsed.type === 'golmanager_league_pack' && Array.isArray(parsed.clubs)) {
+    return { kind: 'pack', clubs: parsed.clubs.map((c, idx) => sanitizeClubPayload(c, idx)) };
+  }
+
+  // Array direto (exportação da Oficina)
+  if (Array.isArray(parsed) && parsed.length > 0) {
+    if (parsed.length === 1) {
+      return { kind: 'club', club: sanitizeClubPayload(parsed[0], 0) };
+    }
+    return { kind: 'pack', clubs: parsed.map((c, idx) => sanitizeClubPayload(c, idx)) };
+  }
+
+  // Objeto de clube único solto
+  if (parsed.name && (parsed.crest || parsed.c1)) {
+    return { kind: 'club', club: sanitizeClubPayload(parsed, 0) };
+  }
+
+  throw new Error('Formato JSON não reconhecido (esperado Clube Único ou Pack de Liga).');
 }
 
 function normalizeEvents(events) {
@@ -110,12 +374,19 @@ function normalizeEvents(events) {
 }
 
 /**
- * Compacta campos redundantes antes de serializar no localStorage (sem perder nenhum dado).
+ * Compacta campos redundantes antes de serializar no localStorage (sem perder dados).
  */
 function compactStateForStorage(state) {
   if (!state || typeof state !== 'object') return state;
   if (Array.isArray(state.headlines) && state.headlines.length > 14) {
     state.headlines.length = 14;
+  }
+  if (Array.isArray(state.clubs)) {
+    for (const c of state.clubs) {
+      if (c && c.crest && !c.crest.customSvg) {
+        delete c.crest.customSvg;
+      }
+    }
   }
   if (Array.isArray(state.leagues)) {
     for (const lg of state.leagues) {
@@ -149,9 +420,7 @@ export function getStateStorageStats(state) {
 }
 
 /**
- * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4) sem corromper histórico.
- * Saves legados de 32 clubes são preservados integralmente (jogáveis no formato 4x8),
- * enquanto o usuário pode iniciar um novo universo de 80 clubes quando desejar.
+ * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4 -> v5) sem corromper histórico.
  */
 export function migrateState(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -174,7 +443,6 @@ export function migrateState(raw) {
       };
     }
 
-    // 1. Clubes (identidade visual em crest + campos de histórico)
     if (Array.isArray(migrated.clubs)) {
       migrated.clubs = migrated.clubs.map(c => {
         const crest = c.crest
@@ -197,7 +465,6 @@ export function migrateState(raw) {
       });
     }
 
-    // 2. Ligas (teamIds -> clubIds, standings -> table, p -> pts, roundPos -> posHistory)
     if (Array.isArray(migrated.leagues)) {
       migrated.leagues = migrated.leagues.map((lg, idx) => {
         const divCfg = migrated.config.divisions[lg.div ?? idx];
@@ -242,7 +509,6 @@ export function migrateState(raw) {
       });
     }
 
-    // 3. Copa (stages: Array<Array> -> Array<{name, matches}>, penH/penA -> ph/pa)
     if (migrated.cup && Array.isArray(migrated.cup.stages)) {
       const stages = migrated.cup.stages.map((stg, sIdx) => {
         const rawMatches = Array.isArray(stg) ? stg : (stg.matches || []);
@@ -287,7 +553,6 @@ export function migrateState(raw) {
       };
     }
 
-    // 4. Supercopa (penH/penA -> ph/pa, labels, isNeutral)
     if (migrated.supercup) {
       const sc = migrated.supercup;
       migrated.supercup = {
@@ -306,7 +571,6 @@ export function migrateState(raw) {
       };
     }
 
-    // 5. Histórico anual
     if (Array.isArray(migrated.history)) {
       migrated.history = migrated.history.map(h => ({
         year: h.year,
@@ -323,7 +587,6 @@ export function migrateState(raw) {
       }));
     }
 
-    // 6. Recorde de maior goleada
     if (migrated.records && migrated.records.biggestWin) {
       const bw = migrated.records.biggestWin;
       if (bw.winnerId == null && bw.homeId != null && bw.awayId != null) {
@@ -340,7 +603,6 @@ export function migrateState(raw) {
       }
     }
 
-    // 7. Calendário dinâmico
     if (!Array.isArray(migrated.calendar) || migrated.calendar.length === 0) {
       migrated.calendar = buildSeasonCalendar(migrated.config);
     }
@@ -349,7 +611,7 @@ export function migrateState(raw) {
     migrated.saveVersion = 2;
   }
 
-  // Migração v2 -> v3 (Sprint 2: motor de escudos evoluído com 3 cores, formatos, símbolos e textMode)
+  // Migração v2 -> v3 (Sprint 2: motor de escudos evoluído)
   if (version < 3) {
     const defaultByName = new Map(INITIAL_CLUBS_DATA.map(c => [c.name, c]));
 
@@ -370,7 +632,7 @@ export function migrateState(raw) {
     migrated.saveVersion = 3;
   }
 
-  // Migração v3 -> v4 (Sprint 3: contrato de qualificação da Copa de 80 clubes + compactação)
+  // Migração v3 -> v4 (Sprint 3: qualificação da Copa de 80 clubes + compactação)
   if (version < 4) {
     const is80 = Array.isArray(migrated.clubs) && migrated.clubs.length === 80;
     if (is80) {
@@ -385,7 +647,6 @@ export function migrateState(raw) {
           : [...migrated.cupQualification.serieAPromotedIds];
       }
     } else {
-      // Save legado de 32 clubes permanece 100% jogável em seu formato original
       migrated.cupQualification = null;
       if (migrated.cup) {
         migrated.cup.format = migrated.cup.format || '32-5';
@@ -394,8 +655,30 @@ export function migrateState(raw) {
       }
     }
 
+    version = 4;
+    migrated.saveVersion = 4;
+  }
+
+  // Migração v4 -> v5 (Sprint 4: suporte híbrido a customSvg sanitizado + flag de seleção inicial)
+  if (version < 5) {
+    if (Array.isArray(migrated.clubs)) {
+      migrated.clubs = migrated.clubs.map(c => ({
+        ...c,
+        crest: sanitizeCrestObject(c.crest)
+      }));
+    }
+    if (migrated.needsClubSelection === undefined) {
+      migrated.needsClubSelection = false;
+    }
+
     compactStateForStorage(migrated);
     migrated.saveVersion = CURRENT_SAVE_VERSION;
+  } else if (Array.isArray(migrated.clubs)) {
+    // Re-sanitiza customSvg mesmo em arquivos v5 importados externamente (defesa em profundidade)
+    migrated.clubs = migrated.clubs.map(c => ({
+      ...c,
+      crest: sanitizeCrestObject(c.crest)
+    }));
   }
 
   return migrated;
@@ -444,6 +727,18 @@ export function loadState() {
     // Fallback para universo novo se o storage estiver corrompido
   }
   return createNewUniverse();
+}
+
+export function loadExistingStateOrNull() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const migrated = migrateState(parsed);
+    return isValidStateShape(migrated) ? migrated : null;
+  } catch (e) {
+    return null;
+  }
 }
 
 export function parseImportedSave(jsonText) {

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, COPA 7 FASES, ESCUDOS E STORAGE
+   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, COPA 7 FASES, SVG PRÓPRIO & STORAGE
    Executa em universo isolado sem alterar o save ativo do jogador.
    ========================================================================== */
 
@@ -18,7 +18,13 @@ import {
   getContrastRatio,
   renderCrest
 } from './crests.js';
-import { createNewUniverse, migrateState } from './state.js';
+import { sanitizeCustomSvg } from './svg-utils.js';
+import {
+  createNewUniverse,
+  createUniverseWithCustomClub,
+  migrateState,
+  validateLeaguePack80
+} from './state.js';
 import {
   getDivisionsConfig,
   getCupFormat,
@@ -104,9 +110,144 @@ function validateCrestsAndCatalogIntegrity(state, errors) {
   return checkedCount;
 }
 
+function validateCustomSvgAndLeagueUpload(errors) {
+  // 1. Sanitização XSS, remoção de raster e escopo de estilos/IDs
+  const hostileSvg = `
+    <?xml version="1.0" encoding="UTF-8"?>
+    <svg width="100" height="100" onload="alert('xss')" xmlns="http://www.w3.org/2000/svg">
+      <script>window.hacked = true;</script>
+      <foreignObject width="50" height="50"><div>bad</div></foreignObject>
+      <image href="data:image/png;base64,iVBORw0KGgo=" width="50" height="50" />
+      <style>@import url("https://evil.example/a.css"); .st0 { fill: #d90429; }</style>
+      <defs>
+        <linearGradient id="g1"><stop offset="0%" stop-color="#d90429"/><stop offset="100%" stop-color="#111827"/></linearGradient>
+      </defs>
+      <a href="javascript:alert(1)"><circle cx="50" cy="50" r="10"/></a>
+      <path class="st0" d="M10.123456 10.654321 L90 10 L50 90 Z" fill="url(#g1)" onclick="evil()" />
+    </svg>
+  `;
+
+  const sanitized = sanitizeCustomSvg(hostileSvg);
+  if (!sanitized.ok || !sanitized.svg) {
+    errors.push(`[SVG Próprio] Sanitização falhou em SVG de teste: ${sanitized.error || 'saída vazia'}.`);
+    return false;
+  }
+
+  const forbiddenTokens = ['<script', 'onload', 'onclick', 'foreignobject', '<image', 'javascript:', '@import', 'https://'];
+  const lowerOut = sanitized.svg.toLowerCase();
+  for (const tok of forbiddenTokens) {
+    if (lowerOut.includes(tok)) {
+      errors.push(`[SVG Próprio] Token inseguro "${tok}" sobreviveu à sanitização.`);
+    }
+  }
+  if (!sanitized.hadRasterImage) {
+    errors.push('[SVG Próprio] Detector de imagem raster (<image>) não sinalizou alerta.');
+  }
+  if (!sanitized.svg.includes('viewBox="0 0 100 100"')) {
+    errors.push('[SVG Próprio] Inferência automática de viewBox falhou.');
+  }
+
+  // 2. Renderização híbrida + isolamento de IDs e <style> entre duas instâncias
+  const customClub = {
+    id: 777,
+    name: 'Clube Teste SVG',
+    abbr: 'TSV',
+    city: 'Curitiba/PR',
+    div: 2,
+    str: 66,
+    titles: { serieA: 2 },
+    crest: {
+      shape: 'shield',
+      c1: '#d90429',
+      c2: '#111827',
+      c3: '#facc15',
+      pat: 'solid',
+      symbol: 'none',
+      symbolColor: '#ffffff',
+      textMode: 'band',
+      borderColor: '#f8fafc',
+      customSvg: sanitized.svg
+    }
+  };
+
+  const r1 = renderCrest(customClub, 24);
+  const r2 = renderCrest(customClub, 24);
+  if (!r1.includes('<svg') || !r2.includes('<svg') || r1.includes('undefined') || r1.includes('NaN')) {
+    errors.push('[SVG Próprio] Renderização híbrida corrompida.');
+    return false;
+  }
+
+  const id1 = (r1.match(/id="([^"]+_g1)"/) || [])[1];
+  const id2 = (r2.match(/id="([^"]+_g1)"/) || [])[1];
+  if (!id1 || !id2 || id1 === id2) {
+    errors.push(`[SVG Próprio] Colisão de IDs entre instâncias (${id1} vs ${id2}).`);
+  }
+  if (!r1.includes('url(#' + id1 + ')') || !r2.includes('url(#' + id2 + ')')) {
+    errors.push('[SVG Próprio] Reescrita de referência url(#id) falhou.');
+  }
+  if (!r1.includes('.st0') || !r1.match(/\.cr_[^\s]+\s+\.st0/)) {
+    errors.push('[SVG Próprio] Escopo automático de <style> falhou.');
+  }
+
+  // 3. Fallback procedural quando customSvg está vazio ou inválido
+  const fallbackClub = {
+    ...customClub,
+    crest: { ...customClub.crest, customSvg: 'texto-invalido' }
+  };
+  const fbSvg = renderCrest(fallbackClub, 24);
+  if (!fbSvg || !fbSvg.includes('<clipPath') || fbSvg.includes('undefined')) {
+    errors.push('[SVG Próprio] Fallback automático para escudo procedural falhou.');
+  }
+
+  // 4. Fluxo de criação de universo com clube customizado + simulação de 1 temporada completa
+  const created = createUniverseWithCustomClub(customClub, 45);
+  const customState = created.state;
+  const injected = customState.clubs.find(c => c.id === created.injectedClubId);
+  if (!injected || injected.name !== 'Clube Teste SVG' || !injected.crest.customSvg) {
+    errors.push('[Upload Clube] Injeção do clube customizado no novo universo falhou.');
+    return false;
+  }
+  if (customState.needsClubSelection !== true) {
+    errors.push('[Upload Clube] Novo universo não marcou needsClubSelection = true.');
+  }
+
+  const packCheck = validateLeaguePack80(customState.clubs);
+  if (!packCheck.ok) {
+    errors.push(`[Pack Liga] Validação de pack de 80 clubes falhou: ${packCheck.errors.join(' | ')}`);
+  }
+
+  while (customState.dateIndex < customState.calendar.length) {
+    executeCurrentDate(customState);
+  }
+  validateDivisionsIntegrity(customState, errors, 'CustomClub-1');
+  validateLeagueTables(customState, errors, 'CustomClub-1');
+  validateKnockouts(customState, errors, 'CustomClub-1');
+
+  return true;
+}
+
 function validateSaveMigration(errors) {
-  // 1. Testa migração de save legado v3 (32 clubes) -> v4 (preservando 32 clubes jogáveis)
-  const base80 = createNewUniverse();
+  const base80 = createNewUniverse(null, { needsClubSelection: false });
+
+  // 1. Testa migração de save v4 (80 clubes) -> v5 incluindo re-sanitização de customSvg inseguro
+  const mockV4 = structuredClone(base80);
+  mockV4.saveVersion = 4;
+  delete mockV4.needsClubSelection;
+  mockV4.clubs[0].crest.customSvg = '<svg viewBox="0 0 40 40"><script>evil()</script><circle cx="20" cy="20" r="15" fill="#d90429"/></svg>';
+
+  const migratedV4 = migrateState(mockV4);
+  if (!migratedV4 || migratedV4.saveVersion !== CURRENT_SAVE_VERSION) {
+    errors.push(`[Migração] v4 -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedV4?.saveVersion}).`);
+    return false;
+  }
+  if (migratedV4.needsClubSelection !== false) {
+    errors.push('[Migração] Save migrado v4 -> v5 não deve forçar seleção inicial.');
+  }
+  if (!migratedV4.clubs[0].crest.customSvg || migratedV4.clubs[0].crest.customSvg.toLowerCase().includes('<script')) {
+    errors.push('[Migração] Re-sanitização de customSvg na migração v4 -> v5 falhou.');
+  }
+
+  // 2. Testa migração de save legado v3 (32 clubes) -> v5 (preservando 32 clubes jogáveis)
   const legacyClubs = [0, 1, 2, 3].flatMap(div =>
     base80.clubs.filter(c => c.div === div).slice(0, 8)
   );
@@ -145,7 +286,7 @@ function validateSaveMigration(errors) {
     return false;
   }
 
-  // 2. Testa migração de save v2 (escudo básico) -> v4
+  // 3. Testa migração de save v2 (escudo básico) -> v5
   const mockV2 = structuredClone(mockV3Legacy);
   mockV2.saveVersion = 2;
   mockV2.clubs = mockV2.clubs.map(c => ({
@@ -275,7 +416,6 @@ function validateKnockouts(state, errors, seasonNum) {
       errors.push(`[Temp ${seasonNum}] Grupos de entrada da Copa inválidos (seeded=${seededSet.size}, promoted=${promotedSet.size}).`);
     }
 
-    // Valida participantes da 1ª Fase (64 clubes: 4 promovidos à Série A + 60 de B/C/D)
     const stage0Participants = new Set();
     state.cup.stages[0].matches.forEach(m => {
       stage0Participants.add(m.homeId);
@@ -295,7 +435,6 @@ function validateKnockouts(state, errors, seasonNum) {
       }
     }
 
-    // Valida todas as 7 fases
     state.cup.stages.forEach((stage, sIdx) => {
       if (stage.matches.length !== expectedMatchCounts[sIdx]) {
         errors.push(`[Temp ${seasonNum}] ${stage.name} teve ${stage.matches.length} confrontos (esperado ${expectedMatchCounts[sIdx]}).`);
@@ -317,7 +456,6 @@ function validateKnockouts(state, errors, seasonNum) {
             errors.push(`[Temp ${seasonNum}] Final da Copa não está marcada como campo neutro.`);
           }
         } else if (isStage3) {
-          // Regra exclusiva da Fase 3: os 16 remanescentes da Série A jogam EM CASA contra os 16 vencedores da Fase 2
           if (m.isNeutral) {
             errors.push(`[Temp ${seasonNum}] Fase 3 da Copa marcada indevidamente como campo neutro.`);
           }
@@ -328,7 +466,6 @@ function validateKnockouts(state, errors, seasonNum) {
             errors.push(`[Temp ${seasonNum}] Regra da Fase 3 violada: dois remanescentes da Série A se enfrentaram na Fase 3.`);
           }
         } else {
-          // Fases 1, 2, Oitavas, Quartas e Semifinais: regra padrão de mando
           const clubH = getClubById(state, m.homeId);
           const clubA = getClubById(state, m.awayId);
           if (clubH.div < clubA.div) {
@@ -341,7 +478,6 @@ function validateKnockouts(state, errors, seasonNum) {
     });
   }
 
-  // Supercopa
   const sc = state.supercup;
   if (!sc.played || !validIds.has(sc.winnerId) || sc.homeId === sc.awayId || !sc.isNeutral) {
     errors.push(`[Temp ${seasonNum}] Supercopa inválida (played=${sc.played}, winner=${sc.winnerId}, neutral=${sc.isNeutral}).`);
@@ -409,11 +545,12 @@ function getAverageStrengthsByDiv(state) {
  */
 export function runDiagnostics(seasons = 50) {
   const t0 = performance.now();
-  const simState = createNewUniverse();
+  const simState = createNewUniverse(null, { needsClubSelection: false });
   const errors = [];
   const initialAvgStr = getAverageStrengthsByDiv(simState);
 
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
+  const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
 
   if (simState.calendar.length !== 46) {
@@ -433,7 +570,6 @@ export function runDiagnostics(seasons = 50) {
     validateKnockouts(simState, errors, s);
 
     if (s === seasons) {
-      // Mede o pico de tamanho no fim da 50ª temporada (com os 1.600 jogos da temporada + 50 anos de histórico)
       peakJsonKB = Number((JSON.stringify(simState).length / 1024).toFixed(1));
     }
 
@@ -447,7 +583,6 @@ export function runDiagnostics(seasons = 50) {
     errors.push(`[Storage] Tamanho serializado após ${seasons} temporadas excedeu limite seguro (${peakJsonKB} KB > 2500 KB).`);
   }
 
-  // Verifica estabilidade das forças médias (sem colapso ou explosão)
   finalAvgStr.forEach((avg, idx) => {
     if (avg < 45 || avg > 90) {
       errors.push(`Força média fora da faixa segura na Divisão ${idx}: ${avg}.`);
@@ -459,7 +594,6 @@ export function runDiagnostics(seasons = 50) {
     }
   }
 
-  // Benchmark estatístico (10.000 partidas casa/fora + 10.000 campo neutro)
   const stats = runStatisticalBenchmark(10000);
   if (stats.homeWinPct < 45 || stats.homeWinPct > 49) {
     errors.push(`Calibração casa fora do alvo (45–49%): ${stats.homeWinPct.toFixed(2)}%.`);
@@ -477,12 +611,17 @@ export function runDiagnostics(seasons = 50) {
   const elapsedMs = Math.round(performance.now() - t0);
   const passed = errors.length === 0;
 
-  console.group(`⚽ GolManager Diagnostics (80 Clubes) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? '✅ APROVADO' : '❌ FALHOU'}`);
+  console.group(`⚽ GolManager Diagnostics (80 Clubes • v5) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? '✅ APROVADO' : '❌ FALHOU'}`);
   console.table([
     {
       Teste: 'Catálogo, Escudos & Contraste (Dark/Light)',
       Resultado: `${crestsChecked} clubes únicos (SVG 24px/18px + WCAG >= 3.0)`,
       Meta: '80 clubes 100% válidos'
+    },
+    {
+      Teste: 'SVG Próprio (XSS, IDs, <style>, Fallback & Upload)',
+      Resultado: customSvgOk ? 'OK (sanitização, isolamento e temporada customizada)' : 'FALHOU',
+      Meta: 'Zero XSS / zero colisão'
     },
     {
       Teste: 'Copa 7 Fases (64→32→16+16A→Oit→Qua→Semi→Final)',
@@ -495,7 +634,7 @@ export function runDiagnostics(seasons = 50) {
       Meta: '< 2500 KB'
     },
     {
-      Teste: `Migração de Save (v2/v3 → v${CURRENT_SAVE_VERSION})`,
+      Teste: `Migração de Save (v2/v3/v4 → v${CURRENT_SAVE_VERSION})`,
       Resultado: migrationOk ? `OK (legado 32 preservado, saveVersion = ${CURRENT_SAVE_VERSION})` : 'FALHOU',
       Meta: `saveVersion = ${CURRENT_SAVE_VERSION}`
     },
@@ -517,7 +656,7 @@ export function runDiagnostics(seasons = 50) {
   ]);
 
   if (passed) {
-    console.log('✅ Todos os critérios de integridade (80 clubes, 38 rodadas, Copa 7 fases, storage, escudos, migração e calibração) passaram sem erros.');
+    console.log('✅ Todos os critérios de integridade (80 clubes, 38 rodadas, Copa 7 fases, SVG próprio, upload de clube, storage, migração v5 e calibração) passaram sem erros.');
   } else {
     console.error(`❌ ${errors.length} erro(s) encontrado(s):`);
     errors.slice(0, 20).forEach(err => console.error('  •', err));
@@ -529,6 +668,7 @@ export function runDiagnostics(seasons = 50) {
     seasons,
     elapsedMs,
     crestsChecked,
+    customSvgOk,
     peakJsonKB,
     migrationOk,
     initialAvgStr,

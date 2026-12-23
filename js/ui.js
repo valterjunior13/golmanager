@@ -1,10 +1,11 @@
 /* ==========================================================================
-   CAMADA DE INTERFACE (ABAS, MODAIS, MODO AO VIVO, ÁUDIO E TEMA)
-   Adaptada para 80 clubes (4x20), Copa de 7 fases, filtros de gráfico e busca.
+   CAMADA DE INTERFACE (ABAS, TELA CLÁSSICA DE SELEÇÃO, MANUAIS 📖 E MODAIS)
+   Adaptada para 80 clubes (4x20), Copa de 7 fases, SVG próprio e Packs JSON.
    ========================================================================== */
 
 import { DIV_NAMES, DIV_SHORT } from './config.js';
 import { renderCrest } from './crests.js';
+import { renderManualModalHtml } from './manuals.js';
 import {
   getDivisionsConfig,
   getCupFormat,
@@ -58,22 +59,25 @@ export function setLiveSpeed(speed) {
 export const uiState = {
   activeTab: 'central',
   centralDiv: 'all',          // 'all' | 0 | 1 | 2 | 3
-  centralTableDiv: 0,         // 0 | 1 | 2 | 3 (divisão exibida na mini-tabela lateral)
-  centralDateIndex: null,     // null = data atual (última concluída ou Data 1) | 0..N-1
+  centralTableDiv: 0,         // 0 | 1 | 2 | 3
+  centralDateIndex: null,     // null = data atual | 0..N-1
   tableDiv: 0,
   tableRound: 0,
   cupView: null,              // null (auto) | 'prelim' | 'final'
-  cupPrelimStage: 0,          // 0 | 1 | 2 (1ª, 2ª ou 3ª Fase na Copa 80 clubes)
+  cupPrelimStage: 0,          // 0 | 1 | 2
   cupSearch: '',
   chartDiv: 0,
   chartFilter: 'top',         // 'top' | 'bottom' | 'neighbors' | 'custom' | 'all'
-  chartSelectedIds: [],       // até 6 clubes quando chartFilter === 'custom'
+  chartSelectedIds: [],
   chartClubId: 0,
   rankingMode: 'national',    // 'national' | 'allTime' | 'serieA' | 'cup'
   rankingDivFilter: 'all',    // 'all' | '0' | '1' | '2' | '3'
   rankingSearch: '',
   selectorSearch: '',
-  selectorDivFilter: 'all',
+  selectorDivFilter: '0',     // '0' | '1' | '2' | '3' | 'all'
+  selectorPreviewId: null,    // clube exibido no Dossiê da Tela Clássica
+  selectorIsInitial: false,   // true na escolha inicial antes da temporada
+  pendingClubImport: null,    // clube único carregado via JSON aguardando slot
   legacyBannerDismissed: false,
   soundEnabled: true,
   theme: 'dark',
@@ -361,11 +365,6 @@ function renderLiveMatchesHtml(state) {
   })).join('');
 }
 
-/**
- * Atualização cirúrgica durante o Modo Ao Vivo:
- * atualiza apenas o relógio, os rótulos dos botões e a lista de placares,
- * mantendo os botões de controle intactos no DOM (sem flicker e sem perda de clique).
- */
 export function updateLiveView(state) {
   if (!uiState.live) return;
 
@@ -413,7 +412,7 @@ function renderStandingsTable(state, divIdx, compact = false) {
           <td class="left">
             <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}">
               ${renderCrest(club, 19)}
-              <span class="club-link">${club.name}</span>
+              <span class="club-link">${escapeHtml(club.name)}</span>
             </div>
           </td>
           <td class="num"><strong>${row.pts}</strong></td>
@@ -429,7 +428,7 @@ function renderStandingsTable(state, divIdx, compact = false) {
         <td class="left">
           <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}">
             ${renderCrest(club, 22)}
-            <span class="club-link">${club.name}</span>
+            <span class="club-link">${escapeHtml(club.name)}</span>
           </div>
         </td>
         <td class="num"><strong>${row.pts}</strong></td>
@@ -495,7 +494,7 @@ function renderMatchCard(state, m, options = {}) {
       <div class="match-row">
         <div class="team-side home">
           ${showDivTag ? `<span class="team-div-tag">${DIV_SHORT[clubH.div]}</span>` : ''}
-          <span class="team-name" data-action="open-club-modal" data-club-id="${clubH.id}">${clubH.name}</span>
+          <span class="team-name" data-action="open-club-modal" data-club-id="${clubH.id}">${escapeHtml(clubH.name)}</span>
           ${renderCrest(clubH, 24)}
         </div>
         <div class="score-box num ${isLive ? 'live' : ''}">
@@ -505,7 +504,7 @@ function renderMatchCard(state, m, options = {}) {
         </div>
         <div class="team-side away">
           ${renderCrest(clubA, 24)}
-          <span class="team-name" data-action="open-club-modal" data-club-id="${clubA.id}">${clubA.name}</span>
+          <span class="team-name" data-action="open-club-modal" data-club-id="${clubA.id}">${escapeHtml(clubA.name)}</span>
           ${showDivTag ? `<span class="team-div-tag">${DIV_SHORT[clubA.div]}</span>` : ''}
         </div>
       </div>
@@ -639,7 +638,7 @@ function renderCentralTab(state) {
     const champCup = getClubById(state, state.cup.championId);
     const champSC = getClubById(state, state.supercup.winnerId);
     bannerTitle = `🏁 Temporada ${state.year} Encerrada!`;
-    bannerSub = `Série A: ${champA.name} • Copa: ${champCup.name} • Supercopa: ${champSC.name}`;
+    bannerSub = `Série A: ${escapeHtml(champA.name)} • Copa: ${escapeHtml(champCup.name)} • Supercopa: ${escapeHtml(champSC.name)}`;
   } else if (isViewedDatePlayed) {
     bannerTitle = `✅ Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
     bannerSub = seasonFinished
@@ -678,7 +677,6 @@ function renderCentralTab(state) {
       </div>`;
   }
 
-  // Conteúdo do bloco de jogos
   let matchesCardTitle = '⚽ Jogos da Data';
   let matchesSectionHtml = '';
 
@@ -757,38 +755,8 @@ function renderCentralTab(state) {
           <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">🏆 Ver Copa &amp; Supercopa</button>
         </div>`;
     }
-  } else if (displayDate.type === 'supercup') {
-    const sc = state.supercup;
-    const hasTeams = sc && sc.homeId != null && sc.awayId != null;
-    matchesCardTitle = seasonFinished && isViewingDefault
-      ? '⭐ Último Jogo da Temporada'
-      : isViewedDatePlayed
-        ? '✅ Resultado — Supercopa Nacional'
-        : '⭐ Supercopa Nacional';
-
-    if (hasTeams) {
-      matchesSectionHtml = `
-        <div class="matches-list">
-          ${renderMatchCard(state, sc, { showDivTag: true })}
-        </div>
-        ${seasonFinished && isViewingDefault ? `
-          <div style="text-align:center; padding:14px 12px 4px;">
-            <button class="btn btn-gold" data-action="next-season">🏆 Encerrar ${state.year} e Iniciar Temporada ${state.year + 1}</button>
-          </div>` : ''}`;
-    } else {
-      matchesSectionHtml = `
-        <div class="tbd-notice">
-          <div class="tbd-notice-icon">⭐</div>
-          <div class="tbd-notice-title">Finalistas da Supercopa ${state.year} ainda não definidos</div>
-          <p class="tbd-notice-text">
-            A decisão única em campo neutro reunirá o Campeão da Série A e o Campeão da Copa Nacional (ou o Vice da Série A, caso o mesmo clube conquiste os dois títulos).
-          </p>
-          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">🏆 Ver Copa &amp; Supercopa</button>
-        </div>`;
-    }
   }
 
-  // Divisão exibida na mini-tabela lateral (sempre navegável via < >)
   const totalDivs = state.leagues.length;
   const miniTableDiv = state.leagues[uiState.centralTableDiv] ? uiState.centralTableDiv : 0;
   const prevDivDisabled = miniTableDiv <= 0 ? 'disabled' : '';
@@ -904,7 +872,7 @@ function renderTablesTab(state) {
 }
 
 /* ==========================================================================
-   ABA COPA & SUPERCOPA (7 FASES PARA 80 CLUBES + LEGADO 5 FASES)
+   ABA COPA & SUPERCOPA (7 FASES PARA 80 CLUBES + LEGADO 5 FASES + MANUAL 📖)
    ========================================================================== */
 function renderBracketColumns(state, stagesList) {
   return stagesList.map(stage => {
@@ -923,7 +891,7 @@ function renderBracketColumns(state, stagesList) {
               <div class="bracket-team ${winH ? 'winner' : ''}">
                 <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cH.id}">
                   ${renderCrest(cH, 18)}
-                  <span class="bracket-team-name">${cH.abbr} • ${cH.name}</span>
+                  <span class="bracket-team-name">${escapeHtml(cH.abbr)} • ${escapeHtml(cH.name)}</span>
                 </div>
                 <span class="num" style="font-weight:800;">
                   ${m.played ? m.hg : '–'}${m.ph != null ? ` <small class="pen-tag">(${m.ph})</small>` : ''}
@@ -932,7 +900,7 @@ function renderBracketColumns(state, stagesList) {
               <div class="bracket-team ${winA ? 'winner' : ''}">
                 <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cA.id}">
                   ${renderCrest(cA, 18)}
-                  <span class="bracket-team-name">${cA.abbr} • ${cA.name}</span>
+                  <span class="bracket-team-name">${escapeHtml(cA.abbr)} • ${escapeHtml(cA.name)}</span>
                 </div>
                 <span class="num" style="font-weight:800;">
                   ${m.played ? m.ag : '–'}${m.pa != null ? ` <small class="pen-tag">(${m.pa})</small>` : ''}
@@ -1005,7 +973,7 @@ function renderCupTab(state) {
         <div class="supercup-match">
           <div class="supercup-team clickable" data-action="open-club-modal" data-club-id="${scH.id}">
             ${renderCrest(scH, 42)}
-            <strong>${scH.name}</strong>
+            <strong>${escapeHtml(scH.name)}</strong>
             <span style="font-size:11px; color:var(--text-muted);">${sc.homeLabel}</span>
           </div>
           <div class="supercup-score num">
@@ -1014,20 +982,22 @@ function renderCupTab(state) {
           </div>
           <div class="supercup-team clickable" data-action="open-club-modal" data-club-id="${scA.id}">
             ${renderCrest(scA, 42)}
-            <strong>${scA.name}</strong>
+            <strong>${escapeHtml(scA.name)}</strong>
             <span style="font-size:11px; color:var(--text-muted);">${sc.awayLabel}</span>
           </div>
         </div>` : `<p style="margin-top:10px; color:var(--text-muted);">Os finalistas serão definidos após a rodada final da Série A e a Final da Copa.</p>`}
     </div>`;
 
-  // Save legado (32 clubes em 5 fases)
   if (cupFormat.mode !== '80-7') {
     return `
       ${supercupHtml}
       <div class="card">
         <div class="card-header">
           <div class="card-title">🏅 Chaveamento da Copa Nacional (${state.year})</div>
-          <span style="font-size:12px; color:var(--text-muted);">Jogo único • Menor divisão (ou melhor Ranking na mesma série) manda em casa até as Semifinais</span>
+          <div class="card-header-actions">
+            <span style="font-size:12px; color:var(--text-muted);">Jogo único • Mando por divisão/ranking</span>
+            <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Abrir regras da Copa no Manual">📖 Regras</button>
+          </div>
         </div>
         <div class="bracket-scroll">
           <div class="bracket-grid">${renderBracketColumns(state, state.cup.stages)}</div>
@@ -1035,7 +1005,6 @@ function renderCupTab(state) {
       </div>`;
   }
 
-  // Formato oficial de 80 clubes em 7 fases (Preliminares 1ª–3ª + Fase Final Oitavas → Final)
   const hasFinalBracket = state.cup.stages[3] && state.cup.stages[3].matches.length > 0;
   const activeView = uiState.cupView || (hasFinalBracket ? 'final' : 'prelim');
   const prelimIdx = Math.max(0, Math.min(2, uiState.cupPrelimStage));
@@ -1094,7 +1063,10 @@ function renderCupTab(state) {
     <div class="card">
       <div class="card-header">
         <div class="card-title">🏅 Copa Nacional — 80 Clubes (${state.year})</div>
-        <span style="font-size:12px; color:var(--text-muted);">7 fases • Jogo único eliminatório</span>
+        <div class="card-header-actions">
+          <span style="font-size:12px; color:var(--text-muted);">7 fases • Jogo único eliminatório</span>
+          <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Ler regras completas da Copa e Supercopa">📖 Regras</button>
+        </div>
       </div>
       ${viewSwitchHtml}
       ${cupBodyHtml}
@@ -1114,7 +1086,7 @@ function renderChartsTab(state) {
 
   const clubOptions = [...state.clubs]
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-    .map(c => `<option value="${c.id}" ${uiState.chartClubId === c.id ? 'selected' : ''}>${c.name} (${DIV_NAMES[c.div]})</option>`)
+    .map(c => `<option value="${c.id}" ${uiState.chartClubId === c.id ? 'selected' : ''}>${escapeHtml(c.name)} (${DIV_NAMES[c.div]})</option>`)
     .join('');
 
   const filterDefs = [
@@ -1145,7 +1117,7 @@ function renderChartsTab(state) {
           return `
             <button class="club-chip ${active ? 'active' : ''}" data-action="toggle-chart-club" data-club-id="${c.id}">
               ${renderCrest(c, 16)}
-              <span>${idx + 1}º ${c.abbr}</span>
+              <span>${idx + 1}º ${escapeHtml(c.abbr)}</span>
             </button>`;
         }).join('')}
       </div>`;
@@ -1199,7 +1171,7 @@ function renderChartsTab(state) {
 }
 
 /* ==========================================================================
-   ABA RANKING & TABELA HISTÓRICA (BUSCA + FILTRO POR SÉRIE PARA 80 CLUBES)
+   ABA RANKING & TABELA HISTÓRICA
    ========================================================================== */
 function matchesClubFilter(club, query, divFilter) {
   if (divFilter !== 'all' && String(club.div) !== divFilter) return false;
@@ -1241,7 +1213,7 @@ function renderRankingTableBodyHtml(state) {
           <td class="left">
             <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}">
               ${renderCrest(c, 22)}
-              <span class="club-link">${c.name}</span>
+              <span class="club-link">${escapeHtml(c.name)}</span>
             </div>
           </td>
           <td><span class="div-badge div-${c.div}">${DIV_NAMES[c.div]}</span></td>
@@ -1291,7 +1263,7 @@ function renderRankingTableBodyHtml(state) {
         <td class="left">
           <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}">
             ${renderCrest(c, 22)}
-            <span class="club-link">${c.name}</span>
+            <span class="club-link">${escapeHtml(c.name)}</span>
           </div>
         </td>
         <td><span class="div-badge div-${c.div}">${DIV_SHORT[c.div]}</span></td>
@@ -1422,19 +1394,19 @@ function renderHistoryTab(state) {
     <div class="grid-records">
       <div class="record-card">
         <span class="record-label">Maior Campeão — Série A</span>
-        <span class="record-value">${topA && topA.titles.serieA > 0 ? `${topA.name} (${topA.titles.serieA})` : '—'}</span>
+        <span class="record-value">${topA && topA.titles.serieA > 0 ? `${escapeHtml(topA.name)} (${topA.titles.serieA})` : '—'}</span>
       </div>
       <div class="record-card">
         <span class="record-label">Maior Campeão — Copa</span>
-        <span class="record-value">${topCup && topCup.titles.cup > 0 ? `${topCup.name} (${topCup.titles.cup})` : '—'}</span>
+        <span class="record-value">${topCup && topCup.titles.cup > 0 ? `${escapeHtml(topCup.name)} (${topCup.titles.cup})` : '—'}</span>
       </div>
       <div class="record-card">
         <span class="record-label">Recorde de Pontos (Série A)</span>
-        <span class="record-value">${maxPtsClub ? `${maxPts.pts} pts — ${maxPtsClub.abbr} (${maxPts.year})` : '—'}</span>
+        <span class="record-value">${maxPtsClub ? `${maxPts.pts} pts — ${escapeHtml(maxPtsClub.abbr)} (${maxPts.year})` : '—'}</span>
       </div>
       <div class="record-card">
         <span class="record-label">Maior Goleada</span>
-        <span class="record-value">${bigWClub ? `${bigWClub.abbr} ${bigWin.gf}x${bigWin.ga} ${bigLClub.abbr} (${bigWin.year})` : '—'}</span>
+        <span class="record-value">${bigWClub ? `${escapeHtml(bigWClub.abbr)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.abbr)} (${bigWin.year})` : '—'}</span>
       </div>
     </div>`;
 
@@ -1449,7 +1421,7 @@ function renderHistoryTab(state) {
         const cSC = getClubById(state, h.supercup);
 
         const cell = c => c
-          ? `<div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}">${renderCrest(c, 18)}<span class="club-link">${c.abbr}</span></div>`
+          ? `<div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}">${renderCrest(c, 18)}<span class="club-link">${escapeHtml(c.abbr)}</span></div>`
           : '—';
 
         return `
@@ -1491,19 +1463,26 @@ function renderHistoryTab(state) {
 }
 
 /* ==========================================================================
-   MODAIS (CLUBE, SELETOR COM BUSCA E CONFIGURAÇÕES COM STORAGE METER)
+   MODAIS BASE, MANUAL (📖) E PERFIL DO CLUBE
    ========================================================================== */
-export function openModal(html) {
+export function openModal(html, options = {}) {
   const backdrop = document.getElementById('modalBackdrop');
   const box = document.getElementById('modalBox');
   if (!backdrop || !box) return;
+  box.classList.toggle('modal-wide', Boolean(options.wide));
   box.innerHTML = html;
   backdrop.classList.remove('hidden');
 }
 
 export function closeModal() {
   const backdrop = document.getElementById('modalBackdrop');
+  const box = document.getElementById('modalBox');
+  if (box) box.classList.remove('modal-wide');
   if (backdrop) backdrop.classList.add('hidden');
+}
+
+export function openManualModal(topicId = 'overview') {
+  openModal(renderManualModalHtml(topicId), { wide: true });
 }
 
 export function openClubModal(state, clubId) {
@@ -1528,9 +1507,9 @@ export function openClubModal(state, clubId) {
       <div style="display:flex; align-items:center; gap:12px;">
         ${renderCrest(club, 46)}
         <div>
-          <h2 style="font-size:20px; font-weight:800;">${club.name}</h2>
+          <h2 style="font-size:20px; font-weight:800;">${escapeHtml(club.name)}</h2>
           <div style="font-size:12.5px; color:var(--text-muted);">
-            ${club.city} • <span class="div-badge div-${club.div}">${DIV_NAMES[club.div]}</span> • Força <strong>${club.str}</strong> • Ranking <strong>#${rankPos}</strong>
+            ${escapeHtml(club.city)} • <span class="div-badge div-${club.div}">${DIV_NAMES[club.div]}</span> • Força <strong>${club.str}</strong> • Ranking <strong>#${rankPos}</strong>
           </div>
         </div>
       </div>
@@ -1571,78 +1550,299 @@ export function openClubModal(state, clubId) {
   `);
 }
 
-function renderClubSelectorGroupsHtml(state) {
-  const divisions = getDivisionsConfig(state);
+/* ==========================================================================
+   TELA CLÁSSICA DE SELEÇÃO DE CLUBE (GRADE DE ESCUDOS + DOSSIÊ NO HOVER)
+   ========================================================================== */
+function getClubDossierProfile(state, club) {
+  const sameDiv = state.clubs
+    .filter(c => c.div === club.div)
+    .sort((a, b) => b.str - a.str || a.id - b.id);
+  const divRank = sameDiv.findIndex(c => c.id === club.id) + 1;
+  const totalInDiv = Math.max(1, sameDiv.length);
+  const relPos = divRank / totalInDiv;
+
+  let expectation = '⚖️ Meio de Tabela';
+  if (club.div === 0) {
+    if (relPos <= 0.25) expectation = '🥇 Favorito ao Título';
+    else if (relPos <= 0.55) expectation = '⚔️ Parte de Cima';
+    else if (relPos <= 0.80) expectation = '🛡️ Permanência na Elite';
+    else expectation = '🔥 Luta contra o Z4';
+  } else {
+    if (relPos <= 0.25) expectation = '🚀 Favorito ao Acesso (G4)';
+    else if (relPos <= 0.55) expectation = '📈 Briga pelo Acesso';
+    else if (relPos <= 0.80 || club.div === 3) expectation = club.div === 3 ? '🌱 Projeto de Escalada' : '⚖️ Meio de Tabela';
+    else expectation = '🔥 Luta contra o Z4';
+  }
+
+  let difficultyCount = 3;
+  if (club.div === 0) {
+    difficultyCount = relPos <= 0.25 ? 1 : relPos <= 0.60 ? 2 : 3;
+  } else if (club.div === 1) {
+    difficultyCount = relPos <= 0.30 ? 2 : relPos <= 0.75 ? 3 : 4;
+  } else if (club.div === 2) {
+    difficultyCount = relPos <= 0.35 ? 3 : 4;
+  } else {
+    difficultyCount = relPos <= 0.35 ? 4 : 5;
+  }
+  const difficultyLabels = ['', 'Muito Acessível', 'Equilibrado', 'Moderado', 'Difícil', 'Lendário'];
+
+  const ranking = getNationalRanking(state);
+  const rankPos = ranking.findIndex(c => c.id === club.id) + 1;
+
+  const cupFormat = getCupFormat(state);
+  const seeded = new Set(state.cup?.seededSerieAIds || state.cupQualification?.serieASeededIds || []);
+  const cupEntry = cupFormat.mode === '80-7'
+    ? (seeded.has(club.id) ? '3ª Fase (entra em casa)' : '1ª Fase (mata-mata inicial)')
+    : '16-avos de Final';
+
+  const totalTitles =
+    (club.titles?.serieA || 0) +
+    (club.titles?.serieB || 0) +
+    (club.titles?.serieC || 0) +
+    (club.titles?.serieD || 0) +
+    (club.titles?.cup || 0) +
+    (club.titles?.supercup || 0);
+
+  return {
+    divRank,
+    totalInDiv,
+    rankPos,
+    expectation,
+    difficultyStars: '⭐'.repeat(difficultyCount),
+    difficultyLabel: difficultyLabels[difficultyCount],
+    cupEntry,
+    totalTitles,
+    strPct: Math.max(8, Math.min(100, Math.round(((club.str - 44) / (92 - 44)) * 100)))
+  };
+}
+
+function getFilteredPickerClubs(state) {
   const q = uiState.selectorSearch.trim().toLowerCase();
   const divF = uiState.selectorDivFilter;
 
-  const groupsHtml = divisions
-    .filter(divCfg => divF === 'all' || String(divCfg.id) === divF)
-    .map(divCfg => {
-      const clubs = state.clubs
-        .filter(c => c.div === divCfg.id && matchesClubFilter(c, q, 'all'))
-        .sort((a, b) => b.str - a.str || a.name.localeCompare(b.name, 'pt-BR'));
+  // Ao digitar na busca, procura em todas as divisões para achar rápido
+  const activeDivFilter = q ? 'all' : divF;
 
-      if (clubs.length === 0) return '';
+  return state.clubs
+    .filter(c => matchesClubFilter(c, q, activeDivFilter))
+    .sort((a, b) => (a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')));
+}
 
-      return `
-        <div style="margin-bottom:14px;">
-          <h4 style="margin-bottom:8px; color:var(--text-muted); font-size:12px; text-transform:uppercase;">${divCfg.name} (${clubs.length})</h4>
-          <div class="grid-4">
-            ${clubs.map(c => `
-              <button class="btn ${state.followedClubId === c.id ? 'btn-primary' : ''}" style="justify-content:flex-start;" data-action="follow-club" data-club-id="${c.id}">
-                ${renderCrest(c, 20)}
-                <span style="overflow:hidden; text-overflow:ellipsis;">${c.name}</span>
-              </button>`).join('')}
-          </div>
-        </div>`;
-    })
-    .filter(Boolean)
-    .join('');
+function renderClubDossierHtml(state, clubId) {
+  const club = getClubById(state, clubId) || state.clubs[0];
+  if (!club) return '';
 
-  return groupsHtml || '<p style="color:var(--text-muted); text-align:center; padding:18px;">Nenhum clube encontrado para esta busca.</p>';
+  const info = getClubDossierProfile(state, club);
+  const hasCustomSvg = Boolean(club.crest && club.crest.customSvg);
+  const confirmLabel = uiState.selectorIsInitial
+    ? `⚽ Começar com ${escapeHtml(club.abbr)}`
+    : `⭐ Acompanhar ${escapeHtml(club.abbr)}`;
+
+  return `
+    <div class="dossier-hero">
+      ${renderCrest(club, 82)}
+      <div class="dossier-club-name">${escapeHtml(club.name)}</div>
+      <div class="dossier-club-sub">
+        <span class="div-badge div-${club.div}">${DIV_NAMES[club.div]}</span>
+        <span>${escapeHtml(club.abbr)}</span>
+        <span>•</span>
+        <span>📍 ${escapeHtml(club.city)}</span>
+      </div>
+      ${hasCustomSvg ? '<span class="dossier-svg-pill">🧩 Escudo SVG Próprio</span>' : ''}
+    </div>
+
+    <div class="dossier-str-box">
+      <div class="dossier-str-header">
+        <span style="color:var(--text-muted); font-weight:700;">Força do Elenco</span>
+        <strong class="num" style="font-size:15px;">${club.str} / 92</strong>
+      </div>
+      <div class="dossier-str-bar">
+        <div class="dossier-str-fill" style="width:${info.strPct}%;"></div>
+      </div>
+    </div>
+
+    <div class="dossier-stats-grid">
+      <div class="dossier-stat">
+        <span class="dossier-stat-label">Ranking Nacional</span>
+        <span class="dossier-stat-value num">#${info.rankPos} de ${state.clubs.length}</span>
+      </div>
+      <div class="dossier-stat">
+        <span class="dossier-stat-label">Força na Série</span>
+        <span class="dossier-stat-value num">${info.divRank}º de ${info.totalInDiv}</span>
+      </div>
+      <div class="dossier-stat span-2">
+        <span class="dossier-stat-label">Expectativa na Temporada</span>
+        <span class="dossier-stat-value">${info.expectation}</span>
+      </div>
+      <div class="dossier-stat span-2">
+        <span class="dossier-stat-label">Dificuldade do Desafio</span>
+        <span class="dossier-stat-value">${info.difficultyStars} <span style="font-weight:600; color:var(--text-muted);">(${info.difficultyLabel})</span></span>
+      </div>
+      <div class="dossier-stat span-2">
+        <span class="dossier-stat-label">Copa Nacional</span>
+        <span class="dossier-stat-value">${info.cupEntry}</span>
+      </div>
+      ${info.totalTitles > 0 ? `
+        <div class="dossier-stat span-2">
+          <span class="dossier-stat-label">Títulos no Save</span>
+          <span class="dossier-stat-value">🥇${club.titles.serieA} • 🏅${club.titles.cup} • 🏆${club.titles.supercup} • 🥈${club.titles.serieB} • 🥉${club.titles.serieC} • 📈${club.titles.serieD}</span>
+        </div>` : ''}
+    </div>
+
+    <div class="dossier-actions">
+      <button class="btn btn-primary" style="width:100%; padding:10px 14px; font-size:13.5px;" data-action="follow-club" data-club-id="${club.id}">
+        ${confirmLabel}
+      </button>
+      <button class="btn" style="width:100%;" data-action="follow-club" data-club-id="">
+        👁️ Modo Comissário (Todas as Ligas)
+      </button>
+      <div class="dossier-hint">Passe o mouse (ou toque) nos escudos para comparar • Clique duplo confirma</div>
+    </div>
+  `;
+}
+
+function renderClubPickerGridHtml(state) {
+  const clubs = getFilteredPickerClubs(state);
+  if (clubs.length === 0) {
+    return '<div style="grid-column:1/-1; color:var(--text-muted); text-align:center; padding:26px;">Nenhum clube encontrado para esta busca.</div>';
+  }
+
+  const focusedId = uiState.selectorPreviewId;
+  const showingAll = uiState.selectorDivFilter === 'all' || uiState.selectorSearch.trim().length > 0;
+
+  return clubs.map(c => {
+    const isFocused = c.id === focusedId;
+    const isCurrent = state.followedClubId === c.id;
+    const hasCustomSvg = Boolean(c.crest && c.crest.customSvg);
+    const badgeHtml = hasCustomSvg
+      ? '<span class="club-crest-tile-badge svg-tag" title="Escudo SVG Próprio">SVG</span>'
+      : showingAll
+        ? `<span class="club-crest-tile-badge">${DIV_SHORT[c.div]}</span>`
+        : '';
+
+    return `
+      <button
+        type="button"
+        class="club-crest-tile ${isFocused ? 'is-focused' : ''} ${isCurrent ? 'is-current' : ''}"
+        data-action="preview-selector-club"
+        data-hover-club="${c.id}"
+        data-club-id="${c.id}"
+        title="${escapeHtml(c.name)} (${escapeHtml(c.city)}) • Força ${c.str}"
+      >
+        ${badgeHtml}
+        ${renderCrest(c, 42)}
+        <span class="club-crest-tile-abbr">${escapeHtml(c.abbr)}</span>
+        <span class="club-crest-tile-name">${escapeHtml(c.name)}</span>
+      </button>`;
+  }).join('');
+}
+
+export function updateClubDossierView(state, clubId) {
+  const numId = Number(clubId);
+  if (Number.isNaN(numId) || uiState.selectorPreviewId === numId) return;
+  const club = getClubById(state, numId);
+  if (!club) return;
+
+  uiState.selectorPreviewId = numId;
+
+  const dossierEl = document.getElementById('clubSelectorDossier');
+  if (dossierEl) {
+    dossierEl.innerHTML = renderClubDossierHtml(state, numId);
+  }
+
+  document.querySelectorAll('#clubSelectorGrid .club-crest-tile').forEach(tile => {
+    tile.classList.toggle('is-focused', Number(tile.dataset.clubId) === numId);
+  });
 }
 
 export function updateClubSelectorView(state) {
-  const container = document.getElementById('clubSelectorList');
-  if (container) {
-    container.innerHTML = renderClubSelectorGroupsHtml(state);
+  const clubs = getFilteredPickerClubs(state);
+  if (clubs.length > 0 && !clubs.some(c => c.id === uiState.selectorPreviewId)) {
+    uiState.selectorPreviewId = clubs[0].id;
+  }
+
+  const gridEl = document.getElementById('clubSelectorGrid');
+  if (gridEl) {
+    gridEl.innerHTML = renderClubPickerGridHtml(state);
+  }
+
+  const dossierEl = document.getElementById('clubSelectorDossier');
+  if (dossierEl && uiState.selectorPreviewId != null) {
+    dossierEl.innerHTML = renderClubDossierHtml(state, uiState.selectorPreviewId);
   }
 }
 
-export function openClubSelectorModal(state) {
+export function openClubSelectorModal(state, options = {}) {
+  const isInitial = Boolean(options.isInitialSetup);
+  uiState.selectorIsInitial = isInitial;
+  uiState.selectorSearch = '';
+
+  const preferredClub =
+    (options.highlightClubId != null ? getClubById(state, Number(options.highlightClubId)) : null) ||
+    (state.followedClubId != null ? getClubById(state, state.followedClubId) : null) ||
+    state.clubs.find(c => c.div === 0) ||
+    state.clubs[0];
+
+  if (preferredClub) {
+    uiState.selectorDivFilter = String(preferredClub.div);
+    uiState.selectorPreviewId = preferredClub.id;
+  } else {
+    uiState.selectorDivFilter = '0';
+    uiState.selectorPreviewId = 0;
+  }
+
   const divPills = [
-    { key: 'all', label: `Todas (${state.clubs.length})` },
-    ...DIV_SHORT.map((s, i) => ({ key: String(i), label: `Série ${s}` }))
+    ...DIV_NAMES.map((name, i) => ({ key: String(i), label: name })),
+    { key: 'all', label: `Todos (${state.clubs.length})` }
   ].map(f => `
-    <button class="subtab ${uiState.selectorDivFilter === f.key ? 'active' : ''}" data-action="set-selector-div" data-div="${f.key}">
+    <button type="button" class="subtab ${uiState.selectorDivFilter === f.key ? 'active' : ''}" data-action="set-selector-div" data-div="${f.key}">
       ${f.label}
     </button>`).join('');
 
+  const headerTitle = isInitial
+    ? `⚽ Escolha seu Clube — Temporada ${state.year}`
+    : '⭐ Selecionar Clube ou Modo Comissário';
+  const headerSub = isInitial
+    ? 'Selecione o clube que você vai acompanhar nesta jornada (ou entre como Comissário para observar todas as ligas).'
+    : 'Passe o mouse (ou toque) nos escudos para comparar força, expectativa e dificuldade.';
+
   openModal(`
     <div class="modal-header">
-      <h3>⭐ Escolher Clube para Acompanhar</h3>
-      <button class="modal-close" data-action="close-modal">✕</button>
+      <div>
+        <h3 style="font-size:17px; font-weight:800;">${headerTitle}</h3>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">${headerSub}</div>
+      </div>
+      <div class="modal-header-actions">
+        <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="overview" title="Abrir guia no Manual">📖</button>
+        ${isInitial ? '' : '<button type="button" class="modal-close" data-action="close-modal">✕</button>'}
+      </div>
     </div>
-    <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <button class="btn ${state.followedClubId === null ? 'btn-primary' : ''}" data-action="follow-club" data-club-id="">
-        👁️ Modo Comissário (Todas as ligas)
-      </button>
+
+    <div class="club-picker-toolbar">
+      <div class="subtabs" id="clubSelectorDivTabs" style="margin-bottom:0;">${divPills}</div>
       <input
         type="search"
         id="clubSelectorSearch"
         class="search-input"
-        value="${escapeHtml(uiState.selectorSearch)}"
+        value=""
         placeholder="Buscar clube, sigla ou cidade..."
       />
     </div>
-    <div class="subtabs" id="clubSelectorDivTabs">${divPills}</div>
-    <div id="clubSelectorList">
-      ${renderClubSelectorGroupsHtml(state)}
+
+    <div class="club-picker-layout">
+      <div class="club-picker-grid" id="clubSelectorGrid">
+        ${renderClubPickerGridHtml(state)}
+      </div>
+      <aside class="club-dossier" id="clubSelectorDossier">
+        ${renderClubDossierHtml(state, uiState.selectorPreviewId)}
+      </aside>
     </div>
-  `);
+  `, { wide: true });
 }
 
+/* ==========================================================================
+   MODAL DE CONFIGURAÇÕES & IMPORTAÇÃO DE CLUBE ÚNICO / PACK DE LIGA
+   ========================================================================== */
 export function openSettingsModal(state) {
   const stats = getStateStorageStats(state);
   const legacy = isLegacyUniverse(state);
@@ -1650,9 +1850,13 @@ export function openSettingsModal(state) {
 
   openModal(`
     <div class="modal-header">
-      <h3>⚙️ Configurações &amp; Save</h3>
-      <button class="modal-close" data-action="close-modal">✕</button>
+      <h3>⚙️ Configurações, Save &amp; Packs</h3>
+      <div class="modal-header-actions">
+        <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="save-packs" title="Como funcionam Saves, Clubes e Packs">📖 Ajuda</button>
+        <button type="button" class="modal-close" data-action="close-modal">✕</button>
+      </div>
     </div>
+
     <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">
       Save automático ativo no navegador • Contrato <strong>v${state.saveVersion}</strong> • Temporada <strong>${state.year}</strong> • Universo: <strong>${legacy ? `${state.clubs.length} clubes (legado 4×8)` : `${state.clubs.length} clubes (4 Séries de 20)`}</strong>.
     </p>
@@ -1667,7 +1871,10 @@ export function openSettingsModal(state) {
       </div>
     </div>
 
-    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px;">
+    <div class="settings-section-title">
+      <span>💾 Save do Campeonato</span>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:10px;">
       <button class="btn btn-primary" data-action="export-save">💾 Exportar Save (.json)</button>
       <label class="btn clickable">
         📂 Importar Save (.json)
@@ -1675,8 +1882,93 @@ export function openSettingsModal(state) {
       </label>
       <button class="btn btn-danger" data-action="reset-universe">🗑️ Reiniciar Universo (80 Clubes)</button>
     </div>
+
+    <hr class="settings-divider" />
+
+    <div class="settings-section-title">
+      <span>📦 Clubes Customizados &amp; Packs de Liga (.json)</span>
+      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="club-to-league">📖 Como colocar time na liga</button>
+    </div>
+    <p style="color:var(--text-muted); font-size:12.5px; margin-bottom:10px;">
+      Importe um <strong>Clube Único (.json)</strong> exportado da Oficina (com escudo procedural ou SVG próprio) ou um <strong>Pack de Liga com 80 clubes (20 por série)</strong>.
+    </p>
+    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+      <label class="btn btn-primary clickable">
+        📦 Importar Clube ou Pack (.json)
+        <input type="file" accept=".json" id="importClubOrPackInput" class="hidden" />
+      </label>
+      <a class="btn" href="./tools/crest-studio.html">🎨 Abrir Oficina de Escudos</a>
+    </div>
+
     <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:12px; font-size:12px; color:var(--text-muted);">
-      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para rodar o teste automático de 50 temporadas (80 clubes, 38 rodadas, Copa 7 fases, storage e calibração de 10.000 partidas).
+      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para validar 50 temporadas (80 clubes, Copa 7 fases, SVG próprio, storage, migração v5 e calibração de 10.000 partidas).
+    </div>
+  `);
+}
+
+function renderSlotOptionsHtml(state, divIdx) {
+  return state.clubs
+    .filter(c => c.div === Number(divIdx))
+    .sort((a, b) => b.str - a.str || a.name.localeCompare(b.name, 'pt-BR'))
+    .map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.abbr)} • Força ${c.str})</option>`)
+    .join('');
+}
+
+export function updateImportClubSlotOptions(state, divIdx) {
+  const sel = document.getElementById('importClubSlotSelect');
+  if (sel) {
+    sel.innerHTML = renderSlotOptionsHtml(state, divIdx);
+  }
+}
+
+export function openImportClubModal(state, clubData) {
+  uiState.pendingClubImport = clubData;
+  const targetDiv = Number.isInteger(clubData.div) && clubData.div >= 0 && clubData.div <= 3 ? clubData.div : 0;
+  const hasCustomSvg = Boolean(clubData.crest && clubData.crest.customSvg);
+
+  const divOptions = DIV_NAMES.map((n, i) =>
+    `<option value="${i}" ${i === targetDiv ? 'selected' : ''}>${n}</option>`
+  ).join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h3>📥 Colocar Clube Importado na Liga</h3>
+      <button type="button" class="modal-close" data-action="close-modal">✕</button>
+    </div>
+
+    <div class="import-club-preview">
+      ${renderCrest(clubData, 58)}
+      <div>
+        <div style="font-size:16px; font-weight:800;">${escapeHtml(clubData.name)} (${escapeHtml(clubData.abbr)})</div>
+        <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">
+          📍 ${escapeHtml(clubData.city)} • Força <strong>${clubData.str}</strong>
+          ${hasCustomSvg ? ' • <span class="dossier-svg-pill">🧩 SVG Próprio</span>' : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="import-club-form">
+      <div class="import-club-field">
+        <label for="importClubDivSelect">Divisão onde vai jogar</label>
+        <select id="importClubDivSelect" class="input-select" data-action="change-import-club-div">
+          ${divOptions}
+        </select>
+      </div>
+      <div class="import-club-field">
+        <label for="importClubSlotSelect">Substituir qual clube da divisão?</label>
+        <select id="importClubSlotSelect" class="input-select">
+          ${renderSlotOptionsHtml(state, targetDiv)}
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button type="button" class="btn btn-primary" data-action="confirm-import-club-new">
+        🚀 Iniciar Novo Universo (2026) com este Clube
+      </button>
+      <button type="button" class="btn" data-action="confirm-import-club-replace">
+        🔄 Apenas atualizar identidade desse slot no Save Atual (mantém tabela e histórico)
+      </button>
     </div>
   `);
 }
@@ -1693,7 +1985,7 @@ export function renderApp(state) {
     if (state.followedClubId !== null) {
       const c = getClubById(state, state.followedClubId);
       pill.innerHTML = c
-        ? `${renderCrest(c, 20)} <strong>${c.name}</strong> <span class="div-badge div-${c.div}">${DIV_SHORT[c.div]}</span>`
+        ? `${renderCrest(c, 20)} <strong>${escapeHtml(c.name)}</strong> <span class="div-badge div-${c.div}">${DIV_SHORT[c.div]}</span>`
         : '👁️ <strong>Modo Comissário</strong>';
     } else {
       pill.innerHTML = '👁️ <strong>Modo Comissário</strong>';

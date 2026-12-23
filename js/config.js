@@ -3,7 +3,7 @@
    ========================================================================== */
 
 export const STORAGE_KEY = 'golmanager_save_v1';
-export const CURRENT_SAVE_VERSION = 4;
+export const CURRENT_SAVE_VERSION = 5;
 export const INITIAL_YEAR = 2026;
 
 // Divisões orientadas a dados — Expansão Sprint 3 (4 Séries de 20 clubes, G4/Z4)

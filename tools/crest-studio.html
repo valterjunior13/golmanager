@@ -22,15 +22,17 @@
       </div>
 
       <div class="topbar-actions">
-        <button class="btn btn-primary btn-sm" id="btnAddClub">+ Novo Clube</button>
+        <button class="btn btn-primary btn-sm" id="btnSendToGame" title="Colocar o clube selecionado dentro do campeonato">📥 Enviar Clube p/ Jogo</button>
+        <button class="btn btn-sm" id="btnAddClub">+ Novo Clube</button>
         <button class="btn btn-sm" id="btnExpand80" title="Completa cada série até 20 clubes (total 80) preservando os atuais">📐 Completar 80</button>
-        <label class="btn btn-sm clickable" id="btnImportJson">
+        <label class="btn btn-sm clickable" id="btnImportJson" title="Importar Clube Único (.json) ou Pack de Liga (.json)">
           📂 Importar JSON
           <input type="file" accept=".json" id="importJsonInput" class="hidden" />
         </label>
-        <button class="btn btn-sm" id="btnExportJson">💾 Exportar JSON</button>
+        <button class="btn btn-sm" id="btnExportJson" title="Exportar catálogo completo como Pack de Liga (.json)">💾 Exportar Pack</button>
         <button class="btn btn-gold btn-sm" id="btnExportJs">⚡ Exportar JS</button>
         <button class="btn btn-sm btn-danger-ghost" id="btnResetDefaults" title="Restaurar os 80 clubes padrão do jogo">↺ Restaurar 80</button>
+        <button class="btn btn-icon btn-sm" id="btnStudioManual" title="Manual da Oficina, SVG Próprio e Envio para a Liga">📖</button>
         <button class="btn btn-icon btn-sm" id="btnStudioTheme" title="Alternar Tema Escuro/Claro">🌙</button>
       </div>
     </header>
@@ -49,7 +51,10 @@
         <div class="card preview-card">
           <div class="card-header">
             <div>
-              <h2 id="previewClubTitle">—</h2>
+              <div class="preview-title-row">
+                <h2 id="previewClubTitle">—</h2>
+                <span class="svg-active-pill hidden" id="previewSvgBadge">🧩 SVG Próprio</span>
+              </div>
               <div class="preview-meta" id="previewClubMeta">—</div>
             </div>
             <div class="preview-toolbar">
@@ -90,12 +95,17 @@
               <span class="contrast-sample" id="previewContrastLight"></span>
             </div>
           </div>
+
+          <div class="preview-quick-actions">
+            <button type="button" class="btn btn-primary btn-xs" id="btnSendClubQuick">📥 Enviar este Clube para a Liga</button>
+            <button type="button" class="btn btn-xs" id="btnExportSingleClub">🛡️ Exportar Clube (.json)</button>
+          </div>
         </div>
 
         <!-- CARD DE DADOS DO CLUBE -->
         <div class="card">
           <div class="card-header">
-            <h3>📋 Dados do Clube Paródia</h3>
+            <h3>📋 Dados do Clube</h3>
             <div class="inline-actions">
               <button class="btn btn-xs" id="btnDuplicateClub">📋 Duplicar</button>
               <button class="btn btn-xs btn-danger-ghost" id="btnDeleteClub">🗑️ Remover</button>
@@ -126,35 +136,95 @@
           </div>
         </div>
 
-        <!-- CARD DE DESIGN DO ESCUDO -->
+        <!-- CARD DE DESIGN DO ESCUDO (PROCEDURAL + SVG PRÓPRIO) -->
         <div class="card">
           <div class="card-header">
             <h3>🛡️ Identidade Visual do Escudo</h3>
             <div class="inline-actions">
-              <button class="btn btn-xs" id="btnSwapColors">🔄 Inverter c1/c2</button>
-              <button class="btn btn-xs btn-primary" id="btnRandomCrest">🎲 Aleatório</button>
+              <button type="button" class="btn btn-xs btn-manual-ctx" id="btnManualSvgHeader" title="Como criar e subir um escudo SVG próprio">📖 Guia SVG</button>
             </div>
           </div>
 
-          <div class="form-grid">
-            <div class="field">
-              <label for="fieldShape">Formato do Escudo</label>
-              <select id="fieldShape"></select>
+          <div class="mode-switch">
+            <button type="button" class="mode-tab active" id="btnModeProcedural">🎨 Escudo Procedural</button>
+            <button type="button" class="mode-tab" id="btnModeCustomSvg">🧩 SVG Próprio</button>
+          </div>
+
+          <!-- PAINEL PROCEDURAL -->
+          <div id="panelProcedural">
+            <div class="svg-override-notice hidden" id="proceduralSvgNotice">
+              <span>🧩 Este clube está usando um <strong>SVG Próprio</strong>. As formas abaixo ficam salvas como reserva (fallback).</span>
+              <button type="button" class="btn btn-xs" id="btnSwitchToSvgNotice">Ver SVG Próprio</button>
             </div>
-            <div class="field">
-              <label for="fieldPat">Padrão / Listras</label>
-              <select id="fieldPat"></select>
+
+            <div class="inline-actions" style="margin-bottom:10px;">
+              <button type="button" class="btn btn-xs" id="btnSwapColors">🔄 Inverter c1/c2</button>
+              <button type="button" class="btn btn-xs btn-primary" id="btnRandomCrest">🎲 Aleatório</button>
             </div>
-            <div class="field">
-              <label for="fieldTextMode">Layout da Sigla</label>
-              <select id="fieldTextMode"></select>
-            </div>
-            <div class="field">
-              <label for="fieldSymbol">Símbolo Vetorial</label>
-              <select id="fieldSymbol"></select>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="fieldShape">Formato do Escudo</label>
+                <select id="fieldShape"></select>
+              </div>
+              <div class="field">
+                <label for="fieldPat">Padrão / Listras</label>
+                <select id="fieldPat"></select>
+              </div>
+              <div class="field">
+                <label for="fieldTextMode">Layout da Sigla</label>
+                <select id="fieldTextMode"></select>
+              </div>
+              <div class="field">
+                <label for="fieldSymbol">Símbolo Vetorial</label>
+                <select id="fieldSymbol"></select>
+              </div>
             </div>
           </div>
 
+          <!-- PAINEL SVG PRÓPRIO -->
+          <div id="panelCustomSvg" class="hidden">
+            <div class="svg-upload-bar">
+              <label class="btn btn-primary btn-xs clickable">
+                📂 Subir arquivo .svg
+                <input type="file" accept=".svg,image/svg+xml" id="uploadSvgInput" class="hidden" />
+              </label>
+              <button type="button" class="btn btn-xs" id="btnApplyCustomSvg">✅ Aplicar Código SVG</button>
+              <button type="button" class="btn btn-xs btn-danger-ghost" id="btnRemoveCustomSvg">🧹 Usar Procedural</button>
+              <button type="button" class="btn btn-xs btn-manual-ctx" id="btnManualSvgInline">📖 Boas Práticas</button>
+            </div>
+
+            <div class="svg-meter-box">
+              <div class="svg-meter-header">
+                <span>Peso do SVG (após sanitização e minificação)</span>
+                <span class="svg-meter-badge" id="svgMeterBadge">Sem SVG próprio (0 KB)</span>
+              </div>
+              <div class="svg-meter-bar">
+                <div class="svg-meter-fill" id="svgMeterBarFill" style="width:0%;"></div>
+              </div>
+              <div class="svg-meter-legend">
+                <span>🟢 Ideal ≤ 6 KB</span>
+                <span>🟡 Ok ≤ 20 KB</span>
+                <span>🟠 Pesado ≤ 30 KB</span>
+                <span>🔴 Limite 30 KB</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="customSvgInput">Código SVG (cole o texto começando com &lt;svg ...&gt;)</label>
+              <textarea
+                id="customSvgInput"
+                class="svg-code-area"
+                spellcheck="false"
+                placeholder="<svg viewBox=&quot;0 0 100 100&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;>...</svg>"
+              ></textarea>
+            </div>
+
+            <div class="svg-feedback hidden" id="svgFeedbackBox"></div>
+          </div>
+
+          <!-- CORES OFICIAIS (SEMPRE VISÍVEIS PARA PROCEDURAL E GRÁFICOS) -->
+          <div class="colors-section-label">Cores Oficiais do Clube (usadas no escudo procedural e nos gráficos do jogo)</div>
           <div class="colors-grid">
             <div class="color-field">
               <label for="fieldC1">Primária (c1)</label>
@@ -233,6 +303,79 @@
         <button class="btn" id="btnDownloadExport">💾 Baixar Arquivo</button>
       </div>
     </div>
+  </div>
+
+  <!-- MODAL: ENVIAR CLUBE PARA O JOGO -->
+  <div class="modal-backdrop hidden" id="sendGameModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>📥 Enviar Clube para o Jogo</h3>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-xs btn-manual-ctx" id="btnManualSendModal" title="Passo a passo para colocar times na liga">📖 Ajuda</button>
+          <button type="button" class="modal-close" id="btnCloseSendModal">✕</button>
+        </div>
+      </div>
+
+      <div class="send-club-summary" id="sendModalClubPreview"></div>
+
+      <!-- OPÇÃO 1: NOVO UNIVERSO (RECOMENDADO) -->
+      <div class="send-option-card primary">
+        <div class="send-option-title">🚀 Iniciar Novo Universo (2026) com este Clube</div>
+        <p class="modal-desc">
+          Substitui um clube na divisão escolhida dentro do campeonato de 80 times e abre o jogo direto na <strong>Tela Clássica de Seleção</strong> com o seu clube em destaque.
+        </p>
+        <div class="form-grid" style="margin-top:8px;">
+          <div class="field">
+            <label for="sendNewDivSelect">Divisão de Estreia</label>
+            <select id="sendNewDivSelect"></select>
+          </div>
+          <div class="field">
+            <label for="sendNewSlotSelect">Substituir qual clube?</label>
+            <select id="sendNewSlotSelect"></select>
+          </div>
+        </div>
+        <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btnConfirmSendNew">🚀 Criar Novo Universo e Abrir Seleção</button>
+        </div>
+      </div>
+
+      <!-- OPÇÃO BÔNUS: ENVIAR OS 80 CLUBES COMPLETOS DA OFICINA -->
+      <div class="send-option-card hidden" id="sendFullPackBox">
+        <div class="send-option-title">📚 Enviar todos os 80 clubes da Oficina</div>
+        <p class="modal-desc">
+          Seu catálogo atual possui exatamente 80 clubes válidos (20 por série). Você pode iniciar um Novo Universo em 2026 com a liga inteira personalizada!
+        </p>
+        <div style="margin-top:8px;">
+          <button type="button" class="btn btn-gold" id="btnConfirmSendFullPack">📚 Iniciar Novo Universo com os 80 Clubes da Oficina</button>
+        </div>
+      </div>
+
+      <!-- OPÇÃO 2: ATUALIZAR IDENTIDADE NO SAVE ATUAL -->
+      <div class="send-option-card" id="sendReplaceSection">
+        <div class="send-option-title">🔄 Atualizar Identidade no Save Atual</div>
+        <p class="modal-desc" id="sendReplaceStatus">
+          Troca nome, sigla, cidade e escudo de um clube dentro do seu campeonato em andamento (preservando tabela, calendário e histórico).
+        </p>
+        <div class="form-grid" id="sendReplaceFields" style="margin-top:8px;">
+          <div class="field">
+            <label for="sendReplaceDivSelect">Divisão no Save Atual</label>
+            <select id="sendReplaceDivSelect"></select>
+          </div>
+          <div class="field">
+            <label for="sendReplaceSlotSelect">Clube a atualizar</label>
+            <select id="sendReplaceSlotSelect"></select>
+          </div>
+        </div>
+        <div style="margin-top:10px;">
+          <button type="button" class="btn" id="btnConfirmSendReplace">🔄 Atualizar no Save Atual e Ir para o Jogo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SISTEMA DE MANUAIS (📖) -->
+  <div class="modal-backdrop hidden" id="manualModal">
+    <div class="modal-box modal-wide" id="manualModalBox"></div>
   </div>
 
   <!-- TOAST -->

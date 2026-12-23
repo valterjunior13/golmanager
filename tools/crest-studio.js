@@ -1,885 +1,1155 @@
 /* ==========================================================================
-   OFICINA DE ESCUDOS & MONTADOR DE CATÁLOGO (tools/crest-studio.html)
-   Importa diretamente ../js/crests.js e ../js/config.js (zero duplicação).
-   Auto-save isolado em golmanager_crest_studio_draft_v1 (não altera o jogo).
+   ESTILOS DEDICADOS DA OFICINA DE ESCUDOS (tools/crest-studio.html)
+   Inclui estilos para SVG Próprio, Envio para a Liga e Sistema de Manuais.
    ========================================================================== */
 
-import { DIV_NAMES, DIV_SHORT, INITIAL_CLUBS_DATA } from '../js/config.js';
-import {
-  CREST_SHAPES,
-  CREST_PATTERNS,
-  CREST_SYMBOLS,
-  CREST_TEXT_MODES,
-  isValidHexColor,
-  normalizeHex,
-  normalizeCrestConfig,
-  getAccessibleClubColor,
-  renderCrest
-} from '../js/crests.js';
-
-const STUDIO_STORAGE_KEY = 'golmanager_crest_studio_draft_v1';
-
-const COLOR_PALETTES = [
-  { name: 'Rubro-Negro',   c1: '#d90429', c2: '#111827', c3: '#f8fafc', sym: '#facc15', border: '#e2e8f0' },
-  { name: 'Alviverde',     c1: '#15803d', c2: '#f8fafc', c3: '#14532d', sym: '#f8fafc', border: '#e2e8f0' },
-  { name: 'Alvinegro',     c1: '#111827', c2: '#f8fafc', c3: '#94a3b8', sym: '#facc15', border: '#e2e8f0' },
-  { name: 'Celeste',       c1: '#0284c7', c2: '#ffffff', c3: '#0c4a6e', sym: '#facc15', border: '#f8fafc' },
-  { name: 'Tricolor SP',   c1: '#dc2626', c2: '#ffffff', c3: '#111827', sym: '#facc15', border: '#e2e8f0' },
-  { name: 'Tricolor RJ',   c1: '#991b1b', c2: '#ffffff', c3: '#15803d', sym: '#facc15', border: '#e2e8f0' },
-  { name: 'Tricolor BA',   c1: '#2563eb', c2: '#ffffff', c3: '#ef4444', sym: '#facc15', border: '#f8fafc' },
-  { name: 'Aurinegro',     c1: '#eab308', c2: '#111827', c3: '#fef08a', sym: '#ffffff', border: '#facc15' },
-  { name: 'Grená',         c1: '#7f1d1d', c2: '#f8fafc', c3: '#f59e0b', sym: '#facc15', border: '#f59e0b' },
-  { name: 'Roxo & Ouro',   c1: '#6d28d9', c2: '#f8fafc', c3: '#facc15', sym: '#facc15', border: '#e2e8f0' },
-  { name: 'Esmeralda',     c1: '#059669', c2: '#facc15', c3: '#064e3b', sym: '#ffffff', border: '#facc15' },
-  { name: 'Laranja Naval', c1: '#ea580c', c2: '#1e3a8a', c3: '#f8fafc', sym: '#facc15', border: '#f8fafc' }
-];
-
-const BRAZILIAN_CITIES_POOL = [
-  'São Paulo/SP', 'Rio de Janeiro/RJ', 'Belo Horizonte/MG', 'Porto Alegre/RS',
-  'Curitiba/PR', 'Salvador/BA', 'Fortaleza/CE', 'Recife/PE', 'Goiânia/GO',
-  'Florianópolis/SC', 'Santos/SP', 'Campinas/SP', 'Manaus/AM', 'Belém/PA',
-  'Brasília/DF', 'Vitória/ES', 'Natal/RN', 'Maceió/AL', 'João Pessoa/PB',
-  'Cuiabá/MT', 'Campo Grande/MS', 'São Luís/MA', 'Teresina/PI', 'Aracaju/SE',
-  'Londrina/PR', 'Joinville/SC', 'Caxias do Sul/RS', 'Ribeirão Preto/SP',
-  'Juiz de Fora/MG', 'Niterói/RJ', 'Pelotas/RS', 'Uberlândia/MG',
-  'Sorocaba/SP', 'Maringá/PR', 'Blumenau/SC', 'Caruaru/PE', 'Feira de Santana/BA',
-  'Juazeiro do Norte/CE', 'Anápolis/GO', 'Macapá/AP', 'Palmas/TO', 'Boa Vista/RR'
-];
-
-const studioState = {
-  clubs: [],
-  selectedId: 0,
-  filterDiv: 'all', // 'all' | '0' | '1' | '2' | '3' | 'warn'
-  searchQuery: '',
-  previewBg: 'dark',
-  previewStars: 0,
-  theme: 'dark',
-  lastExport: { filename: 'golmanager_clubs.json', mime: 'application/json', content: '' }
-};
-
-let toastTimer = null;
-
-function showToast(msg) {
-  const el = document.getElementById('studioToast');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+:root {
+  --bg-body: #0b111a;
+  --bg-app: #0a1017;
+  --bg-panel: #111923;
+  --bg-card: #16202e;
+  --bg-elevated: #1e2a3b;
+  --border: #263447;
+  --border-strong: #354b66;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --accent: #10b981;
+  --pitch: #10b981;
+  --accent-hover: #059669;
+  --gold: #f59e0b;
+  --blue: #3b82f6;
+  --red: #ef4444;
+  --purple: #a855f7;
+  --radius: 10px;
+  --radius-md: 10px;
 }
 
-function cloneDefaultClubs() {
-  return INITIAL_CLUBS_DATA.map(c => ({
-    id: c.id,
-    name: c.name,
-    abbr: c.abbr,
-    city: c.city,
-    div: c.div,
-    str: c.str,
-    crest: normalizeCrestConfig(c.crest)
-  }));
+[data-theme="light"] {
+  --bg-body: #f1f5f9;
+  --bg-app: #eef2f6;
+  --bg-panel: #ffffff;
+  --bg-card: #f8fafc;
+  --bg-elevated: #e2e8f0;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --pitch: #059669;
 }
 
-function sanitizeClubEntry(raw, fallbackId) {
-  const div = Number.isInteger(raw?.div) && raw.div >= 0 && raw.div <= 3 ? raw.div : 3;
-  const str = Number.isFinite(Number(raw?.str))
-    ? Math.max(44, Math.min(92, Math.round(Number(raw.str))))
-    : 60;
-  return {
-    id: Number.isInteger(raw?.id) ? raw.id : fallbackId,
-    name: String(raw?.name || `Clube ${fallbackId + 1}`).slice(0, 36),
-    abbr: String(raw?.abbr || `C${String(fallbackId + 1).padStart(2, '0')}`).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'CLB',
-    city: String(raw?.city || 'Brasil/BR').slice(0, 32),
-    div,
-    str,
-    crest: normalizeCrestConfig(raw?.crest || raw)
-  };
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg-body);
+  color: var(--text-main);
+  min-height: 100vh;
+  line-height: 1.4;
 }
 
-function loadDraft() {
-  try {
-    const raw = localStorage.getItem(STUDIO_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((c, idx) => sanitizeClubEntry(c, idx));
-      }
-    }
-  } catch (e) {
-    // Fallback para os 80 clubes padrão
-  }
-  return cloneDefaultClubs();
+.hidden {
+  display: none !important;
 }
 
-function saveDraft() {
-  try {
-    localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(studioState.clubs));
-    const badge = document.getElementById('draftBadge');
-    if (badge) {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      badge.textContent = `Rascunho salvo às ${hh}:${mm} (${studioState.clubs.length} clubes • isolado do save)`;
-    }
-  } catch (e) {
-    showToast('Aviso: não foi possível salvar o rascunho no localStorage.');
-  }
+.clickable {
+  cursor: pointer;
 }
 
-function getSelectedClub() {
-  let club = studioState.clubs.find(c => c.id === studioState.selectedId);
-  if (!club && studioState.clubs.length > 0) {
-    club = studioState.clubs[0];
-    studioState.selectedId = club.id;
-  }
-  return club || null;
-}
-
-function getNextClubId() {
-  if (studioState.clubs.length === 0) return 0;
-  return Math.max(...studioState.clubs.map(c => c.id)) + 1;
+.studio-shell {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 12px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 /* ==========================================================================
-   VALIDAÇÃO DO CATÁLOGO (SIGLAS DUPLICADAS, NOMES, FORÇAS E SÉRIES)
+   TOPBAR
    ========================================================================== */
-function analyzeCatalog() {
-  const abbrCount = new Map();
-  const nameCount = new Map();
-  const divCounts = [0, 0, 0, 0];
+.studio-topbar {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 
-  studioState.clubs.forEach(c => {
-    const abbrKey = (c.abbr || '').trim().toUpperCase();
-    const nameKey = (c.name || '').trim().toLowerCase();
-    abbrCount.set(abbrKey, (abbrCount.get(abbrKey) || 0) + 1);
-    nameCount.set(nameKey, (nameCount.get(nameKey) || 0) + 1);
-    if (c.div >= 0 && c.div <= 3) divCounts[c.div] += 1;
-  });
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 
-  const warningIds = new Set();
-  const dupAbbrs = new Set();
-  const dupNames = new Set();
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
-  studioState.clubs.forEach(c => {
-    const abbrKey = (c.abbr || '').trim().toUpperCase();
-    const nameKey = (c.name || '').trim().toLowerCase();
-    let hasWarn = false;
+.studio-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
 
-    if (!abbrKey || abbrKey.length < 2) hasWarn = true;
-    if (!nameKey) hasWarn = true;
-    if (abbrCount.get(abbrKey) > 1) {
-      hasWarn = true;
-      dupAbbrs.add(abbrKey);
-    }
-    if (nameCount.get(nameKey) > 1) {
-      hasWarn = true;
-      dupNames.add(c.name);
-    }
-    if (c.str < 44 || c.str > 92) hasWarn = true;
+.studio-brand h1 {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.15;
+}
 
-    if (hasWarn) warningIds.add(c.id);
-  });
+.studio-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
 
-  return {
-    divCounts,
-    warningIds,
-    dupAbbrs: [...dupAbbrs],
-    dupNames: [...dupNames],
-    total: studioState.clubs.length
-  };
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /* ==========================================================================
-   GERADOR ALEATÓRIO DE ESCUDOS E EXPANSÃO PARA 80 CLUBES
+   BOTÕES
    ========================================================================== */
-function pickRandom(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
 }
 
-function generateRandomCrest() {
-  const pal = pickRandom(COLOR_PALETTES);
-  return normalizeCrestConfig({
-    shape: pickRandom(CREST_SHAPES).id,
-    c1: pal.c1,
-    c2: pal.c2,
-    c3: pal.c3,
-    pat: pickRandom(CREST_PATTERNS).id,
-    symbol: pickRandom(CREST_SYMBOLS).id,
-    symbolColor: pal.sym,
-    textMode: pickRandom(CREST_TEXT_MODES).id,
-    borderColor: pal.border
-  });
+.btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  border-color: var(--text-dim);
 }
 
-function generateUniqueAbbr(usedSet, divIdx, num) {
-  const prefixes = ['A', 'B', 'C', 'D'];
-  let attempt = num;
-  while (attempt < 999) {
-    const candidate = `${prefixes[divIdx]}${String(attempt).padStart(2, '0')}`;
-    if (!usedSet.has(candidate)) {
-      usedSet.add(candidate);
-      return candidate;
-    }
-    attempt += 1;
-  }
-  return `C${Math.floor(Math.random() * 90 + 10)}`;
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-function expandTo80Template() {
-  const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
-  const targetPerDiv = 20;
-  const strRanges = [
-    [72, 85], // Série A
-    [64, 74], // Série B
-    [56, 65], // Série C
-    [48, 57]  // Série D
-  ];
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 12px;
+}
 
-  let added = 0;
-  for (let divIdx = 0; divIdx < 4; divIdx++) {
-    const existing = studioState.clubs.filter(c => c.div === divIdx).length;
-    const missing = Math.max(0, targetPerDiv - existing);
-    const [minS, maxS] = strRanges[divIdx];
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
 
-    for (let i = 0; i < missing; i++) {
-      const slotNum = existing + i + 1;
-      const str = Math.round(maxS - ((maxS - minS) * (i / Math.max(1, missing - 1 || 1))));
-      const newClub = {
-        id: getNextClubId(),
-        name: `Clube ${DIV_SHORT[divIdx]}${String(slotNum).padStart(2, '0')} Paródia`,
-        abbr: generateUniqueAbbr(usedAbbrs, divIdx, slotNum),
-        city: BRAZILIAN_CITIES_POOL[(divIdx * 11 + slotNum) % BRAZILIAN_CITIES_POOL.length],
-        div: divIdx,
-        str,
-        crest: generateRandomCrest()
-      };
-      studioState.clubs.push(newClub);
-      added += 1;
-    }
-  }
+.btn-icon {
+  padding: 6px 9px;
+}
 
-  if (added === 0) {
-    showToast('Todas as 4 séries já possuem 20 ou mais clubes!');
-    return;
-  }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
 
-  saveDraft();
-  renderAll();
-  showToast(`${added} espaços adicionados! Catálogo agora com ${studioState.clubs.length} clubes.`);
+.btn-gold {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.btn-danger-ghost {
+  color: var(--red);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.btn-danger-ghost:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: var(--red);
+}
+
+.btn-manual-ctx {
+  border-radius: 999px;
+  border-color: var(--border-strong);
+}
+
+.btn-manual-ctx:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ==========================================================================
-   POPULAÇÃO INICIAL DOS SELECTS E PALETAS
+   STATUS & VALIDAÇÃO
    ========================================================================== */
-function initStaticControls() {
-  const fillSelect = (id, list, getVal, getLabel) => {
-    const sel = document.getElementById(id);
-    if (!sel) return;
-    sel.innerHTML = list.map(item => `<option value="${escapeHtml(getVal(item))}">${escapeHtml(getLabel(item))}</option>`).join('');
-  };
+.status-strip {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 
-  fillSelect('fieldDiv', DIV_NAMES.map((name, i) => ({ id: i, name })), x => x.id, x => x.name);
-  fillSelect('fieldShape', CREST_SHAPES, x => x.id, x => x.label);
-  fillSelect('fieldPat', CREST_PATTERNS, x => x.id, x => x.label);
-  fillSelect('fieldTextMode', CREST_TEXT_MODES, x => x.id, x => x.label);
-  fillSelect('fieldSymbol', CREST_SYMBOLS, x => x.id, x => x.label);
+.status-counters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 
-  const palWrap = document.getElementById('palettePresets');
-  if (palWrap) {
-    palWrap.innerHTML = COLOR_PALETTES.map((p, idx) => `
-      <button type="button" class="palette-btn" data-palette-idx="${idx}">
-        <span class="palette-dots">
-          <span class="palette-dot" style="background:${p.c1}"></span>
-          <span class="palette-dot" style="background:${p.c2}"></span>
-          <span class="palette-dot" style="background:${p.c3}"></span>
-        </span>
-        ${escapeHtml(p.name)}
-      </button>
-    `).join('');
-  }
+.counter-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+}
+
+.counter-pill.ok {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--accent);
+}
+
+.status-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.alert-badge {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.alert-badge.ok {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--accent);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.alert-badge.warn {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+[data-theme="light"] .alert-badge.warn {
+  color: #b91c1c;
 }
 
 /* ==========================================================================
-   RENDERIZAÇÃO (SEM PERDER FOCO DURANTE DIGITAÇÃO)
+   GRID PRINCIPAL
    ========================================================================== */
-function syncFormFromSelectedClub() {
-  const club = getSelectedClub();
-  if (!club) return;
-
-  const setVal = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.value = val;
-  };
-
-  setVal('fieldName', club.name);
-  setVal('fieldAbbr', club.abbr);
-  setVal('fieldCity', club.city);
-  setVal('fieldDiv', String(club.div));
-  setVal('fieldStr', String(club.str));
-  const strLbl = document.getElementById('fieldStrVal');
-  if (strLbl) strLbl.textContent = String(club.str);
-
-  setVal('fieldShape', club.crest.shape);
-  setVal('fieldPat', club.crest.pat);
-  setVal('fieldTextMode', club.crest.textMode);
-  setVal('fieldSymbol', club.crest.symbol);
-
-  const syncColor = (pickerId, hexId, hex) => {
-    const norm = normalizeHex(hex, '#1e293b');
-    setVal(pickerId, norm);
-    setVal(hexId, norm);
-  };
-
-  syncColor('fieldC1', 'fieldC1Hex', club.crest.c1);
-  syncColor('fieldC2', 'fieldC2Hex', club.crest.c2);
-  syncColor('fieldC3', 'fieldC3Hex', club.crest.c3);
-  syncColor('fieldSymColor', 'fieldSymColorHex', club.crest.symbolColor);
-  syncColor('fieldBorderColor', 'fieldBorderColorHex', club.crest.borderColor);
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
 }
 
-function renderPreview() {
-  const club = getSelectedClub();
-  if (!club) return;
-
-  const previewClub = {
-    ...club,
-    titles: { serieA: studioState.previewStars }
-  };
-
-  const titleEl = document.getElementById('previewClubTitle');
-  const metaEl = document.getElementById('previewClubMeta');
-  if (titleEl) titleEl.textContent = `${club.name} (${club.abbr})`;
-  if (metaEl) metaEl.textContent = `${club.city} • ${DIV_NAMES[club.div]} • Força ${club.str}`;
-
-  const slots = [
-    ['previewSize128', 112],
-    ['previewSize46', 46],
-    ['previewSize24', 24],
-    ['previewSize18', 18]
-  ];
-  slots.forEach(([id, size]) => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = renderCrest(previewClub, size);
-  });
-
-  const stage = document.getElementById('previewStage');
-  if (stage) {
-    stage.classList.toggle('theme-dark', studioState.previewBg === 'dark');
-    stage.classList.toggle('theme-light', studioState.previewBg === 'light');
-  }
-
-  const bgBtn = document.getElementById('previewBgToggle');
-  if (bgBtn) {
-    bgBtn.textContent = studioState.previewBg === 'dark' ? 'Fundo: Escuro' : 'Fundo: Claro';
-  }
-
-  const darkCol = getAccessibleClubColor(club, 'dark');
-  const lightCol = getAccessibleClubColor(club, 'light');
-  const darkEl = document.getElementById('previewContrastDark');
-  const lightEl = document.getElementById('previewContrastLight');
-
-  if (darkEl) {
-    darkEl.innerHTML = `<span class="contrast-line" style="background:${darkCol}"></span><span>${darkCol}</span>`;
-  }
-  if (lightEl) {
-    lightEl.innerHTML = `<span class="contrast-line" style="background:${lightCol}"></span><span>${lightCol}</span>`;
-  }
+.editor-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-function renderStatusBar(analysis) {
-  const countersEl = document.getElementById('statusCounters');
-  const alertsEl = document.getElementById('statusAlerts');
-  if (!countersEl || !alertsEl) return;
-
-  const target = analysis.total > 32 ? 20 : 8;
-  countersEl.innerHTML = [
-    `<span class="counter-pill">Total: ${analysis.total}</span>`,
-    ...DIV_NAMES.map((name, idx) => {
-      const count = analysis.divCounts[idx];
-      const ok = count === target;
-      return `<span class="counter-pill ${ok ? 'ok' : ''}">${name}: ${count}/${target}</span>`;
-    })
-  ].join('');
-
-  const alerts = [];
-  if (analysis.dupAbbrs.length > 0) {
-    alerts.push(`<span class="alert-badge warn">⚠️ Siglas duplicadas: ${escapeHtml(analysis.dupAbbrs.join(', '))}</span>`);
-  }
-  if (analysis.dupNames.length > 0) {
-    alerts.push(`<span class="alert-badge warn">⚠️ Nomes repetidos: ${analysis.dupNames.length}</span>`);
-  }
-  if (analysis.warningIds.size === 0) {
-    alerts.push('<span class="alert-badge ok">✅ Sem siglas duplicadas ou campos inválidos</span>');
-  }
-
-  alertsEl.innerHTML = alerts.join('');
+.card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
 }
 
-function renderCatalog(analysis) {
-  const filtersEl = document.getElementById('catalogDivFilters');
-  const gridEl = document.getElementById('catalogGrid');
-  const countEl = document.getElementById('catalogCountLabel');
-  if (!filtersEl || !gridEl) return;
-
-  const filterDefs = [
-    { key: 'all', label: `Todas (${studioState.clubs.length})` },
-    ...DIV_SHORT.map((s, i) => ({ key: String(i), label: `Série ${s} (${analysis.divCounts[i]})` })),
-    { key: 'warn', label: `⚠️ Alertas (${analysis.warningIds.size})` }
-  ];
-
-  filtersEl.innerHTML = filterDefs.map(f => `
-    <button type="button" class="filter-pill ${studioState.filterDiv === f.key ? 'active' : ''}" data-filter-div="${f.key}">
-      ${escapeHtml(f.label)}
-    </button>
-  `).join('');
-
-  const q = studioState.searchQuery.trim().toLowerCase();
-  const filtered = studioState.clubs
-    .filter(c => {
-      if (studioState.filterDiv === 'warn') {
-        if (!analysis.warningIds.has(c.id)) return false;
-      } else if (studioState.filterDiv !== 'all') {
-        if (String(c.div) !== studioState.filterDiv) return false;
-      }
-      if (!q) return true;
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.abbr.toLowerCase().includes(q) ||
-        c.city.toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => (a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')));
-
-  if (countEl) {
-    countEl.textContent = `${filtered.length} de ${studioState.clubs.length} clubes`;
-  }
-
-  if (filtered.length === 0) {
-    gridEl.innerHTML = '<div style="grid-column:1/-1; color:var(--text-muted); font-size:13px; padding:18px; text-align:center;">Nenhum clube encontrado para este filtro.</div>';
-    return;
-  }
-
-  gridEl.innerHTML = filtered.map(c => {
-    const isSel = c.id === studioState.selectedId;
-    const hasWarn = analysis.warningIds.has(c.id);
-    return `
-      <button type="button" class="club-item ${isSel ? 'selected' : ''} ${hasWarn ? 'has-warning' : ''}" data-select-club="${c.id}">
-        ${renderCrest(c, 30)}
-        <div class="club-item-info">
-          <div class="club-item-name">${escapeHtml(c.name)}</div>
-          <div class="club-item-sub">
-            <span class="div-tag div-${c.div}">${DIV_SHORT[c.div]}</span>
-            <span>${escapeHtml(c.abbr)}</span>
-            <span>• F${c.str}</span>
-          </div>
-        </div>
-        ${hasWarn ? '<span class="warn-icon" title="Verifique sigla duplicada ou dados">⚠️</span>' : ''}
-      </button>`;
-  }).join('');
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 
-function renderAll(syncForm = true) {
-  const analysis = analyzeCatalog();
-  if (syncForm) syncFormFromSelectedClub();
-  renderPreview();
-  renderStatusBar(analysis);
-  renderCatalog(analysis);
+.card-header h2 {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.card-header h3 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.inline-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 /* ==========================================================================
-   EXPORTAÇÃO (JSON E CÓDIGO JS INITIAL_CLUBS_DATA)
+   PREVIEW STAGE
    ========================================================================== */
-function getNormalizedExportList() {
-  const sorted = [...studioState.clubs].sort((a, b) =>
-    a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')
-  );
-  return sorted.map((c, idx) => ({
-    id: idx,
-    name: c.name.trim(),
-    abbr: c.abbr.trim().toUpperCase(),
-    city: c.city.trim(),
-    div: c.div,
-    str: c.str,
-    crest: normalizeCrestConfig(c.crest)
-  }));
+.preview-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-function buildJsExportCode(clubs) {
-  const lines = [];
-  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v4)`);
-  lines.push('export const INITIAL_CLUBS_DATA = [');
-
-  let currentDiv = -1;
-  clubs.forEach((c, idx) => {
-    if (c.div !== currentDiv) {
-      currentDiv = c.div;
-      const countInDiv = clubs.filter(x => x.div === currentDiv).length;
-      if (idx > 0) lines.push('');
-      lines.push(`  // ${DIV_NAMES[currentDiv].toUpperCase()} (${countInDiv} clubes)`);
-    }
-    const comma = idx < clubs.length - 1 ? ',' : '';
-    const cr = c.crest;
-    lines.push(
-      `  { id: ${c.id}, name: ${JSON.stringify(c.name)}, abbr: ${JSON.stringify(c.abbr)}, city: ${JSON.stringify(c.city)}, div: ${c.div}, str: ${c.str}, ` +
-      `crest: { shape: ${JSON.stringify(cr.shape)}, c1: ${JSON.stringify(cr.c1)}, c2: ${JSON.stringify(cr.c2)}, c3: ${JSON.stringify(cr.c3)}, pat: ${JSON.stringify(cr.pat)}, symbol: ${JSON.stringify(cr.symbol)}, symbolColor: ${JSON.stringify(cr.symbolColor)}, textMode: ${JSON.stringify(cr.textMode)}, borderColor: ${JSON.stringify(cr.borderColor)} } }${comma}`
-    );
-  });
-
-  lines.push('];');
-  return lines.join('\n');
+.svg-active-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.16);
+  color: var(--purple);
+  border: 1px solid rgba(168, 85, 247, 0.55);
 }
 
-function openExportModal(mode) {
-  const list = getNormalizedExportList();
-  const modal = document.getElementById('exportModal');
-  const titleEl = document.getElementById('exportModalTitle');
-  const descEl = document.getElementById('exportModalDesc');
-  const areaEl = document.getElementById('exportCodeArea');
+.preview-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
 
-  if (mode === 'js') {
-    const content = buildJsExportCode(list);
-    studioState.lastExport = {
-      filename: `golmanager_clubs_${list.length}.js`,
-      mime: 'text/javascript',
-      content
-    };
-    titleEl.textContent = `⚡ Exportar Código JS (${list.length} clubes)`;
-    descEl.textContent = 'IDs normalizados (0 a N-1) por divisão e força. Pronto para substituir INITIAL_CLUBS_DATA em js/config.js.';
-    areaEl.value = content;
-  } else {
-    const content = JSON.stringify(list, null, 2);
-    studioState.lastExport = {
-      filename: `golmanager_catalogo_${list.length}.json`,
-      mime: 'application/json',
-      content
-    };
-    titleEl.textContent = `💾 Exportar Backup JSON (${list.length} clubes)`;
-    descEl.textContent = 'Use este arquivo para salvar seu progresso ou reimportar depois na Oficina de Escudos.';
-    areaEl.value = content;
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stars-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.stars-control input[type="range"] {
+  width: 72px;
+  accent-color: var(--gold);
+}
+
+.preview-stage {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  padding: 18px 12px;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.9fr 0.85fr;
+  gap: 10px;
+  align-items: end;
+  justify-items: center;
+  transition: background 0.15s ease;
+}
+
+.preview-stage.theme-dark {
+  background: radial-gradient(circle at top, #182536, #0d1520);
+  color: #cbd5e1;
+}
+
+.preview-stage.theme-light {
+  background: radial-gradient(circle at top, #ffffff, #e2e8f0);
+  color: #334155;
+}
+
+.preview-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-slot span {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+  text-align: center;
+}
+
+.contrast-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.contrast-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+}
+
+.contrast-chip.dark-bg {
+  background: #111923;
+  color: #cbd5e1;
+}
+
+.contrast-chip.light-bg {
+  background: #ffffff;
+  color: #334155;
+}
+
+.contrast-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.contrast-line {
+  width: 28px;
+  height: 4px;
+  border-radius: 99px;
+  display: inline-block;
+}
+
+.preview-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* ==========================================================================
+   MODO PROCEDURAL vs SVG PRÓPRIO
+   ========================================================================== */
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.mode-tab {
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mode-tab:hover {
+  color: var(--text-main);
+}
+
+.mode-tab.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.svg-override-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.svg-upload-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.svg-meter-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+}
+
+.svg-meter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.svg-meter-badge {
+  font-weight: 800;
+  font-size: 11.5px;
+  color: var(--text-main);
+}
+
+.svg-meter-badge.ok { color: var(--accent); }
+.svg-meter-badge.warn { color: var(--gold); }
+.svg-meter-badge.high { color: #fb923c; }
+.svg-meter-badge.too-large,
+.svg-meter-badge.error { color: var(--red); }
+
+.svg-meter-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-body);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.svg-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.svg-meter-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.svg-code-area {
+  width: 100%;
+  min-height: 118px;
+  max-height: 220px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-body);
+  color: var(--text-main);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  resize: vertical;
+  outline: none;
+}
+
+.svg-code-area:focus {
+  border-color: var(--accent);
+}
+
+.svg-feedback {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+.svg-feedback.ok {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.svg-feedback.warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.svg-feedback.error {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.colors-section-label {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   FORMULÁRIOS E CORES
+   ========================================================================== */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field.span-2 {
+  grid-column: span 2;
+}
+
+.field label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.field input[type="text"],
+.field select,
+.catalog-controls input[type="search"] {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  outline: none;
+}
+
+.field input[type="text"]:focus,
+.field select:focus,
+.catalog-controls input[type="search"]:focus {
+  border-color: var(--accent);
+}
+
+.field input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  margin-top: 6px;
+}
+
+.colors-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.color-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.color-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px 6px;
+}
+
+.color-input-row input[type="color"] {
+  width: 28px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.color-input-row input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  outline: none;
+}
+
+.palettes-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.palettes-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.palettes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.palette-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.palette-btn:hover {
+  border-color: var(--accent);
+}
+
+.palette-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.palette-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+}
+
+/* ==========================================================================
+   CATÁLOGO DE CLUBES
+   ========================================================================== */
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.catalog-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.catalog-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px;
+  max-height: 820px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.club-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-main);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.club-item:hover {
+  border-color: var(--text-dim);
+}
+
+.club-item.selected {
+  border-color: var(--accent);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.club-item.has-warning {
+  border-color: rgba(239, 68, 68, 0.7);
+}
+
+.club-item-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.club-item-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.club-item-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.div-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.div-tag.div-0 { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+.div-tag.div-1 { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+.div-tag.div-2 { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.div-tag.div-3 { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
+
+.svg-mini-tag {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(168, 85, 247, 0.18);
+  color: var(--purple);
+}
+
+.warn-icon {
+  color: var(--red);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   MODAIS (EXPORTAÇÃO, ENVIAR PARA O JOGO & MANUAL 📖)
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 780px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-box.modal-wide {
+  max-width: 900px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-close {
+  border: none;
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.modal-desc {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+#exportCodeArea {
+  width: 100%;
+  height: 360px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-body);
+  color: var(--text-main);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  resize: vertical;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.send-club-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.send-option-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px;
+}
+
+.send-option-card.primary {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.send-option-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+/* Sistema de Manuais (📖) compartilhado */
+.manual-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.manual-tab {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.manual-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.manual-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.manual-topic-heading {
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.manual-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.manual-section h4 {
+  font-size: 13.5px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+
+.manual-list,
+.manual-sublist {
+  margin-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.manual-section code {
+  background: var(--bg-body);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11.5px;
+}
+
+.manual-grid-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.manual-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.manual-badge.ok { border-color: var(--accent); color: var(--accent); }
+.manual-badge.warn { border-color: var(--gold); color: var(--gold); }
+.manual-badge.high { border-color: #f97316; color: #fb923c; }
+.manual-badge.err { border-color: var(--red); color: var(--red); }
+
+.studio-toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid var(--accent);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 1200;
+}
+
+.studio-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE (CELULAR E TABLET)
+   ========================================================================== */
+@media (max-width: 980px) {
+  .studio-grid {
+    grid-template-columns: 1fr;
   }
 
-  modal.classList.remove('hidden');
+  .catalog-grid {
+    max-height: 460px;
+  }
 }
 
-function closeExportModal() {
-  const modal = document.getElementById('exportModal');
-  if (modal) modal.classList.add('hidden');
+@media (max-width: 600px) {
+  .studio-shell {
+    padding: 8px 10px 24px;
+  }
+
+  .preview-stage {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+
+  .contrast-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .colors-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field.span-2 {
+    grid-column: span 1;
+  }
 }
-
-/* ==========================================================================
-   EVENTOS
-   ========================================================================== */
-function bindColorPair(pickerId, hexId, prop) {
-  const picker = document.getElementById(pickerId);
-  const hexInput = document.getElementById(hexId);
-  if (!picker || !hexInput) return;
-
-  picker.addEventListener('input', () => {
-    const club = getSelectedClub();
-    if (!club) return;
-    const val = normalizeHex(picker.value, club.crest[prop]);
-    club.crest[prop] = val;
-    hexInput.value = val;
-    saveDraft();
-    renderAll(false);
-  });
-
-  hexInput.addEventListener('input', () => {
-    const club = getSelectedClub();
-    if (!club) return;
-    const raw = hexInput.value.trim();
-    if (isValidHexColor(raw)) {
-      const val = normalizeHex(raw, club.crest[prop]);
-      club.crest[prop] = val;
-      picker.value = val;
-      saveDraft();
-      renderAll(false);
-    }
-  });
-}
-
-function setupEvents() {
-  // Tema da Oficina
-  document.getElementById('btnStudioTheme')?.addEventListener('click', () => {
-    studioState.theme = studioState.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', studioState.theme);
-    const btn = document.getElementById('btnStudioTheme');
-    if (btn) btn.textContent = studioState.theme === 'dark' ? '🌙' : '☀️';
-  });
-
-  // Preview background & stars
-  document.getElementById('previewBgToggle')?.addEventListener('click', () => {
-    studioState.previewBg = studioState.previewBg === 'dark' ? 'light' : 'dark';
-    renderPreview();
-  });
-
-  document.getElementById('previewStarsRange')?.addEventListener('input', e => {
-    studioState.previewStars = Number(e.target.value) || 0;
-    const lbl = document.getElementById('previewStarsLabel');
-    if (lbl) lbl.textContent = String(studioState.previewStars);
-    renderPreview();
-  });
-
-  // Campos de texto/número do clube
-  document.getElementById('fieldName')?.addEventListener('input', e => {
-    const club = getSelectedClub();
-    if (!club) return;
-    club.name = e.target.value;
-    saveDraft();
-    renderAll(false);
-  });
-
-  document.getElementById('fieldAbbr')?.addEventListener('input', e => {
-    const club = getSelectedClub();
-    if (!club) return;
-    const clean = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-    e.target.value = clean;
-    club.abbr = clean;
-    saveDraft();
-    renderAll(false);
-  });
-
-  document.getElementById('fieldCity')?.addEventListener('input', e => {
-    const club = getSelectedClub();
-    if (!club) return;
-    club.city = e.target.value;
-    saveDraft();
-    renderAll(false);
-  });
-
-  document.getElementById('fieldDiv')?.addEventListener('change', e => {
-    const club = getSelectedClub();
-    if (!club) return;
-    club.div = Number(e.target.value) || 0;
-    saveDraft();
-    renderAll(false);
-  });
-
-  document.getElementById('fieldStr')?.addEventListener('input', e => {
-    const club = getSelectedClub();
-    if (!club) return;
-    club.str = Number(e.target.value) || 60;
-    const lbl = document.getElementById('fieldStrVal');
-    if (lbl) lbl.textContent = String(club.str);
-    saveDraft();
-    renderAll(false);
-  });
-
-  // Selects do escudo
-  const bindCrestSelect = (id, prop) => {
-    document.getElementById(id)?.addEventListener('change', e => {
-      const club = getSelectedClub();
-      if (!club) return;
-      club.crest[prop] = e.target.value;
-      saveDraft();
-      renderAll(false);
-    });
-  };
-  bindCrestSelect('fieldShape', 'shape');
-  bindCrestSelect('fieldPat', 'pat');
-  bindCrestSelect('fieldTextMode', 'textMode');
-  bindCrestSelect('fieldSymbol', 'symbol');
-
-  // Cores do escudo
-  bindColorPair('fieldC1', 'fieldC1Hex', 'c1');
-  bindColorPair('fieldC2', 'fieldC2Hex', 'c2');
-  bindColorPair('fieldC3', 'fieldC3Hex', 'c3');
-  bindColorPair('fieldSymColor', 'fieldSymColorHex', 'symbolColor');
-  bindColorPair('fieldBorderColor', 'fieldBorderColorHex', 'borderColor');
-
-  // Paletas rápidas
-  document.getElementById('palettePresets')?.addEventListener('click', e => {
-    const btn = e.target.closest('[data-palette-idx]');
-    const club = getSelectedClub();
-    if (!btn || !club) return;
-    const pal = COLOR_PALETTES[Number(btn.dataset.paletteIdx)];
-    if (!pal) return;
-    club.crest.c1 = pal.c1;
-    club.crest.c2 = pal.c2;
-    club.crest.c3 = pal.c3;
-    club.crest.symbolColor = pal.sym;
-    club.crest.borderColor = pal.border;
-    saveDraft();
-    renderAll(true);
-  });
-
-  // Ações do editor de escudo
-  document.getElementById('btnSwapColors')?.addEventListener('click', () => {
-    const club = getSelectedClub();
-    if (!club) return;
-    const tmp = club.crest.c1;
-    club.crest.c1 = club.crest.c2;
-    club.crest.c2 = tmp;
-    saveDraft();
-    renderAll(true);
-  });
-
-  document.getElementById('btnRandomCrest')?.addEventListener('click', () => {
-    const club = getSelectedClub();
-    if (!club) return;
-    club.crest = generateRandomCrest();
-    saveDraft();
-    renderAll(true);
-  });
-
-  // Ações de clube (Novo, Duplicar, Remover, Completar 80, Restaurar)
-  document.getElementById('btnAddClub')?.addEventListener('click', () => {
-    const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
-    const targetDiv = studioState.filterDiv !== 'all' && studioState.filterDiv !== 'warn'
-      ? Number(studioState.filterDiv)
-      : 3;
-    const newId = getNextClubId();
-    const club = {
-      id: newId,
-      name: `Novo Clube ${newId + 1}`,
-      abbr: generateUniqueAbbr(usedAbbrs, targetDiv, studioState.clubs.length + 1),
-      city: pickRandom(BRAZILIAN_CITIES_POOL),
-      div: targetDiv,
-      str: [78, 70, 61, 52][targetDiv],
-      crest: generateRandomCrest()
-    };
-    studioState.clubs.push(club);
-    studioState.selectedId = club.id;
-    saveDraft();
-    renderAll(true);
-    showToast(`Clube "${club.name}" criado!`);
-  });
-
-  document.getElementById('btnDuplicateClub')?.addEventListener('click', () => {
-    const src = getSelectedClub();
-    if (!src) return;
-    const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
-    const clone = {
-      ...src,
-      id: getNextClubId(),
-      name: `${src.name} II`.slice(0, 36),
-      abbr: generateUniqueAbbr(usedAbbrs, src.div, studioState.clubs.length + 1),
-      crest: { ...src.crest }
-    };
-    studioState.clubs.push(clone);
-    studioState.selectedId = clone.id;
-    saveDraft();
-    renderAll(true);
-    showToast('Clube duplicado!');
-  });
-
-  document.getElementById('btnDeleteClub')?.addEventListener('click', () => {
-    if (studioState.clubs.length <= 1) {
-      showToast('Mantenha pelo menos 1 clube no catálogo.');
-      return;
-    }
-    const club = getSelectedClub();
-    if (!club) return;
-    if (!window.confirm(`Remover "${club.name}" do rascunho da Oficina?`)) return;
-    studioState.clubs = studioState.clubs.filter(c => c.id !== club.id);
-    studioState.selectedId = studioState.clubs[0].id;
-    saveDraft();
-    renderAll(true);
-    showToast('Clube removido do rascunho.');
-  });
-
-  document.getElementById('btnExpand80')?.addEventListener('click', expandTo80Template);
-
-  document.getElementById('btnResetDefaults')?.addEventListener('click', () => {
-    const count = INITIAL_CLUBS_DATA.length;
-    if (!window.confirm(`Descartar o rascunho atual da Oficina e recarregar os ${count} clubes padrão do jogo?`)) return;
-    studioState.clubs = cloneDefaultClubs();
-    studioState.selectedId = studioState.clubs[0].id;
-    saveDraft();
-    renderAll(true);
-    showToast(`${count} clubes padrão restaurados.`);
-  });
-
-  // Catálogo (busca, filtro e seleção)
-  document.getElementById('catalogSearch')?.addEventListener('input', e => {
-    studioState.searchQuery = e.target.value;
-    renderCatalog(analyzeCatalog());
-  });
-
-  document.getElementById('catalogDivFilters')?.addEventListener('click', e => {
-    const btn = e.target.closest('[data-filter-div]');
-    if (!btn) return;
-    studioState.filterDiv = btn.dataset.filterDiv;
-    renderCatalog(analyzeCatalog());
-  });
-
-  document.getElementById('catalogGrid')?.addEventListener('click', e => {
-    const item = e.target.closest('[data-select-club]');
-    if (!item) return;
-    studioState.selectedId = Number(item.dataset.selectClub);
-    renderAll(true);
-  });
-
-  // Importação e Exportação
-  document.getElementById('importJsonInput')?.addEventListener('change', e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.clubs) ? parsed.clubs : null);
-        if (!list || list.length === 0) throw new Error('Lista de clubes vazia.');
-        studioState.clubs = list.map((c, idx) => sanitizeClubEntry(c, idx));
-        studioState.selectedId = studioState.clubs[0].id;
-        saveDraft();
-        renderAll(true);
-        showToast(`${studioState.clubs.length} clubes importados com sucesso!`);
-      } catch (err) {
-        showToast('Erro ao importar JSON: formato inválido.');
-      }
-      e.target.value = '';
-    };
-    reader.readAsText(file);
-  });
-
-  document.getElementById('btnExportJson')?.addEventListener('click', () => openExportModal('json'));
-  document.getElementById('btnExportJs')?.addEventListener('click', () => openExportModal('js'));
-  document.getElementById('btnCloseExportModal')?.addEventListener('click', closeExportModal);
-  document.getElementById('exportModal')?.addEventListener('click', e => {
-    if (e.target && e.target.id === 'exportModal') closeExportModal();
-  });
-
-  document.getElementById('btnCopyExport')?.addEventListener('click', async () => {
-    const area = document.getElementById('exportCodeArea');
-    if (!area) return;
-    try {
-      await navigator.clipboard.writeText(area.value);
-      showToast('Código copiado para a área de transferência!');
-    } catch (err) {
-      area.select();
-      document.execCommand('copy');
-      showToast('Código selecionado e copiado!');
-    }
-  });
-
-  document.getElementById('btnDownloadExport')?.addEventListener('click', () => {
-    const exp = studioState.lastExport;
-    const blob = new Blob([exp.content], { type: exp.mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = exp.filename;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Arquivo ${exp.filename} baixado!`);
-  });
-}
-
-/* ==========================================================================
-   BOOT
-   ========================================================================== */
-initStaticControls();
-studioState.clubs = loadDraft();
-studioState.selectedId = studioState.clubs[0]?.id ?? 0;
-setupEvents();
-renderAll(true);
-saveDraft();
