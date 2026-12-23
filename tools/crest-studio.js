@@ -849,12 +849,14 @@ function bindColorPair(pickerId, hexId, prop) {
 }
 
 function setupEvents() {
-  // Tema da Oficina
+  // Tema da Oficina (sincroniza também o fundo do preview)
   document.getElementById('btnStudioTheme')?.addEventListener('click', () => {
     studioState.theme = studioState.theme === 'dark' ? 'light' : 'dark';
+    studioState.previewBg = studioState.theme;
     document.documentElement.setAttribute('data-theme', studioState.theme);
     const btn = document.getElementById('btnStudioTheme');
     if (btn) btn.textContent = studioState.theme === 'dark' ? '🌙' : '☀️';
+    renderPreview();
   });
 
   // Botões do Sistema de Manuais (📖)

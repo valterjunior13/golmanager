@@ -27,7 +27,9 @@ import {
   updateCupPrelimView,
   updateRankingTableView,
   updateClubSelectorView,
-  updateClubDossierView,
+  selectClubInPicker,
+  hoverClubInPicker,
+  clearClubPickerHover,,
   updateImportClubSlotOptions,
   syncTableRoundToLatest,
   syncUiWithFollowedClub,
@@ -494,8 +496,8 @@ function setupEventListeners() {
         break;
       }
 
-      case 'preview-selector-club':
-        updateClubDossierView(state, Number(target.dataset.clubId));
+      case 'select-picker-club':
+        selectClubInPicker(state, Number(target.dataset.clubId));
         break;
 
       case 'dismiss-legacy-banner':
@@ -585,22 +587,32 @@ function setupEventListeners() {
     }
   });
 
-  // Hover e foco instantâneo na Tela Clássica de Seleção de Clube (PC)
+  // Prévia no hover na Tela Clássica (PC) sem alterar o clube fixado no botão
   document.addEventListener('mouseover', evt => {
     const tile = evt.target && evt.target.closest ? evt.target.closest('[data-hover-club]') : null;
     if (tile) {
-      updateClubDossierView(state, Number(tile.dataset.hoverClub));
+      hoverClubInPicker(state, Number(tile.dataset.hoverClub));
+    }
+  });
+
+  // Ao sair da grade de escudos (ex.: indo clicar no botão da direita), volta para o clube fixado
+  document.addEventListener('mouseout', evt => {
+    const fromGrid = evt.target && evt.target.closest ? evt.target.closest('#clubSelectorGrid') : null;
+    if (!fromGrid) return;
+    const toGrid = evt.relatedTarget && evt.relatedTarget.closest ? evt.relatedTarget.closest('#clubSelectorGrid') : null;
+    if (!toGrid) {
+      clearClubPickerHover(state);
     }
   });
 
   document.addEventListener('focusin', evt => {
     const tile = evt.target && evt.target.closest ? evt.target.closest('[data-hover-club]') : null;
     if (tile) {
-      updateClubDossierView(state, Number(tile.dataset.hoverClub));
+      hoverClubInPicker(state, Number(tile.dataset.hoverClub));
     }
   });
 
-  // Clique duplo em um escudo da Tela Clássica já confirma o clube
+  // Clique duplo em um escudo da Tela Clássica começa direto
   document.addEventListener('dblclick', evt => {
     const tile = evt.target && evt.target.closest ? evt.target.closest('[data-hover-club]') : null;
     if (tile) {

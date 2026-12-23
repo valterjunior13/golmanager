@@ -75,7 +75,8 @@ export const uiState = {
   rankingSearch: '',
   selectorSearch: '',
   selectorDivFilter: '0',     // '0' | '1' | '2' | '3' | 'all'
-  selectorPreviewId: null,    // clube exibido no Dossiê da Tela Clássica
+  selectorSelectedId: null,   // clube fixado ao clicar 1x (usado no botão Confirmar)
+  selectorHoverId: null,      // clube em prévia ao passar o mouse (PC)
   selectorIsInitial: false,   // true na escolha inicial antes da temporada
   pendingClubImport: null,    // clube único carregado via JSON aguardando slot
   legacyBannerDismissed: false,
@@ -1628,25 +1629,31 @@ function getFilteredPickerClubs(state) {
     .sort((a, b) => (a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')));
 }
 
-function renderClubDossierHtml(state, clubId) {
-  const club = getClubById(state, clubId) || state.clubs[0];
-  if (!club) return '';
+function renderClubDossierHtml(state, displayClubId) {
+  const displayClub = getClubById(state, displayClubId) || state.clubs[0];
+  if (!displayClub) return '';
 
-  const info = getClubDossierProfile(state, club);
-  const hasCustomSvg = Boolean(club.crest && club.crest.customSvg);
-  const confirmLabel = uiState.selectorIsInitial
-    ? `⚽ Começar com ${escapeHtml(club.abbr)}`
-    : `⭐ Acompanhar ${escapeHtml(club.abbr)}`;
+  const selectedClub = getClubById(state, uiState.selectorSelectedId) || displayClub;
+  const isHoverPreview = uiState.selectorHoverId != null && uiState.selectorHoverId !== selectedClub.id;
+
+  const info = getClubDossierProfile(state, displayClub);
+  const hasCustomSvg = Boolean(displayClub.crest && displayClub.crest.customSvg);
+  const confirmVerb = uiState.selectorIsInitial ? '⚽ Começar com' : '⭐ Acompanhar';
+  const confirmLabel = `${confirmVerb} ${escapeHtml(selectedClub.name)}`;
+  const statusPill = isHoverPreview
+    ? '<span class="dossier-status-pill preview">👁️ Prévia (clique no escudo para selecionar)</span>'
+    : '<span class="dossier-status-pill selected">✅ Clube Selecionado</span>';
 
   return `
     <div class="dossier-hero">
-      ${renderCrest(club, 82)}
-      <div class="dossier-club-name">${escapeHtml(club.name)}</div>
+      ${statusPill}
+      ${renderCrest(displayClub, 82)}
+      <div class="dossier-club-name">${escapeHtml(displayClub.name)}</div>
       <div class="dossier-club-sub">
-        <span class="div-badge div-${club.div}">${DIV_NAMES[club.div]}</span>
-        <span>${escapeHtml(club.abbr)}</span>
+        <span class="div-badge div-${displayClub.div}">${DIV_NAMES[displayClub.div]}</span>
+        <span>${escapeHtml(displayClub.abbr)}</span>
         <span>•</span>
-        <span>📍 ${escapeHtml(club.city)}</span>
+        <span>📍 ${escapeHtml(displayClub.city)}</span>
       </div>
       ${hasCustomSvg ? '<span class="dossier-svg-pill">🧩 Escudo SVG Próprio</span>' : ''}
     </div>
@@ -1654,7 +1661,7 @@ function renderClubDossierHtml(state, clubId) {
     <div class="dossier-str-box">
       <div class="dossier-str-header">
         <span style="color:var(--text-muted); font-weight:700;">Força do Elenco</span>
-        <strong class="num" style="font-size:15px;">${club.str} / 92</strong>
+        <strong class="num" style="font-size:15px;">${displayClub.str} / 92</strong>
       </div>
       <div class="dossier-str-bar">
         <div class="dossier-str-fill" style="width:${info.strPct}%;"></div>
@@ -1685,18 +1692,18 @@ function renderClubDossierHtml(state, clubId) {
       ${info.totalTitles > 0 ? `
         <div class="dossier-stat span-2">
           <span class="dossier-stat-label">Títulos no Save</span>
-          <span class="dossier-stat-value">🥇${club.titles.serieA} • 🏅${club.titles.cup} • 🏆${club.titles.supercup} • 🥈${club.titles.serieB} • 🥉${club.titles.serieC} • 📈${club.titles.serieD}</span>
+          <span class="dossier-stat-value">🥇${displayClub.titles.serieA} • 🏅${displayClub.titles.cup} • 🏆${displayClub.titles.supercup} • 🥈${displayClub.titles.serieB} • 🥉${displayClub.titles.serieC} • 📈${displayClub.titles.serieD}</span>
         </div>` : ''}
     </div>
 
     <div class="dossier-actions">
-      <button class="btn btn-primary" style="width:100%; padding:10px 14px; font-size:13.5px;" data-action="follow-club" data-club-id="${club.id}">
+      <button class="btn btn-primary" style="width:100%; padding:10px 14px; font-size:13.5px;" data-action="follow-club" data-club-id="${selectedClub.id}">
         ${confirmLabel}
       </button>
       <button class="btn" style="width:100%;" data-action="follow-club" data-club-id="">
         👁️ Modo Comissário (Todas as Ligas)
       </button>
-      <div class="dossier-hint">Passe o mouse (ou toque) nos escudos para comparar • Clique duplo confirma</div>
+      <div class="dossier-hint">1 clique fixa o clube • 2 cliques começa direto</div>
     </div>
   `;
 }
@@ -1707,11 +1714,13 @@ function renderClubPickerGridHtml(state) {
     return '<div style="grid-column:1/-1; color:var(--text-muted); text-align:center; padding:26px;">Nenhum clube encontrado para esta busca.</div>';
   }
 
-  const focusedId = uiState.selectorPreviewId;
+  const selectedId = uiState.selectorSelectedId;
+  const hoveredId = uiState.selectorHoverId;
   const showingAll = uiState.selectorDivFilter === 'all' || uiState.selectorSearch.trim().length > 0;
 
   return clubs.map(c => {
-    const isFocused = c.id === focusedId;
+    const isSelected = c.id === selectedId;
+    const isHovered = hoveredId != null && c.id === hoveredId && !isSelected;
     const isCurrent = state.followedClubId === c.id;
     const hasCustomSvg = Boolean(c.crest && c.crest.customSvg);
     const badgeHtml = hasCustomSvg
@@ -1723,8 +1732,8 @@ function renderClubPickerGridHtml(state) {
     return `
       <button
         type="button"
-        class="club-crest-tile ${isFocused ? 'is-focused' : ''} ${isCurrent ? 'is-current' : ''}"
-        data-action="preview-selector-club"
+        class="club-crest-tile ${isSelected ? 'is-selected' : ''} ${isHovered ? 'is-hovered' : ''} ${isCurrent ? 'is-current' : ''}"
+        data-action="select-picker-club"
         data-hover-club="${c.id}"
         data-club-id="${c.id}"
         title="${escapeHtml(c.name)} (${escapeHtml(c.city)}) • Força ${c.str}"
@@ -1737,29 +1746,60 @@ function renderClubPickerGridHtml(state) {
   }).join('');
 }
 
-export function updateClubDossierView(state, clubId) {
+function syncPickerTileStates() {
+  document.querySelectorAll('#clubSelectorGrid .club-crest-tile').forEach(tile => {
+    const tid = Number(tile.dataset.clubId);
+    const isSel = tid === uiState.selectorSelectedId;
+    const isHov = uiState.selectorHoverId != null && tid === uiState.selectorHoverId && !isSel;
+    tile.classList.toggle('is-selected', isSel);
+    tile.classList.toggle('is-hovered', isHov);
+  });
+}
+
+export function selectClubInPicker(state, clubId) {
   const numId = Number(clubId);
-  if (Number.isNaN(numId) || uiState.selectorPreviewId === numId) return;
+  if (Number.isNaN(numId)) return;
   const club = getClubById(state, numId);
   if (!club) return;
 
-  uiState.selectorPreviewId = numId;
+  uiState.selectorSelectedId = numId;
+  uiState.selectorHoverId = null;
 
   const dossierEl = document.getElementById('clubSelectorDossier');
   if (dossierEl) {
     dossierEl.innerHTML = renderClubDossierHtml(state, numId);
   }
+  syncPickerTileStates();
+}
 
-  document.querySelectorAll('#clubSelectorGrid .club-crest-tile').forEach(tile => {
-    tile.classList.toggle('is-focused', Number(tile.dataset.clubId) === numId);
-  });
+export function hoverClubInPicker(state, clubId) {
+  const numId = Number(clubId);
+  if (Number.isNaN(numId) || uiState.selectorHoverId === numId) return;
+  const club = getClubById(state, numId);
+  if (!club) return;
+
+  uiState.selectorHoverId = numId;
+
+  const dossierEl = document.getElementById('clubSelectorDossier');
+  if (dossierEl) {
+    dossierEl.innerHTML = renderClubDossierHtml(state, numId);
+  }
+  syncPickerTileStates();
+}
+
+export function clearClubPickerHover(state) {
+  if (uiState.selectorHoverId === null) return;
+  uiState.selectorHoverId = null;
+
+  const dossierEl = document.getElementById('clubSelectorDossier');
+  if (dossierEl && uiState.selectorSelectedId != null) {
+    dossierEl.innerHTML = renderClubDossierHtml(state, uiState.selectorSelectedId);
+  }
+  syncPickerTileStates();
 }
 
 export function updateClubSelectorView(state) {
-  const clubs = getFilteredPickerClubs(state);
-  if (clubs.length > 0 && !clubs.some(c => c.id === uiState.selectorPreviewId)) {
-    uiState.selectorPreviewId = clubs[0].id;
-  }
+  uiState.selectorHoverId = null;
 
   const gridEl = document.getElementById('clubSelectorGrid');
   if (gridEl) {
@@ -1767,8 +1807,8 @@ export function updateClubSelectorView(state) {
   }
 
   const dossierEl = document.getElementById('clubSelectorDossier');
-  if (dossierEl && uiState.selectorPreviewId != null) {
-    dossierEl.innerHTML = renderClubDossierHtml(state, uiState.selectorPreviewId);
+  if (dossierEl && uiState.selectorSelectedId != null) {
+    dossierEl.innerHTML = renderClubDossierHtml(state, uiState.selectorSelectedId);
   }
 }
 
@@ -1776,6 +1816,7 @@ export function openClubSelectorModal(state, options = {}) {
   const isInitial = Boolean(options.isInitialSetup);
   uiState.selectorIsInitial = isInitial;
   uiState.selectorSearch = '';
+  uiState.selectorHoverId = null;
 
   const preferredClub =
     (options.highlightClubId != null ? getClubById(state, Number(options.highlightClubId)) : null) ||
@@ -1785,10 +1826,10 @@ export function openClubSelectorModal(state, options = {}) {
 
   if (preferredClub) {
     uiState.selectorDivFilter = String(preferredClub.div);
-    uiState.selectorPreviewId = preferredClub.id;
+    uiState.selectorSelectedId = preferredClub.id;
   } else {
     uiState.selectorDivFilter = '0';
-    uiState.selectorPreviewId = 0;
+    uiState.selectorSelectedId = 0;
   }
 
   const divPills = [
@@ -1803,8 +1844,8 @@ export function openClubSelectorModal(state, options = {}) {
     ? `⚽ Escolha seu Clube — Temporada ${state.year}`
     : '⭐ Selecionar Clube ou Modo Comissário';
   const headerSub = isInitial
-    ? 'Selecione o clube que você vai acompanhar nesta jornada (ou entre como Comissário para observar todas as ligas).'
-    : 'Passe o mouse (ou toque) nos escudos para comparar força, expectativa e dificuldade.';
+    ? 'Passe o mouse para ver detalhes, clique 1× para fixar seu clube e confirme no botão (ou 2× para começar direto).'
+    : 'Passe o mouse para comparar, clique 1× para selecionar ou 2× para acompanhar direto.';
 
   openModal(`
     <div class="modal-header">
@@ -1834,7 +1875,7 @@ export function openClubSelectorModal(state, options = {}) {
         ${renderClubPickerGridHtml(state)}
       </div>
       <aside class="club-dossier" id="clubSelectorDossier">
-        ${renderClubDossierHtml(state, uiState.selectorPreviewId)}
+        ${renderClubDossierHtml(state, uiState.selectorSelectedId)}
       </aside>
     </div>
   `, { wide: true });
