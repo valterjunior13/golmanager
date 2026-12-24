@@ -1,0 +1,128 @@
+/* ==========================================================================
+   PREFERÊNCIAS VISUAIS, ÁUDIO & TRANSMISSÃO (golmanager_prefs_v1)
+   Armazenadas separadamente do save do campeonato (zero impacto no saveVersion).
+   ========================================================================== */
+
+export const PREFS_STORAGE_KEY = 'golmanager_prefs_v1';
+export const LEGACY_COMMENTATOR_KEY = 'golmanager_commentator_style_v1';
+
+export const FONT_MODES = {
+  hybrid: {
+    id: 'hybrid',
+    name: 'Híbrida SNES',
+    desc: 'Logo, títulos e placares em 16-bit com tabelas e textos nítidos.'
+  },
+  pixel: {
+    id: 'pixel',
+    name: '100% Pixel',
+    desc: 'Estética arcade retrô completa em toda a interface (com proteção em tabelas).'
+  },
+  clean: {
+    id: 'clean',
+    name: 'Moderna Limpa',
+    desc: 'Tipografia moderna de alta densidade mantendo o visual de estádio.'
+  }
+};
+
+export const CREST_STYLES = {
+  crisp: {
+    id: 'crisp',
+    name: 'Nítido (Vetorial)',
+    desc: 'Renderização SVG cristalina e fiel em qualquer tamanho.'
+  },
+  retro: {
+    id: 'retro',
+    name: 'Retrô 16-bit',
+    desc: 'Paleta quantizada em degraus 16-bit com sombra sólida arcade.'
+  }
+};
+
+export const DEFAULT_PREFS = {
+  theme: 'dark',
+  fontMode: 'hybrid',
+  crestStyle: 'crisp',
+  skipIntro: false,
+  soundEnabled: true,
+  uiClicksEnabled: true,
+  commentatorStyle: 'classico'
+};
+
+let currentPrefs = null;
+
+function sanitizePrefs(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+
+  let fallbackCommentator = DEFAULT_PREFS.commentatorStyle;
+  try {
+    const legacyStyle = localStorage.getItem(LEGACY_COMMENTATOR_KEY);
+    if (legacyStyle === 'classico' || legacyStyle === 'debochado' || legacyStyle === 'radio') {
+      fallbackCommentator = legacyStyle;
+    }
+  } catch (e) {
+    // Ignora bloqueios de localStorage
+  }
+
+  const theme = src.theme === 'light' ? 'light' : 'dark';
+  const fontMode = FONT_MODES[src.fontMode] ? src.fontMode : DEFAULT_PREFS.fontMode;
+  const crestStyle = CREST_STYLES[src.crestStyle] ? src.crestStyle : DEFAULT_PREFS.crestStyle;
+  const skipIntro = Boolean(src.skipIntro);
+  const soundEnabled = src.soundEnabled !== undefined ? Boolean(src.soundEnabled) : DEFAULT_PREFS.soundEnabled;
+  const uiClicksEnabled = src.uiClicksEnabled !== undefined ? Boolean(src.uiClicksEnabled) : DEFAULT_PREFS.uiClicksEnabled;
+  const commentatorStyle =
+    src.commentatorStyle === 'classico' || src.commentatorStyle === 'debochado' || src.commentatorStyle === 'radio'
+      ? src.commentatorStyle
+      : fallbackCommentator;
+
+  return {
+    theme,
+    fontMode,
+    crestStyle,
+    skipIntro,
+    soundEnabled,
+    uiClicksEnabled,
+    commentatorStyle
+  };
+}
+
+export function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    currentPrefs = sanitizePrefs(raw ? JSON.parse(raw) : null);
+  } catch (e) {
+    currentPrefs = sanitizePrefs(null);
+  }
+  return { ...currentPrefs };
+}
+
+export function getPrefs() {
+  if (!currentPrefs) {
+    return loadPrefs();
+  }
+  return { ...currentPrefs };
+}
+
+export function savePrefs(nextPrefs) {
+  currentPrefs = sanitizePrefs(nextPrefs);
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(currentPrefs));
+    localStorage.setItem(LEGACY_COMMENTATOR_KEY, currentPrefs.commentatorStyle);
+  } catch (e) {
+    // Ignora bloqueios ou quota de storage
+  }
+  return { ...currentPrefs };
+}
+
+export function applyPrefsToDocument(prefs = getPrefs()) {
+  const root = document.documentElement;
+  if (!root) return;
+  root.setAttribute('data-theme', prefs.theme);
+  root.setAttribute('data-font', prefs.fontMode);
+  root.setAttribute('data-crest-style', prefs.crestStyle);
+}
+
+export function updatePref(key, value) {
+  const next = { ...getPrefs(), [key]: value };
+  const saved = savePrefs(next);
+  applyPrefsToDocument(saved);
+  return saved;
+}

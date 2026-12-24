@@ -1,5 +1,7 @@
 /* ==========================================================================
-   PONTO DE ENTRADA (INICIALIZAÇÃO, EVENTOS, TELA DE PARTIDA & ANTI-F5)
+   PONTO DE ENTRADA (SPLASH, MENU INICIAL SNES, EVENTOS, ÁUDIO 16-BIT & ATALHOS)
+   Sprint 6 (v0.8): Fluxo Splash → Menu → Jogo (com exceções Anti-F5 e Oficina),
+   preferências golmanager_prefs_v1, áudio chiptune, Resumo Anual e atalhos PC.
    ========================================================================== */
 
 import { TACTICS_ORDER } from './config.js';
@@ -31,7 +33,29 @@ import {
 } from './commentary.js';
 import { runDiagnostics } from './diagnostics.js';
 import {
+  FONT_MODES,
+  CREST_STYLES,
+  loadPrefs,
+  getPrefs,
+  applyPrefsToDocument,
+  updatePref
+} from './prefs.js';
+import {
+  unlockAudio,
+  playClickSound,
+  playConfirmSound,
+  playCancelSound,
+  playTacticSound,
+  playWhistleSound,
+  playGoalSound,
+  playIntroJingle,
+  playTitleFanfare
+} from './audio.js';
+import {
   uiState,
+  syncUiWithPrefs,
+  mountStaticBrandLogos,
+  renderStartMenu,
   findFollowedMatchOnDate,
   renderApp,
   updateLiveView,
@@ -47,18 +71,14 @@ import {
   getDefaultCentralDateIndex,
   getCentralViewDateIndex,
   setLiveSpeed,
-  setCommentatorStyle,
-  applyTheme,
-  updateSoundButton,
   showToast,
-  playWhistleSound,
-  playGoalSound,
   prepareLiveSimulation,
   stopLiveTimer,
   openClubModal,
   openClubSelectorModal,
   openManualModal,
   openGazetteModal,
+  openSeasonSummaryModal,
   openImportClubModal,
   openSettingsModal,
   closeModal
@@ -67,12 +87,112 @@ import {
 const ACTIVE_MATCH_KEY = 'golmanager_active_match_v1';
 
 let state = loadState();
+let splashHoldTimer = null;
+let splashFadeTimer = null;
 
 // Expõe suíte de validação no Console (F12)
 window.runDiagnostics = runDiagnostics;
 
 function isActiveLiveMatchRunning() {
   return Boolean(uiState.live && !uiState.live.completed);
+}
+
+/* ==========================================================================
+   CONTROLE DE TELAS (SPLASH → MENU INICIAL SNES → APP DO CAMPEONATO)
+   ========================================================================== */
+function clearSplashTimers() {
+  if (splashHoldTimer) {
+    clearTimeout(splashHoldTimer);
+    splashHoldTimer = null;
+  }
+  if (splashFadeTimer) {
+    clearTimeout(splashFadeTimer);
+    splashFadeTimer = null;
+  }
+}
+
+function setActiveScreen(screenName) {
+  uiState.screen = screenName;
+  const splashEl = document.getElementById('splashScreen');
+  const menuEl = document.getElementById('startMenuScreen');
+  const appEl = document.getElementById('appShell');
+
+  if (splashEl) {
+    splashEl.classList.toggle('hidden', screenName !== 'splash');
+    if (screenName !== 'splash') {
+      splashEl.classList.remove('fade-out');
+    }
+  }
+  if (menuEl) {
+    menuEl.classList.toggle('hidden', screenName !== 'menu');
+  }
+  if (appEl) {
+    appEl.classList.toggle('hidden', screenName !== 'app');
+  }
+}
+
+function showStartMenu() {
+  clearSplashTimers();
+  closeModal();
+  setActiveScreen('menu');
+  renderStartMenu(state);
+}
+
+function enterGameApp(options = {}) {
+  clearSplashTimers();
+  setActiveScreen('app');
+  renderApp(state);
+
+  const missingClub = state.followedClubId === null || !getClubById(state, state.followedClubId);
+  if (options.highlightClubId != null) {
+    openClubSelectorModal(state, {
+      isInitialSetup: Boolean(state.needsClubSelection || missingClub),
+      highlightClubId: options.highlightClubId
+    });
+  } else if (state.needsClubSelection || missingClub) {
+    openClubSelectorModal(state, { isInitialSetup: true });
+  }
+}
+
+function startSplashSequence() {
+  clearSplashTimers();
+  setActiveScreen('splash');
+  playIntroJingle();
+
+  const splashEl = document.getElementById('splashScreen');
+  splashHoldTimer = setTimeout(() => {
+    if (uiState.screen !== 'splash') return;
+    if (splashEl) splashEl.classList.add('fade-out');
+    splashFadeTimer = setTimeout(() => {
+      if (uiState.screen === 'splash') {
+        showStartMenu();
+      }
+    }, 240);
+  }, 1250);
+}
+
+function skipSplashToMenu() {
+  if (uiState.screen !== 'splash') return;
+  clearSplashTimers();
+  playClickSound();
+  showStartMenu();
+}
+
+function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
+  const modalBox = document.getElementById('modalBox');
+  const prevScrollTop = modalBox ? modalBox.scrollTop : 0;
+
+  if (uiState.screen === 'menu') {
+    renderStartMenu(state);
+  } else if (uiState.screen === 'app' && (!uiState.live || uiState.live.completed)) {
+    renderApp(state);
+  }
+
+  if (reopenSettings) {
+    openSettingsModal(state);
+    const updatedBox = document.getElementById('modalBox');
+    if (updatedBox) updatedBox.scrollTop = prevScrollTop;
+  }
 }
 
 /* ==========================================================================
@@ -150,7 +270,11 @@ function persistAndRender() {
   if (res && !res.ok && res.quotaExceeded) {
     showToast('⚠️ Limite do localStorage atingido! Exporte um backup em Configurações.');
   }
-  renderApp(state);
+  if (uiState.screen === 'menu') {
+    renderStartMenu(state);
+  } else {
+    renderApp(state);
+  }
 }
 
 function resetUiToFreshUniverse(nextState, highlightClubId = null) {
@@ -158,6 +282,7 @@ function resetUiToFreshUniverse(nextState, highlightClubId = null) {
   clearActiveMatchSnapshot();
   uiState.live = null;
   state = nextState;
+  uiState.activeTab = 'central';
   uiState.centralDateIndex = null;
   uiState.centralTableDiv = 0;
   uiState.tableDiv = 0;
@@ -170,6 +295,7 @@ function resetUiToFreshUniverse(nextState, highlightClubId = null) {
   uiState.legacyBannerDismissed = false;
   syncTableRoundToLatest(state);
   closeModal();
+  setActiveScreen('app');
   persistAndRender();
 
   if (state.needsClubSelection || state.followedClubId === null) {
@@ -290,13 +416,15 @@ function tickLiveSimulation() {
   if (live.isMatchScreen && live.matchSession) {
     live.goalFlash = false;
     const stepEvs = stepLiveMatchMinute(live.matchSession);
-    let userMatchGoal = false;
+    let userScored = false;
+    let oppScored = false;
     let isHalftime = false;
 
     for (const ev of stepEvs) {
       if (ev.type === 'goal') {
-        userMatchGoal = true;
         live.goalFlash = true;
+        if (ev.side === live.matchSession.userSide) userScored = true;
+        else oppScored = true;
       } else if (ev.type === 'halftime') {
         isHalftime = true;
       }
@@ -306,7 +434,8 @@ function tickLiveSimulation() {
 
     advanceParallelMatchesToMinute(live, live.minute);
 
-    if (userMatchGoal) playGoalSound();
+    if (userScored) playGoalSound(true);
+    else if (oppScored) playGoalSound(false);
 
     // Pausa automática no intervalo (45') para ajustes táticos do 2º tempo
     if (isHalftime) {
@@ -331,7 +460,7 @@ function tickLiveSimulation() {
 
   // Ao Vivo da rodada (data em que o clube do jogador não atua)
   const anyGoal = advanceParallelMatchesToMinute(live, live.minute);
-  if (anyGoal) playGoalSound();
+  if (anyGoal) playGoalSound(true);
 
   if (live.minute >= 90) {
     finishLiveSimulation();
@@ -376,6 +505,7 @@ function toggleLivePause() {
     playWhistleSound();
   } else {
     live.paused = !live.paused;
+    playClickSound();
   }
 
   saveActiveMatchSnapshot();
@@ -390,6 +520,7 @@ function applyLiveTacticChange(tacticId) {
   if (!res.changed) return;
 
   uiState.lastTactic = tacticId;
+  playTacticSound();
   if (res.shouldLog) {
     const lines = narrateMatchEvent(
       {
@@ -405,6 +536,22 @@ function applyLiveTacticChange(tacticId) {
   }
   saveActiveMatchSnapshot();
   updateLiveView(state);
+}
+
+function runQuickSimRound() {
+  if (uiState.live && uiState.live.completed) {
+    uiState.live = null;
+  }
+  if (state.dateIndex >= state.calendar.length || uiState.live) return;
+
+  const dateRes = executeCurrentDate(state);
+  if (dateRes) {
+    state.gazette = buildRoundGazette(state, dateRes);
+  }
+  uiState.centralDateIndex = null;
+  syncTableRoundToLatest(state);
+  playWhistleSound();
+  persistAndRender();
 }
 
 function skipToNextFollowedClubMatch() {
@@ -455,6 +602,7 @@ function exportSaveJson() {
   a.download = `golmanager_save_${state.year}.json`;
   a.click();
   URL.revokeObjectURL(url);
+  playConfirmSound();
   showToast('Save exportado com sucesso!');
 }
 
@@ -475,7 +623,9 @@ function handleImportFile(file) {
       uiState.legacyBannerDismissed = false;
       syncUiWithFollowedClub(state, true);
       closeModal();
+      setActiveScreen('app');
       persistAndRender();
+      playConfirmSound();
       showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`);
       if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
         openClubSelectorModal(state, { isInitialSetup: true });
@@ -500,7 +650,9 @@ function handleImportClubOrPackFile(file) {
         state = res.state;
         syncUiWithFollowedClub(state, true);
         closeModal();
+        setActiveScreen('app');
         persistAndRender();
+        playConfirmSound();
         showToast(`Save completo importado (Temporada ${state.year})!`);
         if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
           openClubSelectorModal(state, { isInitialSetup: true });
@@ -509,6 +661,7 @@ function handleImportClubOrPackFile(file) {
       }
 
       if (res.kind === 'club') {
+        playClickSound();
         openImportClubModal(state, res.club);
         return;
       }
@@ -524,6 +677,7 @@ function handleImportClubOrPackFile(file) {
         }
         const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
         resetUiToFreshUniverse(nextState);
+        playConfirmSound();
         showToast('Pack de 80 clubes carregado! Escolha seu clube.');
       }
     } catch (err) {
@@ -534,9 +688,10 @@ function handleImportClubOrPackFile(file) {
 }
 
 function resetToFresh80Universe(confirmMessage) {
-  if (!window.confirm(confirmMessage)) return;
+  if (confirmMessage && !window.confirm(confirmMessage)) return;
   const nextState = createNewUniverse(null, { needsClubSelection: true });
   resetUiToFreshUniverse(nextState);
+  playConfirmSound();
   showToast('Novo universo de 80 clubes iniciado! Escolha seu time.');
 }
 
@@ -555,17 +710,51 @@ function applyClubSelection(rawClubId) {
   uiState.chartClubId = club.id;
   uiState.selectorIsInitial = false;
   closeModal();
+  setActiveScreen('app');
   persistAndRender();
+  playConfirmSound();
   showToast(`Comandando ${club.name}!`);
+}
+
+function stepCentralDate(delta) {
+  if (uiState.live) return;
+  const totalDates = state.calendar.length;
+  if (totalDates === 0) return;
+  const currentView = getCentralViewDateIndex(state);
+  const nextIdx = Math.max(0, Math.min(totalDates - 1, currentView + delta));
+  if (nextIdx === currentView) return;
+  uiState.centralDateIndex = nextIdx === getDefaultCentralDateIndex(state) ? null : nextIdx;
+  playClickSound();
+  renderApp(state);
+}
+
+function stepTableRound(delta) {
+  const league = state.leagues[uiState.tableDiv];
+  const totalRounds = league && Array.isArray(league.rounds) ? league.rounds.length : 1;
+  const nextRound = Math.max(0, Math.min(totalRounds - 1, uiState.tableRound + delta));
+  if (nextRound === uiState.tableRound) return;
+  uiState.tableRound = nextRound;
+  playClickSound();
+  renderApp(state);
 }
 
 /* ==========================================================================
    DELEGAÇÃO GLOBAL DE EVENTOS (ZERO ONCLICK INLINE)
    ========================================================================== */
 function setupEventListeners() {
+  // Desbloqueio silencioso do Web Audio API no primeiro gesto do usuário
+  const unlockOnce = () => {
+    unlockAudio();
+    document.removeEventListener('pointerdown', unlockOnce);
+    document.removeEventListener('keydown', unlockOnce);
+  };
+  document.addEventListener('pointerdown', unlockOnce, { passive: true });
+  document.addEventListener('keydown', unlockOnce);
+
   document.addEventListener('click', evt => {
     if (evt.target && evt.target.id === 'modalBackdrop') {
       if (!uiState.selectorIsInitial) {
+        playCancelSound();
         closeModal();
       }
       return;
@@ -577,22 +766,118 @@ function setupEventListeners() {
     const action = target.dataset.action;
 
     switch (action) {
-      case 'sim-round': {
+      case 'skip-splash':
+        skipSplashToMenu();
+        break;
+
+      case 'open-start-menu':
+        if (isActiveLiveMatchRunning()) {
+          showToast('Finalize a partida em andamento antes de voltar ao Menu Inicial.');
+          break;
+        }
         if (uiState.live && uiState.live.completed) {
           uiState.live = null;
         }
-        if (state.dateIndex < state.calendar.length && !uiState.live) {
-          const dateRes = executeCurrentDate(state);
-          if (dateRes) {
-            state.gazette = buildRoundGazette(state, dateRes);
-          }
-          uiState.centralDateIndex = null;
-          syncTableRoundToLatest(state);
-          playWhistleSound();
-          persistAndRender();
+        playClickSound();
+        showStartMenu();
+        break;
+
+      case 'menu-continue':
+        playConfirmSound();
+        enterGameApp();
+        break;
+
+      case 'menu-new-universe': {
+        const hasProgress = Boolean(
+          state.dateIndex > 0 ||
+          state.history.length > 0 ||
+          state.followedClubId !== null
+        );
+        resetToFresh80Universe(
+          hasProgress
+            ? 'Iniciar um Novo Universo em 2026 com 80 clubes? O campeonato atual salvo no navegador será substituído.'
+            : null
+        );
+        break;
+      }
+
+      case 'set-pref': {
+        const key = target.dataset.prefKey;
+        const val = target.dataset.prefVal;
+        if (!key) break;
+        const next = updatePref(key, val);
+        syncUiWithPrefs(next);
+        playClickSound();
+        const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
+        refreshActiveSurfaceAfterPrefChange(modalOpen);
+
+        if (key === 'commentatorStyle' && COMMENTATOR_STYLES[next.commentatorStyle]) {
+          showToast(`Canal de transmissão: ${COMMENTATOR_STYLES[next.commentatorStyle].name}`);
+        } else if (key === 'fontMode' && FONT_MODES[next.fontMode]) {
+          showToast(`Tipografia: ${FONT_MODES[next.fontMode].name}`);
+        } else if (key === 'crestStyle' && CREST_STYLES[next.crestStyle]) {
+          showToast(`Escudos: ${CREST_STYLES[next.crestStyle].name}`);
+        } else if (key === 'theme') {
+          showToast(next.theme === 'dark' ? 'Tema: Estádio Noturno' : 'Tema: Dia de Jogo');
         }
         break;
       }
+
+      case 'toggle-pref': {
+        const key = target.dataset.prefKey;
+        if (!key) break;
+        const cur = getPrefs();
+        const next = updatePref(key, !cur[key]);
+        syncUiWithPrefs(next);
+        if (key === 'soundEnabled' && next.soundEnabled) {
+          unlockAudio();
+          playConfirmSound();
+        } else {
+          playClickSound();
+        }
+        const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
+        refreshActiveSurfaceAfterPrefChange(modalOpen);
+        break;
+      }
+
+      case 'toggle-sound': {
+        const cur = getPrefs();
+        const next = updatePref('soundEnabled', !cur.soundEnabled);
+        syncUiWithPrefs(next);
+        if (next.soundEnabled) {
+          unlockAudio();
+          playConfirmSound();
+        }
+        refreshActiveSurfaceAfterPrefChange(false);
+        showToast(next.soundEnabled ? '🔊 Áudio 16-bit ativado' : '🔇 Áudio silenciado');
+        break;
+      }
+
+      case 'toggle-theme': {
+        const cur = getPrefs();
+        const next = updatePref('theme', cur.theme === 'dark' ? 'light' : 'dark');
+        syncUiWithPrefs(next);
+        playClickSound();
+        refreshActiveSurfaceAfterPrefChange(false);
+        showToast(next.theme === 'dark' ? '🌙 Tema: Estádio Noturno' : '☀️ Tema: Dia de Jogo');
+        break;
+      }
+
+      case 'cycle-font-mode': {
+        const order = ['hybrid', 'pixel', 'clean'];
+        const cur = getPrefs();
+        const nextFont = order[(order.indexOf(cur.fontMode) + 1) % order.length];
+        const next = updatePref('fontMode', nextFont);
+        syncUiWithPrefs(next);
+        playClickSound();
+        refreshActiveSurfaceAfterPrefChange(false);
+        showToast(`🔤 Tipografia: ${FONT_MODES[next.fontMode].name}`);
+        break;
+      }
+
+      case 'sim-round':
+        runQuickSimRound();
+        break;
 
       case 'skip-to-next-club-match':
         skipToNextFollowedClubMatch();
@@ -610,6 +895,7 @@ function setupEventListeners() {
         if (uiState.live && !uiState.live.completed) {
           const nextSpeed = uiState.live.speed === 1 ? 2 : uiState.live.speed === 2 ? 4 : 1;
           uiState.live.speed = setLiveSpeed(nextSpeed);
+          playClickSound();
           restartLiveInterval();
           saveActiveMatchSnapshot();
           updateLiveView(state);
@@ -625,6 +911,7 @@ function setupEventListeners() {
         clearActiveMatchSnapshot();
         uiState.live = null;
         uiState.centralDateIndex = null;
+        playClickSound();
         renderApp(state);
         break;
 
@@ -633,6 +920,7 @@ function setupEventListeners() {
         clearActiveMatchSnapshot();
         uiState.live = null;
         uiState.centralDateIndex = null;
+        playClickSound();
         renderApp(state);
         openGazetteModal(state);
         break;
@@ -641,19 +929,10 @@ function setupEventListeners() {
         applyLiveTacticChange(target.dataset.tactic);
         break;
 
-      case 'set-commentator-style': {
-        const nextStyle = setCommentatorStyle(target.dataset.style);
-        const st = COMMENTATOR_STYLES[nextStyle];
-        document.querySelectorAll('.settings-channel-card').forEach(card => {
-          card.classList.toggle('active', card.dataset.style === nextStyle);
-        });
-        showToast(`Canal de transmissão: ${st.name}`);
-        break;
-      }
-
       case 'toggle-live-others':
         if (uiState.live && uiState.live.isMatchScreen) {
           uiState.live.showOthers = !uiState.live.showOthers;
+          playClickSound();
           const container = document.getElementById('matchOtherGamesList');
           if (container) {
             container.classList.toggle('hidden', !uiState.live.showOthers);
@@ -666,6 +945,7 @@ function setupEventListeners() {
         break;
 
       case 'open-gazette':
+        playClickSound();
         openGazetteModal(state);
         break;
 
@@ -680,24 +960,37 @@ function setupEventListeners() {
           }
           uiState.centralDateIndex = null;
           syncTableRoundToLatest(state);
-          playWhistleSound();
-          showToast(`Temporada ${state.year} concluída!`);
+          playTitleFanfare();
+          showToast(`Temporada ${state.year} concluída! Clique em 🏆 Encerrar Temporada.`);
           persistAndRender();
         }
         break;
       }
+
+      case 'open-season-summary':
+        if (isActiveLiveMatchRunning()) break;
+        if (uiState.live && uiState.live.completed) {
+          uiState.live = null;
+        }
+        if (state.dateIndex >= state.calendar.length) {
+          playTitleFanfare();
+          openSeasonSummaryModal(state);
+        }
+        break;
 
       case 'next-season': {
         if (uiState.live && uiState.live.completed) {
           uiState.live = null;
         }
         if (!uiState.live) {
+          closeModal();
           advanceToNextSeason(state);
           uiState.centralDateIndex = null;
           uiState.cupView = null;
           uiState.cupPrelimStage = 0;
           uiState.chartSelectedIds = [];
           syncUiWithFollowedClub(state, true);
+          playConfirmSound();
           showToast(`Temporada ${state.year} iniciada!`);
           persistAndRender();
         }
@@ -710,35 +1003,29 @@ function setupEventListeners() {
         }
         if (!uiState.live) {
           const count = Number(target.dataset.count) || 5;
+          closeModal();
+          setActiveScreen('app');
           simulateMultipleSeasons(state, count);
           uiState.centralDateIndex = null;
           uiState.cupView = null;
           uiState.cupPrelimStage = 0;
           uiState.chartSelectedIds = [];
           syncUiWithFollowedClub(state, true);
+          playWhistleSound();
           showToast(`${count} temporadas simuladas! Bem-vindo a ${state.year}.`);
           persistAndRender();
         }
         break;
       }
 
-      case 'toggle-sound':
-        uiState.soundEnabled = !uiState.soundEnabled;
-        updateSoundButton();
-        showToast(uiState.soundEnabled ? 'Som ativado' : 'Som silenciado');
-        break;
-
-      case 'toggle-theme':
-        applyTheme(uiState.theme === 'dark' ? 'light' : 'dark');
-        if (!uiState.live || uiState.live.completed) renderApp(state);
-        break;
-
       case 'open-manual':
         uiState.selectorIsInitial = false;
+        playClickSound();
         openManualModal(target.dataset.topic || 'overview');
         break;
 
       case 'switch-manual-tab':
+        playClickSound();
         openManualModal(target.dataset.manualTab || 'overview');
         break;
 
@@ -755,25 +1042,19 @@ function setupEventListeners() {
         if (nextTab === 'tables') {
           syncTableRoundToLatest(state);
         }
+        playClickSound();
         renderApp(state);
         break;
       }
 
-      case 'step-central-date': {
-        if (uiState.live) break;
-        const totalDates = state.calendar.length;
-        if (totalDates === 0) break;
-        const delta = Number(target.dataset.delta) || 0;
-        const currentView = getCentralViewDateIndex(state);
-        const nextIdx = Math.max(0, Math.min(totalDates - 1, currentView + delta));
-        uiState.centralDateIndex = nextIdx === getDefaultCentralDateIndex(state) ? null : nextIdx;
-        renderApp(state);
+      case 'step-central-date':
+        stepCentralDate(Number(target.dataset.delta) || 0);
         break;
-      }
 
       case 'reset-central-date':
         if (!uiState.live) {
           uiState.centralDateIndex = null;
+          playClickSound();
           renderApp(state);
         }
         break;
@@ -783,6 +1064,7 @@ function setupEventListeners() {
         if (totalDivs === 0) break;
         const delta = Number(target.dataset.delta) || 0;
         uiState.centralTableDiv = Math.max(0, Math.min(totalDivs - 1, uiState.centralTableDiv + delta));
+        playClickSound();
         renderApp(state);
         break;
       }
@@ -796,6 +1078,7 @@ function setupEventListeners() {
           uiState.centralDiv = Number.isNaN(divNum) ? 0 : divNum;
           uiState.centralTableDiv = uiState.centralDiv;
         }
+        playClickSound();
         renderApp(state);
         break;
       }
@@ -807,31 +1090,30 @@ function setupEventListeners() {
         if (uiState.tableRound >= totalRounds) {
           uiState.tableRound = Math.max(0, totalRounds - 1);
         }
+        playClickSound();
         renderApp(state);
         break;
       }
 
-      case 'step-table-round': {
-        const league = state.leagues[uiState.tableDiv];
-        const totalRounds = league && Array.isArray(league.rounds) ? league.rounds.length : 1;
-        const delta = Number(target.dataset.delta) || 0;
-        uiState.tableRound = Math.max(0, Math.min(totalRounds - 1, uiState.tableRound + delta));
-        renderApp(state);
+      case 'step-table-round':
+        stepTableRound(Number(target.dataset.delta) || 0);
         break;
-      }
 
       case 'set-cup-view':
         uiState.cupView = target.dataset.view === 'final' ? 'final' : 'prelim';
+        playClickSound();
         renderApp(state);
         break;
 
       case 'set-cup-prelim-stage':
         uiState.cupPrelimStage = Math.max(0, Math.min(2, Number(target.dataset.stage) || 0));
+        playClickSound();
         renderApp(state);
         break;
 
       case 'set-chart-filter':
         uiState.chartFilter = target.dataset.filter || 'top';
+        playClickSound();
         renderApp(state);
         break;
 
@@ -847,17 +1129,20 @@ function setupEventListeners() {
           }
           uiState.chartSelectedIds.push(cid);
         }
+        playClickSound();
         renderApp(state);
         break;
       }
 
       case 'set-ranking-mode':
         uiState.rankingMode = target.dataset.mode || 'national';
+        playClickSound();
         renderApp(state);
         break;
 
       case 'set-ranking-div':
         uiState.rankingDivFilter = target.dataset.div || 'all';
+        playClickSound();
         renderApp(state);
         break;
 
@@ -866,16 +1151,19 @@ function setupEventListeners() {
         document.querySelectorAll('#clubSelectorDivTabs [data-action="set-selector-div"]').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.div === uiState.selectorDivFilter);
         });
+        playClickSound();
         updateClubSelectorView(state);
         break;
       }
 
       case 'select-picker-club':
+        playClickSound();
         selectClubInPicker(state, Number(target.dataset.clubId));
         break;
 
       case 'dismiss-legacy-banner':
         uiState.legacyBannerDismissed = true;
+        playClickSound();
         renderApp(state);
         break;
 
@@ -886,6 +1174,7 @@ function setupEventListeners() {
         break;
 
       case 'open-club-modal':
+        playClickSound();
         openClubModal(state, Number(target.dataset.clubId));
         break;
 
@@ -894,6 +1183,7 @@ function setupEventListeners() {
           showToast('Finalize a partida em andamento antes de trocar de clube.');
           break;
         }
+        playClickSound();
         openClubSelectorModal(state, { isInitialSetup: false });
         break;
 
@@ -902,11 +1192,13 @@ function setupEventListeners() {
           showToast('Finalize a partida em andamento antes de abrir Configurações.');
           break;
         }
+        playClickSound();
         openSettingsModal(state);
         break;
 
       case 'close-modal':
         uiState.selectorIsInitial = false;
+        playCancelSound();
         closeModal();
         break;
 
@@ -929,6 +1221,7 @@ function setupEventListeners() {
         const created = createUniverseWithCustomClub(clubData, slotId);
         uiState.pendingClubImport = null;
         resetUiToFreshUniverse(created.state, created.injectedClubId);
+        playConfirmSound();
         showToast(
           created.adjustedAbbr
             ? `"${clubData.name}" entrou na liga (sigla ajustada para ${created.adjustedAbbr})!`
@@ -949,7 +1242,9 @@ function setupEventListeners() {
         }
         uiState.pendingClubImport = null;
         closeModal();
+        setActiveScreen('app');
         persistAndRender();
+        playConfirmSound();
         showToast(
           res.adjustedAbbr
             ? `Identidade atualizada para "${res.club.name}" (sigla ${res.adjustedAbbr})!`
@@ -1004,10 +1299,20 @@ function setupEventListeners() {
     }
   });
 
-  // Teclado: Escape para fechar modal + teclas 1-5 e Espaço na Tela de Partida
+  // Atalhos de Teclado no PC (Splash, Modais, Tela de Partida e Navegação)
   document.addEventListener('keydown', evt => {
+    if (uiState.screen === 'splash') {
+      if (evt.code === 'Space' || evt.key === 'Enter') evt.preventDefault();
+      skipSplashToMenu();
+      return;
+    }
+
     if (evt.key === 'Escape' && !uiState.selectorIsInitial) {
-      closeModal();
+      const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
+      if (modalOpen) {
+        playCancelSound();
+        closeModal();
+      }
       return;
     }
 
@@ -1015,8 +1320,9 @@ function setupEventListeners() {
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
 
     const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
-    if (modalOpen) return;
+    if (modalOpen || uiState.screen !== 'app') return;
 
+    // Tela de Partida ao Vivo: 1–5 (táticas) e Espaço (pausar/retomar)
     if (uiState.live && uiState.live.isMatchScreen && !uiState.live.completed) {
       if (evt.key >= '1' && evt.key <= '5') {
         const idx = Number(evt.key) - 1;
@@ -1026,6 +1332,36 @@ function setupEventListeners() {
       } else if (evt.code === 'Space') {
         evt.preventDefault();
         toggleLivePause();
+      }
+      return;
+    }
+
+    if (isActiveLiveMatchRunning() || evt.ctrlKey || evt.metaKey || evt.altKey) return;
+
+    // Navegação rápida com setas ← / → na Central e em Tabelas (A–D)
+    if (evt.key === 'ArrowLeft') {
+      if (uiState.activeTab === 'central' && !uiState.live) {
+        evt.preventDefault();
+        stepCentralDate(-1);
+      } else if (uiState.activeTab === 'tables') {
+        evt.preventDefault();
+        stepTableRound(-1);
+      }
+    } else if (evt.key === 'ArrowRight') {
+      if (uiState.activeTab === 'central' && !uiState.live) {
+        evt.preventDefault();
+        stepCentralDate(1);
+      } else if (uiState.activeTab === 'tables') {
+        evt.preventDefault();
+        stepTableRound(1);
+      }
+    } else if (evt.key === 's' || evt.key === 'S') {
+      if (state.dateIndex < state.calendar.length) {
+        runQuickSimRound();
+      }
+    } else if (evt.key === 'l' || evt.key === 'L') {
+      if (state.dateIndex < state.calendar.length) {
+        startWatchLive();
       }
     }
   });
@@ -1057,7 +1393,11 @@ function setupEventListeners() {
       return;
     }
 
-    if (target.id === 'importClubOrPackInput' && target.files && target.files[0]) {
+    if (
+      (target.id === 'importClubOrPackInput' || target.id === 'menuImportInput') &&
+      target.files &&
+      target.files[0]
+    ) {
       handleImportClubOrPackFile(target.files[0]);
       target.value = '';
       return;
@@ -1067,9 +1407,11 @@ function setupEventListeners() {
     if (action === 'set-chart-div') {
       uiState.chartDiv = Number(target.value) || 0;
       uiState.chartSelectedIds = [];
+      playClickSound();
       renderApp(state);
     } else if (action === 'set-chart-club') {
       uiState.chartClubId = Number(target.value) || 0;
+      playClickSound();
       renderApp(state);
     } else if (action === 'change-import-club-div') {
       updateImportClubSlotOptions(state, Number(target.value) || 0);
@@ -1093,37 +1435,39 @@ function setupEventListeners() {
 }
 
 /* ==========================================================================
-   BOOT (RESTAURAÇÃO ANTI-F5, RETORNO DA OFICINA E ESCOLHA DE CLUBE)
+   BOOT INTELIGENTE (PREFS → ANTI-F5 → OFICINA → SPLASH → MENU INICIAL)
    ========================================================================== */
-applyTheme('dark');
-updateSoundButton();
+const initialPrefs = loadPrefs();
+applyPrefsToDocument(initialPrefs);
+syncUiWithPrefs(initialPrefs);
+mountStaticBrandLogos();
 syncUiWithFollowedClub(state, false);
 setupEventListeners();
 
-// Restaura partida em andamento caso o jogador tenha dado F5 no meio do jogo
+// 1) Exceção prioritária: partida em andamento (Anti-F5)
 const restoredLive = restoreActiveMatchSnapshot();
 if (restoredLive) {
   uiState.activeTab = 'central';
   uiState.live = restoredLive;
+  setActiveScreen('app');
   renderApp(state);
   restartLiveInterval();
   showToast(`⚠️ Partida restaurada aos ${restoredLive.minute}'! Retome para continuar.`);
 } else {
-  renderApp(state);
-
+  // 2) Exceção de retorno da Oficina (?pickClub=ID)
   const urlParams = new URLSearchParams(window.location.search);
   const pickClubParam = urlParams.get('pickClub');
   const hasPickClub = pickClubParam !== null && pickClubParam !== '' && !Number.isNaN(Number(pickClubParam));
-  const missingClub = state.followedClubId === null || !getClubById(state, state.followedClubId);
 
   if (hasPickClub) {
     const cleanUrl = window.location.pathname + window.location.hash;
     window.history.replaceState({}, document.title, cleanUrl);
-    openClubSelectorModal(state, {
-      isInitialSetup: Boolean(state.needsClubSelection || missingClub),
-      highlightClubId: Number(pickClubParam)
-    });
-  } else if (state.needsClubSelection || missingClub) {
-    openClubSelectorModal(state, { isInitialSetup: true });
+    enterGameApp({ highlightClubId: Number(pickClubParam) });
+  } else if (initialPrefs.skipIntro) {
+    // 3) Boot normal sem abertura -> direto para o Menu Inicial SNES
+    showStartMenu();
+  } else {
+    // 4) Boot normal com abertura rápida (1,25s, pulável em 1 clique/tecla)
+    startSplashSequence();
   }
 }

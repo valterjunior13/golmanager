@@ -23,6 +23,12 @@ export const MANUAL_TOPICS = [
     subtitle: 'Critérios de entrada, mando de campo e desempates em mata-mata.'
   },
   {
+    id: 'visual-qol',
+    shortLabel: '🎮 Visual & Atalhos',
+    title: '🎮 Visual SNES, Áudio 16-bit, Resumo Anual & Atalhos',
+    subtitle: 'Tipografia, escudos retrô, preferências independentes do save e atalhos no PC.'
+  },
+  {
     id: 'svg',
     shortLabel: '🧩 Escudo SVG Próprio',
     title: '🧩 Como Criar e Subir um Escudo SVG Próprio',
@@ -48,7 +54,7 @@ function renderTopicBody(topicId) {
       return `
         <div class="manual-section">
           <h4>🏟️ Como funciona a Tela de Partida (Motor Híbrido)</h4>
-          <p>Ao clicar em <strong>📺 Comandar Ao Vivo (Táticas)</strong> ou <strong>📺 Assistir Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
+          <p>Ao clicar em <strong>📺 Comandar Ao Vivo (Táticas)</strong> ou <strong>📺 Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
           <ul class="manual-list">
             <li><strong>Integridade da Partida:</strong> o botão <strong>⏭ Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida, o jogo retoma exatamente do minuto e placar em que parou.</li>
             <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>⏩ Pular p/ Próximo Jogo</strong> (simula as datas intermediárias até o próximo compromisso do seu clube) ou acompanhar a rodada normalmente.</li>
@@ -76,12 +82,48 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>📻 3 Canais de Transmissão &amp; 📰 Gazeta do Gol</h4>
-          <p>Escolha seu estilo preferido de narrador a qualquer momento em <strong>⚙️ Configurações → Canal de Transmissão</strong> (a escolha fica salva no navegador):</p>
+          <p>Escolha seu estilo preferido de narrador a qualquer momento em <strong>⚙️ Configurações → Canal de Transmissão</strong> (a escolha fica salva nas suas preferências):</p>
           <ul class="manual-list">
             <li><strong>📺 Rede Placar (Clássica):</strong> transmissão formal e cadenciada de TV aberta, valorizando os grandes momentos.</li>
             <li><strong>🎙️ Canal Resenha (Debochado):</strong> tiradas bem-humoradas e sarcasmo leve com frangos, retrancas e sustos.</li>
             <li><strong>📻 Rádio Onda AM (Acelerada):</strong> ritmo frenético de rádio esportiva, prolixo, cheio de bordões e com inserções ocasionais de marcas paródia.</li>
             <li><strong>📰 Gazeta do Gol:</strong> ao fim de cada rodada, a Central traz a capa com a manchete mais quente (títulos, goleadas, zebras ou anomalias táticas) e o botão <strong>Ler Edição Completa</strong> com notas curtas e a <em>Corneta da Redação</em>.</li>
+          </ul>
+        </div>
+      `;
+
+    case 'visual-qol':
+      return `
+        <div class="manual-section">
+          <h4>🕹️ Preferências Visuais SNES &amp; Áudio 16-bit</h4>
+          <p>Em <strong>⚙️ Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>):</p>
+          <ul class="manual-list">
+            <li><strong>🎨 Tema:</strong> escolha entre <em>Estádio Noturno</em> (escuro) e <em>Dia de Jogo</em> (claro), ambos com molduras duplas e sombras sólidas estilo Super Nintendo anos 90.</li>
+            <li><strong>🔤 Tipografia:</strong> <em>Híbrida SNES</em> (padrão — títulos e placares 16-bit com tabelas nítidas), <em>100% Pixel</em> (arcade completo com proteção de largura nas tabelas) ou <em>Moderna Limpa</em>.</li>
+            <li><strong>🛡️ Renderização dos Escudos:</strong> alterne entre <em>Nítido (Vetorial)</em> e o modo experimental <em>Retrô 16-bit</em> (quantização de paleta + sombra sólida arcade).</li>
+            <li><strong>🔊 Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, fanfarra de gol próprio, tom dramático de gol sofrido, cliques de menu e fanfarra de encerramento). É possível silenciar só os cliques mantendo apitos e gols.</li>
+            <li><strong>⚡ Abertura Rápida:</strong> a tela de abertura (1,2s) pode ser pulada com 1 clique/tecla ou desativada permanentemente em Configurações.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>🏆 Resumo de Fim de Temporada &amp; Menu Inicial</h4>
+          <ul class="manual-list">
+            <li><strong>🏠 Menu Inicial:</strong> acessível pelo botão <strong>🏠</strong> no topo esquerdo (travado durante partidas ao vivo). Mostra o resumo do seu save em <em>Continuar Carreira</em>, além de atalhos para <em>Novo Universo</em>, <em>Oficina de Escudos</em>, <em>Importar Save</em>, <em>Configurações</em> e <em>Manual</em>.</li>
+            <li><strong>🏆 Resumo da Temporada:</strong> após a Supercopa Nacional, clicar em <strong>🏆 Encerrar Temporada</strong> abre o balanço oficial do ano (campeões das 4 Séries + Copa + Supercopa, G4/Z4 da sua série e desempenho do seu clube) antes de virar o calendário.</li>
+            <li><strong>⏭️ +5 Temporadas:</strong> disponível em <strong>⚙️ Configurações → Avanço Rápido</strong> para manter a barra superior enxuta no PC e celular.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>⌨️ Atalhos de Teclado (PC)</h4>
+          <ul class="manual-list">
+            <li><code>1</code> a <code>5</code> — Trocar postura tática em tempo real na Tela de Partida.</li>
+            <li><code>Espaço</code> — Pausar / Retomar partida ao vivo (ou iniciar o 2º tempo no intervalo).</li>
+            <li><code>←</code> e <code>→</code> — Navegar entre datas na <em>Central da Rodada</em> ou entre rodadas em <em>Tabelas (A–D)</em>.</li>
+            <li><code>S</code> — Simular rodada rapidamente (fora de modais e partidas ao vivo).</li>
+            <li><code>L</code> — Abrir Modo Ao Vivo / Tela de Partida na data atual.</li>
+            <li><code>Esc</code> — Fechar modal aberto (exceto seleção obrigatória de clube).</li>
           </ul>
         </div>
       `;
@@ -130,7 +172,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>Defina um <code>viewBox</code> quadrado ou levemente vertical</strong> (ex.: <code>viewBox="0 0 100 100"</code> ou <code>0 0 80 92</code>) sem sobras gigantes transparentes ao redor.</li>
             <li><strong>Pense nos 18px e 24px:</strong> linhas muito finas e textos minúsculos viram borrão nas tabelas e na Copa. Formas vetoriais limpas e cores de alto contraste ficam nítidas em qualquer tela.</li>
-            <li><strong>Ajuste as cores c1 / c2 / c3 do clube:</strong> mesmo usando SVG próprio, essas cores continuam definindo a cor do seu time nos <strong>Gráficos de Evolução</strong> (e futuramente nos placares e animações).</li>
+            <li><strong>Ajuste as cores c1 / c2 / c3 do clube:</strong> mesmo usando SVG próprio, essas cores continuam definindo a cor do seu time nos <strong>Gráficos de Evolução</strong> e na barra de pressão.</li>
             <li><strong>Evite PNG/JPG embutido dentro do SVG:</strong> tags <code>&lt;image&gt;</code> são removidas automaticamente para manter nitidez vetorial e não lotar a memória do navegador.</li>
           </ul>
         </div>
@@ -165,7 +207,7 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>💡 Dica: usando o pacote completo de 80 clubes</h4>
-          <p>Se você editou vários times (ou montou uma liga personalizada inteira com 80 clubes — 20 por série), clique em <strong>💾 Exportar JSON</strong> na Oficina. Depois, no jogo principal, abra <strong>⚙️ Configurações → 📦 Importar Clube ou Pack de Liga (.json)</strong> para iniciar um universo inteiro com o seu catálogo!</p>
+          <p>Se você editou vários times (ou montou uma liga personalizada inteira com 80 clubes — 20 por série), clique em <strong>💾 Exportar Pack</strong> na Oficina. Depois, no jogo principal, abra <strong>⚙️ Configurações → 📦 Importar Clube ou Pack de Liga (.json)</strong> para iniciar um universo inteiro com o seu catálogo!</p>
         </div>
       `;
 
@@ -176,13 +218,13 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>💾 Save Completo do Campeonato:</strong> exportado em <em>⚙️ Configurações</em> no jogo. Guarda temporada atual, rodadas jogadas, Copa, Supercopa, recordes e todo o histórico de anos anteriores.</li>
             <li><strong>🛡️ Clube Único (.json):</strong> exportado na Oficina (botão <em>Exportar Clube</em>). Guarda apenas os dados e o escudo (inclusive SVG próprio) de um único time, ideal para guardar seus times favoritos ou trocar com amigos.</li>
-            <li><strong>📚 Pack de Liga (.json):</strong> exportado na Oficina (<em>Exportar JSON</em>). Contém a lista completa de 80 clubes (20 por série) para iniciar um novo universo personalizado em <em>⚙️ Configurações</em>.</li>
+            <li><strong>📚 Pack de Liga (.json):</strong> exportado na Oficina (<em>Exportar Pack</em>). Contém a lista completa de 80 clubes (20 por série) para iniciar um novo universo personalizado em <em>⚙️ Configurações</em>.</li>
           </ul>
         </div>
 
         <div class="manual-section">
           <h4>🧠 Armazenamento no navegador (localStorage)</h4>
-          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada do rascunho da Oficina). O log detalhado da narração fica apenas em memória para não inflar seu navegador. Acompanhe a barra de uso em <strong>⚙️ Configurações</strong> e exporte um backup <code>.json</code> periodicamente.</p>
+          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada das preferências visuais e do rascunho da Oficina). O log detalhado da narração fica apenas em memória para não inflar seu navegador. Acompanhe a barra de uso em <strong>⚙️ Configurações</strong> e exporte um backup <code>.json</code> periodicamente.</p>
         </div>
       `;
 
@@ -206,8 +248,8 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>▶️ Simulação, Tela de Partida &amp; Gazeta do Gol</h4>
           <ul class="manual-list">
-            <li><strong>▶ Simular Rodada:</strong> resolve a data atual instantaneamente, atualiza a <strong>Gazeta do Gol</strong> e mantém os placares visíveis na Central.</li>
-            <li><strong>📺 Comandar Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), 3 canais de narração configuráveis em <strong>⚙️ Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
+            <li><strong>▶ Simular:</strong> resolve a data atual instantaneamente, atualiza a <strong>Gazeta do Gol</strong> e mantém os placares visíveis na Central.</li>
+            <li><strong>📺 Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), 3 canais de narração configuráveis em <strong>⚙️ Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
             <li><strong>⏩ Pular p/ Próximo Jogo:</strong> em datas da Copa ou Supercopa em que seu clube não atua, salte direto para o próximo jogo do seu time.</li>
             <li><strong>Controles <code>&lt; &gt;</code> e <code>↩ Atual</code>:</strong> permitem consultar resultados passados ou datas futuras do calendário sem travar a simulação.</li>
           </ul>

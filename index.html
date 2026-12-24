@@ -1,40 +1,82 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR" data-theme="dark" data-font="hybrid" data-crest-style="crisp">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GolManager — Simulador Clássico de Futebol Brasileiro</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- BARRA SUPERIOR FIXA -->
+  <!-- FILTROS SVG GLOBAIS (MODO EXPERIMENTAL DE ESCUDOS RETRÔ 16-BIT) -->
+  <svg class="svg-defs-hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="gmRetroCrestFilter" x="-12%" y="-12%" width="128%" height="128%" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="1.22" result="vivid" />
+        <feComponentTransfer in="vivid" result="quantized">
+          <feFuncR type="discrete" tableValues="0 0.14 0.28 0.43 0.57 0.71 0.86 1" />
+          <feFuncG type="discrete" tableValues="0 0.14 0.28 0.43 0.57 0.71 0.86 1" />
+          <feFuncB type="discrete" tableValues="0 0.14 0.28 0.43 0.57 0.71 0.86 1" />
+        </feComponentTransfer>
+        <feDropShadow in="quantized" dx="2" dy="2" stdDeviation="0" flood-color="#050811" flood-opacity="0.88" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- TELA DE ABERTURA RÁPIDA (SPLASH 16-BIT, PULÁVEL COM 1 CLIQUE/TECLA) -->
+  <div class="splash-screen hidden" id="splashScreen" data-action="skip-splash" role="button" tabindex="0" aria-label="Pular abertura do GolManager">
+    <div class="splash-scanlines" aria-hidden="true"></div>
+    <div class="splash-box">
+      <div class="splash-emblem" id="splashLogoSlot"></div>
+      <div class="splash-tagline">16-BIT FOOTBALL MANAGER • 80 CLUBES</div>
+      <div class="splash-bar" aria-hidden="true">
+        <div class="splash-bar-fill"></div>
+      </div>
+      <div class="splash-hint">▶ Clique ou aperte qualquer tecla para pular</div>
+    </div>
+  </div>
+
+  <!-- MENU INICIAL ESTILO SUPER NINTENDO -->
+  <section class="start-menu-screen hidden" id="startMenuScreen" aria-label="Menu Inicial do GolManager">
+    <!-- Preenchido dinamicamente via js/ui.js -->
+  </section>
+
+  <!-- APP PRINCIPAL DO CAMPEONATO -->
+  <div class="app-shell" id="appShell">
+    <!-- BARRA SUPERIOR ENXUTA (PC & CELULAR) -->
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand-group">
+          <button
+            type="button"
+            class="btn btn-icon btn-menu-home"
+            id="btnOpenStartMenu"
+            data-action="open-start-menu"
+            title="Voltar ao Menu Inicial"
+            aria-label="Voltar ao Menu Inicial"
+          >🏠</button>
           <div class="brand-logo">
-            <div class="brand-badge">⚽</div>
+            <div class="brand-emblem" id="topbarLogoSlot" aria-hidden="true"></div>
             <div>
-              GolManager
+              <span class="brand-title-text">GolManager</span>
               <span class="brand-sub" id="topbarSeasonLabel">Temporada 2026</span>
             </div>
           </div>
-          <div class="followed-pill" id="followedPill" data-action="open-club-selector" title="Clique para escolher um clube ou Modo Comissário">
+          <div class="followed-pill" id="followedPill" data-action="open-club-selector" title="Clique para trocar de clube">
             <!-- Preenchido via JS -->
           </div>
         </div>
 
         <div class="controls-group">
-          <button class="btn btn-primary" id="btnSimRound" data-action="sim-round">▶ Simular Rodada</button>
-          <button class="btn btn-live" id="btnWatchLive" data-action="watch-live">📺 Assistir Ao Vivo</button>
-          <button class="btn" id="btnSimSeason" data-action="sim-season">⏩ Simular Temporada</button>
-          <button class="btn btn-gold hidden" id="btnNextSeason" data-action="next-season">🏆 Avançar Temporada</button>
-          <button class="btn" id="btnSim5Seasons" data-action="sim-multi-seasons" data-count="5" title="Simula 5 temporadas completas rapidamente">+5 Temporadas</button>
-          <button class="btn btn-icon" id="btnSound" data-action="toggle-sound" title="Alternar Som">🔊</button>
-          <button class="btn btn-icon" id="btnTheme" data-action="toggle-theme" title="Alternar Tema Escuro/Claro">🌙</button>
-          <button class="btn btn-icon" id="btnManual" data-action="open-manual" data-topic="overview" title="Manual do GolManager">📖</button>
-          <a class="btn btn-icon" href="./tools/crest-studio.html" title="Oficina de Escudos &amp; Clubes" style="text-decoration:none;">🎨</a>
-          <button class="btn btn-icon" data-action="open-settings" title="Save, Clubes/Packs, Exportar, Importar e Reiniciar">⚙️</button>
+          <button type="button" class="btn btn-primary" id="btnSimRound" data-action="sim-round">▶ Simular</button>
+          <button type="button" class="btn btn-live" id="btnWatchLive" data-action="watch-live">📺 Ao Vivo</button>
+          <button type="button" class="btn" id="btnSimSeason" data-action="sim-season">⏩ Temporada</button>
+          <button type="button" class="btn btn-gold hidden" id="btnNextSeason" data-action="open-season-summary">🏆 Encerrar Temporada</button>
+          <button type="button" class="btn btn-icon" id="btnManual" data-action="open-manual" data-topic="overview" title="Manual do GolManager (📖)">📖</button>
+          <button type="button" class="btn btn-icon" id="btnSettings" data-action="open-settings" title="Configurações, Visual SNES, Áudio, +5 Temporadas e Save (⚙️)">⚙️</button>
         </div>
       </div>
     </header>
@@ -42,12 +84,12 @@
     <!-- NAVEGAÇÃO PRINCIPAL -->
     <nav class="nav-bar">
       <div class="nav-inner" id="mainNav">
-        <button class="nav-tab active" data-action="switch-tab" data-tab="central">🏟️ Central da Rodada</button>
-        <button class="nav-tab" data-action="switch-tab" data-tab="tables">📊 Tabelas (A–D)</button>
-        <button class="nav-tab" data-action="switch-tab" data-tab="cup">🏆 Copa &amp; Supercopa</button>
-        <button class="nav-tab" data-action="switch-tab" data-tab="charts">📈 Gráficos &amp; Análises</button>
-        <button class="nav-tab" data-action="switch-tab" data-tab="ranking">⭐ Ranking &amp; Tabela Histórica</button>
-        <button class="nav-tab" data-action="switch-tab" data-tab="history">📜 Histórico &amp; Hall da Fama</button>
+        <button type="button" class="nav-tab active" data-action="switch-tab" data-tab="central">🏟️ Central da Rodada</button>
+        <button type="button" class="nav-tab" data-action="switch-tab" data-tab="tables">📊 Tabelas (A–D)</button>
+        <button type="button" class="nav-tab" data-action="switch-tab" data-tab="cup">🏆 Copa &amp; Supercopa</button>
+        <button type="button" class="nav-tab" data-action="switch-tab" data-tab="charts">📈 Gráficos &amp; Análises</button>
+        <button type="button" class="nav-tab" data-action="switch-tab" data-tab="ranking">⭐ Ranking &amp; Tabela Histórica</button>
+        <button type="button" class="nav-tab" data-action="switch-tab" data-tab="history">📜 Histórico &amp; Hall da Fama</button>
       </div>
     </nav>
 
