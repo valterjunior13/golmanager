@@ -814,14 +814,6 @@ function renderInteractiveMatchScreen(state, live) {
                 <div class="momentum-fill-away" id="matchMomentumFillAway" style="width:${momA}%; background:${barColors.away};"></div>
               </div>
             </div>
-              <div class="meter-header">
-                <span>⚡ Pressão / Momento</span>
-                <span class="num" id="matchMomentumText">${escapeHtml(clubH.abbr)} ${s.momentum}% • ${100 - s.momentum}% ${escapeHtml(clubA.abbr)}</span>
-              </div>
-              <div class="momentum-bar">
-                <div class="momentum-fill" id="matchMomentumFill" style="width:${s.momentum}%;"></div>
-              </div>
-            </div>
 
             <div class="meter-block">
               <div class="meter-header">
