@@ -55,6 +55,11 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function renderResponsiveClubName(club, extraClass = '') {
+  const cls = extraClass ? ` ${extraClass}` : '';
+  return `<span class="club-label-full${cls}">${escapeHtml(club.name)}</span><span class="club-label-short${cls}">${escapeHtml(club.abbr)}</span>`;
+}
+
 function loadSessionLiveSpeed() {
   try {
     const raw = Number(sessionStorage.getItem(LIVE_SPEED_SESSION_KEY));
@@ -1904,9 +1909,9 @@ function renderStandingsTable(state, divIdx, compact = false) {
         <tr class="${zoneCls} ${isFollowed ? 'followed-row' : ''}">
           <td class="pos-cell num">${pos}</td>
           <td class="left">
-            <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}">
+            <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}" title="${escapeHtml(club.name)}">
               ${renderCrest(club, 19)}
-              <span class="club-link">${escapeHtml(club.name)}</span>
+              ${renderResponsiveClubName(club, 'club-link')}
             </div>
           </td>
           <td class="num"><strong>${row.pts}</strong></td>
@@ -1988,7 +1993,7 @@ function renderMatchCard(state, m, options = {}) {
       <div class="match-row">
         <div class="team-side home">
           ${showDivTag ? `<span class="team-div-tag">${DIV_SHORT[clubH.div]}</span>` : ''}
-          <span class="team-name" data-action="open-club-modal" data-club-id="${clubH.id}">${escapeHtml(clubH.name)}</span>
+          <span class="team-name" data-action="open-club-modal" data-club-id="${clubH.id}" title="${escapeHtml(clubH.name)}">${renderResponsiveClubName(clubH)}</span>
           ${renderCrest(clubH, 24)}
         </div>
         <div class="score-box num ${isLive ? 'live' : ''}">
@@ -1998,7 +2003,7 @@ function renderMatchCard(state, m, options = {}) {
         </div>
         <div class="team-side away">
           ${renderCrest(clubA, 24)}
-          <span class="team-name" data-action="open-club-modal" data-club-id="${clubA.id}">${escapeHtml(clubA.name)}</span>
+          <span class="team-name" data-action="open-club-modal" data-club-id="${clubA.id}" title="${escapeHtml(clubA.name)}">${renderResponsiveClubName(clubA)}</span>
           ${showDivTag ? `<span class="team-div-tag">${DIV_SHORT[clubA.div]}</span>` : ''}
         </div>
       </div>
@@ -2392,7 +2397,7 @@ function renderBracketColumns(state, stagesList) {
               <div class="bracket-team ${winH ? 'winner' : ''}">
                 <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cH.id}" title="${escapeHtml(cH.name)} (${escapeHtml(cH.abbr)})">
                   ${renderCrest(cH, 18)}
-                  <span class="bracket-team-name">${escapeHtml(cH.name)}</span>
+                  ${renderResponsiveClubName(cH, 'bracket-team-name')}
                 </div>
                 <span class="num" style="font-weight:800;">
                   ${m.played ? m.hg : '–'}${m.ph != null ? ` <small class="pen-tag">(${m.ph})</small>` : ''}
@@ -2401,7 +2406,7 @@ function renderBracketColumns(state, stagesList) {
               <div class="bracket-team ${winA ? 'winner' : ''}">
                 <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cA.id}" title="${escapeHtml(cA.name)} (${escapeHtml(cA.abbr)})">
                   ${renderCrest(cA, 18)}
-                  <span class="bracket-team-name">${escapeHtml(cA.name)}</span>
+                  ${renderResponsiveClubName(cA, 'bracket-team-name')}
                 </div>
                 <span class="num" style="font-weight:800;">
                   ${m.played ? m.ag : '–'}${m.pa != null ? ` <small class="pen-tag">(${m.pa})</small>` : ''}
