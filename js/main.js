@@ -1,7 +1,7 @@
 /* ==========================================================================
    PONTO DE ENTRADA (SPLASH, MENU INICIAL SNES, EVENTOS, ÁUDIO 16-BIT & ATALHOS)
-   Sprint 6 (v0.8 Polimento): Ritmo mais cadenciado na Tela de Partida (420 ms),
-   Scanlines CRT, Restaurar Padrões (Dia de Jogo + Híbrida + 16-bit) e atalhos PC.
+   Sprint 6.5 (v0.8.5): Toasts com ícones pixel-art (js/icons.js), montagem de
+   slots SVG no boot e textos atualizados para Jogada! e as 3 emissoras.
    ========================================================================== */
 
 import { TACTICS_ORDER } from './config.js';
@@ -269,7 +269,7 @@ function restoreActiveMatchSnapshot() {
 function persistAndRender() {
   const res = saveState(state);
   if (res && !res.ok && res.quotaExceeded) {
-    showToast('⚠️ Limite do localStorage atingido! Exporte um backup em Configurações.');
+    showToast('Limite do localStorage atingido! Exporte um backup em Configurações.', 'warning');
   }
   if (uiState.screen === 'menu') {
     renderStartMenu(state);
@@ -389,7 +389,7 @@ function finishLiveSimulation() {
     uiState.centralDateIndex = null;
     syncTableRoundToLatest(state);
     playWhistleSound();
-    showToast('Fim de jogo! Confira a repercussão e a Gazeta do Gol.');
+    showToast('Fim de jogo! Confira a repercussão no Jogada!.', 'newspaper');
     persistAndRender();
     return;
   }
@@ -404,7 +404,7 @@ function finishLiveSimulation() {
   uiState.centralDateIndex = null;
   syncTableRoundToLatest(state);
   playWhistleSound();
-  showToast('Fim de jogo! Resultados consolidados.');
+  showToast('Fim de jogo! Resultados consolidados.', 'flag');
   persistAndRender();
 }
 
@@ -445,7 +445,7 @@ function tickLiveSimulation() {
       playWhistleSound();
       saveActiveMatchSnapshot();
       updateLiveView(state);
-      showToast('⏱️ Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.');
+      showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');
       return;
     }
 
@@ -586,9 +586,9 @@ function skipToNextFollowedClubMatch() {
   playWhistleSound();
 
   if (state.dateIndex >= state.calendar.length) {
-    showToast(`⏩ ${skipped} data(s) simulada(s) — Temporada ${state.year} encerrada!`);
+    showToast(`${skipped} data(s) simulada(s) — Temporada ${state.year} encerrada!`, 'flag');
   } else {
-    showToast(`⏩ ${skipped} data(s) simulada(s) — Próximo jogo do seu clube pronto!`);
+    showToast(`${skipped} data(s) simulada(s) — Próximo jogo do seu clube pronto!`, 'fast-forward');
   }
   persistAndRender();
 }
@@ -605,7 +605,7 @@ function exportSaveJson() {
   a.click();
   URL.revokeObjectURL(url);
   playConfirmSound();
-  showToast('Save exportado com sucesso!');
+  showToast('Save exportado com sucesso!', 'download');
 }
 
 function handleImportFile(file) {
@@ -628,12 +628,12 @@ function handleImportFile(file) {
       setActiveScreen('app');
       persistAndRender();
       playConfirmSound();
-      showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`);
+      showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`, 'backup');
       if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
         openClubSelectorModal(state, { isInitialSetup: true });
       }
     } catch (err) {
-      showToast('Erro ao importar arquivo JSON de save.');
+      showToast('Erro ao importar arquivo JSON de save.', 'warning');
     }
   };
   reader.readAsText(file);
@@ -655,7 +655,7 @@ function handleImportClubOrPackFile(file) {
         setActiveScreen('app');
         persistAndRender();
         playConfirmSound();
-        showToast(`Save completo importado (Temporada ${state.year})!`);
+        showToast(`Save completo importado (Temporada ${state.year})!`, 'backup');
         if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
           openClubSelectorModal(state, { isInitialSetup: true });
         }
@@ -671,7 +671,7 @@ function handleImportClubOrPackFile(file) {
       if (res.kind === 'pack') {
         const check = validateLeaguePack80(res.clubs);
         if (!check.ok) {
-          showToast(`Pack inválido: ${check.errors[0]}`);
+          showToast(`Pack inválido: ${check.errors[0]}`, 'warning');
           return;
         }
         if (!window.confirm('Iniciar um novo universo em 2026 com este Pack de 80 clubes (20 por série)? O save atual será substituído.')) {
@@ -680,10 +680,10 @@ function handleImportClubOrPackFile(file) {
         const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
         resetUiToFreshUniverse(nextState);
         playConfirmSound();
-        showToast('Pack de 80 clubes carregado! Escolha seu clube.');
+        showToast('Pack de 80 clubes carregado! Escolha seu clube.', 'check');
       }
     } catch (err) {
-      showToast('Erro ao importar arquivo: formato JSON inválido.');
+      showToast('Erro ao importar arquivo: formato JSON inválido.', 'warning');
     }
   };
   reader.readAsText(file);
@@ -694,7 +694,7 @@ function resetToFresh80Universe(confirmMessage) {
   const nextState = createNewUniverse(null, { needsClubSelection: true });
   resetUiToFreshUniverse(nextState);
   playConfirmSound();
-  showToast('Novo universo de 80 clubes iniciado! Escolha seu time.');
+  showToast('Novo universo de 80 clubes iniciado! Escolha seu time.', 'spark');
 }
 
 function applyClubSelection(rawClubId) {
@@ -715,7 +715,7 @@ function applyClubSelection(rawClubId) {
   setActiveScreen('app');
   persistAndRender();
   playConfirmSound();
-  showToast(`Comandando ${club.name}!`);
+  showToast(`Comandando ${club.name}!`, 'star-full');
 }
 
 function stepCentralDate(delta) {
@@ -774,7 +774,7 @@ function setupEventListeners() {
 
       case 'open-start-menu':
         if (isActiveLiveMatchRunning()) {
-          showToast('Finalize a partida em andamento antes de voltar ao Menu Inicial.');
+          showToast('Finalize a partida em andamento antes de voltar ao Menu Inicial.', 'warning');
           break;
         }
         if (uiState.live && uiState.live.completed) {
@@ -814,13 +814,17 @@ function setupEventListeners() {
         refreshActiveSurfaceAfterPrefChange(modalOpen);
 
         if (key === 'commentatorStyle' && COMMENTATOR_STYLES[next.commentatorStyle]) {
-          showToast(`Canal de transmissão: ${COMMENTATOR_STYLES[next.commentatorStyle].name}`);
+          const ch = COMMENTATOR_STYLES[next.commentatorStyle];
+          showToast(`Canal de transmissão: ${ch.name}`, ch.icon || 'tv');
         } else if (key === 'fontMode' && FONT_MODES[next.fontMode]) {
-          showToast(`Tipografia: ${FONT_MODES[next.fontMode].name}`);
+          showToast(`Tipografia: ${FONT_MODES[next.fontMode].name}`, 'font');
         } else if (key === 'crestStyle' && CREST_STYLES[next.crestStyle]) {
-          showToast(`Escudos: ${CREST_STYLES[next.crestStyle].name}`);
+          showToast(`Escudos: ${CREST_STYLES[next.crestStyle].name}`, 'shield');
         } else if (key === 'theme') {
-          showToast(next.theme === 'dark' ? '🌙 Tema: Estádio Noturno' : '☀️ Tema: Dia de Jogo');
+          showToast(
+            next.theme === 'dark' ? 'Tema: Estádio Noturno' : 'Tema: Dia de Jogo',
+            next.theme === 'dark' ? 'moon' : 'sun'
+          );
         }
         break;
       }
@@ -841,7 +845,7 @@ function setupEventListeners() {
         refreshActiveSurfaceAfterPrefChange(modalOpen);
 
         if (key === 'scanlines') {
-          showToast(next.scanlines ? '📺 Scanlines CRT ativadas' : '📺 Scanlines CRT desativadas');
+          showToast(next.scanlines ? 'Scanlines CRT ativadas' : 'Scanlines CRT desativadas', 'crt');
         }
         break;
       }
@@ -853,7 +857,7 @@ function setupEventListeners() {
         playConfirmSound();
         const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
         refreshActiveSurfaceAfterPrefChange(modalOpen);
-        showToast('↺ Padrões restaurados: Dia de Jogo • Híbrida SNES • Escudos 16-bit!');
+        showToast('Padrões restaurados: Dia de Jogo • Híbrida SNES • Escudos 16-bit!', 'reset');
         break;
       }
 
@@ -866,7 +870,10 @@ function setupEventListeners() {
           playConfirmSound();
         }
         refreshActiveSurfaceAfterPrefChange(false);
-        showToast(next.soundEnabled ? '🔊 Áudio 16-bit ativado' : '🔇 Áudio silenciado');
+        showToast(
+          next.soundEnabled ? 'Áudio 16-bit ativado' : 'Áudio silenciado',
+          next.soundEnabled ? 'sound-on' : 'sound-off'
+        );
         break;
       }
 
@@ -876,7 +883,10 @@ function setupEventListeners() {
         syncUiWithPrefs(next);
         playClickSound();
         refreshActiveSurfaceAfterPrefChange(false);
-        showToast(next.theme === 'dark' ? '🌙 Tema: Estádio Noturno' : '☀️ Tema: Dia de Jogo');
+        showToast(
+          next.theme === 'dark' ? 'Tema: Estádio Noturno' : 'Tema: Dia de Jogo',
+          next.theme === 'dark' ? 'moon' : 'sun'
+        );
         break;
       }
 
@@ -888,7 +898,7 @@ function setupEventListeners() {
         syncUiWithPrefs(next);
         playClickSound();
         refreshActiveSurfaceAfterPrefChange(false);
-        showToast(`🔤 Tipografia: ${FONT_MODES[next.fontMode].name}`);
+        showToast(`Tipografia: ${FONT_MODES[next.fontMode].name}`, 'font');
         break;
       }
 
@@ -978,7 +988,7 @@ function setupEventListeners() {
           uiState.centralDateIndex = null;
           syncTableRoundToLatest(state);
           playTitleFanfare();
-          showToast(`Temporada ${state.year} concluída! Clique em 🏆 Encerrar Temporada.`);
+          showToast(`Temporada ${state.year} concluída! Clique em Encerrar Temporada.`, 'trophy-supercup');
           persistAndRender();
         }
         break;
@@ -1008,7 +1018,7 @@ function setupEventListeners() {
           uiState.chartSelectedIds = [];
           syncUiWithFollowedClub(state, true);
           playConfirmSound();
-          showToast(`Temporada ${state.year} iniciada!`);
+          showToast(`Temporada ${state.year} iniciada!`, 'play');
           persistAndRender();
         }
         break;
@@ -1029,7 +1039,7 @@ function setupEventListeners() {
           uiState.chartSelectedIds = [];
           syncUiWithFollowedClub(state, true);
           playWhistleSound();
-          showToast(`${count} temporadas simuladas! Bem-vindo a ${state.year}.`);
+          showToast(`${count} temporadas simuladas! Bem-vindo a ${state.year}.`, 'fast-forward');
           persistAndRender();
         }
         break;
@@ -1048,7 +1058,7 @@ function setupEventListeners() {
 
       case 'switch-tab': {
         if (isActiveLiveMatchRunning()) {
-          showToast('Finalize a partida em andamento antes de trocar de aba.');
+          showToast('Finalize a partida em andamento antes de trocar de aba.', 'warning');
           break;
         }
         if (uiState.live && uiState.live.completed) {
@@ -1141,7 +1151,7 @@ function setupEventListeners() {
           uiState.chartSelectedIds.splice(idx, 1);
         } else {
           if (uiState.chartSelectedIds.length >= 6) {
-            showToast('Selecione no máximo 6 clubes simultâneos.');
+            showToast('Selecione no máximo 6 clubes simultâneos.', 'warning');
             break;
           }
           uiState.chartSelectedIds.push(cid);
@@ -1197,7 +1207,7 @@ function setupEventListeners() {
 
       case 'open-club-selector':
         if (isActiveLiveMatchRunning()) {
-          showToast('Finalize a partida em andamento antes de trocar de clube.');
+          showToast('Finalize a partida em andamento antes de trocar de clube.', 'warning');
           break;
         }
         playClickSound();
@@ -1206,7 +1216,7 @@ function setupEventListeners() {
 
       case 'open-settings':
         if (isActiveLiveMatchRunning()) {
-          showToast('Finalize a partida em andamento antes de abrir Configurações.');
+          showToast('Finalize a partida em andamento antes de abrir Configurações.', 'warning');
           break;
         }
         playClickSound();
@@ -1221,7 +1231,7 @@ function setupEventListeners() {
 
       case 'follow-club':
         if (isActiveLiveMatchRunning()) {
-          showToast('Finalize a partida em andamento antes de trocar de clube.');
+          showToast('Finalize a partida em andamento antes de trocar de clube.', 'warning');
           break;
         }
         applyClubSelection(target.dataset.clubId);
@@ -1242,7 +1252,8 @@ function setupEventListeners() {
         showToast(
           created.adjustedAbbr
             ? `"${clubData.name}" entrou na liga (sigla ajustada para ${created.adjustedAbbr})!`
-            : `"${clubData.name}" pronto na liga! Confirme seu clube.`
+            : `"${clubData.name}" pronto na liga! Confirme seu clube.`,
+          'check'
         );
         break;
       }
@@ -1254,7 +1265,7 @@ function setupEventListeners() {
         const slotId = Number(slotSel.value);
         const res = injectClubIntoExistingState(state, clubData, slotId, { updateStrength: false });
         if (!res.ok) {
-          showToast(res.error || 'Erro ao atualizar clube.');
+          showToast(res.error || 'Erro ao atualizar clube.', 'warning');
           break;
         }
         uiState.pendingClubImport = null;
@@ -1265,7 +1276,8 @@ function setupEventListeners() {
         showToast(
           res.adjustedAbbr
             ? `Identidade atualizada para "${res.club.name}" (sigla ${res.adjustedAbbr})!`
-            : `Identidade de "${res.club.name}" atualizada no save atual!`
+            : `Identidade de "${res.club.name}" atualizada no save atual!`,
+          'swap'
         );
         break;
       }
@@ -1469,7 +1481,7 @@ if (restoredLive) {
   setActiveScreen('app');
   renderApp(state);
   restartLiveInterval();
-  showToast(`⚠️ Partida restaurada aos ${restoredLive.minute}'! Retome para continuar.`);
+  showToast(`Partida restaurada aos ${restoredLive.minute}'! Retome para continuar.`, 'warning');
 } else {
   // 2) Exceção de retorno da Oficina (?pickClub=ID)
   const urlParams = new URLSearchParams(window.location.search);

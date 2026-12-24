@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, TÁTICAS AO VIVO, NARRAÇÃO & STORAGE
+   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, TÁTICAS AO VIVO, NARRAÇÃO & ÍCONES
    Executa em universo isolado sem alterar o save ativo do jogador.
    ========================================================================== */
 
@@ -18,8 +18,16 @@ import {
   getContrastRatio,
   renderCrest
 } from './crests.js';
+import {
+  ICON_KEYS,
+  TROPHY_ICON_MAP,
+  TACTIC_ICON_MAP,
+  CHANNEL_ICON_MAP,
+  renderIcon
+} from './icons.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
 import {
+  COMMENTATOR_STYLES,
   COMMENTATOR_ORDER,
   generatePreMatchIntro,
   narrateMatchEvent,
@@ -46,6 +54,51 @@ import {
   advanceToNextSeason,
   getSortedStandings
 } from './engine.js';
+
+function validateIconsCatalog(errors) {
+  const requiredKeys = [
+    ...Object.values(TROPHY_ICON_MAP),
+    ...Object.values(TACTIC_ICON_MAP),
+    ...Object.values(CHANNEL_ICON_MAP),
+    'star-full', 'star-empty',
+    'home', 'stadium', 'table', 'bracket', 'chart', 'ranking', 'history', 'studio',
+    'play', 'live', 'fast-forward', 'pause', 'speed', 'settings', 'manual',
+    'sound-on', 'sound-off', 'sun', 'moon',
+    'goal', 'whistle', 'card-yellow', 'card-red', 'penalty', 'warning',
+    'newspaper', 'search', 'backup'
+  ];
+
+  const keySet = new Set(ICON_KEYS);
+  for (const req of requiredKeys) {
+    if (!keySet.has(req)) {
+      errors.push(`[Ícones] Chave obrigatória ausente em js/icons.js: "${req}".`);
+    }
+  }
+
+  for (const key of ICON_KEYS) {
+    const svg = renderIcon(key, { size: 16 });
+    if (
+      !svg ||
+      !svg.startsWith('<svg') ||
+      !svg.endsWith('</svg>') ||
+      !svg.includes('crispEdges') ||
+      svg.includes('undefined') ||
+      svg.includes('NaN')
+    ) {
+      errors.push(`[Ícones] SVG inválido ou corrompido na chave "${key}".`);
+    }
+    if (/\bid\s*=/i.test(svg)) {
+      errors.push(`[Ícones] Atributo id interno proibido encontrado na chave "${key}" (risco de colisão).`);
+    }
+  }
+
+  const trophySvgs = Object.values(TROPHY_ICON_MAP).map(k => renderIcon(k, { size: 16 }));
+  if (new Set(trophySvgs).size !== trophySvgs.length) {
+    errors.push('[Ícones] Os 6 troféus oficiais precisam ser visualmente distintos entre si.');
+  }
+
+  return ICON_KEYS.length;
+}
 
 function validateCrestsAndCatalogIntegrity(state, errors) {
   const validShapes = new Set(CREST_SHAPES.map(s => s.id));
@@ -438,6 +491,16 @@ function validateLiveEngineAndTactics(errors) {
 }
 
 function validateCommentaryAndGazette(state, errors) {
+  const iconSet = new Set(ICON_KEYS);
+
+  if (
+    COMMENTATOR_STYLES.classico?.name !== 'Rede Blob' ||
+    COMMENTATOR_STYLES.debochado?.name !== 'JoséTV' ||
+    COMMENTATOR_STYLES.radio?.name !== 'Transatlântica 100,3'
+  ) {
+    errors.push('[Narração] Nomes oficiais dos 3 canais (Rede Blob, JoséTV, Transatlântica 100,3) divergentes.');
+  }
+
   const clubA = state.clubs[0];
   const clubB = state.clubs[1];
   const sess = createLiveMatchSession(clubA, clubB, {
@@ -471,8 +534,8 @@ function validateCommentaryAndGazette(state, errors) {
 
   for (const styleId of COMMENTATOR_ORDER) {
     const intro = generatePreMatchIntro(sess, styleId);
-    if (!Array.isArray(intro) || intro.length === 0 || !intro[0].text) {
-      errors.push(`[Narração] Pré-jogo vazio no estilo "${styleId}".`);
+    if (!Array.isArray(intro) || intro.length === 0 || !intro[0].text || !iconSet.has(intro[0].icon)) {
+      errors.push(`[Narração] Pré-jogo vazio ou ícone inválido no estilo "${styleId}".`);
     }
     for (const ev of sampleEvents) {
       const lines = narrateMatchEvent(ev, sess, styleId);
@@ -484,21 +547,27 @@ function validateCommentaryAndGazette(state, errors) {
         if (!ln.text || ln.text.includes('undefined') || ln.text.includes('NaN')) {
           errors.push(`[Narração] Texto corrompido no estilo "${styleId}" (${ev.type}): ${ln.text}`);
         }
+        if (ln.icon && !iconSet.has(ln.icon)) {
+          errors.push(`[Narração] Chave de ícone desconhecida "${ln.icon}" no estilo "${styleId}".`);
+        }
       }
     }
   }
 
-  // Testa geração da Gazeta do Gol
+  // Testa geração do Jogada! (state.gazette)
   const copyState = structuredClone(state);
   const resLeague = executeCurrentDate(copyState);
   const gazette = buildRoundGazette(copyState, resLeague, { matchAnomaly: sess.anomaly, liveSession: sess });
   if (!gazette || !gazette.headline?.title || !Array.isArray(gazette.stories) || gazette.stories.length === 0 || !gazette.corneta?.text || !gazette.sponsor?.brand) {
-    errors.push('[Gazeta do Gol] Edição da rodada gerada com campos incompletos.');
+    errors.push('[Jogada!] Edição da rodada gerada com campos incompletos.');
     return false;
+  }
+  if (gazette.headline.icon && !iconSet.has(gazette.headline.icon)) {
+    errors.push(`[Jogada!] Ícone de manchete inválido: "${gazette.headline.icon}".`);
   }
   const gazetteKB = JSON.stringify(gazette).length / 1024;
   if (gazetteKB > 4) {
-    errors.push(`[Gazeta do Gol] Payload compacto acima do esperado (${gazetteKB.toFixed(1)} KB).`);
+    errors.push(`[Jogada!] Payload compacto acima do esperado (${gazetteKB.toFixed(1)} KB).`);
   }
 
   return true;
@@ -768,6 +837,7 @@ export function runDiagnostics(seasons = 50) {
   const errors = [];
   const initialAvgStr = getAverageStrengthsByDiv(simState);
 
+  const iconsChecked = validateIconsCatalog(errors);
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
@@ -836,8 +906,13 @@ export function runDiagnostics(seasons = 50) {
   const elapsedMs = Math.round(performance.now() - t0);
   const passed = errors.length === 0;
 
-  console.group(`⚽ GolManager Diagnostics (80 Clubes • v${CURRENT_SAVE_VERSION}) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? '✅ APROVADO' : '❌ FALHOU'}`);
+  console.group(`GolManager Diagnostics (80 Clubes • v${CURRENT_SAVE_VERSION}) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? 'APROVADO' : 'FALHOU'}`);
   console.table([
+    {
+      Teste: 'Catálogo de Ícones Pixel-Art (js/icons.js)',
+      Resultado: `${iconsChecked} ícones 16x16 válidos (crispEdges, 6 troféus distintos, 0 IDs internos)`,
+      Meta: '100% válidos sem colisão'
+    },
     {
       Teste: 'Catálogo, Escudos & Contraste (Dark/Light)',
       Resultado: `${crestsChecked} clubes únicos (SVG 24px/18px + WCAG >= 3.0)`,
@@ -864,8 +939,8 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Trade-offs reais & equivalência'
     },
     {
-      Teste: 'Narração (3 Canais), Anomalias & Gazeta do Gol',
-      Resultado: commentaryOk ? 'OK (Rede Placar, Canal Resenha, Rádio Onda AM + Gazeta)' : 'FALHOU',
+      Teste: 'Narração (3 Canais), Anomalias & Jogada!',
+      Resultado: commentaryOk ? 'OK (Rede Blob, JoséTV, Transatlântica 100,3 + Jogada!)' : 'FALHOU',
       Meta: 'Zero undefined / compacto'
     },
     {
@@ -896,9 +971,9 @@ export function runDiagnostics(seasons = 50) {
   ]);
 
   if (passed) {
-    console.log(`✅ Todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, 3 canais de narração, Gazeta, SVG próprio, storage e calibração) passaram sem erros.`);
+    console.log(`APROVADO: todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: ícones pixel-art, 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, Rede Blob/JoséTV/Transatlântica 100,3, Jogada!, SVG próprio, storage e calibração) passaram sem erros.`);
   } else {
-    console.error(`❌ ${errors.length} erro(s) encontrado(s):`);
+    console.error(`FALHOU: ${errors.length} erro(s) encontrado(s):`);
     errors.slice(0, 20).forEach(err => console.error('  •', err));
   }
   console.groupEnd();
@@ -907,6 +982,7 @@ export function runDiagnostics(seasons = 50) {
     passed,
     seasons,
     elapsedMs,
+    iconsChecked,
     crestsChecked,
     customSvgOk,
     maxStreakAllSeasons,

@@ -1,7 +1,7 @@
 /* ==========================================================================
    OFICINA DE ESCUDOS & MONTADOR DE CATÁLOGO (tools/crest-studio.html)
-   Suporte a Escudo Procedural + SVG Próprio sanitizado, Envio Direto para a
-   Liga, Export/Import de Clube Único & Pack de Liga e Manuais (📖).
+   Sprint 6.5 (v0.8.5): Visual Modern Retro SNES sincronizado com js/prefs.js,
+   áudio tátil 16-bit (js/audio.js) e ícones pixel-art 16x16 (js/icons.js).
    Auto-save isolado em golmanager_crest_studio_draft_v1.
    ========================================================================== */
 
@@ -34,6 +34,22 @@ import {
   loadExistingStateOrNull,
   saveState
 } from '../js/state.js';
+import {
+  loadPrefs,
+  applyPrefsToDocument,
+  updatePref
+} from '../js/prefs.js';
+import {
+  unlockAudio,
+  playClickSound,
+  playConfirmSound,
+  playCancelSound
+} from '../js/audio.js';
+import {
+  escapeHtml,
+  renderIcon,
+  renderTextWithIcons
+} from '../js/icons.js';
 import { renderManualModalHtml } from '../js/manuals.js';
 
 const STUDIO_STORAGE_KEY = 'golmanager_crest_studio_draft_v1';
@@ -71,30 +87,45 @@ const studioState = {
   designMode: 'procedural', // 'procedural' | 'svg'
   filterDiv: 'all',         // 'all' | '0' | '1' | '2' | '3' | 'svg' | 'warn'
   searchQuery: '',
-  previewBg: 'dark',
+  previewBg: 'light',
   previewStars: 0,
-  theme: 'dark',
+  theme: 'light',
   cachedGameSave: null,
   lastExport: { filename: 'golmanager_clubs.json', mime: 'application/json', content: '' }
 };
 
 let toastTimer = null;
 
-function showToast(msg) {
+function mountStudioIcons(root = document) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('.icon-slot[data-icon]').forEach(slot => {
+    const iconName = slot.dataset.icon;
+    const size = Number(slot.dataset.size) || 14;
+    slot.innerHTML = renderIcon(iconName, { size });
+  });
+}
+
+function updateThemeButtonIcon() {
+  const btn = document.getElementById('btnStudioTheme');
+  if (!btn) return;
+  const isDark = studioState.theme === 'dark';
+  btn.innerHTML = renderIcon(isDark ? 'moon' : 'sun', { size: 15 });
+  btn.title = isDark
+    ? 'Tema atual: Estádio Noturno (clique para Dia de Jogo)'
+    : 'Tema atual: Dia de Jogo (clique para Estádio Noturno)';
+}
+
+function showToast(msg, iconName = null) {
   const el = document.getElementById('studioToast');
   if (!el) return;
-  el.textContent = msg;
+  if (iconName) {
+    el.innerHTML = `${renderIcon(iconName, { size: 15 })}<span>${escapeHtml(msg)}</span>`;
+  } else {
+    el.innerHTML = `<span>${renderTextWithIcons(msg, 14)}</span>`;
+  }
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
-}
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function cloneDefaultClubs() {
@@ -155,7 +186,7 @@ function saveDraft() {
       badge.textContent = `Rascunho salvo às ${hh}:${mm} (${studioState.clubs.length} clubes • ${kb} KB • isolado do save)`;
     }
   } catch (e) {
-    showToast('⚠️ Limite do navegador atingido ao salvar rascunho. Exporte um backup JSON.');
+    showToast('Limite do navegador atingido ao salvar rascunho. Exporte um backup JSON.', 'warning');
   }
 }
 
@@ -295,13 +326,14 @@ function expandTo80Template() {
   }
 
   if (added === 0) {
-    showToast('Todas as 4 séries já possuem 20 ou mais clubes!');
+    showToast('Todas as 4 séries já possuem 20 ou mais clubes!', 'check');
     return;
   }
 
   saveDraft();
   renderAll();
-  showToast(`${added} espaços adicionados! Catálogo agora com ${studioState.clubs.length} clubes.`);
+  playConfirmSound();
+  showToast(`${added} espaços adicionados! Catálogo agora com ${studioState.clubs.length} clubes.`, 'table');
 }
 
 /* ==========================================================================
@@ -335,11 +367,17 @@ function updateSvgMeter(svgText) {
 
   const info = getSvgSizeInfo(svgText);
   const pct = Math.min(100, Math.round((info.kb / SVG_LIMITS.maxKB) * 100));
+  const dotMap = {
+    ok: 'ok',
+    warn: 'warn',
+    high: 'high',
+    'too-large': 'err'
+  };
   const labels = {
-    ok: `🟢 ${info.kb} KB — Ideal`,
-    warn: `🟡 ${info.kb} KB — Aceitável`,
-    high: `🟠 ${info.kb} KB — Pesado`,
-    'too-large': `🔴 ${info.kb} KB — Acima do limite (${SVG_LIMITS.maxKB} KB)`
+    ok: `${info.kb} KB — Ideal`,
+    warn: `${info.kb} KB — Aceitável`,
+    high: `${info.kb} KB — Pesado`,
+    'too-large': `${info.kb} KB — Acima do limite (${SVG_LIMITS.maxKB} KB)`
   };
   const colors = {
     ok: 'var(--accent)',
@@ -348,7 +386,8 @@ function updateSvgMeter(svgText) {
     'too-large': 'var(--red)'
   };
 
-  badge.textContent = labels[info.level] || `${info.kb} KB`;
+  const dotCls = dotMap[info.level] || 'ok';
+  badge.innerHTML = `<span class="manual-dot ${dotCls}"></span><span>${escapeHtml(labels[info.level] || `${info.kb} KB`)}</span>`;
   badge.className = `svg-meter-badge ${info.level}`;
   fill.style.width = `${Math.max(4, pct)}%`;
   fill.style.background = colors[info.level] || 'var(--accent)';
@@ -362,8 +401,11 @@ function showSvgFeedback(tone, lines) {
     box.innerHTML = '';
     return;
   }
+  const leadIcon = tone === 'error' ? 'warning' : tone === 'warn' ? 'warning' : 'check';
   box.className = `svg-feedback ${tone}`;
-  box.innerHTML = lines.map(l => `<div>${escapeHtml(l)}</div>`).join('');
+  box.innerHTML = lines.map((l, idx) =>
+    `<div>${idx === 0 ? `${renderIcon(leadIcon, { size: 13 })} ` : ''}${renderTextWithIcons(l, 13)}</div>`
+  ).join('');
   box.classList.remove('hidden');
 }
 
@@ -375,7 +417,7 @@ function applyCustomSvgToSelectedClub(rawSvgText) {
   if (!res.ok) {
     updateSvgMeter(rawSvgText);
     showSvgFeedback('error', [res.error, ...res.warnings]);
-    showToast('Não foi possível aplicar o SVG. Veja o aviso abaixo.');
+    showToast('Não foi possível aplicar o SVG. Veja o aviso abaixo.', 'warning');
     return;
   }
 
@@ -386,14 +428,15 @@ function applyCustomSvgToSelectedClub(rawSvgText) {
   const savedBytes = Math.max(0, res.rawBytes - res.bytes);
   const rawKB = (res.rawBytes / 1024).toFixed(2);
   const summaryLine = savedBytes > 80
-    ? `✅ SVG sanitizado e minificado: ${rawKB} KB → ${res.kb} KB.`
-    : `✅ SVG aplicado com segurança (${res.kb} KB).`;
+    ? `SVG sanitizado e minificado: ${rawKB} KB → ${res.kb} KB.`
+    : `SVG aplicado com segurança (${res.kb} KB).`;
 
   updateSvgMeter(res.svg);
   showSvgFeedback(res.warnings.length > 0 ? 'warn' : 'ok', [summaryLine, ...res.warnings]);
   saveDraft();
   renderAll(false);
-  showToast(`Escudo SVG aplicado em "${club.name}"!`);
+  playConfirmSound();
+  showToast(`Escudo SVG aplicado em "${club.name}"!`, 'svg-file');
 }
 
 /* ==========================================================================
@@ -513,7 +556,9 @@ function renderPreview() {
 
   const bgBtn = document.getElementById('previewBgToggle');
   if (bgBtn) {
-    bgBtn.textContent = studioState.previewBg === 'dark' ? 'Fundo: Escuro' : 'Fundo: Claro';
+    bgBtn.innerHTML = studioState.previewBg === 'dark'
+      ? `${renderIcon('moon', { size: 12 })} Fundo: Escuro`
+      : `${renderIcon('sun', { size: 12 })} Fundo: Claro`;
   }
 
   const darkCol = getAccessibleClubColor(club, 'dark');
@@ -542,18 +587,20 @@ function renderStatusBar(analysis) {
       const ok = count === target;
       return `<span class="counter-pill ${ok ? 'ok' : ''}">${name}: ${count}/${target}</span>`;
     }),
-    analysis.customSvgCount > 0 ? `<span class="counter-pill">🧩 SVGs: ${analysis.customSvgCount}</span>` : ''
+    analysis.customSvgCount > 0
+      ? `<span class="counter-pill">${renderIcon('svg-file', { size: 12 })} SVGs: ${analysis.customSvgCount}</span>`
+      : ''
   ].join('');
 
   const alerts = [];
   if (analysis.dupAbbrs.length > 0) {
-    alerts.push(`<span class="alert-badge warn">⚠️ Siglas duplicadas: ${escapeHtml(analysis.dupAbbrs.join(', '))}</span>`);
+    alerts.push(`<span class="alert-badge warn">${renderIcon('warning', { size: 13 })} Siglas duplicadas: ${escapeHtml(analysis.dupAbbrs.join(', '))}</span>`);
   }
   if (analysis.dupNames.length > 0) {
-    alerts.push(`<span class="alert-badge warn">⚠️ Nomes repetidos: ${analysis.dupNames.length}</span>`);
+    alerts.push(`<span class="alert-badge warn">${renderIcon('warning', { size: 13 })} Nomes repetidos: ${analysis.dupNames.length}</span>`);
   }
   if (analysis.warningIds.size === 0) {
-    alerts.push('<span class="alert-badge ok">✅ Sem siglas duplicadas ou campos inválidos</span>');
+    alerts.push(`<span class="alert-badge ok">${renderIcon('check', { size: 13 })} Sem siglas duplicadas ou campos inválidos</span>`);
   }
 
   alertsEl.innerHTML = alerts.join('');
@@ -566,15 +613,15 @@ function renderCatalog(analysis) {
   if (!filtersEl || !gridEl) return;
 
   const filterDefs = [
-    { key: 'all', label: `Todas (${studioState.clubs.length})` },
-    ...DIV_SHORT.map((s, i) => ({ key: String(i), label: `Série ${s} (${analysis.divCounts[i]})` })),
-    { key: 'svg', label: `🧩 SVG (${analysis.customSvgCount})` },
-    { key: 'warn', label: `⚠️ Alertas (${analysis.warningIds.size})` }
+    { key: 'all', icon: null, label: `Todas (${studioState.clubs.length})` },
+    ...DIV_SHORT.map((s, i) => ({ key: String(i), icon: null, label: `Série ${s} (${analysis.divCounts[i]})` })),
+    { key: 'svg', icon: 'svg-file', label: `SVG (${analysis.customSvgCount})` },
+    { key: 'warn', icon: 'warning', label: `Alertas (${analysis.warningIds.size})` }
   ];
 
   filtersEl.innerHTML = filterDefs.map(f => `
     <button type="button" class="filter-pill ${studioState.filterDiv === f.key ? 'active' : ''}" data-filter-div="${f.key}">
-      ${escapeHtml(f.label)}
+      ${f.icon ? `${renderIcon(f.icon, { size: 12 })} ` : ''}${escapeHtml(f.label)}
     </button>
   `).join('');
 
@@ -622,7 +669,7 @@ function renderCatalog(analysis) {
             ${hasSvg ? '<span class="svg-mini-tag">SVG</span>' : ''}
           </div>
         </div>
-        ${hasWarn ? '<span class="warn-icon" title="Verifique sigla duplicada ou dados">⚠️</span>' : ''}
+        ${hasWarn ? `<span class="warn-icon" title="Verifique sigla duplicada ou dados">${renderIcon('warning', { size: 14 })}</span>` : ''}
       </button>`;
   }).join('');
 }
@@ -669,8 +716,8 @@ function openSendToGameModal() {
       <div>
         <div style="font-size:16px; font-weight:800;">${escapeHtml(club.name)} (${escapeHtml(club.abbr)})</div>
         <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
-          📍 ${escapeHtml(club.city)} • ${DIV_NAMES[club.div]} • Força <strong>${club.str}</strong>
-          ${hasSvg ? ' • <span class="svg-active-pill">🧩 SVG Próprio</span>' : ''}
+          ${escapeHtml(club.city)} • ${DIV_NAMES[club.div]} • Força <strong>${club.str}</strong>
+          ${hasSvg ? ` • <span class="svg-active-pill">${renderIcon('svg-file', { size: 12 })} SVG Próprio</span>` : ''}
         </div>
       </div>`;
   }
@@ -712,7 +759,7 @@ function closeSendToGameModal() {
 }
 
 /* ==========================================================================
-   MANUAL MODAL (📖)
+   MANUAL MODAL
    ========================================================================== */
 function openStudioManualModal(topicId = 'svg') {
   const modal = document.getElementById('manualModal');
@@ -739,7 +786,7 @@ function getNormalizedExportList() {
 
 function buildJsExportCode(clubs) {
   const lines = [];
-  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v5)`);
+  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v6)`);
   lines.push('export const INITIAL_CLUBS_DATA = [');
 
   let currentDiv = -1;
@@ -780,7 +827,7 @@ function openExportModal(mode) {
       mime: 'application/json',
       content
     };
-    titleEl.textContent = `🛡️ Exportar Clube Único — ${club.name}`;
+    titleEl.innerHTML = `${renderIcon('shield', { size: 15 })} Exportar Clube Único — ${escapeHtml(club.name)}`;
     descEl.textContent = 'Arquivo leve com dados e escudo deste clube (incluindo SVG próprio). Pode ser importado em Configurações no jogo ou na Oficina.';
     areaEl.value = content;
   } else if (mode === 'js') {
@@ -791,7 +838,7 @@ function openExportModal(mode) {
       mime: 'text/javascript',
       content
     };
-    titleEl.textContent = `⚡ Exportar Código JS (${list.length} clubes)`;
+    titleEl.innerHTML = `${renderIcon('tactic-contra', { size: 15 })} Exportar Código JS (${list.length} clubes)`;
     descEl.textContent = 'IDs normalizados (0 a N-1) por divisão e força. Pronto para substituir INITIAL_CLUBS_DATA em js/config.js.';
     areaEl.value = content;
   } else {
@@ -803,7 +850,7 @@ function openExportModal(mode) {
       mime: 'application/json',
       content
     };
-    titleEl.textContent = `💾 Exportar Pack de Liga JSON (${list.length} clubes)`;
+    titleEl.innerHTML = `${renderIcon('download', { size: 15 })} Exportar Pack de Liga JSON (${list.length} clubes)`;
     descEl.textContent = 'Salve seu catálogo completo ou importe diretamente em Configurações no jogo (quando tiver 80 clubes, 20 por série).';
     areaEl.value = content;
   }
@@ -849,33 +896,62 @@ function bindColorPair(pickerId, hexId, prop) {
 }
 
 function setupEvents() {
-  // Tema da Oficina (sincroniza também o fundo do preview)
+  // Desbloqueio silencioso do áudio 16-bit no 1º gesto
+  const unlockOnce = () => {
+    unlockAudio();
+    document.removeEventListener('pointerdown', unlockOnce);
+    document.removeEventListener('keydown', unlockOnce);
+  };
+  document.addEventListener('pointerdown', unlockOnce, { passive: true });
+  document.addEventListener('keydown', unlockOnce);
+
+  // Tema da Oficina (sincronizado com golmanager_prefs_v1 e fundo do preview)
   document.getElementById('btnStudioTheme')?.addEventListener('click', () => {
-    studioState.theme = studioState.theme === 'dark' ? 'light' : 'dark';
-    studioState.previewBg = studioState.theme;
-    document.documentElement.setAttribute('data-theme', studioState.theme);
-    const btn = document.getElementById('btnStudioTheme');
-    if (btn) btn.textContent = studioState.theme === 'dark' ? '🌙' : '☀️';
+    const nextTheme = studioState.theme === 'dark' ? 'light' : 'dark';
+    const nextPrefs = updatePref('theme', nextTheme);
+    studioState.theme = nextPrefs.theme;
+    studioState.previewBg = nextPrefs.theme;
+    updateThemeButtonIcon();
     renderPreview();
+    playClickSound();
+    showToast(
+      studioState.theme === 'dark' ? 'Tema: Estádio Noturno' : 'Tema: Dia de Jogo',
+      studioState.theme === 'dark' ? 'moon' : 'sun'
+    );
   });
 
-  // Botões do Sistema de Manuais (📖)
-  document.getElementById('btnStudioManual')?.addEventListener('click', () => openStudioManualModal('overview'));
-  document.getElementById('btnManualSvgHeader')?.addEventListener('click', () => openStudioManualModal('svg'));
-  document.getElementById('btnManualSvgInline')?.addEventListener('click', () => openStudioManualModal('svg'));
-  document.getElementById('btnManualSendModal')?.addEventListener('click', () => openStudioManualModal('club-to-league'));
+  // Botões do Sistema de Manuais
+  document.getElementById('btnStudioManual')?.addEventListener('click', () => {
+    playClickSound();
+    openStudioManualModal('overview');
+  });
+  document.getElementById('btnManualSvgHeader')?.addEventListener('click', () => {
+    playClickSound();
+    openStudioManualModal('svg');
+  });
+  document.getElementById('btnManualSvgInline')?.addEventListener('click', () => {
+    playClickSound();
+    openStudioManualModal('svg');
+  });
+  document.getElementById('btnManualSendModal')?.addEventListener('click', () => {
+    playClickSound();
+    openStudioManualModal('club-to-league');
+  });
 
   document.getElementById('manualModal')?.addEventListener('click', e => {
     if (e.target && e.target.id === 'manualModal') {
+      playCancelSound();
       closeStudioManualModal();
       return;
     }
     const tabBtn = e.target.closest('[data-manual-tab]');
     if (tabBtn) {
+      playClickSound();
       openStudioManualModal(tabBtn.dataset.manualTab);
       return;
     }
     if (e.target.closest('[data-manual-close]')) {
+      playCancelSound();
       closeStudioManualModal();
     }
   });
@@ -891,6 +967,7 @@ function setupEvents() {
   // Preview background & stars
   document.getElementById('previewBgToggle')?.addEventListener('click', () => {
     studioState.previewBg = studioState.previewBg === 'dark' ? 'light' : 'dark';
+    playClickSound();
     renderPreview();
   });
 
@@ -902,9 +979,18 @@ function setupEvents() {
   });
 
   // Alternador Procedural vs SVG Próprio
-  document.getElementById('btnModeProcedural')?.addEventListener('click', () => setDesignMode('procedural'));
-  document.getElementById('btnModeCustomSvg')?.addEventListener('click', () => setDesignMode('svg'));
-  document.getElementById('btnSwitchToSvgNotice')?.addEventListener('click', () => setDesignMode('svg'));
+  document.getElementById('btnModeProcedural')?.addEventListener('click', () => {
+    playClickSound();
+    setDesignMode('procedural');
+  });
+  document.getElementById('btnModeCustomSvg')?.addEventListener('click', () => {
+    playClickSound();
+    setDesignMode('svg');
+  });
+  document.getElementById('btnSwitchToSvgNotice')?.addEventListener('click', () => {
+    playClickSound();
+    setDesignMode('svg');
+  });
 
   // Upload de arquivo .svg
   document.getElementById('uploadSvgInput')?.addEventListener('change', e => {
@@ -943,7 +1029,8 @@ function setupEvents() {
     saveDraft();
     renderAll(false);
     setDesignMode('procedural');
-    showToast('SVG próprio removido. Usando escudo procedural.');
+    playClickSound();
+    showToast('SVG próprio removido. Usando escudo procedural.', 'reset');
   });
 
   // Campos de texto/número do clube
@@ -1026,6 +1113,7 @@ function setupEvents() {
     club.crest.symbolColor = pal.sym;
     club.crest.borderColor = pal.border;
     saveDraft();
+    playClickSound();
     renderAll(true);
   });
 
@@ -1037,6 +1125,7 @@ function setupEvents() {
     club.crest.c1 = club.crest.c2;
     club.crest.c2 = tmp;
     saveDraft();
+    playClickSound();
     renderAll(true);
   });
 
@@ -1047,15 +1136,28 @@ function setupEvents() {
     club.crest = generateRandomCrest();
     if (keepSvg) club.crest.customSvg = keepSvg;
     saveDraft();
+    playClickSound();
     renderAll(true);
   });
 
   // Enviar Clube para o Jogo
-  document.getElementById('btnSendToGame')?.addEventListener('click', openSendToGameModal);
-  document.getElementById('btnSendClubQuick')?.addEventListener('click', openSendToGameModal);
-  document.getElementById('btnCloseSendModal')?.addEventListener('click', closeSendToGameModal);
+  document.getElementById('btnSendToGame')?.addEventListener('click', () => {
+    playClickSound();
+    openSendToGameModal();
+  });
+  document.getElementById('btnSendClubQuick')?.addEventListener('click', () => {
+    playClickSound();
+    openSendToGameModal();
+  });
+  document.getElementById('btnCloseSendModal')?.addEventListener('click', () => {
+    playCancelSound();
+    closeSendToGameModal();
+  });
   document.getElementById('sendGameModal')?.addEventListener('click', e => {
-    if (e.target && e.target.id === 'sendGameModal') closeSendToGameModal();
+    if (e.target && e.target.id === 'sendGameModal') {
+      playCancelSound();
+      closeSendToGameModal();
+    }
   });
 
   document.getElementById('sendNewDivSelect')?.addEventListener('change', e => {
@@ -1083,7 +1185,7 @@ function setupEvents() {
     const created = createUniverseWithCustomClub(club, slotId);
     const saved = saveState(created.state);
     if (!saved.ok) {
-      showToast('⚠️ Erro ao salvar no localStorage (espaço insuficiente). Reduza o peso do SVG.');
+      showToast('Erro ao salvar no localStorage (espaço insuficiente). Reduza o peso do SVG.', 'warning');
       return;
     }
     window.location.href = `../index.html?pickClub=${created.injectedClubId}`;
@@ -1092,7 +1194,7 @@ function setupEvents() {
   document.getElementById('btnConfirmSendFullPack')?.addEventListener('click', () => {
     const check = validateLeaguePack80(studioState.clubs);
     if (!check.ok) {
-      showToast(`Catálogo inválido: ${check.errors[0]}`);
+      showToast(`Catálogo inválido: ${check.errors[0]}`, 'warning');
       return;
     }
     if (!window.confirm('Iniciar um novo universo em 2026 usando todos os 80 clubes da Oficina? O save atual será substituído.')) {
@@ -1102,7 +1204,7 @@ function setupEvents() {
     const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
     const saved = saveState(nextState);
     if (!saved.ok) {
-      showToast('⚠️ Erro ao salvar o pack de 80 clubes no localStorage (espaço insuficiente).');
+      showToast('Erro ao salvar o pack de 80 clubes no localStorage (espaço insuficiente).', 'warning');
       return;
     }
     const matchClub = selected
@@ -1120,12 +1222,12 @@ function setupEvents() {
     const slotId = Number(slotSel.value);
     const res = injectClubIntoExistingState(save, club, slotId, { updateStrength: false });
     if (!res.ok) {
-      showToast(res.error || 'Não foi possível atualizar o clube.');
+      showToast(res.error || 'Não foi possível atualizar o clube.', 'warning');
       return;
     }
     const saved = saveState(save);
     if (!saved.ok) {
-      showToast('⚠️ Erro ao gravar no localStorage (espaço insuficiente).');
+      showToast('Erro ao gravar no localStorage (espaço insuficiente).', 'warning');
       return;
     }
     window.location.href = '../index.html';
@@ -1154,7 +1256,8 @@ function setupEvents() {
     studioState.selectedId = club.id;
     saveDraft();
     renderAll(true);
-    showToast(`Clube "${club.name}" criado!`);
+    playConfirmSound();
+    showToast(`Clube "${club.name}" criado!`, 'plus');
   });
 
   document.getElementById('btnDuplicateClub')?.addEventListener('click', () => {
@@ -1172,12 +1275,13 @@ function setupEvents() {
     studioState.selectedId = clone.id;
     saveDraft();
     renderAll(true);
-    showToast('Clube duplicado!');
+    playClickSound();
+    showToast('Clube duplicado!', 'copy');
   });
 
   document.getElementById('btnDeleteClub')?.addEventListener('click', () => {
     if (studioState.clubs.length <= 1) {
-      showToast('Mantenha pelo menos 1 clube no catálogo.');
+      showToast('Mantenha pelo menos 1 clube no catálogo.', 'warning');
       return;
     }
     const club = getSelectedClub();
@@ -1187,7 +1291,8 @@ function setupEvents() {
     studioState.selectedId = studioState.clubs[0].id;
     saveDraft();
     renderAll(true);
-    showToast('Clube removido do rascunho.');
+    playCancelSound();
+    showToast('Clube removido do rascunho.', 'trash');
   });
 
   document.getElementById('btnExpand80')?.addEventListener('click', expandTo80Template);
@@ -1199,7 +1304,8 @@ function setupEvents() {
     studioState.selectedId = studioState.clubs[0].id;
     saveDraft();
     renderAll(true);
-    showToast(`${count} clubes padrão restaurados.`);
+    playConfirmSound();
+    showToast(`${count} clubes padrão restaurados.`, 'reset');
   });
 
   // Catálogo (busca, filtro e seleção)
@@ -1212,6 +1318,7 @@ function setupEvents() {
     const btn = e.target.closest('[data-filter-div]');
     if (!btn) return;
     studioState.filterDiv = btn.dataset.filterDiv;
+    playClickSound();
     renderCatalog(analyzeCatalog());
   });
 
@@ -1219,6 +1326,7 @@ function setupEvents() {
     const item = e.target.closest('[data-select-club]');
     if (!item) return;
     studioState.selectedId = Number(item.dataset.selectClub);
+    playClickSound();
     renderAll(true);
   });
 
@@ -1239,30 +1347,47 @@ function setupEvents() {
           studioState.selectedId = imported.id;
           saveDraft();
           renderAll(true);
-          showToast(`Clube "${imported.name}" adicionado ao catálogo da Oficina!`);
+          playConfirmSound();
+          showToast(`Clube "${imported.name}" adicionado ao catálogo da Oficina!`, 'upload');
         } else if (res.kind === 'pack') {
           studioState.clubs = res.clubs.map((c, idx) => sanitizeDraftClub(c, idx));
           studioState.selectedId = studioState.clubs[0]?.id ?? 0;
           saveDraft();
           renderAll(true);
-          showToast(`${studioState.clubs.length} clubes importados para a Oficina!`);
+          playConfirmSound();
+          showToast(`${studioState.clubs.length} clubes importados para a Oficina!`, 'backup');
         } else {
-          showToast('Este arquivo é um Save Completo. Importe-o em ⚙️ Configurações no jogo.');
+          showToast('Este arquivo é um Save Completo. Importe-o em Configurações no jogo.', 'warning');
         }
       } catch (err) {
-        showToast('Erro ao importar JSON: formato inválido.');
+        showToast('Erro ao importar JSON: formato inválido.', 'warning');
       }
       e.target.value = '';
     };
     reader.readAsText(file);
   });
 
-  document.getElementById('btnExportSingleClub')?.addEventListener('click', () => openExportModal('club'));
-  document.getElementById('btnExportJson')?.addEventListener('click', () => openExportModal('json'));
-  document.getElementById('btnExportJs')?.addEventListener('click', () => openExportModal('js'));
-  document.getElementById('btnCloseExportModal')?.addEventListener('click', closeExportModal);
+  document.getElementById('btnExportSingleClub')?.addEventListener('click', () => {
+    playClickSound();
+    openExportModal('club');
+  });
+  document.getElementById('btnExportJson')?.addEventListener('click', () => {
+    playClickSound();
+    openExportModal('json');
+  });
+  document.getElementById('btnExportJs')?.addEventListener('click', () => {
+    playClickSound();
+    openExportModal('js');
+  });
+  document.getElementById('btnCloseExportModal')?.addEventListener('click', () => {
+    playCancelSound();
+    closeExportModal();
+  });
   document.getElementById('exportModal')?.addEventListener('click', e => {
-    if (e.target && e.target.id === 'exportModal') closeExportModal();
+    if (e.target && e.target.id === 'exportModal') {
+      playCancelSound();
+      closeExportModal();
+    }
   });
 
   document.getElementById('btnCopyExport')?.addEventListener('click', async () => {
@@ -1270,11 +1395,13 @@ function setupEvents() {
     if (!area) return;
     try {
       await navigator.clipboard.writeText(area.value);
-      showToast('Código copiado para a área de transferência!');
+      playConfirmSound();
+      showToast('Código copiado para a área de transferência!', 'copy');
     } catch (err) {
       area.select();
       document.execCommand('copy');
-      showToast('Código selecionado e copiado!');
+      playConfirmSound();
+      showToast('Código selecionado e copiado!', 'copy');
     }
   });
 
@@ -1287,13 +1414,21 @@ function setupEvents() {
     a.download = exp.filename;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Arquivo ${exp.filename} baixado!`);
+    playConfirmSound();
+    showToast(`Arquivo ${exp.filename} baixado!`, 'download');
   });
 }
 
 /* ==========================================================================
-   BOOT
+   BOOT SINCRONIZADO COM PREFERÊNCIAS DO JOGO (golmanager_prefs_v1)
    ========================================================================== */
+const initialPrefs = loadPrefs();
+applyPrefsToDocument(initialPrefs);
+studioState.theme = initialPrefs.theme;
+studioState.previewBg = initialPrefs.theme;
+
+mountStudioIcons(document);
+updateThemeButtonIcon();
 initStaticControls();
 studioState.clubs = loadDraft();
 studioState.selectedId = studioState.clubs[0]?.id ?? 0;

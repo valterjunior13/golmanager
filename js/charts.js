@@ -5,6 +5,7 @@
 
 import { DIV_NAMES } from './config.js';
 import { getAccessibleClubColor, renderCrest } from './crests.js';
+import { renderTrophyIcon, renderTrophyRepeat } from './icons.js';
 import {
   getDivisionsConfig,
   getClubById,
@@ -21,12 +22,6 @@ function getCurrentTheme() {
     return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
   }
   return 'dark';
-}
-
-function repeatTrophyEmoji(emoji, count, maxVisual = 18) {
-  if (count <= 0) return '';
-  if (count <= maxVisual) return emoji.repeat(count);
-  return `${emoji.repeat(maxVisual)}<span style="font-size:11px; font-weight:800; color:var(--text-muted); margin-left:2px;">+${count - maxVisual}</span>`;
 }
 
 /**
@@ -219,8 +214,8 @@ export function renderRankingBarChart(state) {
 }
 
 /**
- * 3. Quadro Geral de Títulos (Vitrine de Troféus por Emojis individuais + Total no fim)
- * Série A: 🥇 | Copa: 🏅 | Supercopa: 🏆 | Série B: 🥈 | Série C: 🥉 | Série D: 📈
+ * 3. Quadro Geral de Títulos (Vitrine com os 6 Troféus Pixel-Art 16x16 + Total)
+ * Ligas: Ouro (A) | Prata (B) | Bronze (C) | Ferro (D) + Copa + Supercopa
  */
 export function renderTitlesStackedChart(state) {
   const withTitles = state.clubs
@@ -250,27 +245,27 @@ export function renderTitlesStackedChart(state) {
     const c = item.club;
     const isFollowed = state.followedClubId === c.id;
     const tip = escAttr(
-      `<strong>${c.name}</strong><br>🥇 Série A: ${c.titles.serieA} | 🏅 Copa: ${c.titles.cup} | 🏆 Supercopa: ${c.titles.supercup}<br>🥈 Série B: ${c.titles.serieB} | 🥉 Série C: ${c.titles.serieC} | 📈 Série D: ${c.titles.serieD}`
+      `<strong>${c.name}</strong><br>Série A: ${c.titles.serieA} | Copa: ${c.titles.cup} | Supercopa: ${c.titles.supercup}<br>Série B: ${c.titles.serieB} | Série C: ${c.titles.serieC} | Série D: ${c.titles.serieD}`
     );
 
     const groups = [];
+    if (c.titles.supercup > 0) {
+      groups.push(`<span class="trophy-icon-group" title="Supercopa Nacional: ${c.titles.supercup}">${renderTrophyRepeat('supercup', c.titles.supercup, 16)}</span>`);
+    }
     if (c.titles.serieA > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🥇', c.titles.serieA)}</span>`);
+      groups.push(`<span class="trophy-icon-group" title="Série A: ${c.titles.serieA}">${renderTrophyRepeat('serieA', c.titles.serieA, 15)}</span>`);
     }
     if (c.titles.cup > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🏅', c.titles.cup)}</span>`);
-    }
-    if (c.titles.supercup > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🏆', c.titles.supercup)}</span>`);
+      groups.push(`<span class="trophy-icon-group" title="Copa Nacional: ${c.titles.cup}">${renderTrophyRepeat('cup', c.titles.cup, 15)}</span>`);
     }
     if (c.titles.serieB > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🥈', c.titles.serieB)}</span>`);
+      groups.push(`<span class="trophy-icon-group" title="Série B: ${c.titles.serieB}">${renderTrophyRepeat('serieB', c.titles.serieB, 15)}</span>`);
     }
     if (c.titles.serieC > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('🥉', c.titles.serieC)}</span>`);
+      groups.push(`<span class="trophy-icon-group" title="Série C: ${c.titles.serieC}">${renderTrophyRepeat('serieC', c.titles.serieC, 15)}</span>`);
     }
     if (c.titles.serieD > 0) {
-      groups.push(`<span style="display:inline-flex; align-items:center; letter-spacing:1px;">${repeatTrophyEmoji('📈', c.titles.serieD)}</span>`);
+      groups.push(`<span class="trophy-icon-group" title="Série D: ${c.titles.serieD}">${renderTrophyRepeat('serieD', c.titles.serieD, 15)}</span>`);
     }
 
     return `
@@ -280,16 +275,16 @@ export function renderTitlesStackedChart(state) {
         justify-content:space-between;
         gap:10px;
         padding:7px 10px;
-        border-radius:8px;
+        border-radius:6px;
         background:${isFollowed ? 'var(--gold-bg)' : 'var(--bg-card)'};
-        border:1px solid ${isFollowed ? 'var(--gold)' : 'var(--border)'};
+        border:1.5px solid ${isFollowed ? 'var(--gold)' : 'var(--border)'};
       ">
         <div style="display:flex; align-items:center; gap:8px; min-width:155px; flex-shrink:0;">
           <span class="num" style="font-size:11px; font-weight:800; color:var(--text-dim); width:18px; text-align:right;">${idx + 1}.</span>
           ${renderCrest(c, 20)}
           <span class="club-link clickable" data-action="open-club-modal" data-club-id="${c.id}" style="font-size:12.5px; font-weight:${isFollowed ? '800' : '600'}; color:${isFollowed ? 'var(--gold)' : 'var(--text-main)'}; white-space:nowrap;">${c.name}</span>
         </div>
-        <div style="flex:1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px; line-height:1.25;">
+        <div style="flex:1; display:flex; flex-wrap:wrap; align-items:center; gap:9px; line-height:1;">
           ${groups.join('')}
         </div>
         <span class="num" style="
@@ -297,9 +292,9 @@ export function renderTitlesStackedChart(state) {
           min-width:28px;
           text-align:center;
           padding:2px 7px;
-          border-radius:999px;
+          border-radius:4px;
           background:var(--bg-elevated);
-          border:1px solid var(--border);
+          border:1.5px solid var(--border);
           font-size:12px;
           font-weight:800;
           color:var(--text-main);
@@ -312,12 +307,12 @@ export function renderTitlesStackedChart(state) {
       ${rowsHtml}
     </div>
     <div class="legend-bar">
-      <span class="legend-item">🥇 Série A</span>
-      <span class="legend-item">🏅 Copa</span>
-      <span class="legend-item">🏆 Supercopa</span>
-      <span class="legend-item">🥈 Série B</span>
-      <span class="legend-item">🥉 Série C</span>
-      <span class="legend-item">📈 Série D</span>
+      <span class="legend-item">${renderTrophyIcon('supercup', 15)} Supercopa</span>
+      <span class="legend-item">${renderTrophyIcon('serieA', 15)} Série A (Ouro)</span>
+      <span class="legend-item">${renderTrophyIcon('cup', 15)} Copa Nacional</span>
+      <span class="legend-item">${renderTrophyIcon('serieB', 15)} Série B (Prata)</span>
+      <span class="legend-item">${renderTrophyIcon('serieC', 15)} Série C (Bronze)</span>
+      <span class="legend-item">${renderTrophyIcon('serieD', 15)} Série D (Ferro)</span>
     </div>`;
 }
 

@@ -1,49 +1,58 @@
 /* ==========================================================================
-   SISTEMA DE MANUAIS DO GOLMANAGER (MANUAL GERAL + MANUAIS CONTEXTUAIS 📖)
+   SISTEMA DE MANUAIS DO GOLMANAGER (MANUAL GERAL + MANUAIS CONTEXTUAIS)
    Compartilhado entre o Jogo Principal (index.html) e a Oficina (tools/).
    ========================================================================== */
+
+import { renderIcon, renderTrophyIcon } from './icons.js';
 
 export const MANUAL_TOPICS = [
   {
     id: 'overview',
-    shortLabel: '⚽ Primeiros Passos',
-    title: '⚽ Primeiros Passos & Regras das Ligas',
+    icon: 'goal',
+    shortLabel: 'Primeiros Passos',
+    title: 'Primeiros Passos & Regras das Ligas',
     subtitle: 'Como funciona o universo de 80 clubes, a navegação e a evolução entre temporadas.'
   },
   {
     id: 'tactics',
-    shortLabel: '📋 Táticas & Partida',
-    title: '📋 Tela de Partida, 5 Táticas ao Vivo & Narração',
-    subtitle: 'Trade-offs reais de cada postura, intervalo tático, canais de transmissão e Gazeta do Gol.'
+    icon: 'clipboard',
+    shortLabel: 'Táticas & Partida',
+    title: 'Tela de Partida, 5 Táticas ao Vivo & Narração',
+    subtitle: 'Trade-offs reais de cada postura, intervalo tático, canais de transmissão e Jogada!.'
   },
   {
     id: 'cup',
-    shortLabel: '🏅 Copa & Supercopa',
-    title: '🏅 Regras da Copa Nacional (7 Fases) & Supercopa',
+    icon: 'trophy-cup',
+    shortLabel: 'Copa & Supercopa',
+    title: 'Regras da Copa Nacional (7 Fases) & Supercopa',
     subtitle: 'Critérios de entrada, mando de campo e desempates em mata-mata.'
   },
   {
     id: 'visual-qol',
-    shortLabel: '🎮 Visual & Atalhos',
-    title: '🎮 Visual SNES, Scanlines, Áudio 16-bit & Atalhos',
+    icon: 'crt',
+    shortLabel: 'Visual & Atalhos',
+    title: 'Visual SNES, Scanlines, Áudio 16-bit & Atalhos',
     subtitle: 'Tipografia, escudos 16-bit, filtro CRT, preferências independentes do save e atalhos no PC.'
   },
   {
     id: 'svg',
-    shortLabel: '🧩 Escudo SVG Próprio',
-    title: '🧩 Como Criar e Subir um Escudo SVG Próprio',
+    icon: 'svg-file',
+    shortLabel: 'Escudo SVG Próprio',
+    title: 'Como Criar e Subir um Escudo SVG Próprio',
     subtitle: 'Boas práticas de viewBox, peso em KB, nitidez em 18px e segurança.'
   },
   {
     id: 'club-to-league',
-    shortLabel: '📥 Time na Liga',
-    title: '📥 Passo a Passo: Colocar seu Clube na Liga',
+    icon: 'upload',
+    shortLabel: 'Time na Liga',
+    title: 'Passo a Passo: Colocar seu Clube na Liga',
     subtitle: 'Da Oficina de Escudos direto para o campeonato em poucos cliques.'
   },
   {
     id: 'save-packs',
-    shortLabel: '💾 Saves & Packs',
-    title: '💾 Saves, Clubes (.json) e Packs de Liga',
+    icon: 'backup',
+    shortLabel: 'Saves & Packs',
+    title: 'Saves, Clubes (.json) e Packs de Liga',
     subtitle: 'Como salvar backups, compartilhar times individuais ou trocar os 80 clubes.'
   }
 ];
@@ -53,42 +62,42 @@ function renderTopicBody(topicId) {
     case 'tactics':
       return `
         <div class="manual-section">
-          <h4>🏟️ Como funciona a Tela de Partida (Motor Híbrido)</h4>
-          <p>Ao clicar em <strong>📺 Comandar Ao Vivo (Táticas)</strong> ou <strong>📺 Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
+          <h4>${renderIcon('stadium', { size: 15 })} Como funciona a Tela de Partida (Motor Híbrido)</h4>
+          <p>Ao clicar em <strong>${renderIcon('live', { size: 13 })} Comandar Ao Vivo (Táticas)</strong> ou <strong>${renderIcon('live', { size: 13 })} Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
           <ul class="manual-list">
-            <li><strong>Controles Rápidos na Prancheta:</strong> além da barra superior, há botões quadrados de <strong>Pausa/Retomar</strong> (<code>⏸/▶</code>) e <strong>Velocidade</strong> (<code>1x/2x/4x</code>) direto na <em>Prancheta ao Vivo</em> para ajustar o ritmo sem tirar o mouse das táticas.</li>
-            <li><strong>Integridade da Partida:</strong> o botão <strong>⏭ Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida, o jogo retoma exatamente do minuto e placar em que parou.</li>
-            <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>⏩ Pular p/ Próximo Jogo</strong> (simula as datas intermediárias até o próximo compromisso do seu clube) ou acompanhar a rodada normalmente.</li>
+            <li><strong>Controles Rápidos na Prancheta:</strong> além da barra superior, há botões quadrados de <strong>Pausa/Retomar</strong> e <strong>Velocidade</strong> (<code>1x/2x/4x</code>) direto na <em>Prancheta ao Vivo</em> para ajustar o ritmo sem tirar o mouse das táticas.</li>
+            <li><strong>Integridade da Partida:</strong> o botão <strong>Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida, o jogo retoma exatamente do minuto e placar em que parou.</li>
+            <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>Pular p/ Próximo Jogo</strong> (simula as datas intermediárias até o próximo compromisso do seu clube) ou acompanhar a rodada normalmente.</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>📋 As 5 Posturas Táticas (Trade-offs Reais)</h4>
+          <h4>${renderIcon('clipboard', { size: 15 })} As 5 Posturas Táticas (Trade-offs Reais)</h4>
           <ul class="manual-list">
-            <li><strong>🛡️ Retranca (<code>ATA ▼▼ | DEF ▲▲</code>):</strong> reduz bastante o perigo adversário, mas sacrifica seu próprio ataque. Excelente para segurar uma vantagem nos 15–20 minutos finais; usada cedo demais convida pressão constante.</li>
-            <li><strong>⚡ Contra-ataque (<code>DEF ▲ | Contra ▲</code>):</strong> compacta o meio e ganha <strong>bônus real de finalização</strong> quando o adversário é mais forte ou está correndo atrás do placar. Excelente controle de fôlego.</li>
-            <li><strong>⚖️ Equilibrado (<code>ATA ▬ | DEF ▬</code>):</strong> linha de base natural da equipe. Mantém o rendimento estável e recupera o desgaste físico aos poucos.</li>
-            <li><strong>⚔️ Ofensivo (<code>ATA ▲ | DEF ▼</code>):</strong> adianta as linhas para buscar o gol, abrindo espaço moderado nas costas da defesa e acumulando desgaste gradual.</li>
-            <li><strong>🔥 Tudo ou Nada (<code>ATA ▲▲ | DEF ▼▼ | Fôlego ▼</code>):</strong> abafa total nos minutos decisivos. Dispara a criação de chances, mas escancara a retaguarda e drena o fôlego rapidamente — após ~20–25 minutos seguidos, o cansaço começa a derrubar tanto o ataque quanto a marcação.</li>
+            <li><strong>${renderIcon('tactic-retranca', { size: 14 })} Retranca (<code>ATA ▼▼ | DEF ▲▲</code>):</strong> reduz bastante o perigo adversário, mas sacrifica seu próprio ataque. Excelente para segurar uma vantagem nos 15–20 minutos finais; usada cedo demais convida pressão constante.</li>
+            <li><strong>${renderIcon('tactic-contra', { size: 14 })} Contra-ataque (<code>DEF ▲ | Contra ▲</code>):</strong> compacta o meio e ganha <strong>bônus real de finalização</strong> quando o adversário é mais forte ou está correndo atrás do placar. Excelente controle de fôlego.</li>
+            <li><strong>${renderIcon('tactic-equilibrado', { size: 14 })} Equilibrado (<code>ATA ▬ | DEF ▬</code>):</strong> linha de base natural da equipe. Mantém o rendimento estável e recupera o desgaste físico aos poucos.</li>
+            <li><strong>${renderIcon('tactic-ofensivo', { size: 14 })} Ofensivo (<code>ATA ▲ | DEF ▼</code>):</strong> adianta as linhas para buscar o gol, abrindo espaço moderado nas costas da defesa e acumulando desgaste gradual.</li>
+            <li><strong>${renderIcon('tactic-allout', { size: 14 })} Tudo ou Nada (<code>ATA ▲▲ | DEF ▼▼ | Fôlego ▼</code>):</strong> abafa total nos minutos decisivos. Dispara a criação de chances, mas escancara a retaguarda e drena o fôlego rapidamente — após cerca de 20–25 minutos seguidos, o cansaço começa a derrubar tanto o ataque quanto a marcação.</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>🧠 Memória Tática, Dicas Veladas &amp; Anomalias</h4>
+          <h4>${renderIcon('bulb', { size: 15 })} Memória Tática, Dicas Veladas &amp; Anomalias</h4>
           <ul class="manual-list">
             <li><strong>Dicas veladas na narração:</strong> se você se expuser cedo demais, mantiver Retranca perdendo o jogo ou estourar o desgaste físico, a cabine comenta o cenário naturalmente durante a transmissão.</li>
-            <li><strong>Quando o absurdo dá certo:</strong> o futebol continua probabilístico! Se uma postura improvável funcionar (como vencer jogando quase metade do jogo no <em>Tudo ou Nada</em> ou sobreviver a um bombardeio na <em>Retranca</em>), a transmissão reage com espanto e o feito vira <strong>manchete na Gazeta do Gol</strong>.</li>
+            <li><strong>Quando o absurdo dá certo:</strong> o futebol continua probabilístico! Se uma postura improvável funcionar (como vencer jogando quase metade do jogo no <em>Tudo ou Nada</em> ou sobreviver a um bombardeio na <em>Retranca</em>), a transmissão reage com espanto e o feito vira <strong>manchete no Jogada!</strong>.</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>📻 3 Canais de Transmissão &amp; 📰 Gazeta do Gol</h4>
-          <p>Escolha seu estilo preferido de narrador a qualquer momento em <strong>⚙️ Configurações → Canal de Transmissão</strong> (a escolha fica salva nas suas preferências):</p>
+          <h4>${renderIcon('radio', { size: 15 })} 3 Canais de Transmissão &amp; ${renderIcon('newspaper', { size: 15 })} Jogada!</h4>
+          <p>Escolha seu estilo preferido de narrador a qualquer momento em <strong>${renderIcon('settings', { size: 13 })} Configurações → Canal de Transmissão</strong> (a escolha fica salva nas suas preferências):</p>
           <ul class="manual-list">
-            <li><strong>📺 Rede Placar (Clássica):</strong> transmissão formal e cadenciada de TV aberta, valorizando os grandes momentos.</li>
-            <li><strong>🎙️ Canal Resenha (Debochado):</strong> tiradas bem-humoradas e sarcasmo leve com frangos, retrancas e sustos.</li>
-            <li><strong>📻 Rádio Onda AM (Acelerada):</strong> ritmo frenético de rádio esportiva, prolixo, cheio de bordões e com inserções ocasionais de marcas paródia.</li>
-            <li><strong>📰 Gazeta do Gol:</strong> ao fim de cada rodada, a Central traz a capa com a manchete mais quente e o botão <strong>Ler Edição Completa</strong> abre uma folha completa de jornal esportivo com ilustrações pixel-art, notas curtas e a <em>Corneta da Redação</em>.</li>
+            <li><strong>${renderIcon('tv', { size: 14 })} Rede Blob (Clássica):</strong> transmissão formal e cadenciada de TV aberta, valorizando os grandes momentos.</li>
+            <li><strong>${renderIcon('laptop', { size: 14 })} JoséTV (Debochado):</strong> transmissão digital irreverente, bem-humorada e com sarcasmo leve sobre frangos, retrancas e sustos.</li>
+            <li><strong>${renderIcon('radio', { size: 14 })} Transatlântica 100,3 (Acelerada):</strong> ritmo frenético de rádio esportiva, prolixo, cheio de bordões e com inserções ocasionais de marcas paródia.</li>
+            <li><strong>${renderIcon('newspaper', { size: 14 })} Jogada!:</strong> ao fim de cada rodada, a Central traz a capa com a manchete mais quente e o botão <strong>Abrir Jornal</strong> exibe uma folha completa de jornal esportivo impresso com ilustrações pixel-art, notas curtas e a <em>Corneta da Redação</em>.</li>
           </ul>
         </div>
       `;
@@ -96,29 +105,29 @@ function renderTopicBody(topicId) {
     case 'visual-qol':
       return `
         <div class="manual-section">
-          <h4>🕹️ Preferências Visuais SNES, Scanlines &amp; Áudio 16-bit</h4>
-          <p>Em <strong>⚙️ Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>). O padrão oficial de estreia é <strong>Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit</strong> — e você pode voltar a ele a qualquer momento com o botão <strong>↺ Restaurar Padrões</strong>:</p>
+          <h4>${renderIcon('crt', { size: 15 })} Preferências Visuais SNES, Scanlines &amp; Áudio 16-bit</h4>
+          <p>Em <strong>${renderIcon('settings', { size: 13 })} Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>). O padrão oficial de estreia é <strong>Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit</strong> — e você pode voltar a ele a qualquer momento com o botão <strong>Restaurar Padrões</strong>:</p>
           <ul class="manual-list">
-            <li><strong>🎨 Tema:</strong> escolha entre <em>Dia de Jogo</em> (claro, padrão) e <em>Estádio Noturno</em> (escuro), ambos com molduras duplas, sombras sólidas e placares adaptados ao contraste do tema.</li>
-            <li><strong>🔤 Tipografia:</strong> <em>Híbrida SNES</em> (padrão — títulos e placares 16-bit com tabelas nítidas), <em>100% Pixel</em> (arcade completo com proteção de largura nas tabelas) ou <em>Moderna Limpa</em>.</li>
-            <li><strong>🛡️ Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão — paleta quantizada + sombra sólida arcade) e <em>Nítido (Vetorial)</em>.</li>
-            <li><strong>📺 Scanlines (CRT 16-bit):</strong> flag opcional que adiciona ou remove linhas sutis de TV de tubo sobre a tela, combinando com qualquer um dos 3 modos de tipografia.</li>
-            <li><strong>🔊 Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, fanfarra de gol próprio, tom dramático de gol sofrido, cliques de menu e fanfarra de encerramento). É possível silenciar só os cliques mantendo apitos e gols.</li>
-            <li><strong>⚡ Abertura Rápida:</strong> a tela de abertura (1,2s) pode ser pulada com 1 clique/tecla ou desativada permanentemente em Configurações.</li>
+            <li><strong>${renderIcon('sun', { size: 14 })} Tema:</strong> escolha entre <em>Dia de Jogo</em> (claro, padrão) e <em>Estádio Noturno</em> (escuro), ambos com molduras duplas, sombras sólidas e placares adaptados ao contraste do tema.</li>
+            <li><strong>${renderIcon('font', { size: 14 })} Tipografia:</strong> <em>Híbrida SNES</em> (padrão — títulos e placares 16-bit com tabelas nítidas), <em>100% Pixel</em> (arcade completo com proteção de largura nas tabelas) ou <em>Moderna Limpa</em>.</li>
+            <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão — paleta quantizada + sombra sólida arcade) e <em>Nítido (Vetorial)</em>.</li>
+            <li><strong>${renderIcon('crt', { size: 14 })} Scanlines (CRT 16-bit):</strong> flag opcional que adiciona ou remove linhas sutis de TV de tubo sobre a tela, combinando com qualquer um dos 3 modos de tipografia.</li>
+            <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, fanfarra de gol próprio, tom dramático de gol sofrido, cliques de menu e fanfarra de encerramento). É possível silenciar só os cliques mantendo apitos e gols.</li>
+            <li><strong>${renderIcon('tactic-contra', { size: 14 })} Abertura Rápida:</strong> a tela de abertura (1,25s) pode ser pulada com 1 clique/tecla ou desativada permanentemente em Configurações.</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>🏆 Resumo de Fim de Temporada &amp; Menu Inicial</h4>
+          <h4>${renderTrophyIcon('supercup', 15)} Resumo de Fim de Temporada &amp; Menu Inicial</h4>
           <ul class="manual-list">
-            <li><strong>🏠 Menu Inicial:</strong> acessível pelo botão <strong>🏠</strong> no topo esquerdo (travado durante partidas ao vivo). Mostra o resumo do seu save em <em>Continuar Carreira</em>, além de atalhos para <em>Novo Universo</em>, <em>Oficina de Escudos</em>, <em>Importar Save</em>, <em>Configurações</em> e <em>Manual</em>.</li>
-            <li><strong>🏆 Resumo da Temporada:</strong> após a Supercopa Nacional, clicar em <strong>🏆 Encerrar Temporada</strong> abre o balanço oficial do ano (campeões das 4 Séries + Copa + Supercopa, G4/Z4 da sua série e desempenho do seu clube) antes de virar o calendário.</li>
-            <li><strong>⏭️ +5 Temporadas:</strong> disponível em <strong>⚙️ Configurações → Avanço Rápido</strong> para manter a barra superior enxuta no PC e celular.</li>
+            <li><strong>${renderIcon('home', { size: 14 })} Menu Inicial:</strong> acessível pelo botão de casa no topo esquerdo (travado durante partidas ao vivo). Mostra o resumo do seu save em <em>Continuar Carreira</em>, além de atalhos para <em>Novo Universo</em>, <em>Oficina de Escudos</em>, <em>Importar Save</em>, <em>Configurações</em> e <em>Manual</em>.</li>
+            <li><strong>${renderTrophyIcon('supercup', 14)} Resumo da Temporada:</strong> após a Supercopa Nacional, clicar em <strong>Encerrar Temporada</strong> abre o balanço oficial do ano (campeões das 4 Séries + Copa + Supercopa, G4/Z4 da sua série e desempenho do seu clube) antes de virar o calendário.</li>
+            <li><strong>${renderIcon('fast-forward', { size: 14 })} +5 Temporadas:</strong> disponível em <strong>Configurações → Avanço Rápido</strong> para manter a barra superior enxuta no PC e celular.</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>⌨️ Atalhos de Teclado (PC)</h4>
+          <h4>${renderIcon('speed', { size: 15 })} Atalhos de Teclado (PC)</h4>
           <ul class="manual-list">
             <li><code>1</code> a <code>5</code> — Trocar postura tática em tempo real na Tela de Partida.</li>
             <li><code>Espaço</code> — Pausar / Retomar partida ao vivo (ou iniciar o 2º tempo no intervalo).</li>
@@ -133,7 +142,7 @@ function renderTopicBody(topicId) {
     case 'cup':
       return `
         <div class="manual-section">
-          <h4>⚔️ Formato Oficial — 80 Clubes em 7 Fases</h4>
+          <h4>${renderIcon('bracket', { size: 15 })} Formato Oficial — 80 Clubes em 7 Fases</h4>
           <p>Todos os 80 clubes das Séries A, B, C e D disputam a Copa Nacional em <strong>jogo único eliminatório</strong>. Em caso de empate no tempo normal, a vaga é decidida nos <strong>pênaltis</strong>.</p>
           <ul class="manual-list">
             <li><strong>1ª Fase (64 clubes → 32 jogos):</strong> disputada pelos 4 recém-promovidos à Série A + os 60 clubes das Séries B, C e D. (Na temporada inicial de 2026, os 4 clubes de menor força/ranking da Série A simulam os recém-promovidos.)</li>
@@ -144,7 +153,7 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>🏟️ Regra Oficial de Mando de Campo</h4>
+          <h4>${renderIcon('stadium', { size: 15 })} Regra Oficial de Mando de Campo</h4>
           <ul class="manual-list">
             <li><strong>Fases 1, 2, Oitavas, Quartas e Semifinais:</strong> o clube de <strong>divisão superior</strong> joga em casa (Série A manda sobre B/C/D; Série B sobre C/D; Série C sobre D). Quando ambos os clubes são da <strong>mesma divisão</strong>, o clube <strong>melhor colocado no Ranking Nacional</strong> manda o jogo.</li>
             <li><strong>3ª Fase:</strong> os 16 remanescentes da Série A sempre jogam em casa contra os 16 classificados da 2ª Fase.</li>
@@ -153,24 +162,32 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>🏆 Supercopa Nacional</h4>
-          <p>Encerra a temporada logo após a Grande Final da Copa, reunindo o <strong>Campeão da Série A</strong> contra o <strong>Campeão da Copa Nacional</strong> em jogo único neutro. Se o mesmo clube conquistar ambos os títulos, o adversário será o <strong>Vice-Campeão da Série A</strong>.</p>
+          <h4>${renderTrophyIcon('supercup', 15)} Supercopa Nacional &amp; Troféus Oficiais</h4>
+          <p>A Supercopa encerra a temporada logo após a Grande Final da Copa, reunindo o <strong>Campeão da Série A</strong> contra o <strong>Campeão da Copa Nacional</strong> em jogo único neutro (se for o mesmo clube, enfrenta o Vice da Série A).</p>
+          <div class="manual-grid-pills" style="margin-top:8px;">
+            <span class="manual-badge">${renderTrophyIcon('supercup', 14)} Supercopa</span>
+            <span class="manual-badge">${renderTrophyIcon('serieA', 14)} Série A (Ouro)</span>
+            <span class="manual-badge">${renderTrophyIcon('cup', 14)} Copa Nacional</span>
+            <span class="manual-badge">${renderTrophyIcon('serieB', 14)} Série B (Prata)</span>
+            <span class="manual-badge">${renderTrophyIcon('serieC', 14)} Série C (Bronze)</span>
+            <span class="manual-badge">${renderTrophyIcon('serieD', 14)} Série D (Ferro)</span>
+          </div>
         </div>
       `;
 
     case 'svg':
       return `
         <div class="manual-section">
-          <h4>📤 Duas formas de usar seu próprio escudo SVG</h4>
+          <h4>${renderIcon('upload', { size: 15 })} Duas formas de usar seu próprio escudo SVG</h4>
           <ol class="manual-list">
-            <li>Abra a <strong>🎨 Oficina de Escudos</strong>, selecione um clube (ou crie um novo com <strong>+ Novo Clube</strong>) e mude o modo do escudo para <strong>🧩 SVG Próprio</strong>.</li>
-            <li>Clique em <strong>📂 Subir arquivo .svg</strong> ou cole diretamente o código começando com <code>&lt;svg ...&gt;</code> na caixa de texto e clique em <strong>✅ Aplicar SVG</strong>.</li>
+            <li>Abra a <strong>${renderIcon('studio', { size: 13 })} Oficina de Escudos</strong>, selecione um clube (ou crie um novo com <strong>+ Novo Clube</strong>) e mude o modo do escudo para <strong>${renderIcon('svg-file', { size: 13 })} SVG Próprio</strong>.</li>
+            <li>Clique em <strong>Subir arquivo .svg</strong> ou cole diretamente o código começando com <code>&lt;svg ...&gt;</code> na caixa de texto e clique em <strong>Aplicar SVG</strong>.</li>
             <li>Confira imediatamente o preview nos <strong>4 tamanhos reais</strong> (128px, 46px, 24px e 18px) nos fundos escuro e claro.</li>
           </ol>
         </div>
 
         <div class="manual-section">
-          <h4>✅ Boas práticas para um escudo perfeito</h4>
+          <h4>${renderIcon('check', { size: 15 })} Boas práticas para um escudo perfeito</h4>
           <ul class="manual-list">
             <li><strong>Defina um <code>viewBox</code> quadrado ou levemente vertical</strong> (ex.: <code>viewBox="0 0 100 100"</code> ou <code>0 0 80 92</code>) sem sobras gigantes transparentes ao redor.</li>
             <li><strong>Pense nos 18px e 24px:</strong> linhas muito finas e textos minúsculos viram borrão nas tabelas e na Copa. Formas vetoriais limpas e cores de alto contraste ficam nítidas em qualquer tela.</li>
@@ -180,12 +197,12 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>⚖️ Medidor de Peso (KB) e Segurança</h4>
+          <h4>${renderIcon('warning', { size: 15 })} Medidor de Peso (KB) e Segurança</h4>
           <div class="manual-grid-pills">
-            <span class="manual-badge ok">🟢 Até 6 KB — Ideal (super leve)</span>
-            <span class="manual-badge warn">🟡 6 a 20 KB — Aceitável</span>
-            <span class="manual-badge high">🟠 20 a 30 KB — Pesado</span>
-            <span class="manual-badge err">🔴 Acima de 30 KB — Bloqueado</span>
+            <span class="manual-badge ok"><span class="manual-dot ok"></span> Até 6 KB — Ideal (super leve)</span>
+            <span class="manual-badge warn"><span class="manual-dot warn"></span> 6 a 20 KB — Aceitável</span>
+            <span class="manual-badge high"><span class="manual-dot high"></span> 20 a 30 KB — Pesado</span>
+            <span class="manual-badge err"><span class="manual-dot err"></span> Acima de 30 KB — Bloqueado</span>
           </div>
           <p style="margin-top:8px;">Todo SVG passa por <strong>sanitização nativa</strong> (remove scripts e eventos inseguros), <strong>minificação automática</strong> e <strong>isolamento de IDs e estilos</strong>, evitando que um escudo vaze cores ou gradientes para outros times na tabela. Se o arquivo estiver acima de 30 KB, otimize antes no <em>SVGOMG</em> ou simplifique os nós no Inkscape/Figma.</p>
         </div>
@@ -194,39 +211,39 @@ function renderTopicBody(topicId) {
     case 'club-to-league':
       return `
         <div class="manual-section">
-          <h4>🚀 Como colocar o clube criado na Oficina dentro do campeonato</h4>
+          <h4>${renderIcon('upload', { size: 15 })} Como colocar o clube criado na Oficina dentro do campeonato</h4>
           <ol class="manual-list">
-            <li>Na <strong>🎨 Oficina de Escudos</strong>, crie ou edite seu clube (Nome, Sigla única de 3–4 letras, Cidade/UF, Divisão, Força e Escudo procedural ou SVG próprio).</li>
-            <li>Clique no botão verde <strong>📥 Enviar Clube para o Jogo</strong> (disponível na barra superior ou no card de preview do clube).</li>
+            <li>Na <strong>${renderIcon('studio', { size: 13 })} Oficina de Escudos</strong>, crie ou edite seu clube (Nome, Sigla única de 3–4 letras, Cidade/UF, Divisão, Força e Escudo procedural ou SVG próprio).</li>
+            <li>Clique no botão verde <strong>Enviar Clube para o Jogo</strong> (disponível na barra superior ou no card de preview do clube).</li>
             <li>Escolha o modo de envio:
               <ul class="manual-sublist">
-                <li><strong>🚀 Iniciar Novo Universo com este Clube (Recomendado):</strong> escolha em qual divisão (Séries A–D) ele vai estrear e qual dos 20 clubes daquela série ele substituirá. O jogo abre direto na <strong>Tela Clássica de Seleção</strong> com o seu clube em destaque pronto para dar o pontapé inicial em 2026!</li>
-                <li><strong>🔄 Atualizar Clube no Save Atual:</strong> substitui o nome, sigla, cidade e escudo de um time dentro do seu campeonato já em andamento, preservando toda a tabela, calendário e histórico.</li>
+                <li><strong>Iniciar Novo Universo com este Clube (Recomendado):</strong> escolha em qual divisão (Séries A–D) ele vai estrear e qual dos 20 clubes daquela série ele substituirá. O jogo abre direto na <strong>Tela Clássica de Seleção</strong> com o seu clube em destaque pronto para dar o pontapé inicial em 2026!</li>
+                <li><strong>Atualizar Clube no Save Atual:</strong> substitui o nome, sigla, cidade e escudo de um time dentro do seu campeonato já em andamento, preservando toda a tabela, calendário e histórico.</li>
               </ul>
             </li>
           </ol>
         </div>
 
         <div class="manual-section">
-          <h4>💡 Dica: usando o pacote completo de 80 clubes</h4>
-          <p>Se você editou vários times (ou montou uma liga personalizada inteira com 80 clubes — 20 por série), clique em <strong>💾 Exportar Pack</strong> na Oficina. Depois, no jogo principal, abra <strong>⚙️ Configurações → 📦 Importar Clube ou Pack de Liga (.json)</strong> para iniciar um universo inteiro com o seu catálogo!</p>
+          <h4>${renderIcon('bulb', { size: 15 })} Dica: usando o pacote completo de 80 clubes</h4>
+          <p>Se você editou vários times (ou montou uma liga personalizada inteira com 80 clubes — 20 por série), clique em <strong>Exportar Pack</strong> na Oficina. Depois, no jogo principal, abra <strong>${renderIcon('settings', { size: 13 })} Configurações → Importar Clube ou Pack de Liga (.json)</strong> para iniciar um universo inteiro com o seu catálogo!</p>
         </div>
       `;
 
     case 'save-packs':
       return `
         <div class="manual-section">
-          <h4>📦 Os 3 tipos de arquivo .json no GolManager</h4>
+          <h4>${renderIcon('backup', { size: 15 })} Os 3 tipos de arquivo .json no GolManager</h4>
           <ul class="manual-list">
-            <li><strong>💾 Save Completo do Campeonato:</strong> exportado em <em>⚙️ Configurações</em> no jogo. Guarda temporada atual, rodadas jogadas, Copa, Supercopa, recordes e todo o histórico de anos anteriores.</li>
-            <li><strong>🛡️ Clube Único (.json):</strong> exportado na Oficina (botão <em>Exportar Clube</em>). Guarda apenas os dados e o escudo (inclusive SVG próprio) de um único time, ideal para guardar seus times favoritos ou trocar com amigos.</li>
-            <li><strong>📚 Pack de Liga (.json):</strong> exportado na Oficina (<em>Exportar Pack</em>). Contém a lista completa de 80 clubes (20 por série) para iniciar um novo universo personalizado em <em>⚙️ Configurações</em>.</li>
+            <li><strong>${renderIcon('save', { size: 14 })} Save Completo do Campeonato:</strong> exportado em <em>Configurações</em> no jogo. Guarda temporada atual, rodadas jogadas, Copa, Supercopa, recordes e todo o histórico de anos anteriores.</li>
+            <li><strong>${renderIcon('shield', { size: 14 })} Clube Único (.json):</strong> exportado na Oficina (botão <em>Exportar Clube</em>). Guarda apenas os dados e o escudo (inclusive SVG próprio) de um único time, ideal para guardar seus times favoritos ou trocar com amigos.</li>
+            <li><strong>${renderIcon('table', { size: 14 })} Pack de Liga (.json):</strong> exportado na Oficina (<em>Exportar Pack</em>). Contém a lista completa de 80 clubes (20 por série) para iniciar um novo universo personalizado em <em>Configurações</em>.</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>🧠 Armazenamento no navegador (localStorage)</h4>
-          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada das preferências visuais e do rascunho da Oficina). O log detalhado da narração fica apenas em memória para não inflar seu navegador. Acompanhe a barra de uso em <strong>⚙️ Configurações</strong> e exporte um backup <code>.json</code> periodicamente.</p>
+          <h4>${renderIcon('info', { size: 15 })} Armazenamento no navegador (localStorage)</h4>
+          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada das preferências visuais e do rascunho da Oficina). O log detalhado da narração fica apenas em memória para não inflar seu navegador. Acompanhe a barra de uso em <strong>Configurações</strong> e exporte um backup <code>.json</code> periodicamente.</p>
         </div>
       `;
 
@@ -234,7 +251,7 @@ function renderTopicBody(topicId) {
     default:
       return `
         <div class="manual-section">
-          <h4>🏟️ Estrutura do Campeonato (80 Clubes)</h4>
+          <h4>${renderIcon('stadium', { size: 15 })} Estrutura do Campeonato (80 Clubes)</h4>
           <ul class="manual-list">
             <li><strong>4 Divisões (Séries A, B, C e D):</strong> 20 clubes em cada série jogando em turno e returno (<strong>38 rodadas</strong>) com revezamento equilibrado casa/fora (no máximo 2 jogos seguidos na mesma condição).</li>
             <li><strong>Acesso e Rebaixamento:</strong> o <strong>G4</strong> (1º ao 4º) das Séries B, C e D sobe; o <strong>Z4</strong> (17º ao 20º) das Séries A, B e C cai.</li>
@@ -243,16 +260,16 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>⭐ Escolher &amp; Comandar seu Clube</h4>
+          <h4>${renderIcon('star-full', { size: 15 })} Escolher &amp; Comandar seu Clube</h4>
           <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Você também pode trocar de clube quando quiser clicando no escudo do seu time na barra superior.</p>
         </div>
 
         <div class="manual-section">
-          <h4>▶️ Simulação, Tela de Partida &amp; Gazeta do Gol</h4>
+          <h4>${renderIcon('play', { size: 15 })} Simulação, Tela de Partida &amp; Jogada!</h4>
           <ul class="manual-list">
-            <li><strong>▶ Simular:</strong> resolve a data atual instantaneamente, atualiza a <strong>Gazeta do Gol</strong> e mantém os placares visíveis na Central.</li>
-            <li><strong>📺 Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), controles rápidos na prancheta, 3 canais de narração configuráveis em <strong>⚙️ Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
-            <li><strong>⏩ Pular p/ Próximo Jogo:</strong> em datas da Copa ou Supercopa em que seu clube não atua, salte direto para o próximo jogo do seu time.</li>
+            <li><strong>${renderIcon('play', { size: 13 })} Simular:</strong> resolve a data atual instantaneamente, atualiza o jornal <strong>Jogada!</strong> e mantém os placares visíveis na Central.</li>
+            <li><strong>${renderIcon('live', { size: 13 })} Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), controles rápidos na prancheta, 3 canais de narração (<strong>Rede Blob</strong>, <strong>JoséTV</strong> e <strong>Transatlântica 100,3</strong>) configuráveis em <strong>Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
+            <li><strong>${renderIcon('fast-forward', { size: 13 })} Pular p/ Próximo Jogo:</strong> em datas da Copa ou Supercopa em que seu clube não atua, salte direto para o próximo jogo do seu time.</li>
             <li><strong>Controles <code>&lt; &gt;</code> e <code>↩ Atual</code>:</strong> permitem consultar resultados passados ou datas futuras do calendário sem travar a simulação.</li>
           </ul>
         </div>
@@ -261,7 +278,7 @@ function renderTopicBody(topicId) {
 }
 
 /**
- * Gera o HTML completo do Modal do Sistema de Manuais (📖).
+ * Gera o HTML completo do Modal do Sistema de Manuais.
  * Usa data-manual-tab / data-manual-close para fácil integração no jogo e na Oficina.
  */
 export function renderManualModalHtml(activeTopicId = 'overview') {
@@ -273,13 +290,13 @@ export function renderManualModalHtml(activeTopicId = 'overview') {
       class="manual-tab ${t.id === active.id ? 'active' : ''}"
       data-action="switch-manual-tab"
       data-manual-tab="${t.id}"
-    >${t.shortLabel}</button>
+    >${renderIcon(t.icon, { size: 14 })} ${t.shortLabel}</button>
   `).join('');
 
   return `
     <div class="modal-header manual-modal-header">
       <div>
-        <h3 style="font-size:17px; font-weight:800;">📖 Manual do GolManager</h3>
+        <h3 style="display:flex; align-items:center; gap:8px;">${renderIcon('manual', { size: 17 })} Manual do GolManager</h3>
         <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">${active.subtitle}</div>
       </div>
       <button type="button" class="modal-close" data-action="close-modal" data-manual-close="true">✕</button>
@@ -288,7 +305,7 @@ export function renderManualModalHtml(activeTopicId = 'overview') {
     <div class="manual-tabs">${tabsHtml}</div>
 
     <div class="manual-body">
-      <h3 class="manual-topic-heading">${active.title}</h3>
+      <h3 class="manual-topic-heading">${renderIcon(active.icon, { size: 17 })} ${active.title}</h3>
       ${renderTopicBody(active.id)}
     </div>
   `;
