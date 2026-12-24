@@ -14,7 +14,7 @@ export const MANUAL_TOPICS = [
     id: 'tactics',
     shortLabel: '📋 Táticas & Partida',
     title: '📋 Tela de Partida, 5 Táticas ao Vivo & Narração',
-    subtitle: 'Trade-offs reais de cada postura, desgaste físico, canais de transmissão e Gazeta do Gol.'
+    subtitle: 'Trade-offs reais de cada postura, intervalo tático, canais de transmissão e Gazeta do Gol.'
   },
   {
     id: 'cup',
@@ -48,8 +48,11 @@ function renderTopicBody(topicId) {
       return `
         <div class="manual-section">
           <h4>🏟️ Como funciona a Tela de Partida (Motor Híbrido)</h4>
-          <p>Quando você acompanha um clube e clica em <strong>📺 Assistir Ao Vivo</strong> (ou no card <strong>Próximo Jogo do Seu Clube</strong>), a partida do seu time entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto os outros 39 jogos da rodada correm em paralelo. Você pode pausar, acelerar (1x, 2x ou 4x) e alterar a postura tática em tempo real — e se clicar em <strong>⏭ Ir p/ Final</strong>, o placar já construído e a sua tática ativa são respeitados até o apito final.</p>
-          <p style="margin-top:6px;"><em>Nota: no Modo Comissário ou em datas da Copa/Supercopa em que seu clube não está em campo, o jogo abre automaticamente o Ao Vivo clássico da rodada.</em></p>
+          <p>Ao clicar em <strong>📺 Comandar Ao Vivo (Táticas)</strong> ou <strong>📺 Assistir Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
+          <ul class="manual-list">
+            <li><strong>Integridade da Partida:</strong> o botão <strong>⏭ Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida, o jogo retoma exatamente do minuto e placar em que parou.</li>
+            <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>⏩ Pular p/ Próximo Jogo</strong> (simula as datas intermediárias até o próximo compromisso do seu clube) ou acompanhar a rodada normalmente.</li>
+          </ul>
         </div>
 
         <div class="manual-section">
@@ -73,6 +76,7 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>📻 3 Canais de Transmissão &amp; 📰 Gazeta do Gol</h4>
+          <p>Escolha seu estilo preferido de narrador a qualquer momento em <strong>⚙️ Configurações → Canal de Transmissão</strong> (a escolha fica salva no navegador):</p>
           <ul class="manual-list">
             <li><strong>📺 Rede Placar (Clássica):</strong> transmissão formal e cadenciada de TV aberta, valorizando os grandes momentos.</li>
             <li><strong>🎙️ Canal Resenha (Debochado):</strong> tiradas bem-humoradas e sarcasmo leve com frangos, retrancas e sustos.</li>
@@ -195,17 +199,17 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>⭐ Escolher Clube vs. Modo Comissário</h4>
-          <p>Antes de iniciar uma nova temporada/universo, você escolhe o clube que deseja acompanhar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para ver força, dificuldade e expectativa). Também é possível trocar de clube ou alternar para o <strong>👁️ Modo Comissário</strong> (observar todas as ligas sem destaque fixo) a qualquer momento clicando no clube na barra superior.</p>
+          <h4>⭐ Escolher &amp; Comandar seu Clube</h4>
+          <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Você também pode trocar de clube quando quiser clicando no escudo do seu time na barra superior.</p>
         </div>
 
         <div class="manual-section">
           <h4>▶️ Simulação, Tela de Partida &amp; Gazeta do Gol</h4>
           <ul class="manual-list">
             <li><strong>▶ Simular Rodada:</strong> resolve a data atual instantaneamente, atualiza a <strong>Gazeta do Gol</strong> e mantém os placares visíveis na Central.</li>
-            <li><strong>📺 Assistir Ao Vivo / Tela de Partida:</strong> acompanhando um clube, você comanda as <strong>5 posturas táticas em tempo real</strong> com 3 canais de narrador (<em>Rede Placar</em>, <em>Canal Resenha</em> e <em>Rádio Onda AM</em>) e velocidade 1x/2x/4x memorizada na sessão.</li>
+            <li><strong>📺 Comandar Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), 3 canais de narração configuráveis em <strong>⚙️ Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
+            <li><strong>⏩ Pular p/ Próximo Jogo:</strong> em datas da Copa ou Supercopa em que seu clube não atua, salte direto para o próximo jogo do seu time.</li>
             <li><strong>Controles <code>&lt; &gt;</code> e <code>↩ Atual</code>:</strong> permitem consultar resultados passados ou datas futuras do calendário sem travar a simulação.</li>
-            <li><strong>Evolução Anual:</strong> na virada de temporada, os clubes evoluem ou perdem força (faixa 44–92) conforme títulos, acessos, rebaixamentos e o nível da divisão.</li>
           </ul>
         </div>
       `;

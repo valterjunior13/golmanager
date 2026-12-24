@@ -1,7 +1,7 @@
 /* ==========================================================================
    CAMADA DE INTERFACE (ABAS, TELA DE PARTIDA, TÁTICAS, GAZETA DO GOL & MODAIS)
-   Sprint 5 (v0.7): Tela de Partida Híbrida, 5 Táticas ao Vivo, 3 Canais de
-   Narração, Card "Próximo Jogo do Seu Clube" e Gazeta do Gol.
+   Sprint 5 (v0.7): Tela de Partida Híbrida com intervalo 45', 5 Táticas ao
+   Vivo, Canal de Transmissão em Configurações, Pulo p/ Próximo Jogo e Gazeta.
    ========================================================================== */
 
 import {
@@ -35,7 +35,7 @@ import {
 } from './charts.js';
 
 const LIVE_SPEED_SESSION_KEY = 'golmanager_live_speed_v1';
-const COMMENTATOR_SESSION_KEY = 'golmanager_commentator_style_v1';
+const COMMENTATOR_PREF_KEY = 'golmanager_commentator_style_v1';
 
 const CHEVRON_LEFT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
 const CHEVRON_RIGHT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
@@ -58,12 +58,12 @@ function loadSessionLiveSpeed() {
   return 1;
 }
 
-function loadSessionCommentatorStyle() {
+function loadSavedCommentatorStyle() {
   try {
-    const raw = sessionStorage.getItem(COMMENTATOR_SESSION_KEY);
+    const raw = localStorage.getItem(COMMENTATOR_PREF_KEY);
     if (raw && COMMENTATOR_STYLES[raw]) return raw;
   } catch (e) {
-    // Ignora bloqueios de sessionStorage
+    // Ignora bloqueios de localStorage
   }
   return 'classico';
 }
@@ -83,9 +83,9 @@ export function setCommentatorStyle(styleId) {
   const valid = COMMENTATOR_STYLES[styleId] ? styleId : 'classico';
   uiState.commentatorStyle = valid;
   try {
-    sessionStorage.setItem(COMMENTATOR_SESSION_KEY, valid);
+    localStorage.setItem(COMMENTATOR_PREF_KEY, valid);
   } catch (e) {
-    // Ignora bloqueios de sessionStorage
+    // Ignora bloqueios de localStorage
   }
   return valid;
 }
@@ -117,7 +117,7 @@ export const uiState = {
   soundEnabled: true,
   theme: 'dark',
   liveSpeed: loadSessionLiveSpeed(),
-  commentatorStyle: loadSessionCommentatorStyle(),
+  commentatorStyle: loadSavedCommentatorStyle(),
   lastTactic: 'equilibrado',
   live: null
 };
@@ -246,9 +246,9 @@ export function updateSoundButton() {
 }
 
 /* ==========================================================================
-   MODO AO VIVO HÍBRIDO (TELA DE PARTIDA INTERATIVA + AO VIVO CLÁSSICO)
+   MODO AO VIVO HÍBRIDO (TELA DE PARTIDA INTERATIVA + RODADA PARALELA)
    ========================================================================== */
-function findFollowedMatchOnDate(state, dateObj) {
+export function findFollowedMatchOnDate(state, dateObj) {
   if (state.followedClubId === null || !dateObj) return null;
   const fid = state.followedClubId;
 
@@ -440,6 +440,7 @@ export function prepareLiveSimulation(state) {
   return {
     isMatchScreen: Boolean(matchSession),
     completed: false,
+    isHalftime: false,
     dateObj,
     minute: 0,
     paused: false,
@@ -493,7 +494,6 @@ function renderMatchScreenOtherGamesHtml(state, live) {
     ? live.matchSession.homeDiv
     : live.matchSession?.awayDiv;
 
-  // Na liga, mostra primeiro os jogos da mesma divisão do jogador
   if (live.dateObj.type === 'league') {
     const sameDiv = live.matches.filter(m => m.div === userDiv);
     const otherDivs = live.matches.filter(m => m.div !== userDiv);
@@ -535,6 +535,7 @@ function renderInteractiveMatchScreen(state, live) {
   const clubH = getClubById(state, s.homeId);
   const clubA = getClubById(state, s.awayId);
   const activeTac = TACTICS_CONFIG[s.tactic] || TACTICS_CONFIG.equilibrado;
+  const activeChannel = COMMENTATOR_STYLES[uiState.commentatorStyle] || COMMENTATOR_STYLES.classico;
   const fatiguePct = Math.round(s.fatigue);
   const fatigueColor = fatiguePct >= 70 ? 'var(--red)' : fatiguePct >= 45 ? 'var(--gold)' : 'var(--pitch)';
   const fatigueLabel = fatiguePct >= 70 ? 'Crítico' : fatiguePct >= 45 ? 'Alto' : 'Bom';
@@ -548,17 +549,12 @@ function renderInteractiveMatchScreen(state, live) {
   const homeEv = s.events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
   const awayEv = s.events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
 
-  const channelButtonsHtml = COMMENTATOR_ORDER.map(cid => {
-    const st = COMMENTATOR_STYLES[cid];
-    return `
-      <button
-        type="button"
-        class="channel-btn ${uiState.commentatorStyle === cid ? 'active' : ''}"
-        data-action="set-commentator-style"
-        data-style="${cid}"
-        title="${escapeHtml(st.desc)}"
-      >${st.shortName}</button>`;
-  }).join('');
+  const clockLabel = live.completed ? 'FIM' : live.isHalftime ? 'INT' : `${s.minute}'`;
+  const pauseLabel = live.isHalftime
+    ? '▶ Iniciar 2º Tempo'
+    : live.paused
+      ? '▶ Retomar'
+      : '⏸ Pausar';
 
   const tacticButtonsHtml = TACTICS_ORDER.map(tid => {
     const t = TACTICS_CONFIG[tid];
@@ -584,6 +580,15 @@ function renderInteractiveMatchScreen(state, live) {
     ? `<div class="match-pen-banner" id="matchPenTag">🎯 Pênaltis: ${s.ph} x ${s.pa}</div>`
     : '<div class="match-pen-banner hidden" id="matchPenTag"></div>';
 
+  const halftimeBannerHtml = `
+    <div class="match-halftime-banner ${live.isHalftime && !live.completed ? '' : 'hidden'}" id="matchHalftimeBanner">
+      <div>
+        <div class="match-halftime-title">⏱️ Intervalo (45') — Pausa Tática</div>
+        <div class="match-halftime-sub">Reavalie o placar, o desgaste e a postura do seu clube antes de voltar para o 2º tempo.</div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" data-action="live-toggle-pause">▶ Iniciar 2º Tempo</button>
+    </div>`;
+
   const finishedBannerHtml = live.completed
     ? `
       <div class="match-finished-banner" id="matchFinishedBanner">
@@ -604,26 +609,25 @@ function renderInteractiveMatchScreen(state, live) {
 
   return `
     <div class="match-screen">
-      <!-- BARRA SUPERIOR DA TRANSMISSÃO -->
+      <!-- BARRA SUPERIOR DA TRANSMISSÃO (ENXUTA — CANAL CONFIGURADO EM ⚙️) -->
       <div class="match-topbar">
         <div class="match-topbar-left">
-          <span class="live-clock num ${live.completed ? 'done' : ''}" id="matchClockValue">${live.completed ? 'FIM' : `${s.minute}'`}</span>
+          <span class="live-clock num ${live.completed ? 'done' : ''}" id="matchClockValue">${clockLabel}</span>
           <div>
             <div class="match-comp-title">${escapeHtml(s.compLabel)} ${venueBadge}</div>
-            <div class="match-channel-row" id="matchChannelRow">
-              ${channelButtonsHtml}
-            </div>
+            <div class="broadcast-badge">📡 ${escapeHtml(activeChannel.shortName)} • altere a emissora em ⚙️ Configurações</div>
           </div>
         </div>
         <div class="match-topbar-controls">
           ${live.completed ? '' : `
-            <button type="button" class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${live.paused ? '▶ Retomar' : '⏸ Pausar'}</button>
+            <button type="button" class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${pauseLabel}</button>
             <button type="button" class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">Velocidade: ${live.speed}x</button>
-            <button type="button" class="btn btn-sm btn-primary" data-action="live-skip">⏭ Ir p/ Final</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="live-skip" title="Simula minuto a minuto até os 90' mantendo o placar parcial e sua tática ativa">⏭ Ir p/ Final</button>
           `}
         </div>
       </div>
 
+      ${halftimeBannerHtml}
       ${finishedBannerHtml}
 
       <!-- PLACAR PRINCIPAL -->
@@ -716,7 +720,7 @@ function renderInteractiveMatchScreen(state, live) {
 
         <div class="card match-feed-card">
           <div class="card-header">
-            <div class="card-title">🎙️ Lance a Lance (${escapeHtml(COMMENTATOR_STYLES[uiState.commentatorStyle].name)})</div>
+            <div class="card-title">🎙️ Lance a Lance (${escapeHtml(activeChannel.name)})</div>
             <span style="font-size:11.5px; color:var(--text-muted);">Mais recentes no topo</span>
           </div>
           <div class="commentary-feed" id="matchCommentaryFeed">
@@ -800,8 +804,13 @@ export function updateLiveView(state) {
 
     const clockEl = document.getElementById('matchClockValue');
     if (clockEl) {
-      clockEl.textContent = live.completed ? 'FIM' : `${s.minute}'`;
+      clockEl.textContent = live.completed ? 'FIM' : live.isHalftime ? 'INT' : `${s.minute}'`;
       clockEl.classList.toggle('done', Boolean(live.completed));
+    }
+
+    const halftimeBanner = document.getElementById('matchHalftimeBanner');
+    if (halftimeBanner) {
+      halftimeBanner.classList.toggle('hidden', !live.isHalftime || Boolean(live.completed));
     }
 
     const scoreHEl = document.getElementById('matchScoreH');
@@ -839,7 +848,13 @@ export function updateLiveView(state) {
     }
 
     const pauseBtn = document.getElementById('btnLivePause');
-    if (pauseBtn) pauseBtn.textContent = live.paused ? '▶ Retomar' : '⏸ Pausar';
+    if (pauseBtn) {
+      pauseBtn.textContent = live.isHalftime
+        ? '▶ Iniciar 2º Tempo'
+        : live.paused
+          ? '▶ Retomar'
+          : '⏸ Pausar';
+    }
 
     const speedBtn = document.getElementById('btnLiveSpeed');
     if (speedBtn) speedBtn.textContent = `Velocidade: ${live.speed}x`;
@@ -881,15 +896,6 @@ export function updateLiveView(state) {
       tacSummaryEl.innerHTML = `<strong>${activeTac.icon} ${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}`;
     }
 
-    document.querySelectorAll('#matchChannelRow .channel-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.style === uiState.commentatorStyle);
-    });
-
-    const feedTitle = document.querySelector('.match-feed-card .card-title');
-    if (feedTitle) {
-      feedTitle.textContent = `🎙️ Lance a Lance (${COMMENTATOR_STYLES[uiState.commentatorStyle].name})`;
-    }
-
     if (live.feedDirty) {
       const feedEl = document.getElementById('matchCommentaryFeed');
       if (feedEl) {
@@ -907,7 +913,7 @@ export function updateLiveView(state) {
     return;
   }
 
-  // Modo Ao Vivo clássico (Comissário ou data sem o clube acompanhado)
+  // Modo Ao Vivo da rodada (data sem jogo do clube do jogador)
   const clockEl = document.getElementById('liveClockValue');
   if (clockEl) clockEl.textContent = `${live.minute}'`;
 
@@ -974,7 +980,8 @@ function renderFollowedClubNextMatchCard(state) {
           </div>
         </div>
         <div class="next-match-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-action="sim-round">▶ Simular Data</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="skip-to-next-club-match">⏩ Pular p/ Próximo Jogo</button>
+          <button type="button" class="btn btn-sm" data-action="sim-round">▶ Simular Data</button>
           <button type="button" class="btn btn-live btn-sm" data-action="watch-live">📺 Assistir Rodada</button>
         </div>
       </div>`;
@@ -1347,7 +1354,6 @@ function renderLegacyUniverseBanner(state) {
 function renderCentralTab(state) {
   const live = uiState.live;
 
-  // Quando o clube acompanhado está em campo no Ao Vivo, abre a Tela de Partida Interativa
   if (live && live.isMatchScreen && live.matchSession) {
     return renderInteractiveMatchScreen(state, live);
   }
@@ -1407,7 +1413,7 @@ function renderCentralTab(state) {
           <span class="live-clock num" id="liveClockValue">${live.minute}'</span>
           <div>
             <strong>AO VIVO — ${live.dateObj.label}</strong>
-            <div style="font-size:11.5px; opacity:0.85;">Acompanhe os gols em tempo real</div>
+            <div style="font-size:11.5px; opacity:0.85;">Acompanhe os placares da rodada em tempo real</div>
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -2268,9 +2274,9 @@ export function openClubModal(state, clubId) {
         <span class="trophy-pill">🥉 Série C: ${club.titles.serieC}</span>
         <span class="trophy-pill">📈 Série D: ${club.titles.serieD}</span>
       </div>
-      <button class="btn ${isFollowed ? 'btn-danger' : 'btn-primary'}" data-action="follow-club" data-club-id="${isFollowed ? '' : club.id}">
-        ${isFollowed ? 'Deixar de Acompanhar' : '⭐ Acompanhar Clube'}
-      </button>
+      ${isFollowed
+        ? '<button class="btn" data-action="open-club-selector">🔄 Trocar de Clube</button>'
+        : `<button class="btn btn-primary" data-action="follow-club" data-club-id="${club.id}">⭐ Comandar Clube</button>`}
     </div>
 
     <div class="table-wrap">
@@ -2378,7 +2384,7 @@ function renderClubDossierHtml(state, displayClubId) {
 
   const info = getClubDossierProfile(state, displayClub);
   const hasCustomSvg = Boolean(displayClub.crest && displayClub.crest.customSvg);
-  const confirmVerb = uiState.selectorIsInitial ? '⚽ Começar com' : '⭐ Acompanhar';
+  const confirmVerb = uiState.selectorIsInitial ? '⚽ Começar com' : '⭐ Comandar';
   const confirmLabel = `${confirmVerb} ${escapeHtml(selectedClub.name)}`;
   const statusPill = isHoverPreview
     ? '<span class="dossier-status-pill preview">👁️ Prévia (clique no escudo para selecionar)</span>'
@@ -2439,9 +2445,6 @@ function renderClubDossierHtml(state, displayClubId) {
     <div class="dossier-actions">
       <button class="btn btn-primary" style="width:100%; padding:10px 14px; font-size:13.5px;" data-action="follow-club" data-club-id="${selectedClub.id}">
         ${confirmLabel}
-      </button>
-      <button class="btn" style="width:100%;" data-action="follow-club" data-club-id="">
-        👁️ Modo Comissário (Todas as Ligas)
       </button>
       <div class="dossier-hint">1 clique fixa o clube • 2 cliques começa direto</div>
     </div>
@@ -2582,10 +2585,10 @@ export function openClubSelectorModal(state, options = {}) {
 
   const headerTitle = isInitial
     ? `⚽ Escolha seu Clube — Temporada ${state.year}`
-    : '⭐ Selecionar Clube ou Modo Comissário';
+    : '⭐ Trocar de Clube';
   const headerSub = isInitial
     ? 'Passe o mouse para ver detalhes, clique 1× para fixar seu clube e confirme no botão (ou 2× para começar direto).'
-    : 'Passe o mouse para comparar, clique 1× para selecionar ou 2× para acompanhar direto.';
+    : 'Passe o mouse para comparar, clique 1× para selecionar ou 2× para assumir o comando direto.';
 
   openModal(`
     <div class="modal-header">
@@ -2622,21 +2625,49 @@ export function openClubSelectorModal(state, options = {}) {
 }
 
 /* ==========================================================================
-   MODAL DE CONFIGURAÇÕES & IMPORTAÇÃO DE CLUBE ÚNICO / PACK DE LIGA
+   MODAL DE CONFIGURAÇÕES (NARRAÇÃO, SAVE, CLUBE ÚNICO & PACK DE LIGA)
    ========================================================================== */
 export function openSettingsModal(state) {
   const stats = getStateStorageStats(state);
   const legacy = isLegacyUniverse(state);
   const meterColor = stats.pctOf5MB > 75 ? 'var(--red)' : stats.pctOf5MB > 45 ? 'var(--gold)' : 'var(--pitch)';
 
+  const channelsHtml = COMMENTATOR_ORDER.map(cid => {
+    const st = COMMENTATOR_STYLES[cid];
+    const isActive = uiState.commentatorStyle === cid;
+    return `
+      <button
+        type="button"
+        class="settings-channel-card ${isActive ? 'active' : ''}"
+        data-action="set-commentator-style"
+        data-style="${cid}"
+      >
+        <span class="settings-channel-title">${st.shortName}</span>
+        <span class="settings-channel-desc">${escapeHtml(st.desc)}</span>
+      </button>`;
+  }).join('');
+
   openModal(`
     <div class="modal-header">
-      <h3>⚙️ Configurações, Save &amp; Packs</h3>
+      <h3>⚙️ Configurações, Transmissão &amp; Save</h3>
       <div class="modal-header-actions">
         <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="save-packs" title="Como funcionam Saves, Clubes e Packs">📖 Ajuda</button>
         <button type="button" class="modal-close" data-action="close-modal">✕</button>
       </div>
     </div>
+
+    <div class="settings-section-title">
+      <span>📻 Canal de Transmissão (Narração Ao Vivo)</span>
+      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics">📖 Sobre</button>
+    </div>
+    <p style="color:var(--text-muted); font-size:12.5px; margin-bottom:10px;">
+      Escolha a emissora que vai narrar os jogos do seu clube na Tela de Partida (preferência salva no navegador):
+    </p>
+    <div class="settings-channels-grid">
+      ${channelsHtml}
+    </div>
+
+    <hr class="settings-divider" />
 
     <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">
       Save automático ativo no navegador • Contrato <strong>v${state.saveVersion}</strong> • Temporada <strong>${state.year}</strong> • Universo: <strong>${legacy ? `${state.clubs.length} clubes (legado 4×8)` : `${state.clubs.length} clubes (4 Séries de 20)`}</strong>.
@@ -2755,26 +2786,27 @@ export function openImportClubModal(state, clubData) {
 }
 
 /* ==========================================================================
-   RENDER PRINCIPAL (TOPBAR + ABA ATIVA)
+   RENDER PRINCIPAL (TOPBAR + TRAVA DURANTE PARTIDA + ABA ATIVA)
    ========================================================================== */
 export function renderApp(state) {
   const seasonLabel = document.getElementById('topbarSeasonLabel');
   if (seasonLabel) seasonLabel.textContent = `Temporada ${state.year}`;
 
+  const seasonFinished = state.dateIndex >= state.calendar.length;
+  const isLiveRunning = Boolean(uiState.live && !uiState.live.completed);
+
   const pill = document.getElementById('followedPill');
   if (pill) {
+    pill.classList.toggle('is-locked', isLiveRunning);
     if (state.followedClubId !== null) {
       const c = getClubById(state, state.followedClubId);
       pill.innerHTML = c
         ? `${renderCrest(c, 20)} <strong>${escapeHtml(c.name)}</strong> <span class="div-badge div-${c.div}">${DIV_SHORT[c.div]}</span>`
-        : '👁️ <strong>Modo Comissário</strong>';
+        : '⚽ <strong>Escolher Clube</strong>';
     } else {
-      pill.innerHTML = '👁️ <strong>Modo Comissário</strong>';
+      pill.innerHTML = '⚽ <strong>Escolher Clube</strong>';
     }
   }
-
-  const seasonFinished = state.dateIndex >= state.calendar.length;
-  const isLiveRunning = Boolean(uiState.live && !uiState.live.completed);
 
   const btnSimRound = document.getElementById('btnSimRound');
   const btnWatchLive = document.getElementById('btnWatchLive');
@@ -2804,6 +2836,7 @@ export function renderApp(state) {
 
   document.querySelectorAll('.nav-tab').forEach(tab => {
     tab.classList.toggle('active', tab.dataset.tab === uiState.activeTab);
+    tab.disabled = isLiveRunning;
   });
 
   const main = document.getElementById('mainContent');

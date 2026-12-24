@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PONTO DE ENTRADA (INICIALIZAÇÃO, EVENTOS, TELA DE PARTIDA & GAZETA DO GOL)
+   PONTO DE ENTRADA (INICIALIZAÇÃO, EVENTOS, TELA DE PARTIDA & ANTI-F5)
    ========================================================================== */
 
 import { TACTICS_ORDER } from './config.js';
@@ -32,6 +32,7 @@ import {
 import { runDiagnostics } from './diagnostics.js';
 import {
   uiState,
+  findFollowedMatchOnDate,
   renderApp,
   updateLiveView,
   updateCupPrelimView,
@@ -63,10 +64,86 @@ import {
   closeModal
 } from './ui.js';
 
+const ACTIVE_MATCH_KEY = 'golmanager_active_match_v1';
+
 let state = loadState();
 
 // Expõe suíte de validação no Console (F12)
 window.runDiagnostics = runDiagnostics;
+
+function isActiveLiveMatchRunning() {
+  return Boolean(uiState.live && !uiState.live.completed);
+}
+
+/* ==========================================================================
+   PERSISTÊNCIA ANTI-F5 DA PARTIDA EM ANDAMENTO (ZERO SAVE-SCUM)
+   ========================================================================== */
+function saveActiveMatchSnapshot() {
+  const live = uiState.live;
+  if (!live || !live.isMatchScreen || !live.matchSession || live.completed) return;
+  try {
+    const payload = {
+      year: state.year,
+      dateIndex: state.dateIndex,
+      followedClubId: state.followedClubId,
+      live: {
+        isMatchScreen: true,
+        completed: false,
+        dateObj: live.dateObj,
+        minute: live.minute,
+        paused: Boolean(live.paused),
+        isHalftime: Boolean(live.isHalftime),
+        speed: live.speed,
+        precomputed: live.precomputed,
+        matchSession: live.matchSession,
+        feed: live.feed,
+        showOthers: Boolean(live.showOthers),
+        matches: live.matches
+      }
+    };
+    localStorage.setItem(ACTIVE_MATCH_KEY, JSON.stringify(payload));
+  } catch (e) {
+    // Ignora bloqueios ou quota de storage
+  }
+}
+
+function clearActiveMatchSnapshot() {
+  try {
+    localStorage.removeItem(ACTIVE_MATCH_KEY);
+  } catch (e) {
+    // Ignora
+  }
+}
+
+function restoreActiveMatchSnapshot() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_MATCH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      parsed.year !== state.year ||
+      parsed.dateIndex !== state.dateIndex ||
+      parsed.followedClubId !== state.followedClubId ||
+      state.dateIndex >= state.calendar.length ||
+      !parsed.live ||
+      !parsed.live.matchSession
+    ) {
+      clearActiveMatchSnapshot();
+      return null;
+    }
+    return {
+      ...parsed.live,
+      paused: true,
+      timerId: null,
+      feedDirty: true,
+      goalFlash: false
+    };
+  } catch (e) {
+    clearActiveMatchSnapshot();
+    return null;
+  }
+}
 
 function persistAndRender() {
   const res = saveState(state);
@@ -78,6 +155,7 @@ function persistAndRender() {
 
 function resetUiToFreshUniverse(nextState, highlightClubId = null) {
   stopLiveTimer();
+  clearActiveMatchSnapshot();
   uiState.live = null;
   state = nextState;
   uiState.centralDateIndex = null;
@@ -94,13 +172,13 @@ function resetUiToFreshUniverse(nextState, highlightClubId = null) {
   closeModal();
   persistAndRender();
 
-  if (state.needsClubSelection) {
+  if (state.needsClubSelection || state.followedClubId === null) {
     openClubSelectorModal(state, { isInitialSetup: true, highlightClubId });
   }
 }
 
 /* ==========================================================================
-   CONTROLE DO MODO AO VIVO (HÍBRIDO: TELA DE PARTIDA + AO VIVO CLÁSSICO)
+   CONTROLE DO MODO AO VIVO (HÍBRIDO + INTERVALO 45' + ANTI-F5)
    ========================================================================== */
 function pushFeedLines(live, lines) {
   if (!live || !Array.isArray(lines) || lines.length === 0) return;
@@ -136,6 +214,7 @@ function finishLiveSimulation() {
   if (!live || live.completed) return;
 
   stopLiveTimer();
+  clearActiveMatchSnapshot();
 
   if (live.isMatchScreen && live.matchSession) {
     const s = live.matchSession;
@@ -143,7 +222,6 @@ function finishLiveSimulation() {
     const finalRes = finalizeLiveMatch(s);
     s.anomaly = evaluateMatchAnomaly(s);
 
-    // Narra os eventos decisivos dos minutos restantes (sem inundar o feed se pulou cedo)
     const importantTypes = new Set(['goal', 'red_card', 'penalties', 'fulltime']);
     for (const ev of finalRes.extraEvents) {
       if (!wasSkipped || importantTypes.has(ev.type)) {
@@ -152,7 +230,6 @@ function finishLiveSimulation() {
       }
     }
 
-    // Sincroniza os placares finais dos jogos paralelos para consulta no pós-jogo
     live.matches.forEach(lm => {
       lm.curH = lm.res.hg;
       lm.curA = lm.res.ag;
@@ -160,7 +237,6 @@ function finishLiveSimulation() {
       lm.flash = false;
     });
 
-    // Injeta o resultado real do motor minuto a minuto no mapa pré-calculado
     live.precomputed[s.matchKey] = {
       hg: finalRes.hg,
       ag: finalRes.ag,
@@ -180,6 +256,7 @@ function finishLiveSimulation() {
 
     live.minute = 90;
     live.paused = false;
+    live.isHalftime = false;
     live.completed = true;
     live.goalFlash = false;
     uiState.centralDateIndex = null;
@@ -190,7 +267,7 @@ function finishLiveSimulation() {
     return;
   }
 
-  // Modo Ao Vivo clássico (Comissário ou data sem o clube acompanhado)
+  // Ao Vivo da rodada quando o clube do jogador não entra em campo
   const precomputed = live.precomputed;
   uiState.live = null;
   const dateRes = executeCurrentDate(state, precomputed);
@@ -230,18 +307,29 @@ function tickLiveSimulation() {
     advanceParallelMatchesToMinute(live, live.minute);
 
     if (userMatchGoal) playGoalSound();
-    else if (isHalftime) playWhistleSound();
+
+    // Pausa automática no intervalo (45') para ajustes táticos do 2º tempo
+    if (isHalftime) {
+      live.paused = true;
+      live.isHalftime = true;
+      playWhistleSound();
+      saveActiveMatchSnapshot();
+      updateLiveView(state);
+      showToast('⏱️ Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.');
+      return;
+    }
 
     if (live.minute >= 90) {
       finishLiveSimulation();
       return;
     }
 
+    saveActiveMatchSnapshot();
     updateLiveView(state);
     return;
   }
 
-  // Modo Ao Vivo clássico
+  // Ao Vivo da rodada (data em que o clube do jogador não atua)
   const anyGoal = advanceParallelMatchesToMinute(live, live.minute);
   if (anyGoal) playGoalSound();
 
@@ -263,7 +351,7 @@ function restartLiveInterval() {
 
 function startWatchLive() {
   if (state.dateIndex >= state.calendar.length) return;
-  if (uiState.live && !uiState.live.completed) return;
+  if (isActiveLiveMatchRunning()) return;
   if (uiState.live && uiState.live.completed) {
     uiState.live = null;
   }
@@ -272,9 +360,26 @@ function startWatchLive() {
   uiState.centralDateIndex = null;
   uiState.live = prepareLiveSimulation(state);
   if (!uiState.live) return;
+  saveActiveMatchSnapshot();
   playWhistleSound();
   renderApp(state);
   restartLiveInterval();
+}
+
+function toggleLivePause() {
+  const live = uiState.live;
+  if (!live || live.completed) return;
+
+  if (live.isHalftime) {
+    live.isHalftime = false;
+    live.paused = false;
+    playWhistleSound();
+  } else {
+    live.paused = !live.paused;
+  }
+
+  saveActiveMatchSnapshot();
+  updateLiveView(state);
 }
 
 function applyLiveTacticChange(tacticId) {
@@ -298,7 +403,45 @@ function applyLiveTacticChange(tacticId) {
     );
     pushFeedLines(live, lines);
   }
+  saveActiveMatchSnapshot();
   updateLiveView(state);
+}
+
+function skipToNextFollowedClubMatch() {
+  if (uiState.live && uiState.live.completed) {
+    uiState.live = null;
+  }
+  if (isActiveLiveMatchRunning() || state.dateIndex >= state.calendar.length) return;
+  if (state.followedClubId === null) return;
+
+  let skipped = 0;
+  let lastRes = null;
+
+  while (state.dateIndex < state.calendar.length) {
+    const nextDate = state.calendar[state.dateIndex];
+    if (findFollowedMatchOnDate(state, nextDate)) {
+      break;
+    }
+    lastRes = executeCurrentDate(state);
+    skipped += 1;
+  }
+
+  if (skipped === 0) return;
+
+  if (lastRes) {
+    state.gazette = buildRoundGazette(state, lastRes);
+  }
+
+  uiState.centralDateIndex = null;
+  syncTableRoundToLatest(state);
+  playWhistleSound();
+
+  if (state.dateIndex >= state.calendar.length) {
+    showToast(`⏩ ${skipped} data(s) simulada(s) — Temporada ${state.year} encerrada!`);
+  } else {
+    showToast(`⏩ ${skipped} data(s) simulada(s) — Próximo jogo do seu clube pronto!`);
+  }
+  persistAndRender();
 }
 
 /* ==========================================================================
@@ -322,6 +465,7 @@ function handleImportFile(file) {
     try {
       const imported = parseImportedSave(reader.result);
       stopLiveTimer();
+      clearActiveMatchSnapshot();
       uiState.live = null;
       state = imported;
       uiState.centralDateIndex = null;
@@ -333,6 +477,9 @@ function handleImportFile(file) {
       closeModal();
       persistAndRender();
       showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`);
+      if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
+        openClubSelectorModal(state, { isInitialSetup: true });
+      }
     } catch (err) {
       showToast('Erro ao importar arquivo JSON de save.');
     }
@@ -348,12 +495,16 @@ function handleImportClubOrPackFile(file) {
       const res = parseClubOrPackJson(reader.result);
       if (res.kind === 'save') {
         stopLiveTimer();
+        clearActiveMatchSnapshot();
         uiState.live = null;
         state = res.state;
         syncUiWithFollowedClub(state, true);
         closeModal();
         persistAndRender();
         showToast(`Save completo importado (Temporada ${state.year})!`);
+        if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
+          openClubSelectorModal(state, { isInitialSetup: true });
+        }
         return;
       }
 
@@ -390,27 +541,22 @@ function resetToFresh80Universe(confirmMessage) {
 }
 
 function applyClubSelection(rawClubId) {
+  const club = getClubById(state, Number(rawClubId));
+  if (!club) return;
+
   state.needsClubSelection = false;
-  if (rawClubId === '' || rawClubId === undefined) {
-    state.followedClubId = null;
-    showToast('Modo Comissário ativado.');
-  } else {
-    const club = getClubById(state, Number(rawClubId));
-    if (club) {
-      state.followedClubId = club.id;
-      uiState.centralTableDiv = club.div;
-      if (uiState.centralDiv !== 'all') {
-        uiState.centralDiv = club.div;
-      }
-      uiState.tableDiv = club.div;
-      uiState.chartDiv = club.div;
-      uiState.chartClubId = club.id;
-      showToast(`Acompanhando ${club.name}!`);
-    }
+  state.followedClubId = club.id;
+  uiState.centralTableDiv = club.div;
+  if (uiState.centralDiv !== 'all') {
+    uiState.centralDiv = club.div;
   }
+  uiState.tableDiv = club.div;
+  uiState.chartDiv = club.div;
+  uiState.chartClubId = club.id;
   uiState.selectorIsInitial = false;
   closeModal();
   persistAndRender();
+  showToast(`Comandando ${club.name}!`);
 }
 
 /* ==========================================================================
@@ -448,15 +594,16 @@ function setupEventListeners() {
         break;
       }
 
+      case 'skip-to-next-club-match':
+        skipToNextFollowedClubMatch();
+        break;
+
       case 'watch-live':
         startWatchLive();
         break;
 
       case 'live-toggle-pause':
-        if (uiState.live && !uiState.live.completed) {
-          uiState.live.paused = !uiState.live.paused;
-          updateLiveView(state);
-        }
+        toggleLivePause();
         break;
 
       case 'live-cycle-speed':
@@ -464,6 +611,7 @@ function setupEventListeners() {
           const nextSpeed = uiState.live.speed === 1 ? 2 : uiState.live.speed === 2 ? 4 : 1;
           uiState.live.speed = setLiveSpeed(nextSpeed);
           restartLiveInterval();
+          saveActiveMatchSnapshot();
           updateLiveView(state);
         }
         break;
@@ -474,6 +622,7 @@ function setupEventListeners() {
 
       case 'live-exit':
         stopLiveTimer();
+        clearActiveMatchSnapshot();
         uiState.live = null;
         uiState.centralDateIndex = null;
         renderApp(state);
@@ -481,6 +630,7 @@ function setupEventListeners() {
 
       case 'live-open-gazette':
         stopLiveTimer();
+        clearActiveMatchSnapshot();
         uiState.live = null;
         uiState.centralDateIndex = null;
         renderApp(state);
@@ -494,16 +644,10 @@ function setupEventListeners() {
       case 'set-commentator-style': {
         const nextStyle = setCommentatorStyle(target.dataset.style);
         const st = COMMENTATOR_STYLES[nextStyle];
-        if (uiState.live && uiState.live.isMatchScreen && uiState.live.matchSession) {
-          pushFeedLines(uiState.live, [{
-            min: uiState.live.matchSession.minute,
-            type: 'channel',
-            tone: 'info',
-            text: `📡 Transmissão sintonizada em ${st.shortName}!`
-          }]);
-          updateLiveView(state);
-        }
-        showToast(`Narração: ${st.name}`);
+        document.querySelectorAll('.settings-channel-card').forEach(card => {
+          card.classList.toggle('active', card.dataset.style === nextStyle);
+        });
+        showToast(`Canal de transmissão: ${st.name}`);
         break;
       }
 
@@ -599,6 +743,10 @@ function setupEventListeners() {
         break;
 
       case 'switch-tab': {
+        if (isActiveLiveMatchRunning()) {
+          showToast('Finalize a partida em andamento antes de trocar de aba.');
+          break;
+        }
         if (uiState.live && uiState.live.completed) {
           uiState.live = null;
         }
@@ -742,10 +890,18 @@ function setupEventListeners() {
         break;
 
       case 'open-club-selector':
+        if (isActiveLiveMatchRunning()) {
+          showToast('Finalize a partida em andamento antes de trocar de clube.');
+          break;
+        }
         openClubSelectorModal(state, { isInitialSetup: false });
         break;
 
       case 'open-settings':
+        if (isActiveLiveMatchRunning()) {
+          showToast('Finalize a partida em andamento antes de abrir Configurações.');
+          break;
+        }
         openSettingsModal(state);
         break;
 
@@ -755,6 +911,10 @@ function setupEventListeners() {
         break;
 
       case 'follow-club':
+        if (isActiveLiveMatchRunning()) {
+          showToast('Finalize a partida em andamento antes de trocar de clube.');
+          break;
+        }
         applyClubSelection(target.dataset.clubId);
         break;
 
@@ -865,8 +1025,7 @@ function setupEventListeners() {
         }
       } else if (evt.code === 'Space') {
         evt.preventDefault();
-        uiState.live.paused = !uiState.live.paused;
-        updateLiveView(state);
+        toggleLivePause();
       }
     }
   });
@@ -934,25 +1093,37 @@ function setupEventListeners() {
 }
 
 /* ==========================================================================
-   BOOT (INCLUINDO RETORNO DA OFICINA COM ?pickClub=ID E SELEÇÃO INICIAL)
+   BOOT (RESTAURAÇÃO ANTI-F5, RETORNO DA OFICINA E ESCOLHA DE CLUBE)
    ========================================================================== */
 applyTheme('dark');
 updateSoundButton();
 syncUiWithFollowedClub(state, false);
 setupEventListeners();
-renderApp(state);
 
-const urlParams = new URLSearchParams(window.location.search);
-const pickClubParam = urlParams.get('pickClub');
-const hasPickClub = pickClubParam !== null && pickClubParam !== '' && !Number.isNaN(Number(pickClubParam));
+// Restaura partida em andamento caso o jogador tenha dado F5 no meio do jogo
+const restoredLive = restoreActiveMatchSnapshot();
+if (restoredLive) {
+  uiState.activeTab = 'central';
+  uiState.live = restoredLive;
+  renderApp(state);
+  restartLiveInterval();
+  showToast(`⚠️ Partida restaurada aos ${restoredLive.minute}'! Retome para continuar.`);
+} else {
+  renderApp(state);
 
-if (hasPickClub) {
-  const cleanUrl = window.location.pathname + window.location.hash;
-  window.history.replaceState({}, document.title, cleanUrl);
-  openClubSelectorModal(state, {
-    isInitialSetup: Boolean(state.needsClubSelection),
-    highlightClubId: Number(pickClubParam)
-  });
-} else if (state.needsClubSelection) {
-  openClubSelectorModal(state, { isInitialSetup: true });
+  const urlParams = new URLSearchParams(window.location.search);
+  const pickClubParam = urlParams.get('pickClub');
+  const hasPickClub = pickClubParam !== null && pickClubParam !== '' && !Number.isNaN(Number(pickClubParam));
+  const missingClub = state.followedClubId === null || !getClubById(state, state.followedClubId);
+
+  if (hasPickClub) {
+    const cleanUrl = window.location.pathname + window.location.hash;
+    window.history.replaceState({}, document.title, cleanUrl);
+    openClubSelectorModal(state, {
+      isInitialSetup: Boolean(state.needsClubSelection || missingClub),
+      highlightClubId: Number(pickClubParam)
+    });
+  } else if (state.needsClubSelection || missingClub) {
+    openClubSelectorModal(state, { isInitialSetup: true });
+  }
 }
