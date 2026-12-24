@@ -530,12 +530,117 @@ function renderMatchScreenOtherGamesHtml(state, live) {
     </div>`;
 }
 
+function normalizeHex6(raw) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/.test(s)) {
+    return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  }
+  return null;
+}
+
+function hexToRgb(hex) {
+  const h = normalizeHex6(hex);
+  if (!h) return { r: 128, g: 128, b: 128 };
+  return {
+    r: parseInt(h.slice(1, 3), 16),
+    g: parseInt(h.slice(3, 5), 16),
+    b: parseInt(h.slice(5, 7), 16)
+  };
+}
+
+function colorDistanceRgb(hexA, hexB) {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const dr = a.r - b.r;
+  const dg = a.g - b.g;
+  const db = a.b - b.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+function rgbToHex(r, g, b) {
+  const clamp = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return `#${clamp(r)}${clamp(g)}${clamp(b)}`;
+}
+
+function extractColorsFromCustomSvg(svgStr) {
+  if (typeof svgStr !== 'string' || !svgStr) return [];
+  const counts = new Map();
+  const addColor = hex => {
+    const norm = normalizeHex6(hex);
+    if (!norm) return;
+    counts.set(norm, (counts.get(norm) || 0) + 1);
+  };
+
+  const hexMatches = svgStr.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/g) || [];
+  hexMatches.forEach(addColor);
+
+  const rgbRegex = /rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/gi;
+  let m;
+  while ((m = rgbRegex.exec(svgStr)) !== null) {
+    addColor(rgbToHex(Number(m[1]), Number(m[2]), Number(m[3])));
+  }
+
+  const scored = [...counts.entries()].map(([hex, count]) => {
+    const { r, g, b } = hexToRgb(hex);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const sat = max === 0 ? 0 : (max - min) / max;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const isNearWhite = lum > 232 && sat < 0.15;
+    const isChromatic = sat >= 0.22 && lum > 22 && lum < 235;
+    // Prioriza cor cromática dominante; se for alvinegro, prioriza o tom escuro sobre o branco
+    const tier = isChromatic ? 3 : !isNearWhite ? 2 : 1;
+    return { hex, count, tier };
+  });
+
+  scored.sort((a, b) => (b.tier !== a.tier ? b.tier - a.tier : b.count - a.count));
+  return scored.map(item => item.hex);
+}
+
+function getClubColorCandidates(club) {
+  const list = [];
+  const pushUnique = hex => {
+    const norm = normalizeHex6(hex);
+    if (norm && !list.includes(norm)) list.push(norm);
+  };
+
+  if (club?.crest?.customSvg) {
+    extractColorsFromCustomSvg(club.crest.customSvg).forEach(pushUnique);
+  }
+  pushUnique(club?.crest?.c1);
+  pushUnique(club?.crest?.c2);
+  pushUnique(club?.crest?.c3);
+  return list;
+}
+
+function resolveMomentumBarColors(clubH, clubA) {
+  const candsH = getClubColorCandidates(clubH);
+  const candsA = getClubColorCandidates(clubA);
+
+  const home = candsH[0] || '#10b981';
+  let away = candsA.find(hex => colorDistanceRgb(home, hex) >= 55) || null;
+
+  if (!away) {
+    const fallbacks = ['#3b82f6', '#f59e0b', '#ef4444', '#f8fafc', '#111827'];
+    away = fallbacks.reduce((best, cand) =>
+      colorDistanceRgb(home, cand) > colorDistanceRgb(home, best) ? cand : best
+    , fallbacks[0]);
+  }
+
+  return { home, away };
+}
+
 function renderInteractiveMatchScreen(state, live) {
   const s = live.matchSession;
   const clubH = getClubById(state, s.homeId);
   const clubA = getClubById(state, s.awayId);
   const activeTac = TACTICS_CONFIG[s.tactic] || TACTICS_CONFIG.equilibrado;
   const activeChannel = COMMENTATOR_STYLES[uiState.commentatorStyle] || COMMENTATOR_STYLES.classico;
+  const barColors = resolveMomentumBarColors(clubH, clubA);
+  const momH = Math.max(0, Math.min(100, s.momentum));
+  const momA = 100 - momH;
   const fatiguePct = Math.round(s.fatigue);
   const fatigueColor = fatiguePct >= 70 ? 'var(--red)' : fatiguePct >= 45 ? 'var(--gold)' : 'var(--pitch)';
   const fatigueLabel = fatiguePct >= 70 ? 'Crítico' : fatiguePct >= 45 ? 'Alto' : 'Bom';
@@ -691,6 +796,24 @@ function renderInteractiveMatchScreen(state, live) {
 
           <div class="match-meters">
             <div class="meter-block">
+              <div class="meter-header momentum-header">
+                <span class="momentum-side-tag">
+                  <span class="momentum-swatch" style="background:${barColors.home};"></span>
+                  <strong>${escapeHtml(clubH.abbr)}</strong>
+                  <span class="num" id="matchMomentumPctH">${momH}%</span>
+                </span>
+                <span class="momentum-center-label">⚡ Pressão</span>
+                <span class="momentum-side-tag">
+                  <span class="num" id="matchMomentumPctA">${momA}%</span>
+                  <strong>${escapeHtml(clubA.abbr)}</strong>
+                  <span class="momentum-swatch" style="background:${barColors.away};"></span>
+                </span>
+              </div>
+              <div class="momentum-bar">
+                <div class="momentum-fill-home" id="matchMomentumFillHome" style="width:${momH}%; background:${barColors.home};"></div>
+                <div class="momentum-fill-away" id="matchMomentumFillAway" style="width:${momA}%; background:${barColors.away};"></div>
+              </div>
+            </div>
               <div class="meter-header">
                 <span>⚡ Pressão / Momento</span>
                 <span class="num" id="matchMomentumText">${escapeHtml(clubH.abbr)} ${s.momentum}% • ${100 - s.momentum}% ${escapeHtml(clubA.abbr)}</span>
@@ -859,10 +982,16 @@ export function updateLiveView(state) {
     const speedBtn = document.getElementById('btnLiveSpeed');
     if (speedBtn) speedBtn.textContent = `Velocidade: ${live.speed}x`;
 
-    const momFill = document.getElementById('matchMomentumFill');
-    const momTxt = document.getElementById('matchMomentumText');
-    if (momFill) momFill.style.width = `${s.momentum}%`;
-    if (momTxt) momTxt.textContent = `${s.homeAbbr} ${s.momentum}% • ${100 - s.momentum}% ${s.awayAbbr}`;
+    const momH = Math.max(0, Math.min(100, s.momentum));
+    const momA = 100 - momH;
+    const momFillH = document.getElementById('matchMomentumFillHome');
+    const momFillA = document.getElementById('matchMomentumFillAway');
+    const momPctH = document.getElementById('matchMomentumPctH');
+    const momPctA = document.getElementById('matchMomentumPctA');
+    if (momFillH) momFillH.style.width = `${momH}%`;
+    if (momFillA) momFillA.style.width = `${momA}%`;
+    if (momPctH) momPctH.textContent = `${momH}%`;
+    if (momPctA) momPctA.textContent = `${momA}%`;
 
     const fatiguePct = Math.round(s.fatigue);
     const fatigueColor = fatiguePct >= 70 ? 'var(--red)' : fatiguePct >= 45 ? 'var(--gold)' : 'var(--pitch)';
