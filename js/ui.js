@@ -1,7 +1,8 @@
 /* ==========================================================================
    CAMADA DE INTERFACE (SNES ANOS 90, MENU INICIAL, PARTIDA, GAZETA & MODAIS)
-   Sprint 6 (v0.8): Logo vetorial própria, Menu Inicial SNES, Preferências
-   visuais/áudio em golmanager_prefs_v1, barra superior enxuta e Resumo Anual.
+   Sprint 6 (v0.8 Polimento): Gazeta folha de jornal com ilustrações pixel-art
+   (incluindo Bico na Canela), mini controles na Prancheta, Copa só com nome,
+   Scanlines CRT e Restaurar Padrões (Dia de Jogo + Híbrida + Escudos 16-bit).
    ========================================================================== */
 
 import {
@@ -100,9 +101,10 @@ export const uiState = {
   selectorIsInitial: false,
   pendingClubImport: null,
   legacyBannerDismissed: false,
-  theme: 'dark',
+  theme: 'light',
   fontMode: 'hybrid',
-  crestStyle: 'crisp',
+  crestStyle: 'retro',
+  scanlines: false,
   soundEnabled: true,
   uiClicksEnabled: true,
   skipIntro: false,
@@ -116,6 +118,7 @@ export function syncUiWithPrefs(prefs = getPrefs()) {
   uiState.theme = prefs.theme;
   uiState.fontMode = prefs.fontMode;
   uiState.crestStyle = prefs.crestStyle;
+  uiState.scanlines = Boolean(prefs.scanlines);
   uiState.soundEnabled = prefs.soundEnabled;
   uiState.uiClicksEnabled = prefs.uiClicksEnabled;
   uiState.skipIntro = prefs.skipIntro;
@@ -170,6 +173,216 @@ export function mountStaticBrandLogos() {
 }
 
 /* ==========================================================================
+   ILUSTRAÇÕES EDITORIAIS PIXEL-ART DA GAZETA DO GOL (INCLUINDO BICO NA CANELA)
+   ========================================================================== */
+function renderShinKickPixelSvg(size = 112) {
+  return `
+    <svg viewBox="0 0 24 24" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
+      <!-- Joelho esquerdo (perna chutando) -->
+      <rect x="2" y="2" width="4" height="4" fill="#f5c29b"/>
+      <rect x="1" y="3" width="1" height="2" fill="#7c2d12"/>
+      <rect x="6" y="3" width="1" height="3" fill="#7c2d12"/>
+      <rect x="2" y="1" width="4" height="1" fill="#7c2d12"/>
+      <!-- Meião vermelho e branco (esquerda) -->
+      <rect x="3" y="6" width="4" height="7" fill="#dc2626"/>
+      <rect x="3" y="7" width="4" height="1" fill="#f8fafc"/>
+      <rect x="3" y="9" width="4" height="1" fill="#f8fafc"/>
+      <rect x="2" y="6" width="1" height="7" fill="#1e293b"/>
+      <rect x="7" y="6" width="1" height="6" fill="#1e293b"/>
+      <!-- Chuteira azul dando o bico horizontal -->
+      <rect x="4" y="12" width="10" height="4" fill="#1d4ed8"/>
+      <rect x="7" y="13" width="5" height="1" fill="#f8fafc"/>
+      <rect x="3" y="13" width="1" height="3" fill="#0f172a"/>
+      <rect x="4" y="16" width="9" height="1" fill="#0f172a"/>
+      <rect x="5" y="17" width="1" height="1" fill="#94a3b8"/>
+      <rect x="8" y="17" width="1" height="1" fill="#94a3b8"/>
+      <rect x="11" y="17" width="1" height="1" fill="#94a3b8"/>
+
+      <!-- Joelho direito (perna atingida) -->
+      <rect x="16" y="2" width="5" height="4" fill="#f5c29b"/>
+      <rect x="15" y="2" width="1" height="4" fill="#7c2d12"/>
+      <rect x="21" y="2" width="1" height="4" fill="#7c2d12"/>
+      <rect x="16" y="1" width="5" height="1" fill="#7c2d12"/>
+      <!-- Meião verde e amarelo (direita) -->
+      <rect x="16" y="6" width="5" height="11" fill="#15803d"/>
+      <rect x="16" y="8" width="5" height="1" fill="#facc15"/>
+      <rect x="16" y="10" width="5" height="1" fill="#facc15"/>
+      <rect x="15" y="6" width="1" height="11" fill="#0f172a"/>
+      <rect x="21" y="6" width="1" height="11" fill="#0f172a"/>
+      <!-- Chuteira preta e dourada (base) -->
+      <rect x="12" y="17" width="10" height="4" fill="#111827"/>
+      <rect x="15" y="18" width="4" height="1" fill="#facc15"/>
+      <rect x="11" y="18" width="1" height="3" fill="#0f172a"/>
+      <rect x="12" y="21" width="10" height="1" fill="#ca8a04"/>
+      <rect x="13" y="22" width="1" height="1" fill="#0f172a"/>
+      <rect x="16" y="22" width="1" height="1" fill="#0f172a"/>
+      <rect x="20" y="22" width="1" height="1" fill="#0f172a"/>
+
+      <!-- Faísca cômica do impacto na canela -->
+      <rect x="13" y="11" width="3" height="5" fill="#f97316"/>
+      <rect x="14" y="12" width="2" height="3" fill="#fef08a"/>
+      <rect x="11" y="10" width="2" height="1" fill="#facc15"/>
+      <rect x="13" y="9" width="1" height="2" fill="#facc15"/>
+      <rect x="11" y="15" width="1" height="1" fill="#facc15"/>
+      <rect x="16" y="11" width="1" height="1" fill="#fef08a"/>
+      <rect x="16" y="15" width="1" height="1" fill="#f97316"/>
+    </svg>`;
+}
+
+function renderGazetteEditorialArt(headline) {
+  const txt = `${headline?.badge || ''} ${headline?.title || ''} ${headline?.subtitle || ''}`.toLowerCase();
+
+  // 1) Anomalia tática, jogo pegado, Z4, crise ou expulsão -> BICO NA CANELA!
+  if (
+    headline?.tone === 'red' ||
+    txt.includes('lógica') ||
+    txt.includes('anomalia') ||
+    txt.includes('rebaix') ||
+    txt.includes('z4') ||
+    txt.includes('tudo ou nada') ||
+    txt.includes('retranca') ||
+    txt.includes('expuls') ||
+    txt.includes('drama') ||
+    txt.includes('crise')
+  ) {
+    return {
+      svg: renderShinKickPixelSvg(114),
+      caption: 'Ilustração da Redação: "Na dúvida, tira o pé... ou não!"'
+    };
+  }
+
+  // 2) Título / Campeão / Taça / Supercopa / Final
+  if (
+    headline?.tone === 'gold' ||
+    txt.includes('campe') ||
+    txt.includes('título') ||
+    txt.includes('taça') ||
+    txt.includes('supercopa') ||
+    txt.includes('final')
+  ) {
+    return {
+      svg: `
+        <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
+          <!-- Confetes -->
+          <rect x="3" y="3" width="2" height="2" fill="#dc2626"/>
+          <rect x="19" y="4" width="2" height="2" fill="#2563eb"/>
+          <rect x="5" y="15" width="2" height="2" fill="#10b981"/>
+          <rect x="18" y="14" width="2" height="2" fill="#f59e0b"/>
+          <!-- Taça 16-bit -->
+          <rect x="7" y="4" width="10" height="2" fill="#facc15"/>
+          <rect x="6" y="5" width="12" height="6" fill="#eab308"/>
+          <rect x="8" y="5" width="3" height="5" fill="#fef08a"/>
+          <rect x="4" y="6" width="2" height="4" fill="#ca8a04"/>
+          <rect x="18" y="6" width="2" height="4" fill="#ca8a04"/>
+          <rect x="7" y="11" width="10" height="2" fill="#ca8a04"/>
+          <rect x="9" y="13" width="6" height="2" fill="#eab308"/>
+          <rect x="10" y="15" width="4" height="3" fill="#ca8a04"/>
+          <rect x="8" y="18" width="8" height="2" fill="#78350f"/>
+          <rect x="6" y="20" width="12" height="2" fill="#451a03"/>
+          <rect x="10" y="19" width="4" height="1" fill="#facc15"/>
+        </svg>`,
+      caption: 'Edição Histórica: "Faixa no peito e festa na avenida!"'
+    };
+  }
+
+  // 3) Goleada / Show de gols
+  if (
+    txt.includes('goleada') ||
+    txt.includes('atropel') ||
+    txt.includes('show') ||
+    txt.includes('massacre') ||
+    txt.includes('passeio') ||
+    txt.includes('chuva de gols')
+  ) {
+    return {
+      svg: `
+        <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
+          <!-- Rastro de fogo -->
+          <rect x="2" y="10" width="6" height="5" fill="#ef4444"/>
+          <rect x="4" y="8" width="6" height="8" fill="#f97316"/>
+          <rect x="6" y="10" width="6" height="4" fill="#facc15"/>
+          <rect x="2" y="8" width="3" height="2" fill="#f97316"/>
+          <rect x="3" y="15" width="4" height="2" fill="#dc2626"/>
+          <!-- Bola pixel-art voando -->
+          <rect x="12" y="7" width="8" height="10" fill="#0f172a"/>
+          <rect x="11" y="8" width="10" height="8" fill="#0f172a"/>
+          <rect x="13" y="8" width="6" height="8" fill="#f8fafc"/>
+          <rect x="12" y="9" width="8" height="6" fill="#f8fafc"/>
+          <rect x="15" y="11" width="2" height="2" fill="#0f172a"/>
+          <rect x="14" y="8" width="3" height="1" fill="#1e293b"/>
+          <rect x="18" y="12" width="2" height="2" fill="#1e293b"/>
+          <rect x="13" y="14" width="2" height="1" fill="#cbd5e1"/>
+        </svg>`,
+      caption: 'Chuva de Gols: "A rede ainda está balançando até agora!"'
+    };
+  }
+
+  // 4) Zebra / Surpresa
+  if (
+    txt.includes('zebra') ||
+    txt.includes('surpresa') ||
+    txt.includes('choque') ||
+    txt.includes('derruba') ||
+    txt.includes('gigante')
+  ) {
+    return {
+      svg: `
+        <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
+          <!-- Zebra pixel-art estilizada -->
+          <rect x="7" y="4" width="10" height="12" fill="#0f172a"/>
+          <rect x="8" y="5" width="8" height="10" fill="#f8fafc"/>
+          <!-- Orelhas -->
+          <rect x="7" y="2" width="2" height="3" fill="#0f172a"/>
+          <rect x="15" y="2" width="2" height="3" fill="#0f172a"/>
+          <!-- Listras -->
+          <rect x="8" y="6" width="3" height="2" fill="#111827"/>
+          <rect x="13" y="7" width="3" height="2" fill="#111827"/>
+          <rect x="8" y="10" width="4" height="2" fill="#111827"/>
+          <rect x="14" y="11" width="2" height="2" fill="#111827"/>
+          <!-- Olhos arregalados -->
+          <rect x="9" y="8" width="2" height="2" fill="#facc15"/>
+          <rect x="13" y="8" width="2" height="2" fill="#facc15"/>
+          <!-- Focinho -->
+          <rect x="9" y="13" width="6" height="4" fill="#334155"/>
+          <rect x="10" y="14" width="1" height="1" fill="#f8fafc"/>
+          <rect x="13" y="14" width="1" height="1" fill="#f8fafc"/>
+          <!-- Exclamação -->
+          <rect x="19" y="4" width="2" height="6" fill="#dc2626"/>
+          <rect x="19" y="11" width="2" height="2" fill="#dc2626"/>
+          <!-- Gramado -->
+          <rect x="4" y="19" width="16" height="2" fill="#15803d"/>
+        </svg>`,
+      caption: 'Zebra Solta na Rodada: "Os palpites foram todos para o ralo!"'
+    };
+  }
+
+  // 5) Padrão: bola no gramado / estádio
+  return {
+    svg: `
+      <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
+        <!-- Trave -->
+        <rect x="3" y="4" width="18" height="2" fill="#475569"/>
+        <rect x="3" y="6" width="2" height="12" fill="#475569"/>
+        <rect x="19" y="6" width="2" height="12" fill="#475569"/>
+        <!-- Rede -->
+        <rect x="7" y="6" width="1" height="10" fill="#cbd5e1"/>
+        <rect x="11" y="6" width="1" height="10" fill="#cbd5e1"/>
+        <rect x="15" y="6" width="1" height="10" fill="#cbd5e1"/>
+        <rect x="5" y="9" width="14" height="1" fill="#cbd5e1"/>
+        <rect x="5" y="13" width="14" height="1" fill="#cbd5e1"/>
+        <!-- Gramado -->
+        <rect x="2" y="17" width="20" height="4" fill="#15803d"/>
+        <rect x="4" y="18" width="16" height="2" fill="#10b981"/>
+        <!-- Bola pixel-art -->
+        <rect x="9" y="11" width="6" height="6" fill="#0f172a"/>
+        <rect x="10" y="12" width="4" height="4" fill="#f8fafc"/>
+        <rect x="11" y="13" width="2" height="2" fill="#0f172a"/>
+      </svg>`,
+    caption: 'Cobertura Especial: "A bola rolou e a tabela mexeu!"'
+  };
+}
+
+/* ==========================================================================
    MENU INICIAL ESTILO SUPER NINTENDO (SPRINT 6)
    ========================================================================== */
 export function renderStartMenu(state) {
@@ -207,6 +420,7 @@ export function renderStartMenu(state) {
   const fontName = FONT_MODES[prefs.fontMode]?.name || 'Híbrida SNES';
   const themeBtnLabel = prefs.theme === 'dark' ? '🌙 Estádio Noturno' : '☀️ Dia de Jogo';
   const soundBtnLabel = prefs.soundEnabled ? '🔊 Som: ON' : '🔇 Som: OFF';
+  const crtBtnLabel = prefs.scanlines ? '📺 CRT: ON' : '📺 CRT: OFF';
 
   const saveCardHtml = club
     ? `
@@ -320,8 +534,8 @@ export function renderStartMenu(state) {
               <span class="snes-cursor">▶</span>
               <span class="snes-menu-icon">⚙️</span>
               <span class="snes-menu-copy">
-                <span class="snes-menu-label">Configurações (Visual, Fontes &amp; Áudio)</span>
-                <span class="snes-menu-desc">Tipografia, escudos 16-bit, emissora de narração, som e backups</span>
+                <span class="snes-menu-label">Configurações (Visual, Scanlines &amp; Áudio)</span>
+                <span class="snes-menu-desc">Tipografia, escudos 16-bit, CRT, emissora de narração, som e backups</span>
               </span>
             </button>
 
@@ -348,6 +562,7 @@ export function renderStartMenu(state) {
           <button type="button" class="btn btn-sm" data-action="toggle-theme">${themeBtnLabel}</button>
           <button type="button" class="btn btn-sm" data-action="toggle-sound">${soundBtnLabel}</button>
           <button type="button" class="btn btn-sm" data-action="cycle-font-mode" title="Alternar tipografia entre Híbrida SNES, 100% Pixel e Moderna Limpa">🔤 ${escapeHtml(fontName)}</button>
+          <button type="button" class="btn btn-sm" data-action="toggle-pref" data-pref-key="scanlines" title="Ligar/desligar linhas CRT 16-bit">${crtBtnLabel}</button>
         </div>
       </footer>
     </div>
@@ -677,7 +892,7 @@ function renderMatchScreenOtherGamesHtml(state, live) {
           const cH = getClubById(state, lm.homeId);
           const cA = getClubById(state, lm.awayId);
           return `
-            <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}">
+            <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}" title="${escapeHtml(cH.name)} x ${escapeHtml(cA.name)}">
               <span class="div-badge div-${lm.div}">${DIV_SHORT[lm.div]}</span>
               <span class="other-live-team home">${escapeHtml(cH.abbr)} ${renderCrest(cH, 16)}</span>
               <span class="other-live-score num">${lm.curH} x ${lm.curA}</span>
@@ -694,7 +909,7 @@ function renderMatchScreenOtherGamesHtml(state, live) {
         const cA = getClubById(state, lm.awayId);
         const penTxt = live.completed && lm.res.ph != null ? ` (${lm.res.ph}x${lm.res.pa})` : '';
         return `
-          <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}">
+          <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}" title="${escapeHtml(cH.name)} x ${escapeHtml(cA.name)}">
             <span class="other-live-team home">${escapeHtml(cH.abbr)} ${renderCrest(cH, 16)}</span>
             <span class="other-live-score num">${lm.curH} x ${lm.curA}${penTxt}</span>
             <span class="other-live-team away">${renderCrest(cA, 16)} ${escapeHtml(cA.abbr)}</span>
@@ -827,11 +1042,17 @@ function renderInteractiveMatchScreen(state, live) {
   const awayEv = s.events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
 
   const clockLabel = live.completed ? 'FIM' : live.isHalftime ? 'INT' : `${s.minute}'`;
+  const isPausedNow = Boolean(live.paused || live.isHalftime);
   const pauseLabel = live.isHalftime
     ? '▶ Iniciar 2º Tempo'
     : live.paused
       ? '▶ Retomar'
       : '⏸ Pausar';
+  const miniPauseTitle = live.isHalftime
+    ? 'Iniciar 2º Tempo (Espaço)'
+    : live.paused
+      ? 'Retomar partida (Espaço)'
+      : 'Pausar partida (Espaço)';
 
   const tacticButtonsHtml = TACTICS_ORDER.map(tid => {
     const t = TACTICS_CONFIG[tid];
@@ -952,7 +1173,27 @@ function renderInteractiveMatchScreen(state, live) {
         <div class="card match-tactics-card">
           <div class="card-header">
             <div class="card-title">📋 Prancheta ao Vivo</div>
-            <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics" title="Entender trade-offs das 5 táticas">📖 Guia</button>
+            <div class="tactics-header-actions">
+              ${live.completed ? '' : `
+                <button
+                  type="button"
+                  class="btn btn-mini-sq ${isPausedNow ? 'is-paused' : ''}"
+                  id="btnMiniPause"
+                  data-action="live-toggle-pause"
+                  title="${miniPauseTitle}"
+                  aria-label="Pausar ou retomar partida"
+                >${isPausedNow ? '▶' : '⏸'}</button>
+                <button
+                  type="button"
+                  class="btn btn-mini-sq num"
+                  id="btnMiniSpeed"
+                  data-action="live-cycle-speed"
+                  title="Alternar velocidade (1x / 2x / 4x)"
+                  aria-label="Alternar velocidade"
+                >${live.speed}x</button>
+              `}
+              <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics" title="Entender trade-offs das 5 táticas">📖 Guia</button>
+            </div>
           </div>
 
           <div class="tactics-grid" id="matchTacticsGrid">
@@ -966,13 +1207,13 @@ function renderInteractiveMatchScreen(state, live) {
           <div class="match-meters">
             <div class="meter-block">
               <div class="meter-header momentum-header">
-                <span class="momentum-side-tag">
+                <span class="momentum-side-tag" title="${escapeHtml(clubH.name)}">
                   <span class="momentum-swatch" style="background:${barColors.home};"></span>
                   <strong>${escapeHtml(clubH.abbr)}</strong>
                   <span class="num" id="matchMomentumPctH">${momH}%</span>
                 </span>
                 <span class="momentum-center-label">⚡ Pressão</span>
-                <span class="momentum-side-tag">
+                <span class="momentum-side-tag" title="${escapeHtml(clubA.name)}">
                   <span class="num" id="matchMomentumPctA">${momA}%</span>
                   <strong>${escapeHtml(clubA.abbr)}</strong>
                   <span class="momentum-swatch" style="background:${barColors.away};"></span>
@@ -1130,6 +1371,7 @@ export function updateLiveView(state) {
         <div class="events-away">${awayEv ? '⚽ ' + escapeHtml(awayEv) : ''}</div>`;
     }
 
+    const isPausedNow = Boolean(live.paused || live.isHalftime);
     const pauseBtn = document.getElementById('btnLivePause');
     if (pauseBtn) {
       pauseBtn.textContent = live.isHalftime
@@ -1139,8 +1381,22 @@ export function updateLiveView(state) {
           : '⏸ Pausar';
     }
 
+    const miniPauseBtn = document.getElementById('btnMiniPause');
+    if (miniPauseBtn) {
+      miniPauseBtn.textContent = isPausedNow ? '▶' : '⏸';
+      miniPauseBtn.classList.toggle('is-paused', isPausedNow);
+      miniPauseBtn.title = live.isHalftime
+        ? 'Iniciar 2º Tempo (Espaço)'
+        : live.paused
+          ? 'Retomar partida (Espaço)'
+          : 'Pausar partida (Espaço)';
+    }
+
     const speedBtn = document.getElementById('btnLiveSpeed');
     if (speedBtn) speedBtn.textContent = `Velocidade: ${live.speed}x`;
+
+    const miniSpeedBtn = document.getElementById('btnMiniSpeed');
+    if (miniSpeedBtn) miniSpeedBtn.textContent = `${live.speed}x`;
 
     const momH = Math.max(0, Math.min(100, s.momentum));
     const momA = 100 - momH;
@@ -1216,7 +1472,7 @@ export function updateLiveView(state) {
 }
 
 /* ==========================================================================
-   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE" & CAPA DA GAZETA DO GOL
+   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE" & GAZETA DO GOL (FOLHA DE JORNAL)
    ========================================================================== */
 function renderClubFormMini(state, clubId) {
   const club = getClubById(state, clubId);
@@ -1345,10 +1601,10 @@ function renderGazetteCoverCard(state) {
       <div class="gazette-cover-footer">
         <div class="gazette-crests-mini">
           ${cH ? renderCrest(cH, 22) : ''}
-          ${cH && cA ? '<span style="font-size:11px; color:var(--text-dim); font-weight:800;">×</span>' : ''}
+          ${cH && cA ? '<span style="font-size:11px; color:#57534e; font-weight:800;">×</span>' : ''}
           ${cA ? renderCrest(cA, 22) : ''}
         </div>
-        <button type="button" class="btn btn-sm btn-primary" data-action="open-gazette">📰 Ler Edição Completa</button>
+        <button type="button" class="btn btn-sm btn-primary" data-action="open-gazette">📰 Abrir Jornal</button>
       </div>
     </div>`;
 }
@@ -1359,56 +1615,92 @@ export function openGazetteModal(state) {
 
   const cH = g.headline.homeId != null ? getClubById(state, g.headline.homeId) : null;
   const cA = g.headline.awayId != null ? getClubById(state, g.headline.awayId) : null;
+  const art = renderGazetteEditorialArt(g.headline);
+  const yearNum = Math.max(1, (g.year || 2026) - 2025);
 
   const storiesHtml = (g.stories || []).map(st => `
-    <article class="gazette-story-box">
+    <article class="gazette-column-item">
       <span class="gazette-story-tag">${escapeHtml(st.tag)}</span>
       <h4>${escapeHtml(st.title)}</h4>
       <p>${escapeHtml(st.text)}</p>
     </article>`).join('');
 
-  openModal(`
-    <div class="gazette-modal-paper">
-      <div class="gazette-modal-top">
-        <div>
-          <div class="gazette-modal-title">📰 GAZETA DO GOL</div>
-          <div class="gazette-modal-meta">Edição #${g.editionNumber} • ${escapeHtml(g.dateLabel)} • Temporada ${g.year} • "O diário esportivo que nunca perde a piada"</div>
-        </div>
-        <button type="button" class="modal-close" data-action="close-modal">✕</button>
-      </div>
-
-      <section class="gazette-lead-article">
-        <div class="gazette-badge-row">
-          <span class="gazette-kicker">${escapeHtml(g.headline.badge)}</span>
-          ${g.headline.score ? `<span class="gazette-score-chip num">${escapeHtml(g.headline.score)}</span>` : ''}
-        </div>
-        <h2 class="gazette-lead-title">${escapeHtml(g.headline.title)}</h2>
-        <p class="gazette-lead-sub">${escapeHtml(g.headline.subtitle)}</p>
-        ${(cH || cA) ? `
-          <div class="gazette-lead-clubs">
-            ${cH ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cH.id}">${renderCrest(cH, 28)} <strong>${escapeHtml(cH.name)}</strong></span>` : ''}
-            ${cH && cA ? '<span style="opacity:0.5; font-weight:800;">VS</span>' : ''}
-            ${cA ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cA.id}">${renderCrest(cA, 28)} <strong>${escapeHtml(cA.name)}</strong></span>` : ''}
-          </div>` : ''}
-      </section>
-
-      <div class="gazette-stories-grid">
-        ${storiesHtml}
-      </div>
-
+  const bottomGridHtml = (g.corneta || g.sponsor) ? `
+    <div class="gazette-bottom-row">
       ${g.corneta ? `
-        <aside class="gazette-corneta">
-          <div class="gazette-corneta-label">🎺 CORNETA DA REDAÇÃO</div>
-          <strong>${escapeHtml(g.corneta.title)}:</strong> ${escapeHtml(g.corneta.text)}
+        <aside class="gazette-corneta-box">
+          <div class="gazette-corneta-icon" title="Selo Oficial da Corneta da Redação">
+            ${renderShinKickPixelSvg(48)}
+          </div>
+          <div>
+            <div class="gazette-corneta-label">🎺 CORNETA DA REDAÇÃO</div>
+            <div class="gazette-corneta-text">
+              <strong>${escapeHtml(g.corneta.title)}:</strong> ${escapeHtml(g.corneta.text)}
+            </div>
+          </div>
         </aside>` : ''}
 
       ${g.sponsor ? `
-        <footer class="gazette-ad-strip">
-          <span class="gazette-ad-tag">CLASSIFICADO</span>
-          <span><strong>${escapeHtml(g.sponsor.brand)}</strong> — "${escapeHtml(g.sponsor.tagline)}"</span>
+        <footer class="gazette-classifieds">
+          <span class="gazette-ad-tag">CLASSIFICADOS</span>
+          <div class="gazette-ad-brand">${escapeHtml(g.sponsor.brand)}</div>
+          <div class="gazette-ad-quote">"${escapeHtml(g.sponsor.tagline)}"</div>
         </footer>` : ''}
+    </div>` : '';
+
+  openModal(`
+    <div class="gazette-paper">
+      <header class="gazette-paper-header">
+        <div class="gazette-ear">
+          <strong>EDIÇÃO #${g.editionNumber}</strong>
+          <span>Ano ${yearNum} • ${g.year}</span>
+        </div>
+        <div class="gazette-masthead-center">
+          <div class="gazette-paper-title">GAZETA DO GOL</div>
+          <div class="gazette-paper-motto">"O diário esportivo que nunca perde a piada — desde 1994"</div>
+        </div>
+        <div class="gazette-ear">
+          <strong>EXEMPLAR</strong>
+          <span>Cr$ 16,00 • Nacional</span>
+        </div>
+        <button type="button" class="gazette-close-paper" data-action="close-modal" aria-label="Fechar Gazeta">✕</button>
+      </header>
+
+      <div class="gazette-dateline">
+        <span>📅 ${escapeHtml(g.dateLabel)} • Temporada ${g.year}</span>
+        <span>CADERNO DE ESPORTES • 80 CLUBES</span>
+        <span>${escapeHtml(g.headline.badge)}</span>
+      </div>
+
+      <section class="gazette-front-grid">
+        <div class="gazette-lead-col">
+          <div class="gazette-badge-row">
+            <span class="gazette-kicker">${escapeHtml(g.headline.badge)}</span>
+            ${g.headline.score ? `<span class="gazette-score-chip num">${escapeHtml(g.headline.score)}</span>` : ''}
+          </div>
+          <h2 class="gazette-lead-title">${escapeHtml(g.headline.title)}</h2>
+          <p class="gazette-lead-sub">${escapeHtml(g.headline.subtitle)}</p>
+          ${(cH || cA) ? `
+            <div class="gazette-lead-clubs">
+              ${cH ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cH.id}">${renderCrest(cH, 28)} <strong>${escapeHtml(cH.name)}</strong></span>` : ''}
+              ${cH && cA ? '<span style="opacity:0.55; font-weight:900;">VS</span>' : ''}
+              ${cA ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cA.id}">${renderCrest(cA, 28)} <strong>${escapeHtml(cA.name)}</strong></span>` : ''}
+            </div>` : ''}
+        </div>
+
+        <figure class="gazette-art-frame">
+          <div class="gazette-art-stage">
+            ${art.svg}
+          </div>
+          <figcaption class="gazette-art-caption">${escapeHtml(art.caption)}</figcaption>
+        </figure>
+      </section>
+
+      ${storiesHtml ? `<div class="gazette-columns">${storiesHtml}</div>` : ''}
+
+      ${bottomGridHtml}
     </div>
-  `, { wide: true });
+  `, { wide: true, gazette: true });
 }
 
 /* ==========================================================================
@@ -1522,7 +1814,6 @@ export function openSeasonSummaryModal(state) {
       </div>
     </div>`).join('');
 
-  // Movimentação de acesso e rebaixamento contextualizada na divisão do clube
   const promoSourceDiv = focusDiv === 0 ? 1 : focusDiv;
   const promoCfg = divsCfg[promoSourceDiv];
   const promoList = (standingsByDiv[promoSourceDiv] || []).slice(0, promoCfg.promoteCount);
@@ -1533,7 +1824,7 @@ export function openSeasonSummaryModal(state) {
   const relegList = (standingsByDiv[relegSourceDiv] || []).slice(-relegCfg.relegateCount);
   const relegTitle = `🔻 Caem da ${DIV_NAMES[relegSourceDiv]} → ${DIV_NAMES[relegSourceDiv + 1]}`;
 
-  const renderMoverRows = list => list.map((row, i) => {
+  const renderMoverRows = list => list.map(row => {
     const c = getClubById(state, row.clubId);
     if (!c) return '';
     return `
@@ -2082,7 +2373,7 @@ function renderTablesTab(state) {
 }
 
 /* ==========================================================================
-   ABA COPA & SUPERCOPA (7 FASES PARA 80 CLUBES + LEGADO 5 FASES + MANUAL 📖)
+   ABA COPA & SUPERCOPA (CHAVES LIMPAS SÓ COM NOME COMPLETO DO CLUBE)
    ========================================================================== */
 function renderBracketColumns(state, stagesList) {
   return stagesList.map(stage => {
@@ -2099,18 +2390,18 @@ function renderBracketColumns(state, stagesList) {
           return `
             <div class="bracket-tie ${isFollowed ? 'followed-match' : ''}">
               <div class="bracket-team ${winH ? 'winner' : ''}">
-                <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cH.id}">
+                <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cH.id}" title="${escapeHtml(cH.name)} (${escapeHtml(cH.abbr)})">
                   ${renderCrest(cH, 18)}
-                  <span class="bracket-team-name">${escapeHtml(cH.abbr)} • ${escapeHtml(cH.name)}</span>
+                  <span class="bracket-team-name">${escapeHtml(cH.name)}</span>
                 </div>
                 <span class="num" style="font-weight:800;">
                   ${m.played ? m.hg : '–'}${m.ph != null ? ` <small class="pen-tag">(${m.ph})</small>` : ''}
                 </span>
               </div>
               <div class="bracket-team ${winA ? 'winner' : ''}">
-                <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cA.id}">
+                <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cA.id}" title="${escapeHtml(cA.name)} (${escapeHtml(cA.abbr)})">
                   ${renderCrest(cA, 18)}
-                  <span class="bracket-team-name">${escapeHtml(cA.abbr)} • ${escapeHtml(cA.name)}</span>
+                  <span class="bracket-team-name">${escapeHtml(cA.name)}</span>
                 </div>
                 <span class="num" style="font-weight:800;">
                   ${m.played ? m.ag : '–'}${m.pa != null ? ` <small class="pen-tag">(${m.pa})</small>` : ''}
@@ -2325,7 +2616,7 @@ function renderChartsTab(state) {
           const c = getClubById(state, row.clubId);
           const active = selectedSet.has(c.id);
           return `
-            <button class="club-chip ${active ? 'active' : ''}" data-action="toggle-chart-club" data-club-id="${c.id}">
+            <button class="club-chip ${active ? 'active' : ''}" data-action="toggle-chart-club" data-club-id="${c.id}" title="${escapeHtml(c.name)}">
               ${renderCrest(c, 16)}
               <span>${idx + 1}º ${escapeHtml(c.abbr)}</span>
             </button>`;
@@ -2612,11 +2903,11 @@ function renderHistoryTab(state) {
       </div>
       <div class="record-card">
         <span class="record-label">Recorde de Pontos (Série A)</span>
-        <span class="record-value">${maxPtsClub ? `${maxPts.pts} pts — ${escapeHtml(maxPtsClub.abbr)} (${maxPts.year})` : '—'}</span>
+        <span class="record-value">${maxPtsClub ? `${maxPts.pts} pts — ${escapeHtml(maxPtsClub.name)} (${maxPts.year})` : '—'}</span>
       </div>
       <div class="record-card">
         <span class="record-label">Maior Goleada</span>
-        <span class="record-value">${bigWClub ? `${escapeHtml(bigWClub.abbr)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.abbr)} (${bigWin.year})` : '—'}</span>
+        <span class="record-value" title="${bigWClub && bigLClub ? `${escapeHtml(bigWClub.name)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.name)}` : ''}">${bigWClub ? `${escapeHtml(bigWClub.abbr)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.abbr)} (${bigWin.year})` : '—'}</span>
       </div>
     </div>`;
 
@@ -2631,7 +2922,7 @@ function renderHistoryTab(state) {
         const cSC = getClubById(state, h.supercup);
 
         const cell = c => c
-          ? `<div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}">${renderCrest(c, 18)}<span class="club-link">${escapeHtml(c.abbr)}</span></div>`
+          ? `<div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}" title="${escapeHtml(c.name)}">${renderCrest(c, 18)}<span class="club-link">${escapeHtml(c.abbr)}</span></div>`
           : '—';
 
         return `
@@ -2680,6 +2971,7 @@ export function openModal(html, options = {}) {
   const box = document.getElementById('modalBox');
   if (!backdrop || !box) return;
   box.classList.toggle('modal-wide', Boolean(options.wide));
+  box.classList.toggle('modal-gazette', Boolean(options.gazette));
   box.innerHTML = html;
   backdrop.classList.remove('hidden');
 }
@@ -2687,7 +2979,10 @@ export function openModal(html, options = {}) {
 export function closeModal() {
   const backdrop = document.getElementById('modalBackdrop');
   const box = document.getElementById('modalBox');
-  if (box) box.classList.remove('modal-wide');
+  if (box) {
+    box.classList.remove('modal-wide');
+    box.classList.remove('modal-gazette');
+  }
   if (backdrop) backdrop.classList.add('hidden');
 }
 
@@ -3086,7 +3381,7 @@ export function openClubSelectorModal(state, options = {}) {
 }
 
 /* ==========================================================================
-   MODAL DE CONFIGURAÇÕES EXPANDIDO (SNES, FONTES, ESCUDOS, ÁUDIO, CANAIS & SAVE)
+   MODAL DE CONFIGURAÇÕES EXPANDIDO (SNES, SCANLINES, RESTAURAR PADRÕES & SAVE)
    ========================================================================== */
 export function openSettingsModal(state) {
   const prefs = getPrefs();
@@ -3095,8 +3390,8 @@ export function openSettingsModal(state) {
   const meterColor = stats.pctOf5MB > 75 ? 'var(--red)' : stats.pctOf5MB > 45 ? 'var(--gold)' : 'var(--pitch)';
 
   const themeCardsHtml = [
-    { id: 'dark', title: '🌙 Estádio Noturno', desc: 'Contraste arcade escuro de refletores (padrão).' },
-    { id: 'light', title: '☀️ Dia de Jogo', desc: 'Visual claro limpo com molduras sólidas 16-bit.' }
+    { id: 'light', title: '☀️ Dia de Jogo', desc: 'Visual claro limpo com molduras sólidas 16-bit (padrão).' },
+    { id: 'dark', title: '🌙 Estádio Noturno', desc: 'Contraste arcade escuro de refletores.' }
   ].map(t => `
     <button
       type="button"
@@ -3158,10 +3453,10 @@ export function openSettingsModal(state) {
       </div>
     </div>
 
-    <!-- VISUAL SNES & TIPOGRAFIA -->
+    <!-- VISUAL SNES, TIPOGRAFIA & ESCUDOS -->
     <div class="settings-section-title">
       <span>🕹️ Identidade Visual, Tipografia &amp; Escudos</span>
-      <span style="font-size:11px; color:var(--text-muted);">Salvo em golmanager_prefs_v1</span>
+      <button type="button" class="btn btn-sm" data-action="reset-prefs" title="Voltar para Dia de Jogo + Híbrida SNES + Escudos 16-bit">↺ Restaurar Padrões</button>
     </div>
 
     <div class="settings-pref-grid-2">
@@ -3176,8 +3471,16 @@ export function openSettingsModal(state) {
       ${crestCardsHtml}
     </div>
 
-    <!-- ÁUDIO 16-BIT & ABERTURA -->
+    <!-- SCANLINES CRT, ÁUDIO 16-BIT & ABERTURA -->
     <div class="settings-toggles-list">
+      <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="scanlines">
+        <span class="settings-toggle-info">
+          <span class="settings-toggle-title">📺 Scanlines (Filtro CRT 16-bit)</span>
+          <span class="settings-toggle-desc">Adiciona ou remove linhas sutis de TV de tubo sobre qualquer modo de tipografia.</span>
+        </span>
+        <span class="settings-toggle-pill ${prefs.scanlines ? 'on' : ''}">${prefs.scanlines ? 'ATIVADO' : 'OFF'}</span>
+      </button>
+
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="soundEnabled">
         <span class="settings-toggle-info">
           <span class="settings-toggle-title">🔊 Áudio 16-bit (Web Audio API)</span>

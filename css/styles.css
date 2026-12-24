@@ -1,7 +1,7 @@
 /* ==========================================================================
    VARIÁVEIS DE TEMA E DESIGN TOKENS (MODERN RETRO SNES ANOS 90)
-   Sprint 6 (v0.8): Temas Estádio Noturno & Dia de Jogo, 3 Modos de Tipografia,
-   Escudos Retrô 16-bit, Splash, Menu Inicial SNES e Resumo de Temporada.
+   Sprint 6 (v0.8 Polimento): Modo Claro padrão + placares claros corrigidos,
+   Scanlines CRT opcionais, mini controles na Prancheta e Gazeta página de jornal.
    ========================================================================== */
 :root {
   --bg-app: #090f1d;
@@ -30,7 +30,11 @@
   --purple-bg: rgba(192, 132, 252, 0.15);
 
   --scoreboard-bg: #050a14;
+  --scoreboard-text: #f8fafc;
   --scoreboard-digit: #4ade80;
+  --scoreboard-glow: 0 0 8px rgba(74, 222, 128, 0.35);
+  --scoreboard-inset: #1e293b;
+  --vs-text: #facc15;
 
   --shadow-retro-sm: 2px 2px 0 rgba(4, 7, 15, 0.85);
   --shadow-retro: 4px 4px 0 rgba(4, 7, 15, 0.9);
@@ -57,7 +61,7 @@
   --bg-elevated: #d6e2f2;
   --border: #9eb2cc;
   --border-strong: #475d7a;
-  --inner-bevel: rgba(255, 255, 255, 0.75);
+  --inner-bevel: rgba(255, 255, 255, 0.78);
   --text-main: #0f172a;
   --text-muted: #42546e;
   --text-dim: #64748b;
@@ -65,9 +69,9 @@
   --pitch: #059669;
   --pitch-dark: #047857;
   --pitch-glow: rgba(5, 150, 105, 0.15);
-  --gold: #ca8a04;
-  --gold-dark: #a16207;
-  --gold-bg: rgba(202, 138, 4, 0.13);
+  --gold: #b45309;
+  --gold-dark: #92400e;
+  --gold-bg: rgba(217, 119, 6, 0.13);
   --blue: #0284c7;
   --blue-bg: rgba(2, 132, 199, 0.12);
   --red: #dc2626;
@@ -75,8 +79,13 @@
   --purple: #9333ea;
   --purple-bg: rgba(147, 51, 234, 0.12);
 
-  --scoreboard-bg: #0b1324;
-  --scoreboard-digit: #4ade80;
+  /* Placares adaptados ao Modo Claro (sem quadrado preto) */
+  --scoreboard-bg: #e7effa;
+  --scoreboard-text: #0f172a;
+  --scoreboard-digit: #047857;
+  --scoreboard-glow: none;
+  --scoreboard-inset: #ffffff;
+  --vs-text: #0f172a;
 
   --shadow-retro-sm: 2px 2px 0 rgba(15, 23, 42, 0.22);
   --shadow-retro: 4px 4px 0 rgba(15, 23, 42, 0.24);
@@ -135,7 +144,37 @@
 }
 
 /* ==========================================================================
-   MODO EXPERIMENTAL: ESCUDOS RETRÔ 16-BIT (data-crest-style="retro")
+   CAMADA OPCIONAL DE SCANLINES CRT 16-BIT (data-scanlines="on")
+   ========================================================================== */
+.crt-scanlines-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.14) 0px,
+    rgba(0, 0, 0, 0.14) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+[data-theme="light"] .crt-scanlines-overlay {
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(15, 23, 42, 0.065) 0px,
+    rgba(15, 23, 42, 0.065) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+[data-scanlines="on"] .crt-scanlines-overlay {
+  display: block;
+}
+
+/* ==========================================================================
+   RENDERIZAÇÃO RETRÔ 16-BIT DOS ESCUDOS (data-crest-style="retro")
    Quantização 16-bit nos escudos médios/grandes e nitidez preservada nos 18-24px.
    ========================================================================== */
 .svg-defs-hidden {
@@ -164,7 +203,7 @@
 [data-crest-style="retro"] svg[width="22"],
 [data-crest-style="retro"] svg[width="24"],
 [data-crest-style="retro"] svg[width="28"] {
-  filter: contrast(1.14) saturate(1.16) drop-shadow(1px 1px 0 rgba(5, 8, 17, 0.72));
+  filter: contrast(1.14) saturate(1.16) drop-shadow(1px 1px 0 rgba(5, 8, 17, 0.45));
 }
 
 /* ==========================================================================
@@ -179,8 +218,8 @@ html, body {
       90deg,
       transparent 0,
       transparent 48px,
-      rgba(16, 185, 129, 0.028) 48px,
-      rgba(16, 185, 129, 0.028) 96px
+      rgba(16, 185, 129, 0.032) 48px,
+      rgba(16, 185, 129, 0.032) 96px
     );
   color: var(--text-main);
   font-family: var(--font-body);
@@ -260,6 +299,10 @@ button, select, input {
   align-items: center;
   gap: 10px;
 }
+.splash-emblem .start-menu-title {
+  color: #facc15 !important;
+  text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.78) !important;
+}
 .splash-tagline {
   font-family: var(--font-pixel-display);
   font-size: 9.5px;
@@ -313,7 +356,7 @@ button, select, input {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.18), transparent 52%),
+    radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.16), transparent 52%),
     repeating-linear-gradient(
       90deg,
       transparent 0,
@@ -367,7 +410,7 @@ button, select, input {
 }
 [data-theme="light"] .start-menu-title {
   color: #047857;
-  text-shadow: 2px 2px 0 rgba(250, 204, 21, 0.55);
+  text-shadow: 2px 2px 0 rgba(250, 204, 21, 0.65);
 }
 .start-menu-subtitle {
   font-size: 12.5px;
@@ -467,7 +510,7 @@ button, select, input {
 }
 .snes-menu-btn.is-primary:hover,
 .snes-menu-btn.is-primary:focus-visible {
-  border-color: var(--gold);
+  border-color: #facc15;
   filter: brightness(1.08);
 }
 .snes-cursor {
@@ -477,6 +520,9 @@ button, select, input {
   opacity: 0.25;
   flex-shrink: 0;
   transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.snes-menu-btn.is-primary .snes-cursor {
+  color: #facc15;
 }
 .snes-menu-btn.is-primary .snes-cursor,
 .snes-menu-btn:hover .snes-cursor,
@@ -508,7 +554,7 @@ button, select, input {
   color: var(--text-muted);
 }
 .snes-menu-btn.is-primary .snes-menu-desc {
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .start-menu-save-card {
@@ -599,7 +645,7 @@ button, select, input {
   z-index: 50;
   background: var(--bg-panel);
   border-bottom: 2px solid var(--border-strong);
-  box-shadow: 0 3px 0 rgba(4, 7, 15, 0.38);
+  box-shadow: 0 3px 0 rgba(4, 7, 15, 0.25);
   padding: 9px 14px;
 }
 .topbar-inner {
@@ -736,7 +782,7 @@ button, select, input {
 
 .btn-gold {
   background: linear-gradient(180deg, #facc15, #d97706);
-  border-color: #fef08a;
+  border-color: #fde047;
   color: #0b1220;
   font-weight: 800;
   animation: pulseGold 2s infinite;
@@ -780,6 +826,28 @@ button, select, input {
 .btn-manual-ctx:hover {
   border-color: var(--gold);
   color: var(--gold);
+}
+
+/* Mini botões quadrados na Prancheta ao Vivo (Pausa e Velocidade sem texto) */
+.tactics-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.btn-mini-sq {
+  min-width: 32px;
+  height: 28px;
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 4px;
+  line-height: 1;
+}
+.btn-mini-sq.is-paused {
+  background: linear-gradient(180deg, var(--pitch), var(--pitch-dark));
+  border-color: #34d399;
+  color: #ffffff;
 }
 
 /* Navegação por Abas */
@@ -1219,8 +1287,8 @@ button, select, input {
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 900;
-  color: var(--scoreboard-digit);
-  background: var(--scoreboard-bg);
+  color: #4ade80;
+  background: #050a14;
   border: 2px solid #34d399;
   border-radius: 4px;
   padding: 6px 10px;
@@ -1236,7 +1304,7 @@ button, select, input {
 }
 
 /* ==========================================================================
-   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE" (SPRINT 5 + ACABAMENTO SNES)
+   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE"
    ========================================================================== */
 .next-match-hero {
   background: linear-gradient(135deg, var(--gold-bg), var(--bg-panel) 45%, var(--pitch-glow));
@@ -1348,7 +1416,7 @@ button, select, input {
 .vs-pill {
   font-family: var(--font-display);
   background: var(--scoreboard-bg);
-  color: var(--gold);
+  color: var(--vs-text);
   border: 2px solid var(--border-strong);
   border-radius: 4px;
   padding: 5px 10px;
@@ -1372,7 +1440,7 @@ button, select, input {
 }
 
 /* ==========================================================================
-   TELA DE PARTIDA INTERATIVA + TÁTICAS AO VIVO + NARRAÇÃO (PLACAR 16-BIT)
+   TELA DE PARTIDA INTERATIVA + TÁTICAS AO VIVO + NARRAÇÃO
    ========================================================================== */
 .match-screen {
   display: flex;
@@ -1430,7 +1498,7 @@ button, select, input {
 }
 .match-topbar-controls .btn:hover:not(:disabled) {
   background: rgba(9, 15, 29, 0.96);
-  border-color: var(--gold);
+  border-color: #facc15;
 }
 .match-topbar-controls .btn-primary {
   background: linear-gradient(180deg, var(--pitch), var(--pitch-dark));
@@ -1599,14 +1667,14 @@ button, select, input {
   gap: 12px;
   background: var(--scoreboard-bg);
   border: 3px solid var(--gold);
-  box-shadow: inset 0 0 0 2px #1e293b, var(--shadow-retro-sm);
+  box-shadow: inset 0 0 0 2px var(--scoreboard-inset), var(--shadow-retro-sm);
   border-radius: 6px;
   padding: 10px 20px;
   font-size: 26px;
   font-weight: 900;
   line-height: 1;
   color: var(--scoreboard-digit);
-  text-shadow: 0 0 8px rgba(74, 222, 128, 0.35);
+  text-shadow: var(--scoreboard-glow);
 }
 [data-font="clean"] .scoreboard-digits {
   font-size: 34px;
@@ -1614,7 +1682,7 @@ button, select, input {
 .scoreboard-x {
   font-size: 14px;
   opacity: 0.55;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 .match-pen-banner {
   font-size: 12px;
@@ -1934,12 +2002,13 @@ button, select, input {
 }
 
 /* ==========================================================================
-   GAZETA DO GOL (CAPA NA CENTRAL & MODAL DE EDIÇÃO COMPLETA)
+   GAZETA DO GOL (CAPA EDITORIAL NA CENTRAL & FOLHA DE JORNAL NO MODAL)
    ========================================================================== */
 .gazette-card {
-  background: var(--bg-panel);
-  border: 2px solid var(--border-strong);
-  border-top: 5px solid var(--gold);
+  background: #f6efde;
+  color: #1c1917;
+  border: 2px solid #292524;
+  border-top: 5px solid #b91c1c;
   border-radius: var(--radius-md);
   padding: 14px 16px;
   box-shadow: var(--shadow-retro);
@@ -1947,12 +2016,12 @@ button, select, input {
   flex-direction: column;
   gap: 8px;
 }
-.gazette-card.tone-red {
-  border-top-color: var(--red);
-}
 .gazette-card.tone-gold {
-  border-top-color: var(--gold);
-  background: linear-gradient(180deg, var(--gold-bg), var(--bg-panel) 55%);
+  border-top-color: #b45309;
+  background: linear-gradient(180deg, #fbf3d5, #f6efde 55%);
+}
+.gazette-card.tone-red {
+  border-top-color: #b91c1c;
 }
 .gazette-masthead {
   display: flex;
@@ -1960,18 +2029,19 @@ button, select, input {
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 6px;
-  border-bottom: 3px double var(--border-strong);
+  border-bottom: 3px double #292524;
 }
 .gazette-paper-name {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 900;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.9px;
+  color: #18181b;
 }
 .gazette-edition {
   font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
+  font-weight: 800;
+  color: #57534e;
 }
 .gazette-badge-row {
   display: flex;
@@ -1982,34 +2052,35 @@ button, select, input {
 }
 .gazette-kicker {
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   padding: 2px 8px;
-  border-radius: 3px;
-  background: var(--gold-bg);
-  color: var(--gold);
-  border: 1.5px solid var(--gold);
+  border-radius: 2px;
+  background: #1c1917;
+  color: #fef3c7;
+  border: 1px solid #1c1917;
 }
 .gazette-score-chip {
   font-size: 11.5px;
   font-weight: 900;
   padding: 2px 8px;
-  border-radius: 3px;
-  background: var(--scoreboard-bg);
-  color: var(--scoreboard-digit);
-  border: 1.5px solid var(--border-strong);
+  border-radius: 2px;
+  background: #ede2c6;
+  color: #1c1917;
+  border: 1.5px solid #57534e;
 }
 .gazette-headline {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 900;
-  line-height: 1.25;
-  color: var(--text-main);
+  line-height: 1.22;
+  color: #18181b;
 }
 .gazette-sub {
+  font-family: Georgia, "Times New Roman", serif;
   font-size: 12.5px;
-  color: var(--text-muted);
+  color: #44403c;
   line-height: 1.45;
 }
 .gazette-cover-footer {
@@ -2017,8 +2088,8 @@ button, select, input {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--border);
+  padding-top: 7px;
+  border-top: 1px solid #a8a29e;
 }
 .gazette-crests-mini {
   display: inline-flex;
@@ -2026,135 +2097,311 @@ button, select, input {
   gap: 6px;
 }
 
-.gazette-modal-paper {
+/* Modal da Gazeta do Gol — Folha de Jornal Clássico Impresso */
+.modal-box.modal-gazette {
+  background: #f5eedb;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(41, 37, 36, 0.025) 0px,
+      rgba(41, 37, 36, 0.025) 1px,
+      transparent 1px,
+      transparent 24px
+    );
+  color: #1c1917;
+  border: 3px solid #1c1917;
+  box-shadow:
+    inset 0 0 0 3px #f5eedb,
+    inset 0 0 0 5px #78716c,
+    8px 8px 0 rgba(0, 0, 0, 0.55);
+  padding: 22px 24px;
+}
+
+.gazette-paper {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-.gazette-modal-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 12px;
-  border-bottom: 3px double var(--border-strong);
-}
-.gazette-modal-title {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 24px;
+  color: #1c1917;
+}
+.gazette-paper-header {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 120px;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 4px double #1c1917;
+  position: relative;
+}
+.gazette-ear {
+  border: 1.5px solid #44403c;
+  background: #ebe0c4;
+  padding: 6px 8px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: #292524;
+}
+.gazette-ear strong {
+  display: block;
+  font-size: 11px;
+  color: #991b1b;
+}
+.gazette-masthead-center {
+  text-align: center;
+}
+.gazette-paper-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 32px;
   font-weight: 900;
-  letter-spacing: 1px;
-  line-height: 1.1;
+  letter-spacing: 2px;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: #18181b;
 }
-.gazette-modal-meta {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 4px;
+.gazette-paper-motto {
+  font-size: 11.5px;
+  font-style: italic;
+  color: #57534e;
+  margin-top: 3px;
 }
-.gazette-lead-article {
-  background: var(--bg-card);
-  border: 2px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  padding: 16px;
+.gazette-close-paper {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #1c1917;
+  background: #fef2f2;
+  color: #991b1b;
+  font-family: var(--font-sans);
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+}
+.gazette-close-paper:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.gazette-dateline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 2px;
+  border-top: 1px solid #292524;
+  border-bottom: 2px solid #292524;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #44403c;
+}
+
+.gazette-front-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(210px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #292524;
+}
+.gazette-lead-col {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 .gazette-lead-title {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 21px;
+  font-size: 26px;
   font-weight: 900;
-  line-height: 1.2;
+  line-height: 1.12;
+  text-transform: uppercase;
+  letter-spacing: -0.3px;
+  color: #18181b;
 }
 .gazette-lead-sub {
-  font-size: 13.5px;
-  color: var(--text-muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #292524;
 }
 .gazette-lead-clubs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--border);
+  padding: 8px 10px;
+  background: #ede3c9;
+  border: 1px solid #a8a29e;
 }
 .gazette-lead-clubs > span {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  font-family: var(--font-sans);
   font-size: 13px;
+  color: #18181b;
 }
-.gazette-stories-grid {
+
+/* Quadro de Ilustração Editorial (SVG Pixel-Art / Bico na Canela / Taça / Zebra) */
+.gazette-art-frame {
+  background: #ede3c9;
+  border: 2px solid #1c1917;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 3px 3px 0 rgba(28, 25, 23, 0.24);
+}
+.gazette-art-stage {
+  width: 100%;
+  min-height: 146px;
+  background: #faf5e8;
+  border: 1.5px solid #57534e;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.gazette-art-caption {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-style: italic;
+  color: #44403c;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.gazette-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0;
+  border-bottom: 2px solid #292524;
 }
-.gazette-story-box {
-  background: var(--bg-card);
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px;
+.gazette-column-item {
+  padding: 10px 14px 12px;
+  border-bottom: 1px dashed #a8a29e;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
+.gazette-column-item:nth-child(odd) {
+  border-right: 1.5px solid #78716c;
+  padding-left: 2px;
+}
+.gazette-column-item:nth-child(even) {
+  padding-right: 2px;
+}
+.gazette-column-item:nth-last-child(-n+2) {
+  border-bottom: none;
+}
 .gazette-story-tag {
+  font-family: var(--font-sans);
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
   text-transform: uppercase;
-  color: var(--pitch);
+  color: #991b1b;
 }
-.gazette-story-box h4 {
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.25;
+.gazette-column-item h4 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.22;
+  color: #18181b;
 }
-.gazette-story-box p {
-  font-size: 12.5px;
-  color: var(--text-muted);
+.gazette-column-item p {
+  font-size: 13px;
+  line-height: 1.48;
+  color: #292524;
+  text-align: justify;
 }
-.gazette-corneta {
-  background: var(--purple-bg);
-  border: 1.5px solid var(--purple);
-  border-left: 5px solid var(--purple);
-  border-radius: var(--radius-sm);
+
+.gazette-bottom-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(200px, 0.7fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.gazette-corneta-box {
+  background: #ece1c6;
+  border: 2px solid #1c1917;
+  border-left: 6px solid #991b1b;
   padding: 11px 13px;
-  font-size: 12.5px;
-  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gazette-corneta-icon {
+  flex-shrink: 0;
+  width: 58px;
+  height: 58px;
+  background: #faf5e8;
+  border: 1.5px solid #44403c;
+  display: grid;
+  place-items: center;
+  padding: 4px;
 }
 .gazette-corneta-label {
-  font-size: 10.5px;
-  font-weight: 900;
-  letter-spacing: 0.6px;
-  color: var(--purple);
-  margin-bottom: 3px;
-}
-.gazette-ad-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  background: var(--bg-card);
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
-  padding: 9px 12px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.gazette-ad-tag {
+  font-family: var(--font-sans);
   font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.5px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: var(--bg-elevated);
-  color: var(--text-main);
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #991b1b;
+  margin-bottom: 3px;
+}
+.gazette-corneta-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1c1917;
+}
+.gazette-classifieds {
+  background: #faf4e4;
+  border: 2px dashed #44403c;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+.gazette-ad-tag {
+  display: inline-block;
+  align-self: center;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  padding: 2px 7px;
+  background: #1c1917;
+  color: #fef3c7;
+}
+.gazette-ad-brand {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 900;
+  color: #18181b;
+}
+.gazette-ad-quote {
+  font-size: 11.5px;
+  font-style: italic;
+  color: #44403c;
 }
 
 /* ==========================================================================
-   CARDS DE JOGOS (PLACARES 16-BIT) E AGRUPAMENTO "TODAS AS LIGAS"
+   CARDS DE JOGOS (PLACARES 16-BIT ADAPTADOS AO TEMA) E "TODAS AS LIGAS"
    ========================================================================== */
 .matches-list {
   display: flex;
@@ -2244,7 +2491,7 @@ button, select, input {
   justify-content: center;
   gap: 6px;
   background: var(--scoreboard-bg);
-  color: #f8fafc;
+  color: var(--scoreboard-text);
   border: 2px solid var(--border-strong);
   border-radius: 4px;
   padding: 5px 10px;
@@ -2256,7 +2503,7 @@ button, select, input {
   font-size: 16px;
 }
 .score-box.live {
-  border-color: #34d399;
+  border-color: var(--pitch);
   color: var(--scoreboard-digit);
 }
 .pen-tag {
@@ -2404,7 +2651,7 @@ tbody tr.followed-row {
    CHAVEAMENTO DA COPA (7 FASES + LEGADO) & SUPERCOPA
    ========================================================================== */
 .supercup-hero {
-  background: linear-gradient(135deg, rgba(250, 204, 21, 0.18), var(--bg-panel) 55%, rgba(16, 185, 129, 0.14));
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), var(--bg-panel) 55%, rgba(16, 185, 129, 0.14));
   border: 2px solid var(--gold);
   border-radius: var(--radius-md);
   padding: 18px;
@@ -2651,7 +2898,7 @@ select.input-select.input-select-sm {
   z-index: 200;
   background: rgba(5, 10, 20, 0.96);
   color: #fff;
-  border: 2px solid var(--gold);
+  border: 2px solid #facc15;
   border-radius: 4px;
   padding: 7px 10px;
   font-size: 12px;
@@ -2984,7 +3231,7 @@ select.input-select.input-select-sm {
   text-align: center;
 }
 
-/* Configurações Expandidas (SNES, Tipografia, Escudos, Áudio, Canais & Save) */
+/* Configurações Expandidas (SNES, Tipografia, Escudos, Scanlines, Áudio & Save) */
 .settings-divider {
   border: none;
   border-top: 2px solid var(--border);
@@ -2995,6 +3242,7 @@ select.input-select.input-select-sm {
   font-weight: 800;
   margin-bottom: 8px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -3065,6 +3313,7 @@ select.input-select.input-select-sm {
   border: 1.5px solid var(--border);
   border-radius: var(--radius-sm);
   cursor: pointer;
+  text-align: left;
 }
 .settings-toggle-row:hover {
   border-color: var(--border-strong);
@@ -3091,7 +3340,7 @@ select.input-select.input-select-sm {
   border: 1.5px solid var(--border-strong);
   background: var(--bg-app);
   color: var(--text-muted);
-  min-width: 68px;
+  min-width: 72px;
   text-align: center;
   flex-shrink: 0;
 }
@@ -3354,7 +3603,7 @@ select.input-select.input-select-sm {
 }
 .manual-badge.ok { border-color: var(--pitch); color: var(--pitch); }
 .manual-badge.warn { border-color: var(--gold); color: var(--gold); }
-.manual-badge.high { border-color: #f97316; color: #fb923c; }
+.manual-badge.high { border-color: #f97316; color: #ea580c; }
 .manual-badge.err { border-color: var(--red); color: var(--red); }
 
 /* ==========================================================================
@@ -3421,15 +3670,41 @@ select.input-select.input-select-sm {
 
 @media (max-width: 820px) {
   .start-menu-grid,
-  .club-picker-layout {
+  .club-picker-layout,
+  .gazette-front-grid,
+  .gazette-bottom-row {
     grid-template-columns: 1fr;
+  }
+  .gazette-paper-header {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .gazette-ear {
+    display: none;
+  }
+  .gazette-paper-title {
+    font-size: 24px;
+    padding-right: 28px;
+  }
+  .gazette-columns {
+    grid-template-columns: 1fr;
+  }
+  .gazette-column-item:nth-child(odd) {
+    border-right: none;
+    padding-left: 0;
+  }
+  .gazette-column-item {
+    padding: 10px 0;
+    border-bottom: 1px dashed #a8a29e !important;
+  }
+  .gazette-column-item:last-child {
+    border-bottom: none !important;
   }
   .club-picker-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     max-height: 290px;
   }
   .import-club-form,
-  .gazette-stories-grid,
   .season-summary-movers {
     grid-template-columns: 1fr;
   }
@@ -3532,7 +3807,8 @@ select.input-select.input-select-sm {
   .season-summary-champions {
     grid-template-columns: 1fr;
   }
-  .modal-box {
+  .modal-box,
+  .modal-box.modal-gazette {
     padding: 14px;
   }
   .tactics-grid {

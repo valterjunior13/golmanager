@@ -25,8 +25,8 @@ export const MANUAL_TOPICS = [
   {
     id: 'visual-qol',
     shortLabel: '🎮 Visual & Atalhos',
-    title: '🎮 Visual SNES, Áudio 16-bit, Resumo Anual & Atalhos',
-    subtitle: 'Tipografia, escudos retrô, preferências independentes do save e atalhos no PC.'
+    title: '🎮 Visual SNES, Scanlines, Áudio 16-bit & Atalhos',
+    subtitle: 'Tipografia, escudos 16-bit, filtro CRT, preferências independentes do save e atalhos no PC.'
   },
   {
     id: 'svg',
@@ -56,6 +56,7 @@ function renderTopicBody(topicId) {
           <h4>🏟️ Como funciona a Tela de Partida (Motor Híbrido)</h4>
           <p>Ao clicar em <strong>📺 Comandar Ao Vivo (Táticas)</strong> ou <strong>📺 Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
           <ul class="manual-list">
+            <li><strong>Controles Rápidos na Prancheta:</strong> além da barra superior, há botões quadrados de <strong>Pausa/Retomar</strong> (<code>⏸/▶</code>) e <strong>Velocidade</strong> (<code>1x/2x/4x</code>) direto na <em>Prancheta ao Vivo</em> para ajustar o ritmo sem tirar o mouse das táticas.</li>
             <li><strong>Integridade da Partida:</strong> o botão <strong>⏭ Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida, o jogo retoma exatamente do minuto e placar em que parou.</li>
             <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>⏩ Pular p/ Próximo Jogo</strong> (simula as datas intermediárias até o próximo compromisso do seu clube) ou acompanhar a rodada normalmente.</li>
           </ul>
@@ -87,7 +88,7 @@ function renderTopicBody(topicId) {
             <li><strong>📺 Rede Placar (Clássica):</strong> transmissão formal e cadenciada de TV aberta, valorizando os grandes momentos.</li>
             <li><strong>🎙️ Canal Resenha (Debochado):</strong> tiradas bem-humoradas e sarcasmo leve com frangos, retrancas e sustos.</li>
             <li><strong>📻 Rádio Onda AM (Acelerada):</strong> ritmo frenético de rádio esportiva, prolixo, cheio de bordões e com inserções ocasionais de marcas paródia.</li>
-            <li><strong>📰 Gazeta do Gol:</strong> ao fim de cada rodada, a Central traz a capa com a manchete mais quente (títulos, goleadas, zebras ou anomalias táticas) e o botão <strong>Ler Edição Completa</strong> com notas curtas e a <em>Corneta da Redação</em>.</li>
+            <li><strong>📰 Gazeta do Gol:</strong> ao fim de cada rodada, a Central traz a capa com a manchete mais quente e o botão <strong>Ler Edição Completa</strong> abre uma folha completa de jornal esportivo com ilustrações pixel-art, notas curtas e a <em>Corneta da Redação</em>.</li>
           </ul>
         </div>
       `;
@@ -95,12 +96,13 @@ function renderTopicBody(topicId) {
     case 'visual-qol':
       return `
         <div class="manual-section">
-          <h4>🕹️ Preferências Visuais SNES &amp; Áudio 16-bit</h4>
-          <p>Em <strong>⚙️ Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>):</p>
+          <h4>🕹️ Preferências Visuais SNES, Scanlines &amp; Áudio 16-bit</h4>
+          <p>Em <strong>⚙️ Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>). O padrão oficial de estreia é <strong>Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit</strong> — e você pode voltar a ele a qualquer momento com o botão <strong>↺ Restaurar Padrões</strong>:</p>
           <ul class="manual-list">
-            <li><strong>🎨 Tema:</strong> escolha entre <em>Estádio Noturno</em> (escuro) e <em>Dia de Jogo</em> (claro), ambos com molduras duplas e sombras sólidas estilo Super Nintendo anos 90.</li>
+            <li><strong>🎨 Tema:</strong> escolha entre <em>Dia de Jogo</em> (claro, padrão) e <em>Estádio Noturno</em> (escuro), ambos com molduras duplas, sombras sólidas e placares adaptados ao contraste do tema.</li>
             <li><strong>🔤 Tipografia:</strong> <em>Híbrida SNES</em> (padrão — títulos e placares 16-bit com tabelas nítidas), <em>100% Pixel</em> (arcade completo com proteção de largura nas tabelas) ou <em>Moderna Limpa</em>.</li>
-            <li><strong>🛡️ Renderização dos Escudos:</strong> alterne entre <em>Nítido (Vetorial)</em> e o modo experimental <em>Retrô 16-bit</em> (quantização de paleta + sombra sólida arcade).</li>
+            <li><strong>🛡️ Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão — paleta quantizada + sombra sólida arcade) e <em>Nítido (Vetorial)</em>.</li>
+            <li><strong>📺 Scanlines (CRT 16-bit):</strong> flag opcional que adiciona ou remove linhas sutis de TV de tubo sobre a tela, combinando com qualquer um dos 3 modos de tipografia.</li>
             <li><strong>🔊 Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, fanfarra de gol próprio, tom dramático de gol sofrido, cliques de menu e fanfarra de encerramento). É possível silenciar só os cliques mantendo apitos e gols.</li>
             <li><strong>⚡ Abertura Rápida:</strong> a tela de abertura (1,2s) pode ser pulada com 1 clique/tecla ou desativada permanentemente em Configurações.</li>
           </ul>
@@ -249,7 +251,7 @@ function renderTopicBody(topicId) {
           <h4>▶️ Simulação, Tela de Partida &amp; Gazeta do Gol</h4>
           <ul class="manual-list">
             <li><strong>▶ Simular:</strong> resolve a data atual instantaneamente, atualiza a <strong>Gazeta do Gol</strong> e mantém os placares visíveis na Central.</li>
-            <li><strong>📺 Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), 3 canais de narração configuráveis em <strong>⚙️ Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
+            <li><strong>📺 Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), controles rápidos na prancheta, 3 canais de narração configuráveis em <strong>⚙️ Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
             <li><strong>⏩ Pular p/ Próximo Jogo:</strong> em datas da Copa ou Supercopa em que seu clube não atua, salte direto para o próximo jogo do seu time.</li>
             <li><strong>Controles <code>&lt; &gt;</code> e <code>↩ Atual</code>:</strong> permitem consultar resultados passados ou datas futuras do calendário sem travar a simulação.</li>
           </ul>

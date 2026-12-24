@@ -1,5 +1,6 @@
 /* ==========================================================================
    PREFERÊNCIAS VISUAIS, ÁUDIO & TRANSMISSÃO (golmanager_prefs_v1)
+   Padrão oficial: Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit.
    Armazenadas separadamente do save do campeonato (zero impacto no saveVersion).
    ========================================================================== */
 
@@ -10,7 +11,7 @@ export const FONT_MODES = {
   hybrid: {
     id: 'hybrid',
     name: 'Híbrida SNES',
-    desc: 'Logo, títulos e placares em 16-bit com tabelas e textos nítidos.'
+    desc: 'Logo, títulos e placares em 16-bit com tabelas e textos nítidos (padrão).'
   },
   pixel: {
     id: 'pixel',
@@ -25,22 +26,23 @@ export const FONT_MODES = {
 };
 
 export const CREST_STYLES = {
-  crisp: {
-    id: 'crisp',
-    name: 'Nítido (Vetorial)',
-    desc: 'Renderização SVG cristalina e fiel em qualquer tamanho.'
-  },
   retro: {
     id: 'retro',
     name: 'Retrô 16-bit',
-    desc: 'Paleta quantizada em degraus 16-bit com sombra sólida arcade.'
+    desc: 'Paleta quantizada em degraus 16-bit com sombra sólida arcade (padrão).'
+  },
+  crisp: {
+    id: 'crisp',
+    name: 'Nítido (Vetorial)',
+    desc: 'Renderização SVG cristalina sem filtro retrô.'
   }
 };
 
 export const DEFAULT_PREFS = {
-  theme: 'dark',
+  theme: 'light',
   fontMode: 'hybrid',
-  crestStyle: 'crisp',
+  crestStyle: 'retro',
+  scanlines: false,
   skipIntro: false,
   soundEnabled: true,
   uiClicksEnabled: true,
@@ -62,10 +64,11 @@ function sanitizePrefs(raw) {
     // Ignora bloqueios de localStorage
   }
 
-  const theme = src.theme === 'light' ? 'light' : 'dark';
+  const theme = src.theme === 'dark' ? 'dark' : src.theme === 'light' ? 'light' : DEFAULT_PREFS.theme;
   const fontMode = FONT_MODES[src.fontMode] ? src.fontMode : DEFAULT_PREFS.fontMode;
   const crestStyle = CREST_STYLES[src.crestStyle] ? src.crestStyle : DEFAULT_PREFS.crestStyle;
-  const skipIntro = Boolean(src.skipIntro);
+  const scanlines = src.scanlines !== undefined ? Boolean(src.scanlines) : DEFAULT_PREFS.scanlines;
+  const skipIntro = src.skipIntro !== undefined ? Boolean(src.skipIntro) : DEFAULT_PREFS.skipIntro;
   const soundEnabled = src.soundEnabled !== undefined ? Boolean(src.soundEnabled) : DEFAULT_PREFS.soundEnabled;
   const uiClicksEnabled = src.uiClicksEnabled !== undefined ? Boolean(src.uiClicksEnabled) : DEFAULT_PREFS.uiClicksEnabled;
   const commentatorStyle =
@@ -77,6 +80,7 @@ function sanitizePrefs(raw) {
     theme,
     fontMode,
     crestStyle,
+    scanlines,
     skipIntro,
     soundEnabled,
     uiClicksEnabled,
@@ -118,11 +122,18 @@ export function applyPrefsToDocument(prefs = getPrefs()) {
   root.setAttribute('data-theme', prefs.theme);
   root.setAttribute('data-font', prefs.fontMode);
   root.setAttribute('data-crest-style', prefs.crestStyle);
+  root.setAttribute('data-scanlines', prefs.scanlines ? 'on' : 'off');
 }
 
 export function updatePref(key, value) {
   const next = { ...getPrefs(), [key]: value };
   const saved = savePrefs(next);
+  applyPrefsToDocument(saved);
+  return saved;
+}
+
+export function resetPrefsToDefault() {
+  const saved = savePrefs({ ...DEFAULT_PREFS });
   applyPrefsToDocument(saved);
   return saved;
 }

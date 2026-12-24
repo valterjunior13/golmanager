@@ -1,7 +1,7 @@
 /* ==========================================================================
    PONTO DE ENTRADA (SPLASH, MENU INICIAL SNES, EVENTOS, ÁUDIO 16-BIT & ATALHOS)
-   Sprint 6 (v0.8): Fluxo Splash → Menu → Jogo (com exceções Anti-F5 e Oficina),
-   preferências golmanager_prefs_v1, áudio chiptune, Resumo Anual e atalhos PC.
+   Sprint 6 (v0.8 Polimento): Ritmo mais cadenciado na Tela de Partida (420 ms),
+   Scanlines CRT, Restaurar Padrões (Dia de Jogo + Híbrida + 16-bit) e atalhos PC.
    ========================================================================== */
 
 import { TACTICS_ORDER } from './config.js';
@@ -38,7 +38,8 @@ import {
   loadPrefs,
   getPrefs,
   applyPrefsToDocument,
-  updatePref
+  updatePref,
+  resetPrefsToDefault
 } from './prefs.js';
 import {
   unlockAudio,
@@ -473,7 +474,8 @@ function tickLiveSimulation() {
 function restartLiveInterval() {
   stopLiveTimer();
   if (!uiState.live || uiState.live.completed) return;
-  const baseMs = uiState.live.isMatchScreen ? 230 : 160;
+  // Modo Comandar mais cadenciado (420ms = ~38s em 1x, ~19s em 2x, ~9.5s em 4x)
+  const baseMs = uiState.live.isMatchScreen ? 420 : 160;
   const ms = Math.round(baseMs / uiState.live.speed);
   uiState.live.timerId = setInterval(tickLiveSimulation, ms);
 }
@@ -818,7 +820,7 @@ function setupEventListeners() {
         } else if (key === 'crestStyle' && CREST_STYLES[next.crestStyle]) {
           showToast(`Escudos: ${CREST_STYLES[next.crestStyle].name}`);
         } else if (key === 'theme') {
-          showToast(next.theme === 'dark' ? 'Tema: Estádio Noturno' : 'Tema: Dia de Jogo');
+          showToast(next.theme === 'dark' ? '🌙 Tema: Estádio Noturno' : '☀️ Tema: Dia de Jogo');
         }
         break;
       }
@@ -837,6 +839,21 @@ function setupEventListeners() {
         }
         const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
         refreshActiveSurfaceAfterPrefChange(modalOpen);
+
+        if (key === 'scanlines') {
+          showToast(next.scanlines ? '📺 Scanlines CRT ativadas' : '📺 Scanlines CRT desativadas');
+        }
+        break;
+      }
+
+      case 'reset-prefs': {
+        const next = resetPrefsToDefault();
+        syncUiWithPrefs(next);
+        unlockAudio();
+        playConfirmSound();
+        const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
+        refreshActiveSurfaceAfterPrefChange(modalOpen);
+        showToast('↺ Padrões restaurados: Dia de Jogo • Híbrida SNES • Escudos 16-bit!');
         break;
       }
 

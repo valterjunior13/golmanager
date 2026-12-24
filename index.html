@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark" data-font="hybrid" data-crest-style="crisp">
+<html lang="pt-BR" data-theme="light" data-font="hybrid" data-crest-style="retro" data-scanlines="off">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,7 +11,10 @@
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <!-- FILTROS SVG GLOBAIS (MODO EXPERIMENTAL DE ESCUDOS RETRÔ 16-BIT) -->
+  <!-- CAMADA OPCIONAL DE SCANLINES CRT 16-BIT (CONTROLADA EM CONFIGURAÇÕES) -->
+  <div class="crt-scanlines-overlay" aria-hidden="true"></div>
+
+  <!-- FILTROS SVG GLOBAIS (RENDERIZAÇÃO RETRÔ 16-BIT DOS ESCUDOS) -->
   <svg class="svg-defs-hidden" aria-hidden="true" focusable="false">
     <defs>
       <filter id="gmRetroCrestFilter" x="-12%" y="-12%" width="128%" height="128%" color-interpolation-filters="sRGB">
@@ -21,7 +24,7 @@
           <feFuncG type="discrete" tableValues="0 0.14 0.28 0.43 0.57 0.71 0.86 1" />
           <feFuncB type="discrete" tableValues="0 0.14 0.28 0.43 0.57 0.71 0.86 1" />
         </feComponentTransfer>
-        <feDropShadow in="quantized" dx="2" dy="2" stdDeviation="0" flood-color="#050811" flood-opacity="0.88" />
+        <feDropShadow in="quantized" dx="2" dy="2" stdDeviation="0" flood-color="#050811" flood-opacity="0.72" />
       </filter>
     </defs>
   </svg>
