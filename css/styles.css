@@ -2945,7 +2945,7 @@ select.input-select.input-select-sm {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 7, 15, 0.78);
+  background: rgba(4, 7, 15, 0.82);
   z-index: 150;
   display: flex;
   align-items: center;
