@@ -1,6 +1,7 @@
 /* ==========================================================================
    PREFERÊNCIAS VISUAIS, ÁUDIO & TRANSMISSÃO (golmanager_prefs_v1)
-   Padrão oficial: Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit.
+   Padrão oficial: Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit
+   + Visor Pixel-Art ligado (Sprint 7).
    Armazenadas separadamente do save do campeonato (zero impacto no saveVersion).
    ========================================================================== */
 
@@ -46,6 +47,7 @@ export const DEFAULT_PREFS = {
   skipIntro: false,
   soundEnabled: true,
   uiClicksEnabled: true,
+  matchVisor: true,
   commentatorStyle: 'classico'
 };
 
@@ -71,6 +73,7 @@ function sanitizePrefs(raw) {
   const skipIntro = src.skipIntro !== undefined ? Boolean(src.skipIntro) : DEFAULT_PREFS.skipIntro;
   const soundEnabled = src.soundEnabled !== undefined ? Boolean(src.soundEnabled) : DEFAULT_PREFS.soundEnabled;
   const uiClicksEnabled = src.uiClicksEnabled !== undefined ? Boolean(src.uiClicksEnabled) : DEFAULT_PREFS.uiClicksEnabled;
+  const matchVisor = src.matchVisor !== undefined ? Boolean(src.matchVisor) : DEFAULT_PREFS.matchVisor;
   const commentatorStyle =
     src.commentatorStyle === 'classico' || src.commentatorStyle === 'debochado' || src.commentatorStyle === 'radio'
       ? src.commentatorStyle
@@ -84,6 +87,7 @@ function sanitizePrefs(raw) {
     skipIntro,
     soundEnabled,
     uiClicksEnabled,
+    matchVisor,
     commentatorStyle
   };
 }

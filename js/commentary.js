@@ -1,6 +1,8 @@
 /* ==========================================================================
    MOTOR DE NARRAÇÃO INTELIGENTE, 3 CANAIS DE TRANSMISSÃO & JOGADA!
    100% puro (zero dependência de DOM/window) e 100% autoral/paródia.
+   Sprint 7: Placas paródia para o visor canvas, legendas de pré-jogo na cabine
+   e narração cobrança a cobrança da disputa de pênaltis.
    ========================================================================== */
 
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
@@ -33,18 +35,18 @@ export const COMMENTATOR_STYLES = {
 export const COMMENTATOR_ORDER = ['classico', 'debochado', 'radio'];
 
 export const PARODY_SPONSORS = [
-  { brand: 'Pneus Carecaço', tagline: 'Aderência opcional, emoção garantida na curva!' },
-  { brand: 'Baterias Choque-Forte', tagline: 'Liga o carro no frio ou acorda o quarteirão inteiro.' },
-  { brand: 'Pastelaria Óleo de Ouro', tagline: 'O pastel mais crocante do entorno do estádio desde 1994.' },
-  { brand: 'Colchões Insônia Zero', tagline: 'Durma tranquilo mesmo depois de levar gol aos 44 do segundo.' },
-  { brand: 'Cimento Pedra-Mole', tagline: 'Para obras que desafiam a engenharia e a gravidade.' },
-  { brand: 'Café Virado no Jiraya', tagline: 'Uma xícara e você corre igual lateral no primeiro tempo.' },
-  { brand: 'Ótica Olho-de-Águia', tagline: 'Até o bandeirinha aprova (quando não erra o impedimento).' },
-  { brand: 'Churrascaria Boi-Cansado', tagline: 'Espeto corrido no ritmo de prorrogação!' },
-  { brand: 'Auto Peças Quebra-Galho', tagline: 'Se não tem a peça original, a gente resolve no arame.' },
-  { brand: 'Tinta Descasca-Fácil', tagline: 'Renove sua fachada toda temporada!' },
-  { brand: 'Farmácia Remédio-Pra-Tudo', tagline: 'Cardiotônico oficial de torcedor que sofre até os 90 minutos.' },
-  { brand: 'Água Mineral Fonte do Apito', tagline: 'Hidratação oficial das arquibancadas raiz.' }
+  { brand: 'Pneus Carecaço', short: 'PNEUS CARECACO', bg: '#1e293b', fg: '#facc15', tagline: 'Aderência opcional, emoção garantida na curva!' },
+  { brand: 'Baterias Choque-Forte', short: 'CHOQUE-FORTE', bg: '#7f1d1d', fg: '#fef08a', tagline: 'Liga o carro no frio ou acorda o quarteirão inteiro.' },
+  { brand: 'Pastelaria Óleo de Ouro', short: 'PASTEL DE OURO', bg: '#b45309', fg: '#fef9c3', tagline: 'O pastel mais crocante do entorno do estádio desde 1994.' },
+  { brand: 'Colchões Insônia Zero', short: 'INSONIA ZERO', bg: '#1e3a8a', fg: '#e0f2fe', tagline: 'Durma tranquilo mesmo depois de levar gol aos 44 do segundo.' },
+  { brand: 'Cimento Pedra-Mole', short: 'PEDRA-MOLE', bg: '#334155', fg: '#f8fafc', tagline: 'Para obras que desafiam a engenharia e a gravidade.' },
+  { brand: 'Café Virado no Jiraya', short: 'CAFE JIRAYA', bg: '#451a03', fg: '#fde047', tagline: 'Uma xícara e você corre igual lateral no primeiro tempo.' },
+  { brand: 'Ótica Olho-de-Águia', short: 'OLHO DE AGUIA', bg: '#064e3b', fg: '#a7f3d0', tagline: 'Até o bandeirinha aprova (quando não erra o impedimento).' },
+  { brand: 'Churrascaria Boi-Cansado', short: 'BOI-CANSADO', bg: '#991b1b', fg: '#ffffff', tagline: 'Espeto corrido no ritmo de prorrogação!' },
+  { brand: 'Auto Peças Quebra-Galho', short: 'QUEBRA-GALHO', bg: '#0f172a', fg: '#38bdf8', tagline: 'Se não tem a peça original, a gente resolve no arame.' },
+  { brand: 'Tinta Descasca-Fácil', short: 'DESCASCA-FACIL', bg: '#581c87', fg: '#fde047', tagline: 'Renove sua fachada toda temporada!' },
+  { brand: 'Farmácia Remédio-Pra-Tudo', short: 'REMEDIO TUDO', bg: '#14532d', fg: '#dcfce7', tagline: 'Cardiotônico oficial de torcedor que sofre até os 90 minutos.' },
+  { brand: 'Água Mineral Fonte do Apito', short: 'FONTE DO APITO', bg: '#0369a1', fg: '#f0f9ff', tagline: 'Hidratação oficial das arquibancadas raiz.' }
 ];
 
 function pick(arr) {
@@ -57,6 +59,58 @@ function getStyleKey(styleId) {
 
 function getSponsor() {
   return pick(PARODY_SPONSORS);
+}
+
+/**
+ * Retorna catálogo enxuto de placas publicitárias paródia para o gramado do visor canvas.
+ */
+export function getVisorSponsorBoards() {
+  return PARODY_SPONSORS.map(sp => ({
+    brand: sp.brand,
+    short: sp.short,
+    bg: sp.bg,
+    fg: sp.fg,
+    tagline: sp.tagline
+  }));
+}
+
+/**
+ * Legenda curta exibida na vinheta de pré-jogo da cabine no visor pixel-art.
+ */
+export function getPreMatchVisorCaption(session, styleId = 'classico') {
+  const style = getStyleKey(styleId);
+  const homeAbbr = (session?.homeAbbr || 'MAN').toUpperCase();
+  const awayAbbr = (session?.awayAbbr || 'VIS').toUpperCase();
+  const isFinal = Boolean(session?.isNeutral);
+  const isKo = Boolean(session?.isKnockout);
+
+  if (style === 'debochado') {
+    return {
+      style,
+      channelName: 'JOSETV AO VIVO',
+      hostLabel: 'LIVE DA RESENHA',
+      line1: `${homeAbbr} x ${awayAbbr} NO AR!`,
+      line2: isFinal ? 'VALE TACA! SEGURA O CHAT!' : isKo ? 'MATA-MATA SEM CHORO!' : 'PROMESSA DE RESENHA!'
+    };
+  }
+
+  if (style === 'radio') {
+    return {
+      style,
+      channelName: 'TRANSATLANTICA 100,3',
+      hostLabel: 'CABINE DE RADIO',
+      line1: `ALO OUVINTE: ${homeAbbr} x ${awayAbbr}!`,
+      line2: isFinal ? 'CORACAO A MIL NA DECISAO!' : 'SEGURA O FOLEGO QUE VAI ROLAR!'
+    };
+  }
+
+  return {
+    style,
+    channelName: 'REDE BLOB ESPORTES',
+    hostLabel: 'TRANSMISSAO OFICIAL',
+    line1: `BEM-VINDOS: ${homeAbbr} x ${awayAbbr}`,
+    line2: isFinal ? 'GRANDE DECISAO EM CAMPO NEUTRO!' : isKo ? 'DUELO ELIMINATORIO HOJE!' : 'HAJA CORACAO NO GRAMADO!'
+  };
 }
 
 /* ==========================================================================
@@ -127,6 +181,79 @@ export function generatePreMatchIntro(session, styleId = 'classico') {
 }
 
 /* ==========================================================================
+   NARRAÇÃO COBRANÇA A COBRANÇA NA DISPUTA DE PÊNALTIS (SPRINT 7)
+   ========================================================================== */
+export function narratePenaltyKick(kick, session, styleId = 'classico') {
+  const style = getStyleKey(styleId);
+  const sideName = kick.side === 'home' ? session.homeName : session.awayName;
+  const oppName = kick.side === 'home' ? session.awayName : session.homeName;
+  const label = kick.isSuddenDeath ? `Alternada #${kick.round - 5}` : `${kick.round}ª cobrança`;
+  const scoreTxt = `(${session.homeAbbr} ${kick.phAfter} x ${kick.paAfter} ${session.awayAbbr})`;
+
+  if (kick.outcome === 'goal') {
+    const text = style === 'classico'
+      ? `Pênaltis (${label}): ${kick.scorer} (${sideName}) bate firme e CONVERTE! ${scoreTxt}`
+      : style === 'debochado'
+        ? `Pênaltis (${label}): ${kick.scorer} (${sideName}) tirou onda e GUARDAVA com frieza! ${scoreTxt}`
+        : `PÊNALTIS (${label.toUpperCase()}): PARTIU ${kick.scorer.toUpperCase()}... É REDE DO ${sideName.toUpperCase()}! ${scoreTxt}!`;
+    return {
+      min: 90,
+      type: 'penalty_kick',
+      side: kick.side,
+      tone: 'goal',
+      icon: 'penalty',
+      text
+    };
+  }
+
+  if (kick.outcome === 'save') {
+    const text = style === 'classico'
+      ? `Pênaltis (${label}): DEFENDEU O GOLEIRO DO ${oppName.toUpperCase()}! Parou a cobrança de ${kick.scorer} (${sideName})! ${scoreTxt}`
+      : style === 'debochado'
+        ? `Pênaltis (${label}): PEGOU O PAREDÃO! Goleiro do ${oppName} leu a mente de ${kick.scorer} (${sideName})! ${scoreTxt}`
+        : `PÊNALTIS (${label.toUpperCase()}): ESPETACULAR O GOLEIRO DO ${oppName.toUpperCase()}! VOOU NO CANTO E BUSCOU O CHUTE DE ${kick.scorer.toUpperCase()}! ${scoreTxt}!`;
+    return {
+      min: 90,
+      type: 'penalty_kick',
+      side: kick.side,
+      tone: 'chance',
+      icon: 'glove',
+      text
+    };
+  }
+
+  if (kick.outcome === 'post') {
+    const text = style === 'classico'
+      ? `Pênaltis (${label}): NA TRAVE! ${kick.scorer} (${sideName}) carimba o poste e desperdiça! ${scoreTxt}`
+      : style === 'debochado'
+        ? `Pênaltis (${label}): EXPLODIU NO FERRO! A trave salvou o ${oppName} no chute de ${kick.scorer} (${sideName})! ${scoreTxt}`
+        : `PÊNALTIS (${label.toUpperCase()}): PÁÁÁ NO POSTE! ${kick.scorer.toUpperCase()} (${sideName}) ACERTOU A TRAVE E A BOLA NÃO ENTROU! ${scoreTxt}!`;
+    return {
+      min: 90,
+      type: 'penalty_kick',
+      side: kick.side,
+      tone: 'warn',
+      icon: 'woodwork',
+      text
+    };
+  }
+
+  const text = style === 'classico'
+    ? `Pênaltis (${label}): PARA FORA! ${kick.scorer} (${sideName}) bate por cima do travessão! ${scoreTxt}`
+    : style === 'debochado'
+      ? `Pênaltis (${label}): ISOLOU! ${kick.scorer} (${sideName}) mandou a bola de presente pra arquibancada! ${scoreTxt}`
+      : `PÊNALTIS (${label.toUpperCase()}): PRA FORAAA! ${kick.scorer.toUpperCase()} (${sideName}) MANDOU POR CIMA DA META! ${scoreTxt}!`;
+  return {
+    min: 90,
+    type: 'penalty_kick',
+    side: kick.side,
+    tone: 'danger',
+    icon: 'warning',
+    text
+  };
+}
+
+/* ==========================================================================
    AVALIAÇÃO DE ANOMALIA NARRATIVA (QUANDO TÁTICAS IMPROVÁVEIS DÃO CERTO)
    ========================================================================== */
 export function evaluateMatchAnomaly(session) {
@@ -146,7 +273,6 @@ export function evaluateMatchAnomaly(session) {
   const userDrew = userGoals === oppGoals;
   const tm = session.tacticMinutes || {};
 
-  // 1. Loucura do Tudo ou Nada mantido por muito tempo e deu certo
   if ((tm.tudo_ou_nada || 0) >= 28 && userWon) {
     return {
       code: 'suicidal_genius',
@@ -155,7 +281,6 @@ export function evaluateMatchAnomaly(session) {
     };
   }
 
-  // 2. Retranca heroica sobrevivendo a bombardeio
   if ((tm.retranca || 0) >= 32 && (userWon || (userDrew && oppStr >= userStr + 5)) && oppChances >= 3) {
     return {
       code: 'bus_parked_heroics',
@@ -164,7 +289,6 @@ export function evaluateMatchAnomaly(session) {
     };
   }
 
-  // 3. Vitória heroica com um jogador expulso
   if (userReds > 0 && userWon) {
     return {
       code: 'ten_men_miracle',
@@ -173,7 +297,6 @@ export function evaluateMatchAnomaly(session) {
     };
   }
 
-  // 4. Zebra tática (venceu time bem mais forte jogando no Contra-ataque ou Ofensivo)
   if (oppStr - userStr >= 9 && userWon) {
     return {
       code: 'tactical_upset',
@@ -312,7 +435,6 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
       out.push({ min: ev.min, type: 'chance', side: ev.side, tone: 'neutral', icon: 'chance', text });
     }
 
-    // Piada ocasional da Transatlântica 100,3 sobre o ritmo acelerado do texto
     if (style === 'radio' && Math.random() < 0.14) {
       out.push({
         min: ev.min,
@@ -403,6 +525,16 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
         ? `Intervalo na JoséTV! ${scoreTxt}. Hora da preleção motivacional (ou da bronca no vestiário).`
         : `APITA O ÁRBITRO, FIM DOS PRIMEIROS 45 MINUTOS! ${scoreTxt} no placar eletrônico da Transatlântica 100,3!`;
     out.push({ min: 45, type: 'halftime', tone: 'info', icon: 'clock', text });
+    return out;
+  }
+
+  if (ev.type === 'penalties_start') {
+    const text = style === 'classico'
+      ? `Tudo igual aos 90 minutos (${scoreTxt})! Teremos disputa de pênaltis para definir a vaga!`
+      : style === 'debochado'
+        ? `Empate em ${scoreTxt}! Prepara o coração porque agora é a loteria da marca da cal!`
+        : `EMPATE NO TEMPO NORMAL (${scoreTxt})! HORA DA VERDADE NOS PÊNALTIS, TESTE CARDÍACO NA TRANSATLÂNTICA 100,3!`;
+    out.push({ min: 90, type: 'penalties_start', tone: 'info', icon: 'penalty', text });
     return out;
   }
 
@@ -505,7 +637,6 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         score: `${fm.hg} x ${fm.ag}${penTxt}`
       };
     } else {
-      // Procura anomalia do jogador, maior zebra, ou maior goleada da fase
       let bestUpset = null;
       let bestBlowout = null;
       let penCount = 0;
@@ -625,7 +756,6 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       }
     }
 
-    // Prioridade da Manchete Principal da Rodada
     if (isFinalRound) {
       headline = {
         icon: 'trophy-a',
@@ -698,7 +828,6 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       };
     }
 
-    // Notas menores (3 matérias enxutas e variadas)
     if (biggestWin) {
       const w = biggestWin.m.hg > biggestWin.m.ag ? biggestWin.cH : biggestWin.cA;
       const l = biggestWin.m.hg > biggestWin.m.ag ? biggestWin.cA : biggestWin.cH;
@@ -709,7 +838,6 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       });
     }
 
-    // Zona de Rebaixamento da Série A
     const z4Start = Math.max(0, standingsA.length - divisions[0].relegateCount);
     const lanternA = getClubById(state, standingsA[standingsA.length - 1].clubId);
     const borderZ4 = getClubById(state, standingsA[z4Start]?.clubId);
@@ -721,7 +849,6 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       });
     }
 
-    // Giro das Séries B, C e D
     const leadersBCD = [1, 2, 3]
       .filter(i => state.leagues[i])
       .map(i => {
@@ -736,7 +863,6 @@ export function buildRoundGazette(state, dateResult, options = {}) {
     });
   }
 
-  // Corneta da Redação (piadas e estereótipos clássicos de jornal esportivo)
   const standingsA = getSortedStandings(state.leagues[0], state.clubs);
   const bottomClub = getClubById(state, standingsA[standingsA.length - 1]?.clubId) || state.clubs[0];
   const topClub = getClubById(state, standingsA[0]?.clubId) || state.clubs[0];

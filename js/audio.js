@@ -1,6 +1,7 @@
 /* ==========================================================================
    MOTOR DE ÁUDIO 16-BIT CHIPTUNE (WEB AUDIO API NATIVA)
    Sintetizador retrô leve, zero arquivos externos e seguro contra autoplay.
+   Sprint 7: Efeitos de trave metálica, defesaça, cartões e cobrança de pênalti.
    ========================================================================== */
 
 import { getPrefs } from './prefs.js';
@@ -156,6 +157,79 @@ export function playGoalSound(isUserGoal = true) {
       { f: 293.66, d: 0.24, t: 'triangle', v: 0.065, at: 0.22 }
     ]);
   }
+}
+
+/**
+ * Bola na trave: impacto metálico vibrante estilo 16-bit.
+ */
+export function playPostSound() {
+  const prefs = getPrefs();
+  if (!prefs.soundEnabled) return;
+  playSequence([
+    { f: 1080, d: 0.07, t: 'square', v: 0.055, at: 0 },
+    { f: 860, d: 0.12, t: 'triangle', v: 0.05, at: 0.04 },
+    { f: 620, d: 0.15, t: 'sine', v: 0.035, at: 0.10 }
+  ]);
+}
+
+/**
+ * Defesaça do goleiro: estalo de luva + subida rápida.
+ */
+export function playSaveSound() {
+  const prefs = getPrefs();
+  if (!prefs.soundEnabled) return;
+  playSequence([
+    { f: 240, d: 0.045, t: 'triangle', v: 0.05, at: 0 },
+    { f: 540, d: 0.06, t: 'square', v: 0.04, at: 0.04 },
+    { f: 720, d: 0.08, t: 'triangle', v: 0.045, at: 0.09 }
+  ]);
+}
+
+/**
+ * Cartão amarelo (alerta curto) ou vermelho (sequência grave dramática).
+ */
+export function playCardSound(isRed = false) {
+  const prefs = getPrefs();
+  if (!prefs.soundEnabled) return;
+  if (isRed) {
+    playSequence([
+      { f: 1460, d: 0.09, t: 'triangle', v: 0.055, at: 0 },
+      { f: 330, d: 0.12, t: 'sawtooth', v: 0.055, at: 0.11 },
+      { f: 246.94, d: 0.24, t: 'sawtooth', v: 0.06, at: 0.23 }
+    ]);
+  } else {
+    playSequence([
+      { f: 1400, d: 0.08, t: 'triangle', v: 0.05, at: 0 },
+      { f: 493.88, d: 0.09, t: 'square', v: 0.045, at: 0.10 }
+    ]);
+  }
+}
+
+/**
+ * Cobrança de pênalti: toque seco do chute ou desfecho de trave/defesa/fora.
+ */
+export function playPenaltyKickSound(phase = 'kick') {
+  const prefs = getPrefs();
+  if (!prefs.soundEnabled) return;
+  if (phase === 'post') {
+    playPostSound();
+    return;
+  }
+  if (phase === 'save') {
+    playSaveSound();
+    return;
+  }
+  if (phase === 'miss') {
+    playSequence([
+      { f: 340, d: 0.09, t: 'triangle', v: 0.05, at: 0 },
+      { f: 220, d: 0.18, t: 'triangle', v: 0.05, at: 0.09 }
+    ]);
+    return;
+  }
+  playSequence([
+    { f: 190, d: 0.05, t: 'triangle', v: 0.06, at: 0 },
+    { f: 320, d: 0.04, t: 'square', v: 0.035, at: 0.02 }
+  ]);
 }
 
 /**

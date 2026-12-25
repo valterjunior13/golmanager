@@ -1,10 +1,10 @@
 /* ==========================================================================
-   PONTO DE ENTRADA (SPLASH, MENU INICIAL SNES, EVENTOS, ÁUDIO 16-BIT & ATALHOS)
-   Sprint 6.5 (v0.8.5): Toasts com ícones pixel-art (js/icons.js), montagem de
-   slots SVG no boot e textos atualizados para Jogada! e as 3 emissoras.
+   PONTO DE ENTRADA (SPLASH, MENU INICIAL SNES, VISOR PIXEL-ART, PÊNALTIS & ÁUDIO)
+   Sprint 7 (v0.9): Orquestração do Visor Canvas 2D, disputa de pênaltis
+   cobrança a cobrança com anti-F5, efeitos sonoros e Comemoração de Título.
    ========================================================================== */
 
-import { TACTICS_ORDER } from './config.js';
+import { DIV_NAMES, TACTICS_ORDER } from './config.js';
 import {
   loadState,
   saveState,
@@ -21,16 +21,22 @@ import {
   advanceToNextSeason,
   simulateMultipleSeasons,
   getClubById,
+  getSortedStandings,
   setLiveMatchTactic,
   stepLiveMatchMinute,
+  resolveLiveMatchPenalties,
   finalizeLiveMatch
 } from './engine.js';
 import {
   COMMENTATOR_STYLES,
+  getVisorSponsorBoards,
+  getPreMatchVisorCaption,
   narrateMatchEvent,
+  narratePenaltyKick,
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
+import { createMatchVisorController } from './match-canvas.js';
 import { runDiagnostics } from './diagnostics.js';
 import {
   FONT_MODES,
@@ -49,6 +55,10 @@ import {
   playTacticSound,
   playWhistleSound,
   playGoalSound,
+  playPostSound,
+  playSaveSound,
+  playCardSound,
+  playPenaltyKickSound,
   playIntroJingle,
   playTitleFanfare
 } from './audio.js';
@@ -80,6 +90,7 @@ import {
   openManualModal,
   openGazetteModal,
   openSeasonSummaryModal,
+  openTitleCelebrationModal,
   openImportClubModal,
   openSettingsModal,
   closeModal
@@ -91,11 +102,109 @@ let state = loadState();
 let splashHoldTimer = null;
 let splashFadeTimer = null;
 
+// Controladores do Visor Pixel-Art e timers da Disputa de Pênaltis
+let matchVisorCtrl = null;
+let penaltyKickTimerId = null;
+let penaltyAudioTimerId = null;
+let penaltyImpactTimerId = null;
+let autoCelebrationTimerId = null;
+
 // Expõe suíte de validação no Console (F12)
 window.runDiagnostics = runDiagnostics;
 
 function isActiveLiveMatchRunning() {
   return Boolean(uiState.live && !uiState.live.completed);
+}
+
+/* ==========================================================================
+   CONTROLE DO VISOR PIXEL-ART & TIMERS DE PÊNALTIS (ZERO VAZAMENTO DE rAF)
+   ========================================================================== */
+function clearPenaltyTimers() {
+  if (penaltyKickTimerId) {
+    clearTimeout(penaltyKickTimerId);
+    penaltyKickTimerId = null;
+  }
+  if (penaltyAudioTimerId) {
+    clearTimeout(penaltyAudioTimerId);
+    penaltyAudioTimerId = null;
+  }
+  if (penaltyImpactTimerId) {
+    clearTimeout(penaltyImpactTimerId);
+    penaltyImpactTimerId = null;
+  }
+}
+
+function clearAutoCelebrationTimer() {
+  if (autoCelebrationTimerId) {
+    clearTimeout(autoCelebrationTimerId);
+    autoCelebrationTimerId = null;
+  }
+}
+
+function destroyMatchVisor() {
+  clearPenaltyTimers();
+  clearAutoCelebrationTimer();
+  if (matchVisorCtrl) {
+    matchVisorCtrl.destroy();
+    matchVisorCtrl = null;
+  }
+}
+
+function syncVisorMatchState(live) {
+  if (!matchVisorCtrl || !live || !live.matchSession) return;
+  const s = live.matchSession;
+  matchVisorCtrl.setMatchState({
+    minute: s.minute,
+    hg: s.hg,
+    ag: s.ag,
+    momentum: s.momentum,
+    speed: live.speed,
+    paused: Boolean(live.paused || live.isHalftime),
+    isHalftime: Boolean(live.isHalftime),
+    completed: Boolean(live.completed)
+  });
+}
+
+function mountMatchVisor(live, options = {}) {
+  if (matchVisorCtrl) {
+    matchVisorCtrl.destroy();
+    matchVisorCtrl = null;
+  }
+  if (!live || !live.isMatchScreen || !live.matchSession) return;
+  if (!uiState.matchVisor || uiState.visorCollapsed) return;
+
+  const canvas = document.getElementById('matchVisorCanvas');
+  if (!canvas) return;
+
+  const s = live.matchSession;
+  const clubH = getClubById(state, s.homeId);
+  const clubA = getClubById(state, s.awayId);
+
+  matchVisorCtrl = createMatchVisorController(canvas);
+  matchVisorCtrl.configure({
+    homeClub: clubH,
+    awayClub: clubA,
+    sponsorBoards: getVisorSponsorBoards()
+  });
+  syncVisorMatchState(live);
+
+  if (s.inPenalties) {
+    matchVisorCtrl.startPenaltyShootout(
+      live.paused ? 'PENALTIS PAUSADOS — RETOMAR' : 'DISPUTA DE PENALTIS!'
+    );
+  } else if (live.completed) {
+    if (s.ph != null && s.pa != null) {
+      const winAbbr = s.winnerId === s.homeId ? s.homeAbbr : s.awayAbbr;
+      matchVisorCtrl.finishPenaltyShootout(winAbbr, s.ph, s.pa);
+    } else {
+      matchVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
+    }
+  } else if (options.playPreMatch && s.minute === 0) {
+    const cap = getPreMatchVisorCaption(s, uiState.commentatorStyle);
+    matchVisorCtrl.playPreMatch(cap, 2600);
+  } else if (live.isHalftime) {
+    matchVisorCtrl.triggerEvent({ type: 'halftime', min: 45 });
+  }
 }
 
 /* ==========================================================================
@@ -134,6 +243,7 @@ function setActiveScreen(screenName) {
 
 function showStartMenu() {
   clearSplashTimers();
+  destroyMatchVisor();
   closeModal();
   setActiveScreen('menu');
   renderStartMenu(state);
@@ -187,6 +297,9 @@ function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
     renderStartMenu(state);
   } else if (uiState.screen === 'app' && (!uiState.live || uiState.live.completed)) {
     renderApp(state);
+    if (uiState.live && uiState.live.completed && uiState.live.isMatchScreen) {
+      mountMatchVisor(uiState.live, { playPreMatch: false });
+    }
   }
 
   if (reopenSettings) {
@@ -197,7 +310,7 @@ function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
 }
 
 /* ==========================================================================
-   PERSISTÊNCIA ANTI-F5 DA PARTIDA EM ANDAMENTO (ZERO SAVE-SCUM)
+   PERSISTÊNCIA ANTI-F5 DA PARTIDA EM ANDAMENTO (INCLUINDO PÊNALTIS)
    ========================================================================== */
 function saveActiveMatchSnapshot() {
   const live = uiState.live;
@@ -258,7 +371,8 @@ function restoreActiveMatchSnapshot() {
       paused: true,
       timerId: null,
       feedDirty: true,
-      goalFlash: false
+      goalFlash: false,
+      decidedTitle: null
     };
   } catch (e) {
     clearActiveMatchSnapshot();
@@ -280,6 +394,7 @@ function persistAndRender() {
 
 function resetUiToFreshUniverse(nextState, highlightClubId = null) {
   stopLiveTimer();
+  destroyMatchVisor();
   clearActiveMatchSnapshot();
   uiState.live = null;
   state = nextState;
@@ -305,15 +420,161 @@ function resetUiToFreshUniverse(nextState, highlightClubId = null) {
 }
 
 /* ==========================================================================
-   CONTROLE DO MODO AO VIVO (HÍBRIDO + INTERVALO 45' + ANTI-F5)
+   DETECÇÃO DE TÍTULO DECIDIDO NA PARTIDA AO VIVO (SPRINT 7)
+   ========================================================================== */
+function detectDecidedTitleAfterDate(dateRes) {
+  if (!dateRes) return null;
+
+  if (dateRes.type === 'supercup' && state.supercup?.played && state.supercup.winnerId != null) {
+    return {
+      clubId: state.supercup.winnerId,
+      titleKey: 'supercup',
+      competitionName: 'Supercopa Nacional',
+      year: state.year
+    };
+  }
+
+  if (
+    dateRes.type === 'cup' &&
+    dateRes.stage === state.cup.stages.length - 1 &&
+    state.cup.championId != null
+  ) {
+    return {
+      clubId: state.cup.championId,
+      titleKey: 'cup',
+      competitionName: 'Copa Nacional',
+      year: state.year
+    };
+  }
+
+  if (dateRes.type === 'league') {
+    const totalRounds = state.leagues[0]?.rounds?.length || 38;
+    if (dateRes.round === totalRounds - 1) {
+      const userClub = state.followedClubId != null ? getClubById(state, state.followedClubId) : null;
+      const targetDiv = userClub ? userClub.div : 0;
+      const league = state.leagues[targetDiv] || state.leagues[0];
+      if (league) {
+        const sorted = getSortedStandings(league, state.clubs);
+        const champId = sorted[0]?.clubId;
+        if (champId != null) {
+          const keyMap = ['serieA', 'serieB', 'serieC', 'serieD'];
+          return {
+            clubId: champId,
+            titleKey: keyMap[targetDiv] || 'serieA',
+            competitionName: DIV_NAMES[targetDiv] || 'Série A',
+            year: state.year
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+/* ==========================================================================
+   DISPUTA DE PÊNALTIS COBRANÇA A COBRANÇA (COPA & SUPERCOPA)
+   ========================================================================== */
+function runNextPenaltyKick() {
+  clearPenaltyTimers();
+  const live = uiState.live;
+  if (!live || !live.isMatchScreen || !live.matchSession || live.completed) return;
+
+  const s = live.matchSession;
+  if (!s.inPenalties || live.paused) return;
+
+  const kicks = Array.isArray(s.penaltyKicks) ? s.penaltyKicks : [];
+  if (s.penaltyKickIndex >= kicks.length) {
+    finishLiveSimulation({ fromPenaltyComplete: true });
+    return;
+  }
+
+  const kick = kicks[s.penaltyKickIndex];
+  const speedScale = live.speed >= 4 ? 0.48 : live.speed >= 2 ? 0.70 : 1;
+  const kickDurationMs = Math.max(950, Math.round(2200 * speedScale));
+
+  if (matchVisorCtrl) {
+    matchVisorCtrl.playPenaltyKick(kick, kickDurationMs);
+  }
+
+  // Som do chute no início do voo da bola
+  penaltyAudioTimerId = setTimeout(() => {
+    playPenaltyKickSound('kick');
+  }, Math.round(kickDurationMs * 0.34));
+
+  // Impacto da cobrança: atualiza placar de bolinhas, narração e áudio
+  penaltyImpactTimerId = setTimeout(() => {
+    const curLive = uiState.live;
+    if (!curLive || curLive.completed || !curLive.matchSession || !curLive.matchSession.inPenalties) return;
+
+    curLive.matchSession.penaltyKickIndex += 1;
+    const line = narratePenaltyKick(kick, curLive.matchSession, uiState.commentatorStyle);
+    pushFeedLines(curLive, [line]);
+
+    if (kick.outcome === 'goal') {
+      playGoalSound(kick.side === curLive.matchSession.userSide);
+    } else {
+      playPenaltyKickSound(kick.outcome);
+    }
+
+    saveActiveMatchSnapshot();
+    updateLiveView(state);
+
+    penaltyKickTimerId = setTimeout(() => {
+      runNextPenaltyKick();
+    }, Math.round(kickDurationMs * 0.44));
+  }, Math.round(kickDurationMs * 0.62));
+}
+
+function startInteractivePenaltyShootout() {
+  const live = uiState.live;
+  if (!live || !live.isMatchScreen || !live.matchSession) return;
+
+  stopLiveTimer();
+  clearPenaltyTimers();
+
+  const s = live.matchSession;
+  resolveLiveMatchPenalties(s);
+
+  // Conclui os outros jogos paralelos aos 90'
+  live.matches.forEach(lm => {
+    lm.curH = lm.res.hg;
+    lm.curA = lm.res.ag;
+    lm.shownEvents = [...lm.res.events];
+    lm.flash = false;
+  });
+
+  const introLines = narrateMatchEvent({ type: 'penalties_start', min: 90 }, s, uiState.commentatorStyle);
+  pushFeedLines(live, introLines);
+
+  live.minute = 90;
+  live.paused = false;
+  live.isHalftime = false;
+  playWhistleSound();
+  saveActiveMatchSnapshot();
+  updateLiveView(state);
+
+  if (matchVisorCtrl) {
+    syncVisorMatchState(live);
+    matchVisorCtrl.startPenaltyShootout('DISPUTA DE PENALTIS!');
+  }
+
+  showToast('Empate aos 90\'! Vai começar a disputa de pênaltis!', 'penalty');
+  penaltyKickTimerId = setTimeout(() => {
+    runNextPenaltyKick();
+  }, 1100);
+}
+
+/* ==========================================================================
+   CONTROLE DO MODO AO VIVO (HÍBRIDO + INTERVALO 45' + VISOR + ANTI-F5)
    ========================================================================== */
 function pushFeedLines(live, lines) {
   if (!live || !Array.isArray(lines) || lines.length === 0) return;
   for (let i = 0; i < lines.length; i++) {
     live.feed.unshift(lines[i]);
   }
-  if (live.feed.length > 85) {
-    live.feed.length = 85;
+  if (live.feed.length > 90) {
+    live.feed.length = 90;
   }
   live.feedDirty = true;
 }
@@ -336,16 +597,17 @@ function advanceParallelMatchesToMinute(live, targetMinute) {
   return anyGoal;
 }
 
-function finishLiveSimulation() {
+function finishLiveSimulation(options = {}) {
   const live = uiState.live;
   if (!live || live.completed) return;
 
   stopLiveTimer();
+  clearPenaltyTimers();
   clearActiveMatchSnapshot();
 
   if (live.isMatchScreen && live.matchSession) {
     const s = live.matchSession;
-    const wasSkipped = s.minute < 90;
+    const wasSkipped = s.minute < 90 || (s.inPenalties && !options.fromPenaltyComplete);
     const finalRes = finalizeLiveMatch(s);
     s.anomaly = evaluateMatchAnomaly(s);
 
@@ -381,16 +643,37 @@ function finishLiveSimulation() {
       });
     }
 
+    const decidedTitle = detectDecidedTitleAfterDate(dateRes);
+
     live.minute = 90;
     live.paused = false;
     live.isHalftime = false;
     live.completed = true;
     live.goalFlash = false;
+    live.decidedTitle = decidedTitle;
     uiState.centralDateIndex = null;
     syncTableRoundToLatest(state);
-    playWhistleSound();
-    showToast('Fim de jogo! Confira a repercussão no Jogada!.', 'newspaper');
+
+    const userWonTitle = Boolean(decidedTitle && decidedTitle.clubId === state.followedClubId);
+    if (userWonTitle) {
+      playTitleFanfare();
+      showToast(`CAMPEÃO! Festa garantida na ${decidedTitle.competitionName}!`, 'trophy-supercup');
+    } else {
+      playWhistleSound();
+      showToast('Fim de jogo! Confira a repercussão no Jogada!.', 'newspaper');
+    }
+
     persistAndRender();
+    mountMatchVisor(live, { playPreMatch: false });
+
+    if (userWonTitle) {
+      clearAutoCelebrationTimer();
+      autoCelebrationTimerId = setTimeout(() => {
+        if (uiState.live === live && uiState.screen === 'app') {
+          openTitleCelebrationModal(state, decidedTitle);
+        }
+      }, 950);
+    }
     return;
   }
 
@@ -411,38 +694,62 @@ function finishLiveSimulation() {
 function tickLiveSimulation() {
   const live = uiState.live;
   if (!live || live.paused || live.completed) return;
+  if (live.matchSession?.inPenalties) return;
 
   live.minute += 1;
 
   if (live.isMatchScreen && live.matchSession) {
     live.goalFlash = false;
-    const stepEvs = stepLiveMatchMinute(live.matchSession);
+    const s = live.matchSession;
+    const stepEvs = stepLiveMatchMinute(s);
+
     let userScored = false;
     let oppScored = false;
+    let hadPost = false;
+    let hadSave = false;
+    let hadYellow = false;
+    let hadRed = false;
     let isHalftime = false;
 
     for (const ev of stepEvs) {
       if (ev.type === 'goal') {
         live.goalFlash = true;
-        if (ev.side === live.matchSession.userSide) userScored = true;
+        if (ev.side === s.userSide) userScored = true;
         else oppScored = true;
+      } else if (ev.type === 'chance') {
+        if (ev.kind === 'woodwork') hadPost = true;
+        else if (ev.kind === 'save') hadSave = true;
+      } else if (ev.type === 'red_card') {
+        hadRed = true;
+      } else if (ev.type === 'yellow_card') {
+        hadYellow = true;
       } else if (ev.type === 'halftime') {
         isHalftime = true;
       }
-      const lines = narrateMatchEvent(ev, live.matchSession, uiState.commentatorStyle);
+
+      if (matchVisorCtrl) {
+        matchVisorCtrl.triggerEvent(ev);
+      }
+
+      const lines = narrateMatchEvent(ev, s, uiState.commentatorStyle);
       pushFeedLines(live, lines);
     }
 
     advanceParallelMatchesToMinute(live, live.minute);
+    syncVisorMatchState(live);
 
     if (userScored) playGoalSound(true);
     else if (oppScored) playGoalSound(false);
+    else if (hadRed) playCardSound(true);
+    else if (hadPost) playPostSound();
+    else if (hadSave) playSaveSound();
+    else if (hadYellow) playCardSound(false);
 
-    // Pausa automática no intervalo (45') para ajustes táticos do 2º tempo
     if (isHalftime) {
       live.paused = true;
       live.isHalftime = true;
       playWhistleSound();
+      syncVisorMatchState(live);
       saveActiveMatchSnapshot();
       updateLiveView(state);
       showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');
@@ -450,7 +757,11 @@ function tickLiveSimulation() {
     }
 
     if (live.minute >= 90) {
-      finishLiveSimulation();
+      if (s.isKnockout && s.hg === s.ag) {
+        startInteractivePenaltyShootout();
+      } else {
+        finishLiveSimulation();
+      }
       return;
     }
 
@@ -474,7 +785,7 @@ function tickLiveSimulation() {
 function restartLiveInterval() {
   stopLiveTimer();
   if (!uiState.live || uiState.live.completed) return;
-  // Modo Comandar mais cadenciado (420ms = ~38s em 1x, ~19s em 2x, ~9.5s em 4x)
+  if (uiState.live.matchSession?.inPenalties) return;
   const baseMs = uiState.live.isMatchScreen ? 420 : 160;
   const ms = Math.round(baseMs / uiState.live.speed);
   uiState.live.timerId = setInterval(tickLiveSimulation, ms);
@@ -484,6 +795,7 @@ function startWatchLive() {
   if (state.dateIndex >= state.calendar.length) return;
   if (isActiveLiveMatchRunning()) return;
   if (uiState.live && uiState.live.completed) {
+    destroyMatchVisor();
     uiState.live = null;
   }
 
@@ -494,12 +806,27 @@ function startWatchLive() {
   saveActiveMatchSnapshot();
   playWhistleSound();
   renderApp(state);
+  mountMatchVisor(uiState.live, { playPreMatch: true });
   restartLiveInterval();
 }
 
 function toggleLivePause() {
   const live = uiState.live;
   if (!live || live.completed) return;
+
+  if (live.matchSession?.inPenalties) {
+    live.paused = !live.paused;
+    playClickSound();
+    if (live.paused) {
+      clearPenaltyTimers();
+    } else {
+      runNextPenaltyKick();
+    }
+    syncVisorMatchState(live);
+    saveActiveMatchSnapshot();
+    updateLiveView(state);
+    return;
+  }
 
   if (live.isHalftime) {
     live.isHalftime = false;
@@ -510,6 +837,7 @@ function toggleLivePause() {
     playClickSound();
   }
 
+  syncVisorMatchState(live);
   saveActiveMatchSnapshot();
   updateLiveView(state);
 }
@@ -517,6 +845,7 @@ function toggleLivePause() {
 function applyLiveTacticChange(tacticId) {
   const live = uiState.live;
   if (!live || !live.isMatchScreen || !live.matchSession || live.completed) return;
+  if (live.matchSession.inPenalties) return;
 
   const res = setLiveMatchTactic(live.matchSession, tacticId);
   if (!res.changed) return;
@@ -542,6 +871,7 @@ function applyLiveTacticChange(tacticId) {
 
 function runQuickSimRound() {
   if (uiState.live && uiState.live.completed) {
+    destroyMatchVisor();
     uiState.live = null;
   }
   if (state.dateIndex >= state.calendar.length || uiState.live) return;
@@ -558,6 +888,7 @@ function runQuickSimRound() {
 
 function skipToNextFollowedClubMatch() {
   if (uiState.live && uiState.live.completed) {
+    destroyMatchVisor();
     uiState.live = null;
   }
   if (isActiveLiveMatchRunning() || state.dateIndex >= state.calendar.length) return;
@@ -615,6 +946,7 @@ function handleImportFile(file) {
     try {
       const imported = parseImportedSave(reader.result);
       stopLiveTimer();
+      destroyMatchVisor();
       clearActiveMatchSnapshot();
       uiState.live = null;
       state = imported;
@@ -647,6 +979,7 @@ function handleImportClubOrPackFile(file) {
       const res = parseClubOrPackJson(reader.result);
       if (res.kind === 'save') {
         stopLiveTimer();
+        destroyMatchVisor();
         clearActiveMatchSnapshot();
         uiState.live = null;
         state = res.state;
@@ -744,7 +1077,6 @@ function stepTableRound(delta) {
    DELEGAÇÃO GLOBAL DE EVENTOS (ZERO ONCLICK INLINE)
    ========================================================================== */
 function setupEventListeners() {
-  // Desbloqueio silencioso do Web Audio API no primeiro gesto do usuário
   const unlockOnce = () => {
     unlockAudio();
     document.removeEventListener('pointerdown', unlockOnce);
@@ -778,6 +1110,7 @@ function setupEventListeners() {
           break;
         }
         if (uiState.live && uiState.live.completed) {
+          destroyMatchVisor();
           uiState.live = null;
         }
         playClickSound();
@@ -846,6 +1179,8 @@ function setupEventListeners() {
 
         if (key === 'scanlines') {
           showToast(next.scanlines ? 'Scanlines CRT ativadas' : 'Scanlines CRT desativadas', 'crt');
+        } else if (key === 'matchVisor') {
+          showToast(next.matchVisor ? 'Visor Pixel-Art ativado' : 'Visor Pixel-Art ocultado', 'tv');
         }
         break;
       }
@@ -902,6 +1237,49 @@ function setupEventListeners() {
         break;
       }
 
+      case 'visor-click':
+        if (matchVisorCtrl) {
+          matchVisorCtrl.skipPreMatch();
+        }
+        break;
+
+      case 'toggle-visor-collapsed': {
+        if (!uiState.live || !uiState.live.isMatchScreen) break;
+        uiState.visorCollapsed = !uiState.visorCollapsed;
+        playClickSound();
+        const cardEl = document.getElementById('matchVisorCard');
+        const bodyEl = document.getElementById('matchVisorBody');
+        if (cardEl) cardEl.classList.toggle('is-collapsed', uiState.visorCollapsed);
+        if (bodyEl) bodyEl.classList.toggle('hidden', uiState.visorCollapsed);
+        target.textContent = uiState.visorCollapsed ? '▼ Mostrar Visor' : '▲ Recolher';
+        if (uiState.visorCollapsed) {
+          if (matchVisorCtrl) {
+            matchVisorCtrl.destroy();
+            matchVisorCtrl = null;
+          }
+        } else {
+          mountMatchVisor(uiState.live, { playPreMatch: false });
+        }
+        break;
+      }
+
+      case 'open-title-celebration': {
+        const clubId = Number(target.dataset.clubId);
+        const titleKey = target.dataset.titleKey || 'serieA';
+        const competitionName = target.dataset.compName || 'Campeonato Nacional';
+        const year = Number(target.dataset.year) || state.year;
+        const returnToSummary = target.dataset.returnSummary === 'true';
+        playTitleFanfare();
+        openTitleCelebrationModal(state, {
+          clubId,
+          titleKey,
+          competitionName,
+          year,
+          returnToSummary
+        });
+        break;
+      }
+
       case 'sim-round':
         runQuickSimRound();
         break;
@@ -923,7 +1301,10 @@ function setupEventListeners() {
           const nextSpeed = uiState.live.speed === 1 ? 2 : uiState.live.speed === 2 ? 4 : 1;
           uiState.live.speed = setLiveSpeed(nextSpeed);
           playClickSound();
-          restartLiveInterval();
+          if (!uiState.live.matchSession?.inPenalties) {
+            restartLiveInterval();
+          }
+          syncVisorMatchState(uiState.live);
           saveActiveMatchSnapshot();
           updateLiveView(state);
         }
@@ -935,6 +1316,7 @@ function setupEventListeners() {
 
       case 'live-exit':
         stopLiveTimer();
+        destroyMatchVisor();
         clearActiveMatchSnapshot();
         uiState.live = null;
         uiState.centralDateIndex = null;
@@ -944,6 +1326,7 @@ function setupEventListeners() {
 
       case 'live-open-gazette':
         stopLiveTimer();
+        destroyMatchVisor();
         clearActiveMatchSnapshot();
         uiState.live = null;
         uiState.centralDateIndex = null;
@@ -978,6 +1361,7 @@ function setupEventListeners() {
 
       case 'sim-season': {
         if (uiState.live && uiState.live.completed) {
+          destroyMatchVisor();
           uiState.live = null;
         }
         if (!uiState.live) {
@@ -997,6 +1381,7 @@ function setupEventListeners() {
       case 'open-season-summary':
         if (isActiveLiveMatchRunning()) break;
         if (uiState.live && uiState.live.completed) {
+          destroyMatchVisor();
           uiState.live = null;
         }
         if (state.dateIndex >= state.calendar.length) {
@@ -1007,6 +1392,7 @@ function setupEventListeners() {
 
       case 'next-season': {
         if (uiState.live && uiState.live.completed) {
+          destroyMatchVisor();
           uiState.live = null;
         }
         if (!uiState.live) {
@@ -1026,6 +1412,7 @@ function setupEventListeners() {
 
       case 'sim-multi-seasons': {
         if (uiState.live && uiState.live.completed) {
+          destroyMatchVisor();
           uiState.live = null;
         }
         if (!uiState.live) {
@@ -1062,6 +1449,7 @@ function setupEventListeners() {
           break;
         }
         if (uiState.live && uiState.live.completed) {
+          destroyMatchVisor();
           uiState.live = null;
         }
         const nextTab = target.dataset.tab || 'central';
@@ -1297,7 +1685,6 @@ function setupEventListeners() {
     }
   });
 
-  // Prévia no hover na Tela Clássica (PC) sem alterar o clube fixado no botão
   document.addEventListener('mouseover', evt => {
     const tile = evt.target && evt.target.closest ? evt.target.closest('[data-hover-club]') : null;
     if (tile) {
@@ -1328,7 +1715,6 @@ function setupEventListeners() {
     }
   });
 
-  // Atalhos de Teclado no PC (Splash, Modais, Tela de Partida e Navegação)
   document.addEventListener('keydown', evt => {
     if (uiState.screen === 'splash') {
       if (evt.code === 'Space' || evt.key === 'Enter') evt.preventDefault();
@@ -1351,15 +1737,15 @@ function setupEventListeners() {
     const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
     if (modalOpen || uiState.screen !== 'app') return;
 
-    // Tela de Partida ao Vivo: 1–5 (táticas) e Espaço (pausar/retomar)
     if (uiState.live && uiState.live.isMatchScreen && !uiState.live.completed) {
-      if (evt.key >= '1' && evt.key <= '5') {
+      if (!uiState.live.matchSession?.inPenalties && evt.key >= '1' && evt.key <= '5') {
         const idx = Number(evt.key) - 1;
         if (TACTICS_ORDER[idx]) {
           applyLiveTacticChange(TACTICS_ORDER[idx]);
         }
       } else if (evt.code === 'Space') {
         evt.preventDefault();
+        if (matchVisorCtrl) matchVisorCtrl.skipPreMatch();
         toggleLivePause();
       }
       return;
@@ -1367,7 +1753,6 @@ function setupEventListeners() {
 
     if (isActiveLiveMatchRunning() || evt.ctrlKey || evt.metaKey || evt.altKey) return;
 
-    // Navegação rápida com setas ← / → na Central e em Tabelas (A–D)
     if (evt.key === 'ArrowLeft') {
       if (uiState.activeTab === 'central' && !uiState.live) {
         evt.preventDefault();
@@ -1395,7 +1780,6 @@ function setupEventListeners() {
     }
   });
 
-  // Atualizações cirúrgicas de busca (sem perder foco ao digitar)
   document.addEventListener('input', evt => {
     const target = evt.target;
     if (!target) return;
@@ -1447,7 +1831,6 @@ function setupEventListeners() {
     }
   });
 
-  // Tooltip global para gráficos SVG
   const tooltip = document.getElementById('svgTooltip');
   document.addEventListener('mousemove', evt => {
     if (!tooltip) return;
@@ -1473,15 +1856,21 @@ mountStaticBrandLogos();
 syncUiWithFollowedClub(state, false);
 setupEventListeners();
 
-// 1) Exceção prioritária: partida em andamento (Anti-F5)
+// 1) Exceção prioritária: partida em andamento ou disputa de pênaltis (Anti-F5)
 const restoredLive = restoreActiveMatchSnapshot();
 if (restoredLive) {
   uiState.activeTab = 'central';
   uiState.live = restoredLive;
   setActiveScreen('app');
   renderApp(state);
-  restartLiveInterval();
-  showToast(`Partida restaurada aos ${restoredLive.minute}'! Retome para continuar.`, 'warning');
+  mountMatchVisor(restoredLive, { playPreMatch: false });
+  if (!restoredLive.matchSession?.inPenalties) {
+    restartLiveInterval();
+  }
+  const toastMsg = restoredLive.matchSession?.inPenalties
+    ? 'Disputa de pênaltis restaurada! Clique em Retomar para continuar.'
+    : `Partida restaurada aos ${restoredLive.minute}'! Retome para continuar.`;
+  showToast(toastMsg, 'warning');
 } else {
   // 2) Exceção de retorno da Oficina (?pickClub=ID)
   const urlParams = new URLSearchParams(window.location.search);
@@ -1493,10 +1882,8 @@ if (restoredLive) {
     window.history.replaceState({}, document.title, cleanUrl);
     enterGameApp({ highlightClubId: Number(pickClubParam) });
   } else if (initialPrefs.skipIntro) {
-    // 3) Boot normal sem abertura -> direto para o Menu Inicial SNES
     showStartMenu();
   } else {
-    // 4) Boot normal com abertura rápida (1,25s, pulável em 1 clique/tecla)
     startSplashSequence();
   }
 }

@@ -2,8 +2,9 @@
    MOTOR DE SIMULAÇÃO PURA (ZERO DEPENDÊNCIA DE DOM / WINDOW)
    - Universo padrão de 80 clubes (4x20, 38 rodadas, Copa 7 fases) + legado 32.
    - Sprint 5: Motor Híbrido minuto a minuto (Poisson fracionado + táticas +
-     desgaste + expulsões), nova regra de mando na Copa (divisão superior
-     em casa) e revezamento casa/fora na Liga (máx. 2 jogos seguidos).
+     desgaste + expulsões), regra oficial de mando na Copa e Berger (<= 2).
+   - Sprint 7: Sequência detalhada de pênaltis cobrança a cobrança (apenas em
+     memória / snapshot da partida, sem inflar o localStorage).
    ========================================================================== */
 
 import {
@@ -297,8 +298,6 @@ export function generateRoundRobin(clubIds) {
     for (let i = 0; i < half; i++) {
       const t1 = rotating[i];
       const t2 = rotating[n - 1 - i];
-      // i === 0 (pivô fixo): alterna a cada rodada (r par -> fora, r ímpar -> casa)
-      // i >= 1: alterna por paridade do índice no círculo, garantindo revezamento casa/fora
       const swap = (i === 0) ? (r % 2 === 0) : (i % 2 === 0);
       matches.push({
         homeId: swap ? t2 : t1,
@@ -315,8 +314,6 @@ export function generateRoundRobin(clubIds) {
     rotating.splice(1, 0, last);
   }
 
-  // Returno: espelho com mandos invertidos e deslocamento cíclico de 1 rodada
-  // para eliminar qualquer sequência de 3 jogos seguidos na virada do turno.
   const orderedSecondIndices = [];
   for (let r = 1; r < firstHalf.length; r++) orderedSecondIndices.push(r);
   if (firstHalf.length > 0) orderedSecondIndices.push(0);
@@ -339,9 +336,8 @@ export function generateRoundRobin(clubIds) {
  * Regra oficial de mando na Copa Nacional (atualizada no Sprint 5):
  * - Grande Final: campo neutro (sem vantagem de mando).
  * - Fase 3 (formato 80 clubes): os 16 remanescentes da Série A jogam em casa.
- * - Demais fases (Fases 1, 2, Oitavas, Quartas e Semifinais): clube de DIVISÃO SUPERIOR
- *   (número de div menor) joga em casa; mesma divisão: melhor colocado no Ranking Nacional
- *   (desempate por força atual e id) joga em casa.
+ * - Demais fases: clube de DIVISÃO SUPERIOR (div menor) joga em casa;
+ *   mesma divisão: melhor colocado no Ranking Nacional joga em casa.
  */
 export function resolveCupHomeAway(idA, idB, stageIndex, state) {
   const cupFormat = getCupFormat(state);
@@ -357,7 +353,6 @@ export function resolveCupHomeAway(idA, idB, stageIndex, state) {
     return { homeId: idA, awayId: idB, isNeutral: false };
   }
 
-  // Clube de divisão superior (número de div menor) joga em casa
   if (clubA.div < clubB.div) {
     return { homeId: idA, awayId: idB, isNeutral: false };
   }
@@ -365,7 +360,6 @@ export function resolveCupHomeAway(idA, idB, stageIndex, state) {
     return { homeId: idB, awayId: idA, isNeutral: false };
   }
 
-  // Mesma divisão: melhor colocado no Ranking Nacional joga em casa
   const cmp = compareClubRanking(clubA, clubB);
   if (cmp <= 0) {
     return { homeId: idA, awayId: idB, isNeutral: false };
@@ -570,31 +564,87 @@ export function generateMatchEvents(hg, ag) {
   return events;
 }
 
+const PENALTY_CORNERS = ['left', 'center', 'right'];
+
+function buildPenaltyKickDetail(index, round, isSuddenDeath, side, scored, phAfter, paAfter) {
+  const targetCorner = PENALTY_CORNERS[Math.floor(Math.random() * PENALTY_CORNERS.length)];
+  let keeperDive;
+  let outcome;
+
+  if (scored) {
+    outcome = 'goal';
+    const otherCorners = PENALTY_CORNERS.filter(c => c !== targetCorner);
+    keeperDive = Math.random() < 0.78
+      ? otherCorners[Math.floor(Math.random() * otherCorners.length)]
+      : targetCorner;
+  } else {
+    const missRoll = Math.random();
+    if (missRoll < 0.56) {
+      outcome = 'save';
+      keeperDive = targetCorner;
+    } else if (missRoll < 0.80) {
+      outcome = 'post';
+      keeperDive = PENALTY_CORNERS[Math.floor(Math.random() * PENALTY_CORNERS.length)];
+    } else {
+      outcome = 'miss';
+      keeperDive = PENALTY_CORNERS[Math.floor(Math.random() * PENALTY_CORNERS.length)];
+    }
+  }
+
+  return {
+    index,
+    round,
+    isSuddenDeath,
+    side,
+    scorer: randomScorerName(),
+    scored,
+    outcome,
+    targetCorner,
+    keeperDive,
+    phAfter,
+    paAfter
+  };
+}
+
 /**
  * Disputa de pênaltis (5 cobranças com encerramento matemático antecipado + alternadas).
+ * Mantém exatamente a calibração 76% regulares / 75% alternadas e retorna a sequência
+ * cobrança a cobrança em `kicks` para reprodução no visor retrô (sem gravar no state).
  */
 export function simulatePenalties() {
   let ph = 0;
   let pa = 0;
+  const kicks = [];
+  let kickIndex = 0;
 
   for (let i = 0; i < 5; i++) {
     const remH = 5 - i;
     const remA = 5 - i;
-    if (Math.random() < ENGINE_CONFIG.penaltyRegularProb) ph++;
+
+    const scoredH = Math.random() < ENGINE_CONFIG.penaltyRegularProb;
+    if (scoredH) ph++;
+    kicks.push(buildPenaltyKickDetail(kickIndex++, i + 1, false, 'home', scoredH, ph, pa));
     if (ph > pa + remA || pa > ph + (remH - 1)) break;
 
-    if (Math.random() < ENGINE_CONFIG.penaltyRegularProb) pa++;
+    const scoredA = Math.random() < ENGINE_CONFIG.penaltyRegularProb;
+    if (scoredA) pa++;
+    kicks.push(buildPenaltyKickDetail(kickIndex++, i + 1, false, 'away', scoredA, ph, pa));
     if (ph > pa + (remA - 1) || pa > ph + (remH - 1)) break;
   }
 
+  let round = 6;
   while (ph === pa) {
     const scoredH = Math.random() < ENGINE_CONFIG.penaltySuddenDeathProb;
-    const scoredA = Math.random() < ENGINE_CONFIG.penaltySuddenDeathProb;
     if (scoredH) ph++;
+    kicks.push(buildPenaltyKickDetail(kickIndex++, round, true, 'home', scoredH, ph, pa));
+
+    const scoredA = Math.random() < ENGINE_CONFIG.penaltySuddenDeathProb;
     if (scoredA) pa++;
+    kicks.push(buildPenaltyKickDetail(kickIndex++, round, true, 'away', scoredA, ph, pa));
+    round++;
   }
 
-  return { ph, pa, winnerSide: ph > pa ? 'home' : 'away' };
+  return { ph, pa, winnerSide: ph > pa ? 'home' : 'away', kicks };
 }
 
 /**
@@ -711,6 +761,9 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
     ph: null,
     pa: null,
     winnerId: null,
+    inPenalties: false,
+    penaltyKicks: null,
+    penaltyKickIndex: 0,
     tactic: initialTactic,
     lastTacticChangeMinute: -10,
     tacticMinutes: {
@@ -744,7 +797,7 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
  * Retorna metadados para controle de log (evita spam ao trocar freneticamente).
  */
 export function setLiveMatchTactic(session, tacticId) {
-  if (!session || session.finished || !TACTICS_CONFIG[tacticId]) {
+  if (!session || session.finished || session.inPenalties || !TACTICS_CONFIG[tacticId]) {
     return { changed: false, shouldLog: false };
   }
   const prevTactic = session.tactic;
@@ -795,12 +848,10 @@ function computeMinuteLambdas(session) {
     let userAtkMult = tac.atkMult;
     let oppAtkMult = tac.oppAtkMult;
 
-    // Bônus de contra-ataque quando o adversário é mais forte ou está correndo atrás do placar
     if (tac.counterBonus > 0 && (oppStr >= userStr + 3 || userGoals > oppGoals)) {
       userAtkMult += tac.counterBonus;
     }
 
-    // Penalidade progressiva por desgaste físico acumulado acima do limiar
     if (session.fatigue > ENGINE_CONFIG.liveFatigueThreshold) {
       const excess = (session.fatigue - ENGINE_CONFIG.liveFatigueThreshold) / (100 - ENGINE_CONFIG.liveFatigueThreshold);
       userAtkMult *= (1 - excess * ENGINE_CONFIG.liveFatigueAtkPenaltyMax);
@@ -816,7 +867,6 @@ function computeMinuteLambdas(session) {
     }
   }
 
-  // Impacto de expulsões
   if (session.redHome > 0) {
     lH *= ENGINE_CONFIG.liveRedCardAtkMult;
     lA *= ENGINE_CONFIG.liveRedCardOppAtkMult;
@@ -872,13 +922,12 @@ function maybeEmitTacticalHint(session) {
  * Avança 1 minuto no motor ao vivo (1' até 90') e retorna os eventos estruturados do minuto.
  */
 export function stepLiveMatchMinute(session) {
-  if (!session || session.finished || session.minute >= 90) return [];
+  if (!session || session.finished || session.inPenalties || session.minute >= 90) return [];
 
   session.minute += 1;
   const min = session.minute;
   const minuteEvents = [];
 
-  // Acumula tempo na postura e atualiza desgaste físico
   if (session.userSide) {
     const tac = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
     session.tacticMinutes[tac.id] = (session.tacticMinutes[tac.id] || 0) + 1;
@@ -889,11 +938,9 @@ export function stepLiveMatchMinute(session) {
   const pGoalH = 1 - Math.exp(-lH / 90);
   const pGoalA = 1 - Math.exp(-lA / 90);
 
-  // Atualiza barra de momento (0..100, sendo 50 equilibrado)
   const shareH = (lH / (lH + lA)) * 100;
   session.momentum = Math.round(session.momentum * 0.85 + shareH * 0.15);
 
-  // Avalia gol do mandante
   let homeScored = false;
   if (session.hg < ENGINE_CONFIG.maxGoalsPerTeam && Math.random() < pGoalH) {
     session.hg += 1;
@@ -909,7 +956,6 @@ export function stepLiveMatchMinute(session) {
     });
   }
 
-  // Avalia gol do visitante
   let awayScored = false;
   if (session.ag < ENGINE_CONFIG.maxGoalsPerTeam && Math.random() < pGoalA) {
     session.ag += 1;
@@ -925,7 +971,6 @@ export function stepLiveMatchMinute(session) {
     });
   }
 
-  // Se não houve gol naquele lado, avalia quase-gol (bola na trave, defesaça, raspando)
   if (!homeScored && Math.random() < pGoalH * ENGINE_CONFIG.liveChanceMultiplier) {
     const kind = pickChanceKind();
     session.chancesHome += 1;
@@ -952,7 +997,6 @@ export function stepLiveMatchMinute(session) {
     });
   }
 
-  // Disciplina (cartão amarelo e expulsão rara — máx. 1 vermelho por equipe)
   if (minuteEvents.length === 0) {
     const rDisc = Math.random();
     if (rDisc < ENGINE_CONFIG.liveRedCardProbPerMin * 2) {
@@ -980,7 +1024,6 @@ export function stepLiveMatchMinute(session) {
     }
   }
 
-  // Dica velada de memória tática (quando aplicável e sem spam)
   const hint = maybeEmitTacticalHint(session);
   if (hint) {
     minuteEvents.push(hint);
@@ -994,16 +1037,45 @@ export function stepLiveMatchMinute(session) {
 }
 
 /**
- * Conclui a sessão ao vivo até os 90 minutos (preservando placar atual e postura ativa
- * caso o jogador clique em "Ir p/ Final" no meio do jogo) e resolve pênaltis em mata-mata.
+ * Sorteia (uma única vez) a sequência completa de pênaltis para uma partida
+ * ao vivo empatada aos 90' em mata-mata, preservando integridade contra F5.
+ */
+export function resolveLiveMatchPenalties(session) {
+  if (!session || !session.isKnockout || session.hg !== session.ag) {
+    return null;
+  }
+
+  if (!Array.isArray(session.penaltyKicks) || session.penaltyKicks.length === 0) {
+    const pens = simulatePenalties();
+    session.ph = pens.ph;
+    session.pa = pens.pa;
+    session.winnerId = pens.winnerSide === 'home' ? session.homeId : session.awayId;
+    session.penaltyKicks = pens.kicks;
+    session.penaltyKickIndex = 0;
+  }
+
+  session.inPenalties = true;
+  return {
+    ph: session.ph,
+    pa: session.pa,
+    winnerId: session.winnerId,
+    kicks: session.penaltyKicks
+  };
+}
+
+/**
+ * Conclui a sessão ao vivo até os 90 minutos (preservando placar atual e sequência
+ * de pênaltis já sorteada, caso exista) e define o resultado final da partida.
  */
 export function finalizeLiveMatch(session) {
   if (!session) return null;
 
   const extraEvents = [];
-  while (session.minute < 90) {
-    const stepEvs = stepLiveMatchMinute(session);
-    if (stepEvs.length > 0) extraEvents.push(...stepEvs);
+  if (!session.inPenalties) {
+    while (session.minute < 90) {
+      const stepEvs = stepLiveMatchMinute(session);
+      if (stepEvs.length > 0) extraEvents.push(...stepEvs);
+    }
   }
 
   if (!session.finished) {
@@ -1013,10 +1085,11 @@ export function finalizeLiveMatch(session) {
       } else if (session.ag > session.hg) {
         session.winnerId = session.awayId;
       } else {
-        const pens = simulatePenalties();
-        session.ph = pens.ph;
-        session.pa = pens.pa;
-        session.winnerId = pens.winnerSide === 'home' ? session.homeId : session.awayId;
+        if (!Array.isArray(session.penaltyKicks) || session.penaltyKicks.length === 0) {
+          resolveLiveMatchPenalties(session);
+        }
+        session.penaltyKickIndex = session.penaltyKicks.length;
+        session.inPenalties = false;
         extraEvents.push({ type: 'penalties', min: 90 });
       }
     }
@@ -1030,6 +1103,7 @@ export function finalizeLiveMatch(session) {
     ph: session.ph,
     pa: session.pa,
     winnerId: session.winnerId,
+    penaltyKicks: session.penaltyKicks ? session.penaltyKicks.map(k => ({ ...k })) : null,
     events: session.events.map(e => ({ ...e })),
     extraEvents
   };

@@ -4143,3 +4143,288 @@ select.input-select.input-select-sm {
     margin: 0 -14px 0;
   }
 }
+
+/* ==========================================================================
+   VISOR RETRÔ PIXEL-ART EM CANVAS 2D, PÊNALTIS & COMEMORAÇÃO (SPRINT 7 v0.9)
+   ========================================================================== */
+.match-visor-card {
+  padding: 10px 12px 12px;
+  background: linear-gradient(180deg, var(--bg-panel), var(--bg-card));
+}
+.match-visor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.match-visor-card.is-collapsed .match-visor-header {
+  margin-bottom: 0;
+}
+.match-visor-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--text-main);
+}
+[data-font="clean"] .match-visor-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+.match-visor-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.visor-kit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--bg-app);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-muted);
+}
+.visor-kit-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  display: inline-block;
+}
+.match-visor-stage {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  background: #050a14;
+  border: 3px solid var(--border-strong);
+  box-shadow: inset 0 0 0 2px #0f172a, var(--shadow-retro-sm);
+  border-radius: 5px;
+  overflow: hidden;
+}
+#matchVisorCanvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+}
+.match-visor-hint {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+/* Placar de Cobranças de Pênaltis em Tempo Real */
+.match-penalty-panel {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--bg-app);
+  border: 2px solid var(--gold);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.match-penalty-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.match-penalty-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--gold);
+}
+[data-font="clean"] .match-penalty-title {
+  font-size: 13px;
+  font-weight: 900;
+}
+.match-penalty-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pen-team-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+}
+.pen-team-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 12px;
+  min-width: 74px;
+}
+.pen-dots-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+}
+.pen-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-panel);
+  font-size: 10px;
+  font-weight: 900;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+.pen-dot.goal {
+  background: #16a34a;
+  border-color: #4ade80;
+  color: #ffffff;
+}
+.pen-dot.miss {
+  background: #dc2626;
+  border-color: #fda4af;
+  color: #ffffff;
+}
+.pen-dot.pending {
+  opacity: 0.45;
+  color: var(--text-dim);
+}
+.pen-team-score {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--gold);
+  min-width: 24px;
+  text-align: right;
+}
+
+/* Botão "Ver Festa" nos cards de Campeões do Resumo Anual */
+.summary-champ-card {
+  justify-content: space-between;
+}
+.summary-champ-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.btn-celebrate-mini {
+  padding: 3px 7px;
+  font-size: 10.5px;
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-bg);
+}
+.btn-celebrate-mini:hover:not(:disabled) {
+  background: var(--gold);
+  color: #0b1220;
+  border-color: var(--gold);
+}
+
+/* Modal de Comemoração de Título (Canvas Pixel-Art + Escudo + Taça) */
+.title-celebration-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.title-celebration-stage {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  background: #050a14;
+  border: 3px solid var(--gold);
+  box-shadow: inset 0 0 0 2px #0f172a, var(--shadow-retro);
+  border-radius: 6px;
+  overflow: hidden;
+}
+#titleCelebrationCanvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.title-celebration-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, var(--gold-bg), var(--bg-card) 55%, var(--pitch-glow));
+  border: 2px solid var(--gold);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+.title-celebration-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.title-celebration-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+[data-font="clean"] .title-celebration-kicker {
+  font-size: 12px;
+  font-weight: 900;
+}
+.title-celebration-club {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.title-celebration-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.title-celebration-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .match-visor-card {
+    padding: 8px 9px 10px;
+  }
+  .match-visor-stage {
+    max-width: 100%;
+  }
+  .pen-dot {
+    width: 14px;
+    height: 14px;
+    font-size: 9px;
+  }
+}

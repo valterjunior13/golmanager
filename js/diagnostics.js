@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, TÁTICAS AO VIVO, NARRAÇÃO & ÍCONES
+   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, TÁTICAS, NARRAÇÃO, ÍCONES & VISOR
    Executa em universo isolado sem alterar o save ativo do jogador.
    ========================================================================== */
 
@@ -29,11 +29,18 @@ import { sanitizeCustomSvg } from './svg-utils.js';
 import {
   COMMENTATOR_STYLES,
   COMMENTATOR_ORDER,
+  getVisorSponsorBoards,
+  getPreMatchVisorCaption,
   generatePreMatchIntro,
   narrateMatchEvent,
+  narratePenaltyKick,
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
+import {
+  resolveMatchKitColors,
+  mapEventToVisorScene
+} from './match-canvas.js';
 import {
   createNewUniverse,
   createUniverseWithCustomClub,
@@ -46,8 +53,10 @@ import {
   getClubById,
   compareClubRanking,
   simulateMatchResult,
+  simulatePenalties,
   createLiveMatchSession,
   stepLiveMatchMinute,
+  resolveLiveMatchPenalties,
   finalizeLiveMatch,
   simulateLiveMatchFull,
   executeCurrentDate,
@@ -388,7 +397,6 @@ function validateLiveEngineAndTactics(errors) {
   const clubB = { id: 902, name: 'Clube Beta', abbr: 'BET', str: 75, div: 0 };
   const strongB = { id: 903, name: 'Clube Forte', abbr: 'FOR', str: 84, div: 0 };
 
-  // 1. Equivalência em postura Equilibrado (4.000 partidas minuto a minuto)
   const sampleN = 4000;
   let eqHomeW = 0;
   let eqDraw = 0;
@@ -418,7 +426,6 @@ function validateLiveEngineAndTactics(errors) {
     errors.push(`[Motor Ao Vivo] Calibração em Equilibrado fora da faixa: Casa ${liveHomePct.toFixed(1)}% / Emp ${liveDrawPct.toFixed(1)}% / Fora ${liveAwayPct.toFixed(1)}%.`);
   }
 
-  // 2. Trade-offs reais das 5 posturas táticas (1.200 partidas cada)
   const tacN = 1200;
   const avgFor = (tacticId, opp) => {
     let gf = 0;
@@ -458,7 +465,6 @@ function validateLiveEngineAndTactics(errors) {
     errors.push(`[Táticas] Contra-ataque vs time mais forte não superou Retranca no ataque (${mCounterVsStrong.gf.toFixed(2)} vs ${mRetrancaVsStrong.gf.toFixed(2)}).`);
   }
 
-  // 3. Preservação do placar parcial ao clicar em "Ir p/ Final" aos 45' + pênaltis em mata-mata
   const koSess = createLiveMatchSession(clubA, clubB, {
     userSide: 'home',
     initialTactic: 'ofensivo',
@@ -487,6 +493,135 @@ function validateLiveEngineAndTactics(errors) {
     mEquil,
     mOfensivo,
     mAllOut
+  };
+}
+
+function validateVisorAndPenalties(state, errors) {
+  const iconSet = new Set(ICON_KEYS);
+  const shootouts = 5000;
+  let totalKicks = 0;
+  let totalGoals = 0;
+
+  for (let i = 0; i < shootouts; i++) {
+    const pens = simulatePenalties();
+    if (!Array.isArray(pens.kicks) || pens.kicks.length < 6) {
+      errors.push(`[Pênaltis] Sequência inválida na disputa #${i} (len=${pens.kicks?.length}).`);
+      break;
+    }
+
+    let cH = 0;
+    let cA = 0;
+    for (const k of pens.kicks) {
+      totalKicks += 1;
+      if (k.scored) {
+        totalGoals += 1;
+        if (k.side === 'home') cH += 1;
+        else cA += 1;
+      }
+      if (!k.scorer || !k.outcome || !k.targetCorner || !k.keeperDive || k.phAfter !== cH || k.paAfter !== cA) {
+        errors.push(`[Pênaltis] Inconsistência nos detalhes da cobrança #${k.index}.`);
+        break;
+      }
+    }
+
+    if (cH !== pens.ph || cA !== pens.pa || pens.ph === pens.pa) {
+      errors.push(`[Pênaltis] Soma dos kicks (${cH}x${cA}) diverge do placar final (${pens.ph}x${pens.pa}).`);
+      break;
+    }
+  }
+
+  const conversionPct = totalKicks > 0 ? (totalGoals / totalKicks) * 100 : 0;
+  if (conversionPct < 72 || conversionPct > 79) {
+    errors.push(`[Pênaltis] Taxa de conversão fora da calibração esperada (72–79%): ${conversionPct.toFixed(2)}%.`);
+  }
+
+  // Teste anti-save-scum: resolveLiveMatchPenalties + finalizeLiveMatch mantém mesma sequência
+  const clubA = state.clubs[0];
+  const clubB = state.clubs[1];
+  const tieSess = createLiveMatchSession(clubA, clubB, {
+    userSide: 'home',
+    initialTactic: 'equilibrado',
+    isNeutral: true,
+    isKnockout: true
+  });
+  tieSess.minute = 90;
+  tieSess.hg = 1;
+  tieSess.ag = 1;
+
+  const prePens = resolveLiveMatchPenalties(tieSess);
+  if (!prePens || !Array.isArray(prePens.kicks) || prePens.kicks.length < 6 || !tieSess.inPenalties) {
+    errors.push('[Pênaltis Ao Vivo] resolveLiveMatchPenalties não inicializou sequência válida.');
+  } else {
+    const lockedPh = prePens.ph;
+    const lockedPa = prePens.pa;
+    const lockedLen = prePens.kicks.length;
+    const finalRes = finalizeLiveMatch(tieSess);
+    if (finalRes.ph !== lockedPh || finalRes.pa !== lockedPa || finalRes.penaltyKicks?.length !== lockedLen || tieSess.inPenalties) {
+      errors.push('[Pênaltis Ao Vivo] finalizeLiveMatch alterou sequência já sorteada (falha anti-save-scum).');
+    }
+  }
+
+  // Teste de placas paródia, legenda de cabine pré-jogo e narração de cobranças nos 3 canais
+  const boards = getVisorSponsorBoards();
+  if (!Array.isArray(boards) || boards.length < 8 || boards.some(b => !b.short || !b.bg || !b.fg)) {
+    errors.push('[Visor] Catálogo de placas paródia incompleto.');
+  }
+
+  const sampleOutcomes = ['goal', 'save', 'post', 'miss'];
+  for (const styleId of COMMENTATOR_ORDER) {
+    const cap = getPreMatchVisorCaption(tieSess, styleId);
+    if (!cap || !cap.channelName || !cap.line1 || !cap.line2) {
+      errors.push(`[Visor] Legenda pré-jogo inválida no canal "${styleId}".`);
+    }
+    for (const outcome of sampleOutcomes) {
+      const line = narratePenaltyKick(
+        {
+          index: 0,
+          round: 1,
+          isSuddenDeath: false,
+          side: 'home',
+          scorer: 'Rafael',
+          scored: outcome === 'goal',
+          outcome,
+          targetCorner: 'left',
+          keeperDive: 'right',
+          phAfter: outcome === 'goal' ? 1 : 0,
+          paAfter: 0
+        },
+        tieSess,
+        styleId
+      );
+      if (!line || !line.text || line.text.includes('undefined') || !iconSet.has(line.icon)) {
+        errors.push(`[Visor] Narração de pênalti inválida (${styleId}/${outcome}).`);
+      }
+    }
+  }
+
+  // Teste do resolvedor de choque de uniformes (2 clubes com camisa idêntica)
+  const redClub1 = { id: 991, name: 'Rubro Um', abbr: 'RB1', crest: { c1: '#dc2626', c2: '#111827', c3: '#facc15' } };
+  const redClub2 = { id: 992, name: 'Rubro Dois', abbr: 'RB2', crest: { c1: '#d90429', c2: '#0f172a', c3: '#ffffff' } };
+  const kits = resolveMatchKitColors(redClub1, redClub2);
+  if (!kits || !kits.home || !kits.away || kits.home.shirt === kits.away.shirt || !kits.clashResolved) {
+    errors.push('[Visor] Resolvedor de choque de uniformes não diferenciou dois clubes vermelhos.');
+  }
+
+  // Teste de mapeamento de eventos para vinhetas do visor
+  const mappedSamples = [
+    mapEventToVisorScene({ type: 'goal', side: 'home', kind: 'long_shot', scorer: 'Gabriel', min: 12 }),
+    mapEventToVisorScene({ type: 'goal', side: 'away', kind: 'header', scorer: 'Lucas', min: 25 }),
+    mapEventToVisorScene({ type: 'chance', side: 'home', kind: 'woodwork', actor: 'Pedro', min: 34 }),
+    mapEventToVisorScene({ type: 'chance', side: 'away', kind: 'save', actor: 'Diego', min: 40 }),
+    mapEventToVisorScene({ type: 'yellow_card', side: 'home', actor: 'Bruno', min: 52 }),
+    mapEventToVisorScene({ type: 'red_card', side: 'away', actor: 'Caio', min: 71 })
+  ];
+  if (mappedSamples.some(v => !v || !v.scene || typeof v.priority !== 'number')) {
+    errors.push('[Visor] Mapeamento de eventos para vinhetas pixel-art falhou.');
+  }
+
+  return {
+    conversionPct,
+    boardsCount: boards.length,
+    clashResolved: Boolean(kits?.clashResolved)
   };
 }
 
@@ -529,6 +664,7 @@ function validateCommentaryAndGazette(state, errors) {
     { type: 'tactic_change', side: 'home', min: 60, tacticId: 'contra_ataque' },
     { type: 'tactical_hint', side: 'home', min: 65, code: 'early_all_out' },
     { type: 'halftime', min: 45 },
+    { type: 'penalties_start', min: 90 },
     { type: 'fulltime', min: 90 }
   ];
 
@@ -554,7 +690,6 @@ function validateCommentaryAndGazette(state, errors) {
     }
   }
 
-  // Testa geração do Jogada! (state.gazette)
   const copyState = structuredClone(state);
   const resLeague = executeCurrentDate(copyState);
   const gazette = buildRoundGazette(copyState, resLeague, { matchAnomaly: sess.anomaly, liveSession: sess });
@@ -628,7 +763,6 @@ function validateLeagueTables(state, errors, seasonNum) {
         homeCount[m.homeId] = (homeCount[m.homeId] || 0) + 1;
         awayCount[m.awayId] = (awayCount[m.awayId] || 0) + 1;
 
-        // Auditoria de revezamento casa/fora (máx. 2 jogos consecutivos na mesma condição)
         curStreak[m.homeId] = lastSide[m.homeId] === 'H' ? curStreak[m.homeId] + 1 : 1;
         lastSide[m.homeId] = 'H';
         if (curStreak[m.homeId] > maxObservedStreak) maxObservedStreak = curStreak[m.homeId];
@@ -736,6 +870,9 @@ function validateKnockouts(state, errors, seasonNum) {
         if (!validIds.has(m.winnerId)) {
           errors.push(`[Temp ${seasonNum}] Vencedor inválido na Copa (${stage.name}).`);
         }
+        if (Object.prototype.hasOwnProperty.call(m, 'penaltyKicks')) {
+          errors.push(`[Temp ${seasonNum}] Vazamento de penaltyKicks no state salvo da Copa (${stage.name}).`);
+        }
 
         if (isFinal) {
           if (!m.isNeutral) {
@@ -752,8 +889,6 @@ function validateKnockouts(state, errors, seasonNum) {
             errors.push(`[Temp ${seasonNum}] Regra da Fase 3 violada: dois remanescentes da Série A se enfrentaram na Fase 3.`);
           }
         } else {
-          // Regra atualizada (Sprint 5): divisão SUPERIOR (div menor) joga em casa;
-          // mesma divisão: melhor colocado no Ranking Nacional joga em casa.
           const clubH = getClubById(state, m.homeId);
           const clubA = getClubById(state, m.awayId);
           if (clubH.div > clubA.div) {
@@ -769,6 +904,9 @@ function validateKnockouts(state, errors, seasonNum) {
   const sc = state.supercup;
   if (!sc.played || !validIds.has(sc.winnerId) || sc.homeId === sc.awayId || !sc.isNeutral) {
     errors.push(`[Temp ${seasonNum}] Supercopa inválida (played=${sc.played}, winner=${sc.winnerId}, neutral=${sc.isNeutral}).`);
+  }
+  if (Object.prototype.hasOwnProperty.call(sc, 'penaltyKicks')) {
+    errors.push(`[Temp ${seasonNum}] Vazamento de penaltyKicks no state salvo da Supercopa.`);
   }
 }
 
@@ -843,6 +981,7 @@ export function runDiagnostics(seasons = 50) {
   const migrationOk = validateSaveMigration(errors);
   const liveStats = validateLiveEngineAndTactics(errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
+  const visorStats = validateVisorAndPenalties(simState, errors);
 
   if (simState.calendar.length !== 46) {
     errors.push(`[Calendário] Esperadas 46 datas para universo de 80 clubes, encontradas ${simState.calendar.length}.`);
@@ -939,6 +1078,11 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Trade-offs reais & equivalência'
     },
     {
+      Teste: 'Visor Pixel-Art, Pênaltis (5.000) & Choque Uniformes',
+      Resultado: `Conversão ${visorStats.conversionPct.toFixed(1)}% | ${visorStats.boardsCount} placas | Anti-F5 & Clash OK`,
+      Meta: '72–79% / zero vazamento state'
+    },
+    {
       Teste: 'Narração (3 Canais), Anomalias & Jogada!',
       Resultado: commentaryOk ? 'OK (Rede Blob, JoséTV, Transatlântica 100,3 + Jogada!)' : 'FALHOU',
       Meta: 'Zero undefined / compacto'
@@ -971,7 +1115,7 @@ export function runDiagnostics(seasons = 50) {
   ]);
 
   if (passed) {
-    console.log(`APROVADO: todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: ícones pixel-art, 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, Rede Blob/JoséTV/Transatlântica 100,3, Jogada!, SVG próprio, storage e calibração) passaram sem erros.`);
+    console.log(`APROVADO: todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: ícones pixel-art, visor pixel-art, pênaltis detalhados, 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, Rede Blob/JoséTV/Transatlântica 100,3, Jogada!, SVG próprio, storage e calibração) passaram sem erros.`);
   } else {
     console.error(`FALHOU: ${errors.length} erro(s) encontrado(s):`);
     errors.slice(0, 20).forEach(err => console.error('  •', err));
@@ -987,6 +1131,7 @@ export function runDiagnostics(seasons = 50) {
     customSvgOk,
     maxStreakAllSeasons,
     liveStats,
+    visorStats,
     commentaryOk,
     peakJsonKB,
     migrationOk,

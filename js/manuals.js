@@ -1,6 +1,7 @@
 /* ==========================================================================
    SISTEMA DE MANUAIS DO GOLMANAGER (MANUAL GERAL + MANUAIS CONTEXTUAIS)
    Compartilhado entre o Jogo Principal (index.html) e a Oficina (tools/).
+   Sprint 7 (v0.9): Documentação do Visor Pixel-Art, pênaltis e comemorações.
    ========================================================================== */
 
 import { renderIcon, renderTrophyIcon } from './icons.js';
@@ -17,8 +18,8 @@ export const MANUAL_TOPICS = [
     id: 'tactics',
     icon: 'clipboard',
     shortLabel: 'Táticas & Partida',
-    title: 'Tela de Partida, 5 Táticas ao Vivo & Narração',
-    subtitle: 'Trade-offs reais de cada postura, intervalo tático, canais de transmissão e Jogada!.'
+    title: 'Tela de Partida, Visor Pixel-Art, Táticas & Pênaltis',
+    subtitle: 'Visor retrô em Canvas, 5 posturas táticas, pênaltis cobrança a cobrança e 3 emissoras.'
   },
   {
     id: 'cup',
@@ -31,8 +32,8 @@ export const MANUAL_TOPICS = [
     id: 'visual-qol',
     icon: 'crt',
     shortLabel: 'Visual & Atalhos',
-    title: 'Visual SNES, Scanlines, Áudio 16-bit & Atalhos',
-    subtitle: 'Tipografia, escudos 16-bit, filtro CRT, preferências independentes do save e atalhos no PC.'
+    title: 'Visual SNES, Visor, Scanlines, Áudio 16-bit & Atalhos',
+    subtitle: 'Tipografia, escudos 16-bit, visor retrô, filtro CRT, preferências e atalhos no PC.'
   },
   {
     id: 'svg',
@@ -62,12 +63,24 @@ function renderTopicBody(topicId) {
     case 'tactics':
       return `
         <div class="manual-section">
+          <h4>${renderIcon('tv', { size: 15 })} Visor Retrô Pixel-Art &amp; Disputa de Pênaltis</h4>
+          <p>A Tela de Partida conta com um <strong>visor nativo em Canvas 2D pixel-art (16-bit)</strong> pintado dinamicamente com as cores reais dos clubes em campo (incluindo troca automática para <strong>Uniforme 2</strong> quando há choque de camisas):</p>
+          <ul class="manual-list">
+            <li><strong>Cabine Pré-Jogo:</strong> ao abrir o jogo, a emissora ativa (<em>Rede Blob</em>, <em>JoséTV</em> ou <em>Transatlântica 100,3</em>) faz a abertura na sua própria cabine — clique no visor para pular direto ao gramado se quiser.</li>
+            <li><strong>Animação Padrão + Placas Paródia:</strong> entre os lances decisivos, o gramado acompanha a barra de <em>Pressão</em> enquanto placas publicitárias fictícias giram à beira do campo.</li>
+            <li><strong>Melhores Momentos (2s a 3s):</strong> gols variados (chute de longe, cabeçada, contra-ataque, pênalti, frango e colocado), <em>bola na trave</em>, <em>defesaça do goleiro</em> e <em>cartões</em> com efeitos sonoros 16-bit dedicados.</li>
+            <li><strong>Pênaltis Cobrança a Cobrança (Copa &amp; Supercopa):</strong> em caso de empate aos 90' em mata-mata, a câmera vai para trás do batedor com cobranças em tempo real, placar de bolinhas e botão <strong>Pular Pênaltis</strong> (com blindagem anti-F5 preservando a disputa).</li>
+            <li><strong>Recolher / Desativar:</strong> você pode recolher o visor na hora durante o jogo ou desligá-lo permanentemente em <strong>Configurações</strong> para um layout mais compacto no celular.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
           <h4>${renderIcon('stadium', { size: 15 })} Como funciona a Tela de Partida (Motor Híbrido)</h4>
           <p>Ao clicar em <strong>${renderIcon('live', { size: 13 })} Comandar Ao Vivo (Táticas)</strong> ou <strong>${renderIcon('live', { size: 13 })} Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
           <ul class="manual-list">
             <li><strong>Controles Rápidos na Prancheta:</strong> além da barra superior, há botões quadrados de <strong>Pausa/Retomar</strong> e <strong>Velocidade</strong> (<code>1x/2x/4x</code>) direto na <em>Prancheta ao Vivo</em> para ajustar o ritmo sem tirar o mouse das táticas.</li>
-            <li><strong>Integridade da Partida:</strong> o botão <strong>Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida, o jogo retoma exatamente do minuto e placar em que parou.</li>
-            <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>Pular p/ Próximo Jogo</strong> (simula as datas intermediárias até o próximo compromisso do seu clube) ou acompanhar a rodada normalmente.</li>
+            <li><strong>Integridade da Partida:</strong> o botão <strong>Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida ou dos pênaltis, o jogo retoma exatamente de onde parou.</li>
+            <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>Pular p/ Próximo Jogo</strong> ou acompanhar a rodada normalmente.</li>
           </ul>
         </div>
 
@@ -83,21 +96,10 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>${renderIcon('bulb', { size: 15 })} Memória Tática, Dicas Veladas &amp; Anomalias</h4>
+          <h4>${renderIcon('bulb', { size: 15 })} Memória Tática, 3 Canais &amp; ${renderIcon('newspaper', { size: 15 })} Jogada!</h4>
           <ul class="manual-list">
-            <li><strong>Dicas veladas na narração:</strong> se você se expuser cedo demais, mantiver Retranca perdendo o jogo ou estourar o desgaste físico, a cabine comenta o cenário naturalmente durante a transmissão.</li>
-            <li><strong>Quando o absurdo dá certo:</strong> o futebol continua probabilístico! Se uma postura improvável funcionar (como vencer jogando quase metade do jogo no <em>Tudo ou Nada</em> ou sobreviver a um bombardeio na <em>Retranca</em>), a transmissão reage com espanto e o feito vira <strong>manchete no Jogada!</strong>.</li>
-          </ul>
-        </div>
-
-        <div class="manual-section">
-          <h4>${renderIcon('radio', { size: 15 })} 3 Canais de Transmissão &amp; ${renderIcon('newspaper', { size: 15 })} Jogada!</h4>
-          <p>Escolha seu estilo preferido de narrador a qualquer momento em <strong>${renderIcon('settings', { size: 13 })} Configurações → Canal de Transmissão</strong> (a escolha fica salva nas suas preferências):</p>
-          <ul class="manual-list">
-            <li><strong>${renderIcon('tv', { size: 14 })} Rede Blob (Clássica):</strong> transmissão formal e cadenciada de TV aberta, valorizando os grandes momentos.</li>
-            <li><strong>${renderIcon('laptop', { size: 14 })} JoséTV (Debochado):</strong> transmissão digital irreverente, bem-humorada e com sarcasmo leve sobre frangos, retrancas e sustos.</li>
-            <li><strong>${renderIcon('radio', { size: 14 })} Transatlântica 100,3 (Acelerada):</strong> ritmo frenético de rádio esportiva, prolixo, cheio de bordões e com inserções ocasionais de marcas paródia.</li>
-            <li><strong>${renderIcon('newspaper', { size: 14 })} Jogada!:</strong> ao fim de cada rodada, a Central traz a capa com a manchete mais quente e o botão <strong>Abrir Jornal</strong> exibe uma folha completa de jornal esportivo impresso com ilustrações pixel-art, notas curtas e a <em>Corneta da Redação</em>.</li>
+            <li><strong>Dicas veladas &amp; Anomalias:</strong> a cabine comenta quando seu time se expõe demais ou estoura o fôlego — e quando uma postura improvável funciona, o feito vira <strong>manchete no Jogada!</strong>.</li>
+            <li><strong>3 Emissoras em Configurações:</strong> <strong>${renderIcon('tv', { size: 14 })} Rede Blob</strong> (clássica), <strong>${renderIcon('laptop', { size: 14 })} JoséTV</strong> (irreverente) e <strong>${renderIcon('radio', { size: 14 })} Transatlântica 100,3</strong> (rádio acelerada).</li>
           </ul>
         </div>
       `;
@@ -105,24 +107,24 @@ function renderTopicBody(topicId) {
     case 'visual-qol':
       return `
         <div class="manual-section">
-          <h4>${renderIcon('crt', { size: 15 })} Preferências Visuais SNES, Scanlines &amp; Áudio 16-bit</h4>
-          <p>Em <strong>${renderIcon('settings', { size: 13 })} Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>). O padrão oficial de estreia é <strong>Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit</strong> — e você pode voltar a ele a qualquer momento com o botão <strong>Restaurar Padrões</strong>:</p>
+          <h4>${renderIcon('crt', { size: 15 })} Preferências Visuais SNES, Visor, Scanlines &amp; Áudio 16-bit</h4>
+          <p>Em <strong>${renderIcon('settings', { size: 13 })} Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>). O padrão oficial de estreia é <strong>Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit + Visor Ligado</strong> — e você pode voltar a ele a qualquer momento com <strong>Restaurar Padrões</strong>:</p>
           <ul class="manual-list">
             <li><strong>${renderIcon('sun', { size: 14 })} Tema:</strong> escolha entre <em>Dia de Jogo</em> (claro, padrão) e <em>Estádio Noturno</em> (escuro), ambos com molduras duplas, sombras sólidas e placares adaptados ao contraste do tema.</li>
             <li><strong>${renderIcon('font', { size: 14 })} Tipografia:</strong> <em>Híbrida SNES</em> (padrão — títulos e placares 16-bit com tabelas nítidas), <em>100% Pixel</em> (arcade completo com proteção de largura nas tabelas) ou <em>Moderna Limpa</em>.</li>
-            <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão — paleta quantizada + sombra sólida arcade) e <em>Nítido (Vetorial)</em>.</li>
-            <li><strong>${renderIcon('crt', { size: 14 })} Scanlines (CRT 16-bit):</strong> flag opcional que adiciona ou remove linhas sutis de TV de tubo sobre a tela, combinando com qualquer um dos 3 modos de tipografia.</li>
-            <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, fanfarra de gol próprio, tom dramático de gol sofrido, cliques de menu e fanfarra de encerramento). É possível silenciar só os cliques mantendo apitos e gols.</li>
-            <li><strong>${renderIcon('tactic-contra', { size: 14 })} Abertura Rápida:</strong> a tela de abertura (1,25s) pode ser pulada com 1 clique/tecla ou desativada permanentemente em Configurações.</li>
+            <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão) e <em>Nítido (Vetorial)</em>.</li>
+            <li><strong>${renderIcon('tv', { size: 14 })} Visor Pixel-Art (Canvas 2D):</strong> liga ou desliga as animações de melhores momentos, pré-jogo e pênaltis na Tela de Partida.</li>
+            <li><strong>${renderIcon('crt', { size: 14 })} Scanlines (CRT 16-bit):</strong> flag opcional que adiciona linhas sutis de TV de tubo sobre a tela.</li>
+            <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, gols, bola na trave, defesaça, cartões, cobranças de pênalti, cliques de menu e fanfarra de título).</li>
           </ul>
         </div>
 
         <div class="manual-section">
-          <h4>${renderTrophyIcon('supercup', 15)} Resumo de Fim de Temporada &amp; Menu Inicial</h4>
+          <h4>${renderTrophyIcon('supercup', 15)} Comemoração de Títulos, Resumo Anual &amp; Menu Inicial</h4>
           <ul class="manual-list">
-            <li><strong>${renderIcon('home', { size: 14 })} Menu Inicial:</strong> acessível pelo botão de casa no topo esquerdo (travado durante partidas ao vivo). Mostra o resumo do seu save em <em>Continuar Carreira</em>, além de atalhos para <em>Novo Universo</em>, <em>Oficina de Escudos</em>, <em>Importar Save</em>, <em>Configurações</em> e <em>Manual</em>.</li>
-            <li><strong>${renderTrophyIcon('supercup', 14)} Resumo da Temporada:</strong> após a Supercopa Nacional, clicar em <strong>Encerrar Temporada</strong> abre o balanço oficial do ano (campeões das 4 Séries + Copa + Supercopa, G4/Z4 da sua série e desempenho do seu clube) antes de virar o calendário.</li>
-            <li><strong>${renderIcon('fast-forward', { size: 14 })} +5 Temporadas:</strong> disponível em <strong>Configurações → Avanço Rápido</strong> para manter a barra superior enxuta no PC e celular.</li>
+            <li><strong>${renderTrophyIcon('serieA', 14)} Comemoração Pixel-Art:</strong> quando seu clube levanta uma taça ao vivo (Série A–D, Copa ou Supercopa), a vinheta festiva com fogos, pódio, taça oficial e confetes nas cores do campeão toca automaticamente. No <strong>Resumo Oficial de Fim de Temporada</strong>, o botão <strong>Ver Festa</strong> também permite assistir à comemoração de qualquer um dos 6 campeões do ano!</li>
+            <li><strong>${renderIcon('home', { size: 14 })} Menu Inicial:</strong> acessível pelo botão de casa no topo esquerdo (travado durante partidas ao vivo).</li>
+            <li><strong>${renderIcon('fast-forward', { size: 14 })} +5 Temporadas:</strong> disponível em <strong>Configurações → Avanço Rápido</strong>.</li>
           </ul>
         </div>
 
@@ -130,7 +132,7 @@ function renderTopicBody(topicId) {
           <h4>${renderIcon('speed', { size: 15 })} Atalhos de Teclado (PC)</h4>
           <ul class="manual-list">
             <li><code>1</code> a <code>5</code> — Trocar postura tática em tempo real na Tela de Partida.</li>
-            <li><code>Espaço</code> — Pausar / Retomar partida ao vivo (ou iniciar o 2º tempo no intervalo).</li>
+            <li><code>Espaço</code> — Pausar / Retomar partida (ou pular pré-jogo / iniciar o 2º tempo no intervalo).</li>
             <li><code>←</code> e <code>→</code> — Navegar entre datas na <em>Central da Rodada</em> ou entre rodadas em <em>Tabelas (A–D)</em>.</li>
             <li><code>S</code> — Simular rodada rapidamente (fora de modais e partidas ao vivo).</li>
             <li><code>L</code> — Abrir Modo Ao Vivo / Tela de Partida na data atual.</li>
@@ -143,7 +145,7 @@ function renderTopicBody(topicId) {
       return `
         <div class="manual-section">
           <h4>${renderIcon('bracket', { size: 15 })} Formato Oficial — 80 Clubes em 7 Fases</h4>
-          <p>Todos os 80 clubes das Séries A, B, C e D disputam a Copa Nacional em <strong>jogo único eliminatório</strong>. Em caso de empate no tempo normal, a vaga é decidida nos <strong>pênaltis</strong>.</p>
+          <p>Todos os 80 clubes das Séries A, B, C e D disputam a Copa Nacional em <strong>jogo único eliminatório</strong>. Em caso de empate no tempo normal, a vaga é decidida nos <strong>pênaltis</strong> (com animação cobrança a cobrança no visor quando você comanda ao vivo).</p>
           <ul class="manual-list">
             <li><strong>1ª Fase (64 clubes → 32 jogos):</strong> disputada pelos 4 recém-promovidos à Série A + os 60 clubes das Séries B, C e D. (Na temporada inicial de 2026, os 4 clubes de menor força/ranking da Série A simulam os recém-promovidos.)</li>
             <li><strong>2ª Fase (32 clubes → 16 jogos):</strong> os 32 vencedores da 1ª Fase se enfrentam.</li>
@@ -191,7 +193,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>Defina um <code>viewBox</code> quadrado ou levemente vertical</strong> (ex.: <code>viewBox="0 0 100 100"</code> ou <code>0 0 80 92</code>) sem sobras gigantes transparentes ao redor.</li>
             <li><strong>Pense nos 18px e 24px:</strong> linhas muito finas e textos minúsculos viram borrão nas tabelas e na Copa. Formas vetoriais limpas e cores de alto contraste ficam nítidas em qualquer tela.</li>
-            <li><strong>Ajuste as cores c1 / c2 / c3 do clube:</strong> mesmo usando SVG próprio, essas cores continuam definindo a cor do seu time nos <strong>Gráficos de Evolução</strong> e na barra de pressão.</li>
+            <li><strong>Ajuste as cores c1 / c2 / c3 do clube:</strong> mesmo usando SVG próprio, essas cores continuam definindo a cor do seu time nos <strong>Gráficos de Evolução</strong>, nos uniformes do <strong>Visor Pixel-Art</strong> e na barra de pressão.</li>
             <li><strong>Evite PNG/JPG embutido dentro do SVG:</strong> tags <code>&lt;image&gt;</code> são removidas automaticamente para manter nitidez vetorial e não lotar a memória do navegador.</li>
           </ul>
         </div>
@@ -243,7 +245,7 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>${renderIcon('info', { size: 15 })} Armazenamento no navegador (localStorage)</h4>
-          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada das preferências visuais e do rascunho da Oficina). O log detalhado da narração fica apenas em memória para não inflar seu navegador. Acompanhe a barra de uso em <strong>Configurações</strong> e exporte um backup <code>.json</code> periodicamente.</p>
+          <p>Seu campeonato é salvo automaticamente no navegador (chave isolada das preferências visuais e do rascunho da Oficina). O log detalhado da narração e a sequência de cobranças de pênaltis ficam apenas em memória para não inflar seu navegador. Acompanhe a barra de uso em <strong>Configurações</strong> e exporte um backup <code>.json</code> periodicamente.</p>
         </div>
       `;
 
@@ -265,10 +267,10 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>${renderIcon('play', { size: 15 })} Simulação, Tela de Partida &amp; Jogada!</h4>
+          <h4>${renderIcon('play', { size: 15 })} Simulação, Visor Pixel-Art &amp; Jogada!</h4>
           <ul class="manual-list">
             <li><strong>${renderIcon('play', { size: 13 })} Simular:</strong> resolve a data atual instantaneamente, atualiza o jornal <strong>Jogada!</strong> e mantém os placares visíveis na Central.</li>
-            <li><strong>${renderIcon('live', { size: 13 })} Ao Vivo / Tela de Partida:</strong> gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa automática no intervalo (45'), controles rápidos na prancheta, 3 canais de narração (<strong>Rede Blob</strong>, <strong>JoséTV</strong> e <strong>Transatlântica 100,3</strong>) configuráveis em <strong>Configurações</strong> e velocidade 1x/2x/4x memorizada na sessão.</li>
+            <li><strong>${renderIcon('live', { size: 13 })} Ao Vivo / Tela de Partida:</strong> acompanhe os melhores momentos e pênaltis no <strong>Visor Pixel-Art</strong>, gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa no intervalo (45'), 3 canais de narração (<strong>Rede Blob</strong>, <strong>JoséTV</strong> e <strong>Transatlântica 100,3</strong>) e velocidade 1x/2x/4x memorizada na sessão.</li>
             <li><strong>${renderIcon('fast-forward', { size: 13 })} Pular p/ Próximo Jogo:</strong> em datas da Copa ou Supercopa em que seu clube não atua, salte direto para o próximo jogo do seu time.</li>
             <li><strong>Controles <code>&lt; &gt;</code> e <code>↩ Atual</code>:</strong> permitem consultar resultados passados ou datas futuras do calendário sem travar a simulação.</li>
           </ul>

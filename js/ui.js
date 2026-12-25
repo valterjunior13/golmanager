@@ -1,7 +1,8 @@
 /* ==========================================================================
-   CAMADA DE INTERFACE (SNES ANOS 90, ÍCONES PIXEL-ART 16x16, JOGADA! & MODAIS)
-   Sprint 6.5 (v0.8.5 Polimento): Ícones ampliados em abas/menu/táticas/config,
-   remoção da seta no Menu Inicial e faixa verde esportiva com logo "jogada!".
+   CAMADA DE INTERFACE (SNES ANOS 90, ÍCONES PIXEL-ART 16x16, VISOR & MODAIS)
+   Sprint 7 (v0.9): Moldura do Visor Canvas 2D na Tela de Partida, placar de
+   pênaltis cobrança a cobrança, Modal de Comemoração de Título (qualquer
+   campeão no Resumo Anual) e preferência do Visor em Configurações.
    ========================================================================== */
 
 import {
@@ -26,6 +27,10 @@ import {
   COMMENTATOR_ORDER,
   generatePreMatchIntro
 } from './commentary.js';
+import {
+  resolveMatchKitColors,
+  createTitleCelebrationController
+} from './match-canvas.js';
 import {
   getDivisionsConfig,
   getCupFormat,
@@ -54,6 +59,14 @@ const CHEVRON_LEFT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="
 const CHEVRON_RIGHT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
 
 let brandSvgUid = 0;
+let activeCelebrationCtrl = null;
+
+function destroyCelebrationController() {
+  if (activeCelebrationCtrl) {
+    activeCelebrationCtrl.destroy();
+    activeCelebrationCtrl = null;
+  }
+}
 
 function renderResponsiveClubName(club, extraClass = '') {
   const cls = extraClass ? ` ${extraClass}` : '';
@@ -121,6 +134,8 @@ export const uiState = {
   soundEnabled: true,
   uiClicksEnabled: true,
   skipIntro: false,
+  matchVisor: true,
+  visorCollapsed: false,
   liveSpeed: loadSessionLiveSpeed(),
   commentatorStyle: 'classico',
   lastTactic: 'equilibrado',
@@ -135,6 +150,7 @@ export function syncUiWithPrefs(prefs = getPrefs()) {
   uiState.soundEnabled = prefs.soundEnabled;
   uiState.uiClicksEnabled = prefs.uiClicksEnabled;
   uiState.skipIntro = prefs.skipIntro;
+  uiState.matchVisor = prefs.matchVisor !== false;
   uiState.commentatorStyle = prefs.commentatorStyle;
 }
 
@@ -503,9 +519,9 @@ export function renderStartMenu(state) {
           </div>
         </div>
         <div class="start-menu-badges">
-          <span class="snes-pill gold">v0.8.5 SNES</span>
+          <span class="snes-pill gold">v0.9 SNES</span>
           <span class="snes-pill pitch">80 CLUBES</span>
-          <span class="snes-pill">SÉRIES A–D + COPA</span>
+          <span class="snes-pill">VISOR 16-BIT</span>
         </div>
       </header>
 
@@ -551,8 +567,8 @@ export function renderStartMenu(state) {
             <button type="button" class="snes-menu-btn" data-action="open-settings">
               <span class="snes-menu-icon">${renderIcon('settings', { size: 36 })}</span>
               <span class="snes-menu-copy">
-                <span class="snes-menu-label">Configurações (Visual, Scanlines &amp; Áudio)</span>
-                <span class="snes-menu-desc">Tipografia, escudos 16-bit, CRT, emissora de narração, som e backups</span>
+                <span class="snes-menu-label">Configurações (Visual, Visor &amp; Áudio)</span>
+                <span class="snes-menu-desc">Tipografia, visor pixel-art, escudos 16-bit, CRT, emissora e backups</span>
               </span>
             </button>
 
@@ -560,7 +576,7 @@ export function renderStartMenu(state) {
               <span class="snes-menu-icon">${renderIcon('manual', { size: 36 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Manual do GolManager</span>
-                <span class="snes-menu-desc">Regras das ligas, Copa 7 fases, 5 táticas ao vivo e atalhos no PC</span>
+                <span class="snes-menu-desc">Regras das ligas, Copa 7 fases, visor pixel-art, 5 táticas e atalhos</span>
               </span>
             </button>
           </div>
@@ -654,7 +670,7 @@ export function showToast(msg, iconName = null) {
 }
 
 /* ==========================================================================
-   MODO AO VIVO HÍBRIDO (TELA DE PARTIDA INTERATIVA + RODADA PARALELA)
+   MODO AO VIVO HÍBRIDO (TELA DE PARTIDA INTERATIVA + VISOR + PÊNALTIS)
    ========================================================================== */
 export function findFollowedMatchOnDate(state, dateObj) {
   if (state.followedClubId === null || !dateObj) return null;
@@ -860,6 +876,7 @@ export function prepareLiveSimulation(state) {
     feedDirty: true,
     showOthers: false,
     goalFlash: false,
+    decidedTitle: null,
     matches: liveMatches
   };
 }
@@ -876,7 +893,7 @@ function renderCommentaryFeedItemsHtml(feed) {
     return '<div class="feed-empty">Aguardando o apito inicial...</div>';
   }
   return feed.map(item => {
-    const minBadge = item.min > 0 ? `${item.min}'` : 'PRÉ';
+    const minBadge = item.type === 'penalty_kick' ? 'PÊN' : (item.min > 0 ? `${item.min}'` : 'PRÉ');
     const toneCls = item.tone ? `feed-tone-${item.tone}` : 'feed-tone-neutral';
     const iconHtml = item.icon
       ? `<span class="feed-icon">${renderIcon(item.icon, { size: 17 })}</span>`
@@ -894,6 +911,65 @@ function renderMatchCardsTags(yellows, reds) {
   if (yellows > 0) parts.push(`<span class="card-pill yellow">${renderIcon('card-yellow', { size: 14 })} ${yellows}</span>`);
   if (reds > 0) parts.push(`<span class="card-pill red">${renderIcon('card-red', { size: 14 })} ${reds}</span>`);
   return parts.join(' ');
+}
+
+function renderPenaltyProgressRowsHtml(state, s) {
+  if (!s || !Array.isArray(s.penaltyKicks) || s.penaltyKicks.length === 0) return '';
+
+  const clubH = getClubById(state, s.homeId);
+  const clubA = getClubById(state, s.awayId);
+  const revealed = s.penaltyKicks.slice(0, s.penaltyKickIndex || 0);
+  const homeKicks = revealed.filter(k => k.side === 'home');
+  const awayKicks = revealed.filter(k => k.side === 'away');
+
+  const homeScore = homeKicks.filter(k => k.scored).length;
+  const awayScore = awayKicks.filter(k => k.scored).length;
+  const slots = Math.max(5, homeKicks.length, awayKicks.length);
+
+  const renderDots = list => {
+    let out = '';
+    for (let i = 0; i < slots; i++) {
+      const k = list[i];
+      if (!k) {
+        out += '<span class="pen-dot pending">•</span>';
+      } else if (k.scored) {
+        out += `<span class="pen-dot goal" title="${escapeHtml(k.scorer)}: Gol">✓</span>`;
+      } else {
+        const missLabel = k.outcome === 'save' ? 'Defesa' : k.outcome === 'post' ? 'Trave' : 'Fora';
+        out += `<span class="pen-dot miss" title="${escapeHtml(k.scorer)}: ${missLabel}">✕</span>`;
+      }
+    }
+    return out;
+  };
+
+  return `
+    <div class="pen-team-row">
+      <span class="pen-team-id">${clubH ? renderCrest(clubH, 18) : ''} ${escapeHtml(s.homeAbbr)}</span>
+      <div class="pen-dots-row">${renderDots(homeKicks)}</div>
+      <span class="pen-team-score num">${homeScore}</span>
+    </div>
+    <div class="pen-team-row">
+      <span class="pen-team-id">${clubA ? renderCrest(clubA, 18) : ''} ${escapeHtml(s.awayAbbr)}</span>
+      <div class="pen-dots-row">${renderDots(awayKicks)}</div>
+      <span class="pen-team-score num">${awayScore}</span>
+    </div>`;
+}
+
+function getPartialPenaltyScore(s) {
+  if (!s || !Array.isArray(s.penaltyKicks)) return null;
+  if (s.finished && s.ph != null && s.pa != null) {
+    return { ph: s.ph, pa: s.pa };
+  }
+  const revealed = s.penaltyKicks.slice(0, s.penaltyKickIndex || 0);
+  let ph = 0;
+  let pa = 0;
+  for (const k of revealed) {
+    if (k.scored) {
+      if (k.side === 'home') ph += 1;
+      else pa += 1;
+    }
+  }
+  return { ph, pa };
 }
 
 function renderMatchScreenOtherGamesHtml(state, live) {
@@ -1056,6 +1132,7 @@ function renderInteractiveMatchScreen(state, live) {
   const activeChannel = COMMENTATOR_STYLES[uiState.commentatorStyle] || COMMENTATOR_STYLES.classico;
   const channelIcon = getChannelIconKey(activeChannel.id);
   const barColors = resolveMomentumBarColors(clubH, clubA);
+  const kits = resolveMatchKitColors(clubH, clubA);
   const momH = Math.max(0, Math.min(100, s.momentum));
   const momA = 100 - momH;
   const fatiguePct = Math.round(s.fatigue);
@@ -1071,7 +1148,7 @@ function renderInteractiveMatchScreen(state, live) {
   const homeEv = s.events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
   const awayEv = s.events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
 
-  const clockLabel = live.completed ? 'FIM' : live.isHalftime ? 'INT' : `${s.minute}'`;
+  const clockLabel = live.completed ? 'FIM' : s.inPenalties ? 'PÊN' : live.isHalftime ? 'INT' : `${s.minute}'`;
   const isPausedNow = Boolean(live.paused || live.isHalftime);
   const miniPauseTitle = live.isHalftime
     ? 'Iniciar 2º Tempo (Espaço)'
@@ -1079,6 +1156,7 @@ function renderInteractiveMatchScreen(state, live) {
       ? 'Retomar partida (Espaço)'
       : 'Pausar partida (Espaço)';
 
+  const tacticsDisabled = Boolean(live.completed || s.inPenalties);
   const tacticButtonsHtml = TACTICS_ORDER.map(tid => {
     const t = TACTICS_CONFIG[tid];
     return `
@@ -1087,7 +1165,7 @@ function renderInteractiveMatchScreen(state, live) {
         class="tactic-btn ${s.tactic === tid ? 'active' : ''}"
         data-action="set-live-tactic"
         data-tactic="${tid}"
-        ${live.completed ? 'disabled' : ''}
+        ${tacticsDisabled ? 'disabled' : ''}
         title="${escapeHtml(t.summary)}"
       >
         <div class="tactic-btn-top">
@@ -1099,9 +1177,53 @@ function renderInteractiveMatchScreen(state, live) {
       </button>`;
   }).join('');
 
-  const penHtml = s.ph != null && s.pa != null
-    ? `<div class="match-pen-banner" id="matchPenTag">${renderIcon('penalty', { size: 15 })} Pênaltis: ${s.ph} x ${s.pa}</div>`
+  const showPenPanel = Boolean(s.inPenalties || (live.completed && s.ph != null && s.pa != null && Array.isArray(s.penaltyKicks)));
+  const penScore = getPartialPenaltyScore(s);
+  const penHtml = (s.inPenalties || (s.ph != null && s.pa != null)) && penScore
+    ? `<div class="match-pen-banner" id="matchPenTag">${renderIcon('penalty', { size: 15 })} Pênaltis: ${penScore.ph} x ${penScore.pa}</div>`
     : '<div class="match-pen-banner hidden" id="matchPenTag"></div>';
+
+  const visorCardHtml = uiState.matchVisor
+    ? `
+      <div class="card match-visor-card ${uiState.visorCollapsed ? 'is-collapsed' : ''}" id="matchVisorCard">
+        <div class="match-visor-header">
+          <div class="match-visor-title">
+            ${renderIcon(channelIcon, { size: 16 })}
+            <span>VISOR AO VIVO 16-BIT</span>
+          </div>
+          <div class="match-visor-meta">
+            <span class="visor-kit-pill" title="Uniformes em campo">
+              <span class="visor-kit-swatch" style="background:${kits.home.shirt};"></span>${escapeHtml(kits.home.abbr)}
+              <span style="opacity:0.5;">×</span>
+              <span class="visor-kit-swatch" style="background:${kits.away.shirt};"></span>${escapeHtml(kits.away.abbr)}${kits.clashResolved ? ' (Unif. 2)' : ''}
+            </span>
+            <button type="button" class="btn btn-sm" data-action="toggle-visor-collapsed">
+              ${uiState.visorCollapsed ? '▼ Mostrar Visor' : '▲ Recolher'}
+            </button>
+          </div>
+        </div>
+        <div id="matchVisorBody" class="${uiState.visorCollapsed ? 'hidden' : ''}">
+          <div class="match-visor-stage">
+            <canvas id="matchVisorCanvas" width="256" height="128" data-action="visor-click" title="Clique no visor para pular a cabine pré-jogo"></canvas>
+          </div>
+          <div class="match-visor-hint">Clique no visor para pular a cabine pré-jogo • Desative permanentemente em Configurações</div>
+        </div>
+      </div>`
+    : '';
+
+  const penaltyPanelHtml = `
+    <div class="match-penalty-panel ${showPenPanel ? '' : 'hidden'}" id="matchPenaltyPanel">
+      <div class="match-penalty-top">
+        <span class="match-penalty-title">${renderIcon('penalty', { size: 16 })} DISPUTA DE PÊNALTIS COBRANÇA A COBRANÇA</span>
+        ${live.completed ? '' : `
+          <button type="button" class="btn btn-sm btn-primary" data-action="live-skip">
+            ${renderIcon('fast-forward', { size: 15 })} Pular Pênaltis
+          </button>`}
+      </div>
+      <div class="match-penalty-rows" id="matchPenaltyRows">
+        ${showPenPanel ? renderPenaltyProgressRowsHtml(state, s) : ''}
+      </div>
+    </div>`;
 
   const halftimeBannerHtml = `
     <div class="match-halftime-banner ${live.isHalftime && !live.completed ? '' : 'hidden'}" id="matchHalftimeBanner">
@@ -1111,6 +1233,10 @@ function renderInteractiveMatchScreen(state, live) {
       </div>
       <button type="button" class="btn btn-primary btn-sm" data-action="live-toggle-pause">${renderIcon('play', { size: 16 })} Iniciar 2º Tempo</button>
     </div>`;
+
+  const celebrateBtnHtml = live.completed && live.decidedTitle
+    ? `<button type="button" class="btn btn-gold" data-action="open-title-celebration" data-club-id="${live.decidedTitle.clubId}" data-title-key="${live.decidedTitle.titleKey}" data-comp-name="${escapeHtml(live.decidedTitle.competitionName)}" data-year="${live.decidedTitle.year}">${renderTrophyIcon(live.decidedTitle.titleKey, 17)} Ver Festa</button>`
+    : '';
 
   const finishedBannerHtml = live.completed
     ? `
@@ -1124,6 +1250,7 @@ function renderInteractiveMatchScreen(state, live) {
           </div>
         </div>
         <div class="match-finished-actions">
+          ${celebrateBtnHtml}
           <button type="button" class="btn btn-gold" data-action="live-open-gazette">${renderIcon('newspaper', { size: 17 })} Ler Jogada!</button>
           <button type="button" class="btn btn-primary" data-action="live-exit">${renderIcon('check', { size: 16 })} Voltar à Central</button>
         </div>
@@ -1144,7 +1271,7 @@ function renderInteractiveMatchScreen(state, live) {
           ${live.completed ? '' : `
             <button type="button" class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${renderPauseButtonInner(live)}</button>
             <button type="button" class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x</button>
-            <button type="button" class="btn btn-sm btn-primary" data-action="live-skip" title="Simula minuto a minuto até os 90' mantendo o placar parcial e sua tática ativa">${renderIcon('fast-forward', { size: 16 })} Ir p/ Final</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnLiveSkip" data-action="live-skip" title="Simula até o final mantendo o placar parcial e sua tática ativa">${renderIcon('fast-forward', { size: 16 })} ${s.inPenalties ? 'Pular Pênaltis' : 'Ir p/ Final'}</button>
           `}
         </div>
       </div>
@@ -1193,6 +1320,9 @@ function renderInteractiveMatchScreen(state, live) {
         <div class="events-home">${homeEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(homeEv)}` : ''}</div>
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>
       </div>
+
+      ${visorCardHtml}
+      ${penaltyPanelHtml}
 
       <div class="match-main-grid">
         <div class="card match-tactics-card">
@@ -1353,7 +1483,7 @@ export function updateLiveView(state) {
 
     const clockEl = document.getElementById('matchClockValue');
     if (clockEl) {
-      clockEl.textContent = live.completed ? 'FIM' : live.isHalftime ? 'INT' : `${s.minute}'`;
+      clockEl.textContent = live.completed ? 'FIM' : s.inPenalties ? 'PÊN' : live.isHalftime ? 'INT' : `${s.minute}'`;
       clockEl.classList.toggle('done', Boolean(live.completed));
     }
 
@@ -1368,13 +1498,29 @@ export function updateLiveView(state) {
     if (scoreAEl) scoreAEl.textContent = String(s.ag);
 
     const penEl = document.getElementById('matchPenTag');
+    const penScore = getPartialPenaltyScore(s);
     if (penEl) {
-      if (s.ph != null && s.pa != null) {
-        penEl.innerHTML = `${renderIcon('penalty', { size: 15 })} Pênaltis: ${s.ph} x ${s.pa}`;
+      if ((s.inPenalties || (s.ph != null && s.pa != null)) && penScore) {
+        penEl.innerHTML = `${renderIcon('penalty', { size: 15 })} Pênaltis: ${penScore.ph} x ${penScore.pa}`;
         penEl.classList.remove('hidden');
       } else {
         penEl.classList.add('hidden');
       }
+    }
+
+    const penPanel = document.getElementById('matchPenaltyPanel');
+    const penRows = document.getElementById('matchPenaltyRows');
+    const showPenPanel = Boolean(s.inPenalties || (live.completed && s.ph != null && s.pa != null && Array.isArray(s.penaltyKicks)));
+    if (penPanel) {
+      penPanel.classList.toggle('hidden', !showPenPanel);
+    }
+    if (penRows && showPenPanel) {
+      penRows.innerHTML = renderPenaltyProgressRowsHtml(state, s);
+    }
+
+    const skipBtn = document.getElementById('btnLiveSkip');
+    if (skipBtn) {
+      skipBtn.innerHTML = `${renderIcon('fast-forward', { size: 16 })} ${s.inPenalties ? 'Pular Pênaltis' : 'Ir p/ Final'}`;
     }
 
     const sbCard = document.getElementById('matchScoreboardCard');
@@ -1452,9 +1598,10 @@ export function updateLiveView(state) {
         <span>${renderIcon('glove', { size: 15 })} Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>`;
     }
 
+    const tacticsDisabled = Boolean(live.completed || s.inPenalties);
     document.querySelectorAll('#matchTacticsGrid .tactic-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tactic === s.tactic);
-      btn.disabled = Boolean(live.completed);
+      btn.disabled = tacticsDisabled;
     });
 
     const tacSummaryEl = document.getElementById('activeTacticSummary');
@@ -1730,7 +1877,70 @@ export function openGazetteModal(state) {
 }
 
 /* ==========================================================================
-   MODAL DE RESUMO DE FIM DE TEMPORADA
+   MODAL DE COMEMORAÇÃO DE TÍTULO (CANVAS PIXEL-ART + ESCUDO + TAÇA OFICIAL)
+   ========================================================================== */
+export function openTitleCelebrationModal(state, config = {}) {
+  const club = getClubById(state, config.clubId);
+  if (!club) return;
+
+  const titleKey = config.titleKey || 'serieA';
+  const competitionName = config.competitionName || 'Campeonato Nacional';
+  const year = config.year || state.year;
+  const returnToSummary = Boolean(config.returnToSummary);
+  const isUserClub = state.followedClubId === club.id;
+
+  openModal(`
+    <div class="title-celebration-wrap">
+      <div class="modal-header" style="margin-bottom:0;">
+        <div>
+          <h3>${renderTrophyIcon(titleKey, 20)} Festa do Campeão — ${escapeHtml(competitionName)} ${year}</h3>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+            ${isUserClub ? 'Conquista sob o seu comando!' : `Comemoração oficial de ${escapeHtml(club.name)}`}
+          </div>
+        </div>
+        <button type="button" class="modal-close" data-action="close-modal">✕</button>
+      </div>
+
+      <div class="title-celebration-stage">
+        <canvas id="titleCelebrationCanvas" width="256" height="128"></canvas>
+      </div>
+
+      <div class="title-celebration-hero">
+        ${renderCrest(club, 56)}
+        <div class="title-celebration-copy">
+          <span class="title-celebration-kicker">${renderTrophyIcon(titleKey, 16)} CAMPEÃO • ${escapeHtml(competitionName.toUpperCase())} ${year}</span>
+          <div class="title-celebration-club">${escapeHtml(club.name)}</div>
+          <div class="title-celebration-sub">
+            ${escapeHtml(club.city)} • Força <strong>${club.str}</strong>
+            ${isUserClub ? ` • ${renderIcon('star-full', { size: 13 })} Seu Clube` : ''}
+          </div>
+        </div>
+        ${renderTrophyIcon(titleKey, 42)}
+      </div>
+
+      <div class="title-celebration-footer">
+        ${returnToSummary
+          ? `<button type="button" class="btn" data-action="open-season-summary">${renderIcon('flag', { size: 16 })} Voltar ao Resumo de ${year}</button>`
+          : ''}
+        <button type="button" class="btn btn-primary" data-action="close-modal">${renderIcon('check', { size: 16 })} Fechar Festa</button>
+      </div>
+    </div>
+  `, { wide: true });
+
+  const canvas = document.getElementById('titleCelebrationCanvas');
+  if (canvas) {
+    activeCelebrationCtrl = createTitleCelebrationController(canvas, {
+      club,
+      titleKey,
+      competitionName,
+      year
+    });
+    activeCelebrationCtrl.start();
+  }
+}
+
+/* ==========================================================================
+   MODAL DE RESUMO DE FIM DE TEMPORADA (COM "VER FESTA" PARA OS 6 CAMPEÕES)
    ========================================================================== */
 function getClubCupCampaignLabel(state, clubId) {
   if (!state.cup || !Array.isArray(state.cup.stages)) return '—';
@@ -1827,15 +2037,29 @@ export function openSeasonSummaryModal(state) {
   }
 
   const champCards = [
-    { key: 'serieA', label: 'Campeão Série A', club: champA, hi: true },
-    { key: 'cup', label: 'Copa Nacional', club: champCup, hi: true },
-    { key: 'supercup', label: 'Supercopa Nacional', club: champSC, hi: true },
-    { key: 'serieB', label: 'Campeão Série B', club: champB, hi: false },
-    { key: 'serieC', label: 'Campeão Série C', club: champC, hi: false },
-    { key: 'serieD', label: 'Campeão Série D', club: champD, hi: false }
+    { key: 'serieA', label: 'Campeão Série A', compName: 'Série A', club: champA, hi: true },
+    { key: 'cup', label: 'Copa Nacional', compName: 'Copa Nacional', club: champCup, hi: true },
+    { key: 'supercup', label: 'Supercopa Nacional', compName: 'Supercopa Nacional', club: champSC, hi: true },
+    { key: 'serieB', label: 'Campeão Série B', compName: 'Série B', club: champB, hi: false },
+    { key: 'serieC', label: 'Campeão Série C', compName: 'Série C', club: champC, hi: false },
+    { key: 'serieD', label: 'Campeão Série D', compName: 'Série D', club: champD, hi: false }
   ].map(item => `
     <div class="summary-champ-card ${item.hi ? 'highlight' : ''}">
-      <span class="summary-champ-label">${renderTrophyIcon(item.key, 18)} ${item.label}</span>
+      <div class="summary-champ-top">
+        <span class="summary-champ-label">${renderTrophyIcon(item.key, 18)} ${item.label}</span>
+        ${item.club ? `
+          <button
+            type="button"
+            class="btn btn-sm btn-celebrate-mini"
+            data-action="open-title-celebration"
+            data-club-id="${item.club.id}"
+            data-title-key="${item.key}"
+            data-comp-name="${escapeHtml(item.compName)}"
+            data-year="${state.year}"
+            data-return-summary="true"
+            title="Assistir comemoração pixel-art de ${escapeHtml(item.club.name)}"
+          >${renderIcon('spark', { size: 12 })} Festa</button>` : ''}
+      </div>
       <div class="summary-champ-club">
         ${item.club ? `${renderCrest(item.club, 24)} <span>${escapeHtml(item.club.name)}</span>` : '<span>—</span>'}
       </div>
@@ -1867,7 +2091,7 @@ export function openSeasonSummaryModal(state) {
       <div class="modal-header" style="margin-bottom:0;">
         <div>
           <h3>${renderIcon('flag', { size: 18 })} Resumo Oficial da Temporada ${state.year}</h3>
-          <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">Confira todos os campeões e acessos/rebaixamentos antes de iniciar ${state.year + 1}.</div>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">Confira todos os campeões (clique em "Festa" para ver a comemoração 16-bit) antes de iniciar ${state.year + 1}.</div>
         </div>
         <button type="button" class="modal-close" data-action="close-modal">✕</button>
       </div>
@@ -2995,6 +3219,7 @@ function renderHistoryTab(state) {
    MODAIS BASE, MANUAL E PERFIL DO CLUBE
    ========================================================================== */
 export function openModal(html, options = {}) {
+  destroyCelebrationController();
   const backdrop = document.getElementById('modalBackdrop');
   const box = document.getElementById('modalBox');
   if (!backdrop || !box) return;
@@ -3005,6 +3230,7 @@ export function openModal(html, options = {}) {
 }
 
 export function closeModal() {
+  destroyCelebrationController();
   const backdrop = document.getElementById('modalBackdrop');
   const box = document.getElementById('modalBox');
   if (box) {
@@ -3419,7 +3645,7 @@ export function openClubSelectorModal(state, options = {}) {
 }
 
 /* ==========================================================================
-   MODAL DE CONFIGURAÇÕES EXPANDIDO (ÍCONES 20px NOS CARDS E CANAIS)
+   MODAL DE CONFIGURAÇÕES EXPANDIDO (COM VISOR PIXEL-ART)
    ========================================================================== */
 export function openSettingsModal(state) {
   const prefs = getPrefs();
@@ -3491,10 +3717,9 @@ export function openSettingsModal(state) {
       </div>
     </div>
 
-    <!-- VISUAL SNES, TIPOGRAFIA & ESCUDOS -->
     <div class="settings-section-title">
       <span>${renderIcon('crt', { size: 17 })} Identidade Visual, Tipografia &amp; Escudos</span>
-      <button type="button" class="btn btn-sm" data-action="reset-prefs" title="Voltar para Dia de Jogo + Híbrida SNES + Escudos 16-bit">${renderIcon('reset', { size: 15 })} Restaurar Padrões</button>
+      <button type="button" class="btn btn-sm" data-action="reset-prefs" title="Voltar para Dia de Jogo + Híbrida SNES + Escudos 16-bit + Visor Ligado">${renderIcon('reset', { size: 15 })} Restaurar Padrões</button>
     </div>
 
     <div class="settings-pref-grid-2">
@@ -3509,8 +3734,15 @@ export function openSettingsModal(state) {
       ${crestCardsHtml}
     </div>
 
-    <!-- SCANLINES CRT, ÁUDIO 16-BIT & ABERTURA -->
     <div class="settings-toggles-list">
+      <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="matchVisor">
+        <span class="settings-toggle-info">
+          <span class="settings-toggle-title">${renderIcon('tv', { size: 20 })} Visor Pixel-Art (Canvas 2D na Partida)</span>
+          <span class="settings-toggle-desc">Cabine pré-jogo, melhores momentos, placas paródia e pênaltis em tempo real.</span>
+        </span>
+        <span class="settings-toggle-pill ${prefs.matchVisor ? 'on' : ''}">${prefs.matchVisor ? 'LIGADO' : 'OCULTO'}</span>
+      </button>
+
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="scanlines">
         <span class="settings-toggle-info">
           <span class="settings-toggle-title">${renderIcon('crt', { size: 20 })} Scanlines (Filtro CRT 16-bit)</span>
@@ -3522,7 +3754,7 @@ export function openSettingsModal(state) {
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="soundEnabled">
         <span class="settings-toggle-info">
           <span class="settings-toggle-title">${renderIcon(prefs.soundEnabled ? 'sound-on' : 'sound-off', { size: 20 })} Áudio 16-bit (Web Audio API)</span>
-          <span class="settings-toggle-desc">Apitos, fanfarra de gol próprio, tom de gol sofrido e fanfarra de título.</span>
+          <span class="settings-toggle-desc">Apitos, gols, trave, defesas, cartões, cobranças de pênalti e fanfarra de título.</span>
         </span>
         <span class="settings-toggle-pill ${prefs.soundEnabled ? 'on' : ''}">${prefs.soundEnabled ? 'ATIVADO' : 'MUDO'}</span>
       </button>
@@ -3530,7 +3762,7 @@ export function openSettingsModal(state) {
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="uiClicksEnabled">
         <span class="settings-toggle-info">
           <span class="settings-toggle-title">${renderIcon('whistle', { size: 20 })} Cliques Retrô de Menu &amp; Abas</span>
-          <span class="settings-toggle-desc">Desative se quiser manter só os sons da partida (apitos, gols e táticas).</span>
+          <span class="settings-toggle-desc">Desative se quiser manter só os sons da partida (apitos, gols e lances).</span>
         </span>
         <span class="settings-toggle-pill ${prefs.uiClicksEnabled ? 'on' : ''}">${prefs.uiClicksEnabled ? 'ATIVADO' : 'OFF'}</span>
       </button>
@@ -3546,9 +3778,8 @@ export function openSettingsModal(state) {
 
     <hr class="settings-divider" />
 
-    <!-- CANAL DE TRANSMISSÃO -->
     <div class="settings-section-title">
-      <span>${renderIcon('radio', { size: 17 })} Canal de Transmissão (Narração Ao Vivo)</span>
+      <span>${renderIcon('radio', { size: 17 })} Canal de Transmissão (Narração &amp; Cabine Ao Vivo)</span>
       <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics">${renderIcon('manual', { size: 15 })} Sobre</button>
     </div>
     <div class="settings-channels-grid">
@@ -3557,7 +3788,6 @@ export function openSettingsModal(state) {
 
     <hr class="settings-divider" />
 
-    <!-- AVANÇO RÁPIDO & FERRAMENTAS -->
     <div class="settings-section-title">
       <span>${renderIcon('fast-forward', { size: 17 })} Avanço Rápido &amp; Ferramentas</span>
     </div>
@@ -3569,7 +3799,6 @@ export function openSettingsModal(state) {
 
     <hr class="settings-divider" />
 
-    <!-- SAVE DO CAMPEONATO -->
     <p style="color:var(--text-muted); font-size:12.5px; margin-bottom:10px;">
       Save automático ativo • Contrato <strong>v${state.saveVersion}</strong> • Temporada <strong>${state.year}</strong> • Universo: <strong>${legacy ? `${state.clubs.length} clubes (legado 4×8)` : `${state.clubs.length} clubes (4 Séries de 20)`}</strong>.
     </p>
@@ -3602,7 +3831,7 @@ export function openSettingsModal(state) {
     </div>
 
     <div style="background:var(--bg-card); border:1.5px solid var(--border); border-radius:4px; padding:11px; font-size:12px; color:var(--text-muted);">
-      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para validar 50 temporadas completas (ícones pixel-art, 80 clubes, revezamento casa/fora, Copa 7 fases, motor ao vivo + 5 táticas, Rede Blob/JoséTV/Transatlântica 100,3, Jogada!, SVG próprio, storage, migração v6 e calibração de 10.000 partidas).
+      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para validar 50 temporadas completas (visor pixel-art, 5.000 disputas de pênaltis, choque de uniformes, 68 ícones, 80 clubes, Berger, Copa 7 fases, motor ao vivo + 5 táticas, 3 canais, Jogada!, SVG próprio, storage, migração v6 e calibração de 10.000 partidas).
     </div>
   `, { wide: true });
 }
