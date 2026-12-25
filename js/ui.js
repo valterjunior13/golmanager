@@ -1,7 +1,7 @@
 /* ==========================================================================
    CAMADA DE INTERFACE (SNES ANOS 90, ÍCONES PIXEL-ART 16x16, JOGADA! & MODAIS)
-   Sprint 6.5 (v0.8.5): Substituição completa de emojis por js/icons.js,
-   6 troféus metálicos/taças, Rede Blob / JoséTV / Transatlântica 100,3 e Jogada!.
+   Sprint 6.5 (v0.8.5 Polimento): Ícones ampliados em abas/menu/táticas/config,
+   remoção da seta no Menu Inicial e faixa verde esportiva com logo "jogada!".
    ========================================================================== */
 
 import {
@@ -175,7 +175,7 @@ export function mountStaticIcons(root = document) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('.icon-slot[data-icon]').forEach(slot => {
     const iconName = slot.dataset.icon;
-    const size = Number(slot.dataset.size) || 15;
+    const size = Number(slot.dataset.size) || 16;
     slot.innerHTML = renderIcon(iconName, { size });
   });
 }
@@ -196,23 +196,44 @@ export function mountStaticBrandLogos() {
 }
 
 /* ==========================================================================
-   ILUSTRAÇÕES EDITORIAIS PIXEL-ART DO JOGADA! (INCLUINDO BICO NA CANELA)
+   LOGOTIPO "jogada!" (FAIXA VERDE ESPORTIVA) & ILUSTRAÇÕES PIXEL-ART DO JORNAL
    ========================================================================== */
+function renderJogadaWordmarkHtml(size = 'lg') {
+  const isLg = size === 'lg';
+  const shieldW = isLg ? 26 : 17;
+  const shieldH = isLg ? 29 : 19;
+  const fontSize = isLg ? 36 : 21;
+  const letterSp = isLg ? '-1.4px' : '-0.8px';
+  const bangW = isLg ? 18 : 11;
+  const bangH = isLg ? 34 : 21;
+
+  return `
+    <span class="jogada-wordmark" aria-label="Jogada!">
+      <svg width="${shieldW}" height="${shieldH}" viewBox="0 0 28 32" fill="none" aria-hidden="true">
+        <path d="M14 2.5 C19.2 2.5 23.6 3.9 25 5.4 L25 14.8 C25 22.4 19.4 27.6 14 29.7 C8.6 27.6 3 22.4 3 14.8 L3 5.4 C4.4 3.9 8.8 2.5 14 2.5 Z" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <span style="display:inline-flex; align-items:center; gap:${isLg ? 3 : 2}px;">
+        <span style="font-family:var(--font-sans); font-size:${fontSize}px; font-weight:900; color:#ffffff; letter-spacing:${letterSp}; line-height:0.95;">jogada</span>
+        <svg width="${bangW}" height="${bangH}" viewBox="0 0 18 34" fill="none" aria-hidden="true" style="margin-top:${isLg ? -2 : -1}px;">
+          <polygon points="6.2,1 16.4,2.8 11.4,22.4 4.4,21.2" fill="#ffee00"/>
+          <circle cx="6.7" cy="28.2" r="4.1" fill="#ffee00"/>
+        </svg>
+      </span>
+    </span>`;
+}
+
 function renderShinKickPixelSvg(size = 112) {
   return `
     <svg viewBox="0 0 24 24" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
-      <!-- Joelho esquerdo (perna chutando) -->
       <rect x="2" y="2" width="4" height="4" fill="#f5c29b"/>
       <rect x="1" y="3" width="1" height="2" fill="#7c2d12"/>
       <rect x="6" y="3" width="1" height="3" fill="#7c2d12"/>
       <rect x="2" y="1" width="4" height="1" fill="#7c2d12"/>
-      <!-- Meião vermelho e branco (esquerda) -->
       <rect x="3" y="6" width="4" height="7" fill="#dc2626"/>
       <rect x="3" y="7" width="4" height="1" fill="#f8fafc"/>
       <rect x="3" y="9" width="4" height="1" fill="#f8fafc"/>
       <rect x="2" y="6" width="1" height="7" fill="#1e293b"/>
       <rect x="7" y="6" width="1" height="6" fill="#1e293b"/>
-      <!-- Chuteira azul dando o bico horizontal -->
       <rect x="4" y="12" width="10" height="4" fill="#1d4ed8"/>
       <rect x="7" y="13" width="5" height="1" fill="#f8fafc"/>
       <rect x="3" y="13" width="1" height="3" fill="#0f172a"/>
@@ -220,19 +241,15 @@ function renderShinKickPixelSvg(size = 112) {
       <rect x="5" y="17" width="1" height="1" fill="#94a3b8"/>
       <rect x="8" y="17" width="1" height="1" fill="#94a3b8"/>
       <rect x="11" y="17" width="1" height="1" fill="#94a3b8"/>
-
-      <!-- Joelho direito (perna atingida) -->
       <rect x="16" y="2" width="5" height="4" fill="#f5c29b"/>
       <rect x="15" y="2" width="1" height="4" fill="#7c2d12"/>
       <rect x="21" y="2" width="1" height="4" fill="#7c2d12"/>
       <rect x="16" y="1" width="5" height="1" fill="#7c2d12"/>
-      <!-- Meião verde e amarelo (direita) -->
       <rect x="16" y="6" width="5" height="11" fill="#15803d"/>
       <rect x="16" y="8" width="5" height="1" fill="#facc15"/>
       <rect x="16" y="10" width="5" height="1" fill="#facc15"/>
       <rect x="15" y="6" width="1" height="11" fill="#0f172a"/>
       <rect x="21" y="6" width="1" height="11" fill="#0f172a"/>
-      <!-- Chuteira preta e dourada (base) -->
       <rect x="12" y="17" width="10" height="4" fill="#111827"/>
       <rect x="15" y="18" width="4" height="1" fill="#facc15"/>
       <rect x="11" y="18" width="1" height="3" fill="#0f172a"/>
@@ -240,8 +257,6 @@ function renderShinKickPixelSvg(size = 112) {
       <rect x="13" y="22" width="1" height="1" fill="#0f172a"/>
       <rect x="16" y="22" width="1" height="1" fill="#0f172a"/>
       <rect x="20" y="22" width="1" height="1" fill="#0f172a"/>
-
-      <!-- Faísca cômica do impacto na canela -->
       <rect x="13" y="11" width="3" height="5" fill="#f97316"/>
       <rect x="14" y="12" width="2" height="3" fill="#fef08a"/>
       <rect x="11" y="10" width="2" height="1" fill="#facc15"/>
@@ -255,7 +270,6 @@ function renderShinKickPixelSvg(size = 112) {
 function renderGazetteEditorialArt(headline) {
   const txt = `${headline?.badge || ''} ${headline?.title || ''} ${headline?.subtitle || ''}`.toLowerCase();
 
-  // 1) Anomalia tática, jogo pegado, Z4, crise ou expulsão -> BICO NA CANELA!
   if (
     headline?.tone === 'red' ||
     txt.includes('lógica') ||
@@ -274,7 +288,6 @@ function renderGazetteEditorialArt(headline) {
     };
   }
 
-  // 2) Título / Campeão / Taça / Supercopa / Final
   if (
     headline?.tone === 'gold' ||
     txt.includes('campe') ||
@@ -306,7 +319,6 @@ function renderGazetteEditorialArt(headline) {
     };
   }
 
-  // 3) Goleada / Show de gols
   if (
     txt.includes('goleada') ||
     txt.includes('atropel') ||
@@ -336,7 +348,6 @@ function renderGazetteEditorialArt(headline) {
     };
   }
 
-  // 4) Zebra / Surpresa
   if (
     txt.includes('zebra') ||
     txt.includes('surpresa') ||
@@ -368,7 +379,6 @@ function renderGazetteEditorialArt(headline) {
     };
   }
 
-  // 5) Padrão: bola no gramado / estádio
   return {
     svg: `
       <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
@@ -391,7 +401,7 @@ function renderGazetteEditorialArt(headline) {
 }
 
 /* ==========================================================================
-   MENU INICIAL ESTILO SUPER NINTENDO
+   MENU INICIAL ESTILO SUPER NINTENDO (ÍCONES 28px SEM SETA LATERAL)
    ========================================================================== */
 export function renderStartMenu(state) {
   const container = document.getElementById('startMenuScreen');
@@ -427,12 +437,12 @@ export function renderStartMenu(state) {
 
   const fontName = FONT_MODES[prefs.fontMode]?.name || 'Híbrida SNES';
   const themeBtnHtml = prefs.theme === 'dark'
-    ? `${renderIcon('moon', { size: 14 })} Estádio Noturno`
-    : `${renderIcon('sun', { size: 14 })} Dia de Jogo`;
+    ? `${renderIcon('moon', { size: 16 })} Estádio Noturno`
+    : `${renderIcon('sun', { size: 16 })} Dia de Jogo`;
   const soundBtnHtml = prefs.soundEnabled
-    ? `${renderIcon('sound-on', { size: 14 })} Som: ON`
-    : `${renderIcon('sound-off', { size: 14 })} Som: OFF`;
-  const crtBtnHtml = `${renderIcon('crt', { size: 14 })} CRT: ${prefs.scanlines ? 'ON' : 'OFF'}`;
+    ? `${renderIcon('sound-on', { size: 16 })} Som: ON`
+    : `${renderIcon('sound-off', { size: 16 })} Som: OFF`;
+  const crtBtnHtml = `${renderIcon('crt', { size: 16 })} CRT: ${prefs.scanlines ? 'ON' : 'OFF'}`;
 
   const saveCardHtml = club
     ? `
@@ -501,11 +511,10 @@ export function renderStartMenu(state) {
 
       <div class="start-menu-grid">
         <div class="snes-menu-panel">
-          <div class="snes-panel-kicker">${renderIcon('play', { size: 12 })} MENU PRINCIPAL</div>
+          <div class="snes-panel-kicker">${renderIcon('play', { size: 15 })} MENU PRINCIPAL</div>
           <div class="snes-menu-list">
             <button type="button" class="snes-menu-btn is-primary" data-action="menu-continue">
-              <span class="snes-cursor">▶</span>
-              <span class="snes-menu-icon">${renderIcon('goal', { size: 20 })}</span>
+              <span class="snes-menu-icon">${renderIcon('goal', { size: 28 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">${hasProgress ? 'Continuar Carreira' : 'Iniciar Campeonato'}</span>
                 <span class="snes-menu-desc">
@@ -515,8 +524,7 @@ export function renderStartMenu(state) {
             </button>
 
             <button type="button" class="snes-menu-btn" data-action="menu-new-universe">
-              <span class="snes-cursor">▶</span>
-              <span class="snes-menu-icon">${renderIcon('spark', { size: 20 })}</span>
+              <span class="snes-menu-icon">${renderIcon('spark', { size: 28 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Novo Universo (2026)</span>
                 <span class="snes-menu-desc">Começar do zero com os 80 clubes e escolher um novo desafio</span>
@@ -524,8 +532,7 @@ export function renderStartMenu(state) {
             </button>
 
             <a class="snes-menu-btn" href="./tools/crest-studio.html">
-              <span class="snes-cursor">▶</span>
-              <span class="snes-menu-icon">${renderIcon('studio', { size: 20 })}</span>
+              <span class="snes-menu-icon">${renderIcon('studio', { size: 28 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Oficina de Escudos &amp; Clubes</span>
                 <span class="snes-menu-desc">Criar times, escudos procedurais ou SVG próprio e enviar para a liga</span>
@@ -533,8 +540,7 @@ export function renderStartMenu(state) {
             </a>
 
             <label class="snes-menu-btn">
-              <span class="snes-cursor">▶</span>
-              <span class="snes-menu-icon">${renderIcon('backup', { size: 20 })}</span>
+              <span class="snes-menu-icon">${renderIcon('backup', { size: 28 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Importar Save, Clube ou Pack (.json)</span>
                 <span class="snes-menu-desc">Carregar um backup salvo, um clube individual ou pack de 80 clubes</span>
@@ -543,8 +549,7 @@ export function renderStartMenu(state) {
             </label>
 
             <button type="button" class="snes-menu-btn" data-action="open-settings">
-              <span class="snes-cursor">▶</span>
-              <span class="snes-menu-icon">${renderIcon('settings', { size: 20 })}</span>
+              <span class="snes-menu-icon">${renderIcon('settings', { size: 28 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Configurações (Visual, Scanlines &amp; Áudio)</span>
                 <span class="snes-menu-desc">Tipografia, escudos 16-bit, CRT, emissora de narração, som e backups</span>
@@ -552,8 +557,7 @@ export function renderStartMenu(state) {
             </button>
 
             <button type="button" class="snes-menu-btn" data-action="open-manual" data-topic="overview">
-              <span class="snes-cursor">▶</span>
-              <span class="snes-menu-icon">${renderIcon('manual', { size: 20 })}</span>
+              <span class="snes-menu-icon">${renderIcon('manual', { size: 28 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Manual do GolManager</span>
                 <span class="snes-menu-desc">Regras das ligas, Copa 7 fases, 5 táticas ao vivo e atalhos no PC</span>
@@ -563,7 +567,7 @@ export function renderStartMenu(state) {
         </div>
 
         <aside class="snes-menu-panel start-menu-save-card">
-          <div class="snes-panel-kicker">${renderIcon('save', { size: 13 })} CARTUCHO ATUAL (SAVE v${state.saveVersion})</div>
+          <div class="snes-panel-kicker">${renderIcon('save', { size: 16 })} CARTUCHO ATUAL (SAVE v${state.saveVersion})</div>
           ${saveCardHtml}
         </aside>
       </div>
@@ -573,7 +577,7 @@ export function renderStartMenu(state) {
         <div class="start-menu-quick-toggles">
           <button type="button" class="btn btn-sm" data-action="toggle-theme">${themeBtnHtml}</button>
           <button type="button" class="btn btn-sm" data-action="toggle-sound">${soundBtnHtml}</button>
-          <button type="button" class="btn btn-sm" data-action="cycle-font-mode" title="Alternar tipografia entre Híbrida SNES, 100% Pixel e Moderna Limpa">${renderIcon('font', { size: 14 })} ${escapeHtml(fontName)}</button>
+          <button type="button" class="btn btn-sm" data-action="cycle-font-mode" title="Alternar tipografia entre Híbrida SNES, 100% Pixel e Moderna Limpa">${renderIcon('font', { size: 16 })} ${escapeHtml(fontName)}</button>
           <button type="button" class="btn btn-sm" data-action="toggle-pref" data-pref-key="scanlines" title="Ligar/desligar linhas CRT 16-bit">${crtBtnHtml}</button>
         </div>
       </footer>
@@ -640,9 +644,9 @@ export function showToast(msg, iconName = null) {
   const el = document.getElementById('toast');
   if (!el) return;
   if (iconName) {
-    el.innerHTML = `${renderIcon(iconName, { size: 15 })}<span>${escapeHtml(msg)}</span>`;
+    el.innerHTML = `${renderIcon(iconName, { size: 17 })}<span>${escapeHtml(msg)}</span>`;
   } else {
-    el.innerHTML = `<span>${renderTextWithIcons(msg, 14)}</span>`;
+    el.innerHTML = `<span>${renderTextWithIcons(msg, 16)}</span>`;
   }
   el.classList.add('show');
   clearTimeout(toastTimer);
@@ -875,20 +879,20 @@ function renderCommentaryFeedItemsHtml(feed) {
     const minBadge = item.min > 0 ? `${item.min}'` : 'PRÉ';
     const toneCls = item.tone ? `feed-tone-${item.tone}` : 'feed-tone-neutral';
     const iconHtml = item.icon
-      ? `<span class="feed-icon">${renderIcon(item.icon, { size: 14 })}</span>`
+      ? `<span class="feed-icon">${renderIcon(item.icon, { size: 17 })}</span>`
       : '';
     return `
       <div class="feed-item ${toneCls}">
         <span class="feed-min num">${minBadge}</span>
-        <span class="feed-text">${iconHtml}${renderTextWithIcons(item.text, 14)}</span>
+        <span class="feed-text">${iconHtml}${renderTextWithIcons(item.text, 16)}</span>
       </div>`;
   }).join('');
 }
 
 function renderMatchCardsTags(yellows, reds) {
   const parts = [];
-  if (yellows > 0) parts.push(`<span class="card-pill yellow">${renderIcon('card-yellow', { size: 13 })} ${yellows}</span>`);
-  if (reds > 0) parts.push(`<span class="card-pill red">${renderIcon('card-red', { size: 13 })} ${reds}</span>`);
+  if (yellows > 0) parts.push(`<span class="card-pill yellow">${renderIcon('card-yellow', { size: 14 })} ${yellows}</span>`);
+  if (reds > 0) parts.push(`<span class="card-pill red">${renderIcon('card-red', { size: 14 })} ${reds}</span>`);
   return parts.join(' ');
 }
 
@@ -1039,9 +1043,9 @@ function resolveMomentumBarColors(clubH, clubA) {
 }
 
 function renderPauseButtonInner(live) {
-  if (live.isHalftime) return `${renderIcon('play', { size: 13 })} Iniciar 2º Tempo`;
-  if (live.paused) return `${renderIcon('play', { size: 13 })} Retomar`;
-  return `${renderIcon('pause', { size: 13 })} Pausar`;
+  if (live.isHalftime) return `${renderIcon('play', { size: 16 })} Iniciar 2º Tempo`;
+  if (live.paused) return `${renderIcon('play', { size: 16 })} Retomar`;
+  return `${renderIcon('pause', { size: 16 })} Pausar`;
 }
 
 function renderInteractiveMatchScreen(state, live) {
@@ -1059,10 +1063,10 @@ function renderInteractiveMatchScreen(state, live) {
   const fatigueLabel = fatiguePct >= 70 ? 'Crítico' : fatiguePct >= 45 ? 'Alto' : 'Bom';
 
   const venueBadge = s.isNeutral
-    ? `<span class="venue-badge neutral">${renderIcon('tactic-equilibrado', { size: 13 })} Campo Neutro</span>`
+    ? `<span class="venue-badge neutral">${renderIcon('tactic-equilibrado', { size: 15 })} Campo Neutro</span>`
     : s.userSide === 'home'
-      ? `<span class="venue-badge home">${renderIcon('stadium', { size: 13 })} Em Casa</span>`
-      : `<span class="venue-badge away">${renderIcon('fast-forward', { size: 13 })} Fora de Casa</span>`;
+      ? `<span class="venue-badge home">${renderIcon('stadium', { size: 15 })} Em Casa</span>`
+      : `<span class="venue-badge away">${renderIcon('fast-forward', { size: 15 })} Fora de Casa</span>`;
 
   const homeEv = s.events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
   const awayEv = s.events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
@@ -1087,7 +1091,7 @@ function renderInteractiveMatchScreen(state, live) {
         title="${escapeHtml(t.summary)}"
       >
         <div class="tactic-btn-top">
-          <span class="tactic-icon">${renderIcon(getTacticIconKey(tid), { size: 16 })}</span>
+          <span class="tactic-icon">${renderIcon(getTacticIconKey(tid), { size: 22 })}</span>
           <span class="tactic-name">${t.shortName}</span>
           <span class="tactic-key">${t.hotkey}</span>
         </div>
@@ -1096,32 +1100,32 @@ function renderInteractiveMatchScreen(state, live) {
   }).join('');
 
   const penHtml = s.ph != null && s.pa != null
-    ? `<div class="match-pen-banner" id="matchPenTag">${renderIcon('penalty', { size: 14 })} Pênaltis: ${s.ph} x ${s.pa}</div>`
+    ? `<div class="match-pen-banner" id="matchPenTag">${renderIcon('penalty', { size: 15 })} Pênaltis: ${s.ph} x ${s.pa}</div>`
     : '<div class="match-pen-banner hidden" id="matchPenTag"></div>';
 
   const halftimeBannerHtml = `
     <div class="match-halftime-banner ${live.isHalftime && !live.completed ? '' : 'hidden'}" id="matchHalftimeBanner">
       <div>
-        <div class="match-halftime-title">${renderIcon('clock', { size: 15 })} Intervalo (45') — Pausa Tática</div>
+        <div class="match-halftime-title">${renderIcon('clock', { size: 18 })} Intervalo (45') — Pausa Tática</div>
         <div class="match-halftime-sub">Reavalie o placar, o desgaste e a postura do seu clube antes de voltar para o 2º tempo.</div>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" data-action="live-toggle-pause">${renderIcon('play', { size: 13 })} Iniciar 2º Tempo</button>
+      <button type="button" class="btn btn-primary btn-sm" data-action="live-toggle-pause">${renderIcon('play', { size: 16 })} Iniciar 2º Tempo</button>
     </div>`;
 
   const finishedBannerHtml = live.completed
     ? `
       <div class="match-finished-banner" id="matchFinishedBanner">
         <div>
-          <div class="match-finished-title">${renderIcon('flag', { size: 15 })} Apito Final — Resultados Consolidados</div>
+          <div class="match-finished-title">${renderIcon('flag', { size: 18 })} Apito Final — Resultados Consolidados</div>
           <div class="match-finished-sub">
             ${s.anomaly
-              ? `${renderIcon('spark', { size: 14 })} <strong>${escapeHtml(s.anomaly.label)}:</strong> ${escapeHtml(s.anomaly.summary)}`
+              ? `${renderIcon('spark', { size: 16 })} <strong>${escapeHtml(s.anomaly.label)}:</strong> ${escapeHtml(s.anomaly.summary)}`
               : 'A tabela, o ranking e a edição do Jogada! já foram atualizados.'}
           </div>
         </div>
         <div class="match-finished-actions">
-          <button type="button" class="btn btn-gold" data-action="live-open-gazette">${renderIcon('newspaper', { size: 14 })} Ler Jogada!</button>
-          <button type="button" class="btn btn-primary" data-action="live-exit">${renderIcon('check', { size: 14 })} Voltar à Central</button>
+          <button type="button" class="btn btn-gold" data-action="live-open-gazette">${renderIcon('newspaper', { size: 17 })} Ler Jogada!</button>
+          <button type="button" class="btn btn-primary" data-action="live-exit">${renderIcon('check', { size: 16 })} Voltar à Central</button>
         </div>
       </div>`
     : '';
@@ -1133,14 +1137,14 @@ function renderInteractiveMatchScreen(state, live) {
           <span class="live-clock num ${live.completed ? 'done' : ''}" id="matchClockValue">${clockLabel}</span>
           <div>
             <div class="match-comp-title">${escapeHtml(s.compLabel)} ${venueBadge}</div>
-            <div class="broadcast-badge">${renderIcon(channelIcon, { size: 14 })} ${escapeHtml(activeChannel.name)} • altere a emissora em Configurações</div>
+            <div class="broadcast-badge">${renderIcon(channelIcon, { size: 18 })} ${escapeHtml(activeChannel.name)} • altere a emissora em Configurações</div>
           </div>
         </div>
         <div class="match-topbar-controls">
           ${live.completed ? '' : `
             <button type="button" class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${renderPauseButtonInner(live)}</button>
-            <button type="button" class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 13 })} Velocidade: ${live.speed}x</button>
-            <button type="button" class="btn btn-sm btn-primary" data-action="live-skip" title="Simula minuto a minuto até os 90' mantendo o placar parcial e sua tática ativa">${renderIcon('fast-forward', { size: 13 })} Ir p/ Final</button>
+            <button type="button" class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="live-skip" title="Simula minuto a minuto até os 90' mantendo o placar parcial e sua tática ativa">${renderIcon('fast-forward', { size: 16 })} Ir p/ Final</button>
           `}
         </div>
       </div>
@@ -1155,7 +1159,7 @@ function renderInteractiveMatchScreen(state, live) {
             <div class="scoreboard-sub">
               <span class="div-badge div-${clubH.div}">${DIV_SHORT[clubH.div]}</span>
               <span>F${clubH.str}</span>
-              ${s.userSide === 'home' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 12 })} Seu Clube</span>` : ''}
+              ${s.userSide === 'home' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
               <span id="matchCardsHome">${renderMatchCardsTags(s.yellowHome, s.redHome)}</span>
             </div>
           </div>
@@ -1178,7 +1182,7 @@ function renderInteractiveMatchScreen(state, live) {
             <div class="scoreboard-sub">
               <span class="div-badge div-${clubA.div}">${DIV_SHORT[clubA.div]}</span>
               <span>F${clubA.str}</span>
-              ${s.userSide === 'away' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 12 })} Seu Clube</span>` : ''}
+              ${s.userSide === 'away' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
               <span id="matchCardsAway">${renderMatchCardsTags(s.yellowAway, s.redAway)}</span>
             </div>
           </div>
@@ -1193,7 +1197,7 @@ function renderInteractiveMatchScreen(state, live) {
       <div class="match-main-grid">
         <div class="card match-tactics-card">
           <div class="card-header">
-            <div class="card-title">${renderIcon('clipboard', { size: 15 })} Prancheta ao Vivo</div>
+            <div class="card-title">${renderIcon('clipboard', { size: 18 })} Prancheta ao Vivo</div>
             <div class="tactics-header-actions">
               ${live.completed ? '' : `
                 <button
@@ -1203,7 +1207,7 @@ function renderInteractiveMatchScreen(state, live) {
                   data-action="live-toggle-pause"
                   title="${miniPauseTitle}"
                   aria-label="Pausar ou retomar partida"
-                >${renderIcon(isPausedNow ? 'play' : 'pause', { size: 13 })}</button>
+                >${renderIcon(isPausedNow ? 'play' : 'pause', { size: 16 })}</button>
                 <button
                   type="button"
                   class="btn btn-mini-sq num"
@@ -1213,7 +1217,7 @@ function renderInteractiveMatchScreen(state, live) {
                   aria-label="Alternar velocidade"
                 >${live.speed}x</button>
               `}
-              <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics" title="Entender trade-offs das 5 táticas">${renderIcon('manual', { size: 13 })} Guia</button>
+              <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics" title="Entender trade-offs das 5 táticas">${renderIcon('manual', { size: 15 })} Guia</button>
             </div>
           </div>
 
@@ -1222,7 +1226,7 @@ function renderInteractiveMatchScreen(state, live) {
           </div>
 
           <div class="tactic-active-desc" id="activeTacticSummary">
-            ${renderIcon(getTacticIconKey(s.tactic), { size: 14 })} <strong>${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}
+            ${renderIcon(getTacticIconKey(s.tactic), { size: 17 })} <strong>${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}
           </div>
 
           <div class="match-meters">
@@ -1233,7 +1237,7 @@ function renderInteractiveMatchScreen(state, live) {
                   <strong>${escapeHtml(clubH.abbr)}</strong>
                   <span class="num" id="matchMomentumPctH">${momH}%</span>
                 </span>
-                <span class="momentum-center-label">${renderIcon('tactic-contra', { size: 13 })} Pressão</span>
+                <span class="momentum-center-label">${renderIcon('tactic-contra', { size: 15 })} Pressão</span>
                 <span class="momentum-side-tag" title="${escapeHtml(clubA.name)}">
                   <span class="num" id="matchMomentumPctA">${momA}%</span>
                   <strong>${escapeHtml(clubA.abbr)}</strong>
@@ -1248,7 +1252,7 @@ function renderInteractiveMatchScreen(state, live) {
 
             <div class="meter-block">
               <div class="meter-header">
-                <span>${renderIcon('warning', { size: 13 })} Desgaste Físico (Seu Clube)</span>
+                <span>${renderIcon('warning', { size: 15 })} Desgaste Físico (Seu Clube)</span>
                 <strong class="num" id="matchFatigueValue" style="color:${fatigueColor};">${fatiguePct}% (${fatigueLabel})</strong>
               </div>
               <div class="fatigue-bar">
@@ -1258,15 +1262,15 @@ function renderInteractiveMatchScreen(state, live) {
           </div>
 
           <div class="match-stats-mini" id="matchStatsMini">
-            <span>${renderIcon('penalty', { size: 13 })} Perigo: <strong class="num">${s.chancesHome}</strong> x <strong class="num">${s.chancesAway}</strong></span>
-            <span>${renderIcon('woodwork', { size: 13 })} Trave: <strong class="num">${s.woodworkHome}</strong> x <strong class="num">${s.woodworkAway}</strong></span>
-            <span>${renderIcon('glove', { size: 13 })} Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>
+            <span>${renderIcon('penalty', { size: 15 })} Perigo: <strong class="num">${s.chancesHome}</strong> x <strong class="num">${s.chancesAway}</strong></span>
+            <span>${renderIcon('woodwork', { size: 15 })} Trave: <strong class="num">${s.woodworkHome}</strong> x <strong class="num">${s.woodworkAway}</strong></span>
+            <span>${renderIcon('glove', { size: 15 })} Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>
           </div>
         </div>
 
         <div class="card match-feed-card">
           <div class="card-header">
-            <div class="card-title">${renderIcon(channelIcon, { size: 15 })} Lance a Lance (${escapeHtml(activeChannel.name)})</div>
+            <div class="card-title">${renderIcon(channelIcon, { size: 18 })} Lance a Lance (${escapeHtml(activeChannel.name)})</div>
             <span style="font-size:11.5px; color:var(--text-muted);">Mais recentes no topo</span>
           </div>
           <div class="commentary-feed" id="matchCommentaryFeed">
@@ -1366,7 +1370,7 @@ export function updateLiveView(state) {
     const penEl = document.getElementById('matchPenTag');
     if (penEl) {
       if (s.ph != null && s.pa != null) {
-        penEl.innerHTML = `${renderIcon('penalty', { size: 14 })} Pênaltis: ${s.ph} x ${s.pa}`;
+        penEl.innerHTML = `${renderIcon('penalty', { size: 15 })} Pênaltis: ${s.ph} x ${s.pa}`;
         penEl.classList.remove('hidden');
       } else {
         penEl.classList.add('hidden');
@@ -1400,7 +1404,7 @@ export function updateLiveView(state) {
 
     const miniPauseBtn = document.getElementById('btnMiniPause');
     if (miniPauseBtn) {
-      miniPauseBtn.innerHTML = renderIcon(isPausedNow ? 'play' : 'pause', { size: 13 });
+      miniPauseBtn.innerHTML = renderIcon(isPausedNow ? 'play' : 'pause', { size: 16 });
       miniPauseBtn.classList.toggle('is-paused', isPausedNow);
       miniPauseBtn.title = live.isHalftime
         ? 'Iniciar 2º Tempo (Espaço)'
@@ -1410,7 +1414,7 @@ export function updateLiveView(state) {
     }
 
     const speedBtn = document.getElementById('btnLiveSpeed');
-    if (speedBtn) speedBtn.innerHTML = `${renderIcon('speed', { size: 13 })} Velocidade: ${live.speed}x`;
+    if (speedBtn) speedBtn.innerHTML = `${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x`;
 
     const miniSpeedBtn = document.getElementById('btnMiniSpeed');
     if (miniSpeedBtn) miniSpeedBtn.textContent = `${live.speed}x`;
@@ -1443,9 +1447,9 @@ export function updateLiveView(state) {
     const statsMini = document.getElementById('matchStatsMini');
     if (statsMini) {
       statsMini.innerHTML = `
-        <span>${renderIcon('penalty', { size: 13 })} Perigo: <strong class="num">${s.chancesHome}</strong> x <strong class="num">${s.chancesAway}</strong></span>
-        <span>${renderIcon('woodwork', { size: 13 })} Trave: <strong class="num">${s.woodworkHome}</strong> x <strong class="num">${s.woodworkAway}</strong></span>
-        <span>${renderIcon('glove', { size: 13 })} Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>`;
+        <span>${renderIcon('penalty', { size: 15 })} Perigo: <strong class="num">${s.chancesHome}</strong> x <strong class="num">${s.chancesAway}</strong></span>
+        <span>${renderIcon('woodwork', { size: 15 })} Trave: <strong class="num">${s.woodworkHome}</strong> x <strong class="num">${s.woodworkAway}</strong></span>
+        <span>${renderIcon('glove', { size: 15 })} Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>`;
     }
 
     document.querySelectorAll('#matchTacticsGrid .tactic-btn').forEach(btn => {
@@ -1455,7 +1459,7 @@ export function updateLiveView(state) {
 
     const tacSummaryEl = document.getElementById('activeTacticSummary');
     if (tacSummaryEl) {
-      tacSummaryEl.innerHTML = `${renderIcon(getTacticIconKey(s.tactic), { size: 14 })} <strong>${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}`;
+      tacSummaryEl.innerHTML = `${renderIcon(getTacticIconKey(s.tactic), { size: 17 })} <strong>${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}`;
     }
 
     if (live.feedDirty) {
@@ -1482,14 +1486,14 @@ export function updateLiveView(state) {
   if (pauseBtn) pauseBtn.innerHTML = renderPauseButtonInner(live);
 
   const speedBtn = document.getElementById('btnLiveSpeed');
-  if (speedBtn) speedBtn.innerHTML = `${renderIcon('speed', { size: 13 })} Velocidade: ${live.speed}x`;
+  if (speedBtn) speedBtn.innerHTML = `${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x`;
 
   const listEl = document.getElementById('liveMatchesList');
   if (listEl) listEl.innerHTML = renderLiveMatchesHtml(state);
 }
 
 /* ==========================================================================
-   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE" & JOGADA! (FOLHA DE JORNAL)
+   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE" & JOGADA! (FAIXA VERDE + FOLHA JORNAL)
    ========================================================================== */
 function renderClubFormMini(state, clubId) {
   const club = getClubById(state, clubId);
@@ -1536,14 +1540,14 @@ function renderFollowedClubNextMatchCard(state) {
         <div class="next-match-idle-left">
           ${renderCrest(club, 36)}
           <div>
-            <div class="next-match-kicker">${renderIcon('star-full', { size: 13 })} SEU CLUBE • ${escapeHtml(nextDate.label)}</div>
+            <div class="next-match-kicker">${renderIcon('star-full', { size: 15 })} SEU CLUBE • ${escapeHtml(nextDate.label)}</div>
             <div style="font-size:13px; color:var(--text-muted);">${escapeHtml(reason)}</div>
           </div>
         </div>
         <div class="next-match-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-action="skip-to-next-club-match">${renderIcon('fast-forward', { size: 13 })} Pular p/ Próximo Jogo</button>
-          <button type="button" class="btn btn-sm" data-action="sim-round">${renderIcon('play', { size: 13 })} Simular Data</button>
-          <button type="button" class="btn btn-live btn-sm" data-action="watch-live">${renderIcon('live', { size: 14 })} Assistir Rodada</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="skip-to-next-club-match">${renderIcon('fast-forward', { size: 16 })} Pular p/ Próximo Jogo</button>
+          <button type="button" class="btn btn-sm" data-action="sim-round">${renderIcon('play', { size: 15 })} Simular Data</button>
+          <button type="button" class="btn btn-live btn-sm" data-action="watch-live">${renderIcon('live', { size: 17 })} Assistir Rodada</button>
         </div>
       </div>`;
   }
@@ -1551,15 +1555,15 @@ function renderFollowedClubNextMatchCard(state) {
   const clubH = getClubById(state, matchInfo.homeId);
   const clubA = getClubById(state, matchInfo.awayId);
   const venueHtml = matchInfo.isNeutral
-    ? `${renderIcon('tactic-equilibrado', { size: 13 })} Campo Neutro`
+    ? `${renderIcon('tactic-equilibrado', { size: 15 })} Campo Neutro`
     : matchInfo.userSide === 'home'
-      ? `${renderIcon('stadium', { size: 13 })} Mandante (Em Casa)`
-      : `${renderIcon('fast-forward', { size: 13 })} Visitante (Fora)`;
+      ? `${renderIcon('stadium', { size: 15 })} Mandante (Em Casa)`
+      : `${renderIcon('fast-forward', { size: 15 })} Visitante (Fora)`;
 
   return `
     <div class="next-match-hero">
       <div class="next-match-top">
-        <span class="next-match-kicker">${renderIcon('star-full', { size: 13 })} PRÓXIMO JOGO DO SEU CLUBE • ${escapeHtml(matchInfo.compLabel)}</span>
+        <span class="next-match-kicker">${renderIcon('star-full', { size: 15 })} PRÓXIMO JOGO DO SEU CLUBE • ${escapeHtml(matchInfo.compLabel)}</span>
         <span class="next-match-venue">${venueHtml}</span>
       </div>
 
@@ -1589,15 +1593,15 @@ function renderFollowedClubNextMatchCard(state) {
       </div>
 
       <div class="next-match-actions">
-        <button type="button" class="btn btn-live" data-action="watch-live">${renderIcon('live', { size: 15 })} Comandar Ao Vivo (Táticas)</button>
-        <button type="button" class="btn btn-primary" data-action="sim-round">${renderIcon('play', { size: 14 })} Simular Rápido</button>
+        <button type="button" class="btn btn-live" data-action="watch-live">${renderIcon('live', { size: 18 })} Comandar Ao Vivo (Táticas)</button>
+        <button type="button" class="btn btn-primary" data-action="sim-round">${renderIcon('play', { size: 17 })} Simular Rápido</button>
       </div>
     </div>`;
 }
 
 function renderGazetteBadgeHtml(headline) {
-  const iconHtml = headline?.icon ? `${renderIcon(headline.icon, { size: 13 })} ` : '';
-  return `${iconHtml}${renderTextWithIcons(headline?.badge || 'JOGADA!', 13)}`;
+  const iconHtml = headline?.icon ? `${renderIcon(headline.icon, { size: 14 })} ` : '';
+  return `${iconHtml}${renderTextWithIcons(headline?.badge || 'JOGADA!', 14)}`;
 }
 
 function renderGazetteCoverCard(state) {
@@ -1611,7 +1615,7 @@ function renderGazetteCoverCard(state) {
   return `
     <div class="gazette-card ${toneCls}">
       <div class="gazette-masthead">
-        <span class="gazette-paper-name">${renderIcon('newspaper', { size: 16 })} JOGADA!</span>
+        ${renderJogadaWordmarkHtml('sm')}
         <span class="gazette-edition num">Ed. #${g.editionNumber} • ${g.year}</span>
       </div>
       <div class="gazette-badge-row">
@@ -1626,7 +1630,7 @@ function renderGazetteCoverCard(state) {
           ${cH && cA ? '<span style="font-size:11px; color:#57534e; font-weight:800;">×</span>' : ''}
           ${cA ? renderCrest(cA, 22) : ''}
         </div>
-        <button type="button" class="btn btn-sm btn-primary" data-action="open-gazette">${renderIcon('newspaper', { size: 14 })} Abrir Jornal</button>
+        <button type="button" class="btn btn-sm btn-primary" data-action="open-gazette">${renderIcon('newspaper', { size: 16 })} Abrir Jornal</button>
       </div>
     </div>`;
 }
@@ -1655,7 +1659,7 @@ export function openGazetteModal(state) {
             ${renderShinKickPixelSvg(48)}
           </div>
           <div>
-            <div class="gazette-corneta-label">${renderIcon('megaphone', { size: 13 })} CORNETA DA REDAÇÃO</div>
+            <div class="gazette-corneta-label">${renderIcon('megaphone', { size: 15 })} CORNETA DA REDAÇÃO</div>
             <div class="gazette-corneta-text">
               <strong>${escapeHtml(g.corneta.title)}:</strong> ${escapeHtml(g.corneta.text)}
             </div>
@@ -1672,13 +1676,13 @@ export function openGazetteModal(state) {
 
   openModal(`
     <div class="gazette-paper">
-      <header class="gazette-paper-header">
+      <header class="gazette-paper-header jogada-banner">
         <div class="gazette-ear">
           <strong>EDIÇÃO #${g.editionNumber}</strong>
           <span>Ano ${yearNum} • ${g.year}</span>
         </div>
         <div class="gazette-masthead-center">
-          <div class="gazette-paper-title">JOGADA!</div>
+          ${renderJogadaWordmarkHtml('lg')}
           <div class="gazette-paper-motto">"O diário esportivo que nunca perde a piada — desde 1994"</div>
         </div>
         <div class="gazette-ear">
@@ -1689,7 +1693,7 @@ export function openGazetteModal(state) {
       </header>
 
       <div class="gazette-dateline">
-        <span>${renderIcon('clock', { size: 12 })} ${escapeHtml(g.dateLabel)} • Temporada ${g.year}</span>
+        <span>${renderIcon('clock', { size: 14 })} ${escapeHtml(g.dateLabel)} • Temporada ${g.year}</span>
         <span>CADERNO DE ESPORTES • 80 CLUBES</span>
         <span>${renderGazetteBadgeHtml(g.headline)}</span>
       </div>
@@ -1776,29 +1780,29 @@ export function openSeasonSummaryModal(state) {
     const wonCup = champCup && champCup.id === userClub.id;
     const wonSC = champSC && champSC.id === userClub.id;
 
-    let verdictHtml = `${renderIcon('check', { size: 14 })} Permanência Garantida`;
+    let verdictHtml = `${renderIcon('check', { size: 16 })} Permanência Garantida`;
     let verdictTone = 'pitch';
     if (wonSerieA && wonCup) {
-      verdictHtml = `${renderTrophyIcon('supercup', 15)} DOBRADINHA HISTÓRICA!`;
+      verdictHtml = `${renderTrophyIcon('supercup', 18)} DOBRADINHA HISTÓRICA!`;
       verdictTone = 'gold';
     } else if (wonSerieA) {
-      verdictHtml = `${renderTrophyIcon('serieA', 15)} CAMPEÃO DA SÉRIE A!`;
+      verdictHtml = `${renderTrophyIcon('serieA', 18)} CAMPEÃO DA SÉRIE A!`;
       verdictTone = 'gold';
     } else if (wonCup) {
-      verdictHtml = `${renderTrophyIcon('cup', 15)} CAMPEÃO DA COPA!`;
+      verdictHtml = `${renderTrophyIcon('cup', 18)} CAMPEÃO DA COPA!`;
       verdictTone = 'gold';
     } else if (wonLowerDiv) {
       const divKey = ['serieA', 'serieB', 'serieC', 'serieD'][userClub.div] || 'serieB';
-      verdictHtml = `${renderTrophyIcon(divKey, 15)} CAMPEÃO DA ${DIV_NAMES[userClub.div].toUpperCase()}!`;
+      verdictHtml = `${renderTrophyIcon(divKey, 18)} CAMPEÃO DA ${DIV_NAMES[userClub.div].toUpperCase()}!`;
       verdictTone = 'gold';
     } else if (promoted) {
-      verdictHtml = `${renderIcon('upload', { size: 14 })} ACESSO GARANTIDO (G${userDivCfg.promoteCount})!`;
+      verdictHtml = `${renderIcon('upload', { size: 16 })} ACESSO GARANTIDO (G${userDivCfg.promoteCount})!`;
       verdictTone = 'blue';
     } else if (relegated) {
-      verdictHtml = `${renderIcon('warning', { size: 14 })} REBAIXADO (Z${userDivCfg.relegateCount})`;
+      verdictHtml = `${renderIcon('warning', { size: 16 })} REBAIXADO (Z${userDivCfg.relegateCount})`;
       verdictTone = 'red';
     } else if (wonSC) {
-      verdictHtml = `${renderTrophyIcon('supercup', 15)} CAMPEÃO DA SUPERCOPA!`;
+      verdictHtml = `${renderTrophyIcon('supercup', 18)} CAMPEÃO DA SUPERCOPA!`;
       verdictTone = 'gold';
     }
 
@@ -1807,14 +1811,14 @@ export function openSeasonSummaryModal(state) {
         <div class="season-summary-club-left">
           ${renderCrest(userClub, 58)}
           <div>
-            <div class="season-summary-club-kicker">${renderIcon('star-full', { size: 13 })} BALANÇO DO SEU CLUBE • ${state.year}</div>
+            <div class="season-summary-club-kicker">${renderIcon('star-full', { size: 15 })} BALANÇO DO SEU CLUBE • ${state.year}</div>
             <div class="season-summary-club-name">${escapeHtml(userClub.name)}</div>
             <div class="season-summary-club-line">
               <strong>${userPos}º na ${DIV_NAMES[userClub.div]}</strong>
               ${row ? ` • ${row.pts} pts (${row.v}V ${row.e}E ${row.d}D • SG ${sg > 0 ? '+' + sg : sg})` : ''}
             </div>
             <div class="season-summary-club-line">
-              Copa Nacional: <strong>${escapeHtml(cupLabel)}</strong>${wonSC ? ` • ${renderTrophyIcon('supercup', 13)} Campeão da Supercopa` : ''}
+              Copa Nacional: <strong>${escapeHtml(cupLabel)}</strong>${wonSC ? ` • ${renderTrophyIcon('supercup', 14)} Campeão da Supercopa` : ''}
             </div>
           </div>
         </div>
@@ -1831,7 +1835,7 @@ export function openSeasonSummaryModal(state) {
     { key: 'serieD', label: 'Campeão Série D', club: champD, hi: false }
   ].map(item => `
     <div class="summary-champ-card ${item.hi ? 'highlight' : ''}">
-      <span class="summary-champ-label">${renderTrophyIcon(item.key, 15)} ${item.label}</span>
+      <span class="summary-champ-label">${renderTrophyIcon(item.key, 18)} ${item.label}</span>
       <div class="summary-champ-club">
         ${item.club ? `${renderCrest(item.club, 24)} <span>${escapeHtml(item.club.name)}</span>` : '<span>—</span>'}
       </div>
@@ -1840,12 +1844,12 @@ export function openSeasonSummaryModal(state) {
   const promoSourceDiv = focusDiv === 0 ? 1 : focusDiv;
   const promoCfg = divsCfg[promoSourceDiv];
   const promoList = (standingsByDiv[promoSourceDiv] || []).slice(0, promoCfg.promoteCount);
-  const promoTitle = `${renderIcon('upload', { size: 14 })} Sobem da ${DIV_NAMES[promoSourceDiv]} → ${DIV_NAMES[promoSourceDiv - 1]}`;
+  const promoTitle = `${renderIcon('upload', { size: 16 })} Sobem da ${DIV_NAMES[promoSourceDiv]} → ${DIV_NAMES[promoSourceDiv - 1]}`;
 
   const relegSourceDiv = focusDiv === 3 ? 2 : focusDiv;
   const relegCfg = divsCfg[relegSourceDiv];
   const relegList = (standingsByDiv[relegSourceDiv] || []).slice(-relegCfg.relegateCount);
-  const relegTitle = `${renderIcon('warning', { size: 14 })} Caem da ${DIV_NAMES[relegSourceDiv]} → ${DIV_NAMES[relegSourceDiv + 1]}`;
+  const relegTitle = `${renderIcon('warning', { size: 16 })} Caem da ${DIV_NAMES[relegSourceDiv]} → ${DIV_NAMES[relegSourceDiv + 1]}`;
 
   const renderMoverRows = list => list.map(row => {
     const c = getClubById(state, row.clubId);
@@ -1862,7 +1866,7 @@ export function openSeasonSummaryModal(state) {
     <div class="season-summary-wrap">
       <div class="modal-header" style="margin-bottom:0;">
         <div>
-          <h3>${renderIcon('flag', { size: 16 })} Resumo Oficial da Temporada ${state.year}</h3>
+          <h3>${renderIcon('flag', { size: 18 })} Resumo Oficial da Temporada ${state.year}</h3>
           <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">Confira todos os campeões e acessos/rebaixamentos antes de iniciar ${state.year + 1}.</div>
         </div>
         <button type="button" class="modal-close" data-action="close-modal">✕</button>
@@ -1872,7 +1876,7 @@ export function openSeasonSummaryModal(state) {
 
       <div>
         <div class="settings-section-title" style="margin-bottom:8px;">
-          <span>${renderTrophyIcon('supercup', 15)} Quadro de Campeões de ${state.year}</span>
+          <span>${renderTrophyIcon('supercup', 18)} Quadro de Campeões de ${state.year}</span>
         </div>
         <div class="season-summary-champions">
           ${champCards}
@@ -1892,7 +1896,7 @@ export function openSeasonSummaryModal(state) {
 
       <div class="season-summary-footer">
         <button type="button" class="btn" data-action="close-modal">Continuar Conferindo ${state.year}</button>
-        <button type="button" class="btn btn-gold" data-action="next-season">${renderIcon('play', { size: 14 })} Iniciar Temporada ${state.year + 1}</button>
+        <button type="button" class="btn btn-gold" data-action="next-season">${renderIcon('play', { size: 16 })} Iniciar Temporada ${state.year + 1}</button>
       </div>
     </div>
   `, { wide: true });
@@ -2112,12 +2116,12 @@ function renderLegacyUniverseBanner(state) {
   return `
     <div class="legacy-banner">
       <div class="legacy-banner-text">
-        ${renderIcon('info', { size: 15 })} <strong>Save legado detectado (${state.clubs.length} clubes • 4×8):</strong>
+        ${renderIcon('info', { size: 17 })} <strong>Save legado detectado (${state.clubs.length} clubes • 4×8):</strong>
         seu campeonato antigo continua 100% jogável. Para estrear a expansão de <strong>80 clubes (4 Séries de 20, 38 rodadas e Copa em 7 fases)</strong>, salve um backup e inicie um novo universo.
       </div>
       <div class="legacy-banner-actions">
-        <button class="btn btn-sm" data-action="export-save">${renderIcon('save', { size: 13 })} Backup</button>
-        <button class="btn btn-sm btn-primary" data-action="start-80-universe">${renderIcon('spark', { size: 13 })} Iniciar 80 Clubes</button>
+        <button class="btn btn-sm" data-action="export-save">${renderIcon('save', { size: 15 })} Backup</button>
+        <button class="btn btn-sm btn-primary" data-action="start-80-universe">${renderIcon('spark', { size: 15 })} Iniciar 80 Clubes</button>
         <button class="btn btn-sm" data-action="dismiss-legacy-banner" title="Ocultar aviso nesta sessão">✕</button>
       </div>
     </div>`;
@@ -2152,28 +2156,28 @@ function renderCentralTab(state) {
   let bannerExtraClass = '';
 
   if (live) {
-    bannerTitle = `${renderIcon('live', { size: 16 })} Data ${state.dateIndex + 1}/${totalDates} — ${live.dateObj.label}`;
+    bannerTitle = `${renderIcon('live', { size: 19 })} Data ${state.dateIndex + 1}/${totalDates} — ${live.dateObj.label}`;
     bannerSub = getDateDescription(state, live.dateObj);
   } else if (seasonFinished && isViewingDefault) {
     const standingsA = getSortedStandings(state.leagues[0], state.clubs);
     const champA = getClubById(state, standingsA[0].clubId);
     const champCup = getClubById(state, state.cup.championId);
     const champSC = getClubById(state, state.supercup.winnerId);
-    bannerTitle = `${renderIcon('flag', { size: 16 })} Temporada ${state.year} Encerrada!`;
+    bannerTitle = `${renderIcon('flag', { size: 19 })} Temporada ${state.year} Encerrada!`;
     bannerSub = `Série A: ${escapeHtml(champA.name)} • Copa: ${escapeHtml(champCup.name)} • Supercopa: ${escapeHtml(champSC.name)}`;
   } else if (isViewedDatePlayed) {
-    bannerTitle = `${renderIcon('check', { size: 15 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
+    bannerTitle = `${renderIcon('check', { size: 18 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
     bannerSub = seasonFinished
       ? `Consultando resultados da temporada ${state.year}. Clique em Atual para retornar ao encerramento.`
       : `Próxima data a simular: Data ${state.dateIndex + 1}/${totalDates} (${nextSimDate.label}).`;
   } else if (isViewedDateNext) {
     bannerExtraClass = state.dateIndex > 0 ? 'preview-next' : '';
     const nextBadge = state.dateIndex > 0 ? ' <span class="date-status-badge next">Próxima</span>' : '';
-    bannerTitle = `${renderIcon('stadium', { size: 16 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label}${nextBadge}`;
+    bannerTitle = `${renderIcon('stadium', { size: 19 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label}${nextBadge}`;
     bannerSub = getDateDescription(state, displayDate);
   } else if (isViewedDateFuture) {
     bannerExtraClass = 'preview-future';
-    bannerTitle = `${renderIcon('clock', { size: 15 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge future">Futura</span>`;
+    bannerTitle = `${renderIcon('clock', { size: 18 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge future">Futura</span>`;
     bannerSub = `Consultando calendário futuro • Próxima data a simular: Data ${state.dateIndex + 1}/${totalDates} (${nextSimDate.label}).`;
   }
 
@@ -2193,17 +2197,17 @@ function renderCentralTab(state) {
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${renderPauseButtonInner(live)}</button>
-          <button class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 13 })} Velocidade: ${live.speed}x</button>
-          <button class="btn btn-sm btn-primary" data-action="live-skip">${renderIcon('fast-forward', { size: 13 })} Ir p/ Final</button>
+          <button class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x</button>
+          <button class="btn btn-sm btn-primary" data-action="live-skip">${renderIcon('fast-forward', { size: 16 })} Ir p/ Final</button>
         </div>
       </div>`;
   }
 
-  let matchesCardTitle = `${renderIcon('goal', { size: 15 })} Jogos da Data`;
+  let matchesCardTitle = `${renderIcon('goal', { size: 18 })} Jogos da Data`;
   let matchesSectionHtml = '';
 
   if (live) {
-    matchesCardTitle = `${renderIcon('live', { size: 15 })} Jogos Ao Vivo`;
+    matchesCardTitle = `${renderIcon('live', { size: 18 })} Jogos Ao Vivo`;
     if (live.dateObj.type === 'league') {
       matchesSectionHtml = `
         ${renderCentralLeagueSubtabs()}
@@ -2218,10 +2222,10 @@ function renderCentralTab(state) {
     }
   } else if (displayDate.type === 'league') {
     matchesCardTitle = isViewedDatePlayed
-      ? `${renderIcon('check', { size: 14 })} Resultados — ${displayDate.round + 1}ª Rodada`
+      ? `${renderIcon('check', { size: 17 })} Resultados — ${displayDate.round + 1}ª Rodada`
       : isViewedDateNext
-        ? `${renderIcon('stadium', { size: 15 })} Próximos Jogos — ${displayDate.round + 1}ª Rodada`
-        : `${renderIcon('clock', { size: 14 })} Jogos Futuros — ${displayDate.round + 1}ª Rodada`;
+        ? `${renderIcon('stadium', { size: 18 })} Próximos Jogos — ${displayDate.round + 1}ª Rodada`
+        : `${renderIcon('clock', { size: 17 })} Jogos Futuros — ${displayDate.round + 1}ª Rodada`;
     matchesSectionHtml = `
       ${renderCentralLeagueSubtabs()}
       ${renderLeagueRoundMatches(state, displayDate.round)}`;
@@ -2229,8 +2233,8 @@ function renderCentralTab(state) {
     const stage = state.cup.stages[displayDate.stage];
     const hasMatches = stage && Array.isArray(stage.matches) && stage.matches.length > 0;
     matchesCardTitle = isViewedDatePlayed
-      ? `${renderIcon('check', { size: 14 })} Resultados — Copa (${stage.name})`
-      : `${renderTrophyIcon('cup', 15)} Copa Nacional — ${stage.name}`;
+      ? `${renderIcon('check', { size: 17 })} Resultados — Copa (${stage.name})`
+      : `${renderTrophyIcon('cup', 18)} Copa Nacional — ${stage.name}`;
 
     if (hasMatches) {
       matchesSectionHtml = `
@@ -2240,22 +2244,22 @@ function renderCentralTab(state) {
     } else {
       matchesSectionHtml = `
         <div class="tbd-notice">
-          <div class="tbd-notice-icon">${renderTrophyIcon('cup', 30)}</div>
+          <div class="tbd-notice-icon">${renderTrophyIcon('cup', 32)}</div>
           <div class="tbd-notice-title">Confrontos da fase "${stage.name}" ainda não definidos</div>
           <p class="tbd-notice-text">
             Os clubes e mandos de campo desta fase serão definidos automaticamente assim que a fase anterior da Copa Nacional for concluída. Você pode continuar avançando para consultar as próximas rodadas das ligas.
           </p>
-          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">${renderIcon('bracket', { size: 14 })} Ver Chaveamento da Copa</button>
+          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">${renderIcon('bracket', { size: 16 })} Ver Chaveamento da Copa</button>
         </div>`;
     }
   } else if (displayDate.type === 'supercup') {
     const sc = state.supercup;
     const hasTeams = sc && sc.homeId != null && sc.awayId != null;
     matchesCardTitle = seasonFinished && isViewingDefault
-      ? `${renderTrophyIcon('supercup', 15)} Último Jogo da Temporada`
+      ? `${renderTrophyIcon('supercup', 18)} Último Jogo da Temporada`
       : isViewedDatePlayed
-        ? `${renderIcon('check', { size: 14 })} Resultado — Supercopa Nacional`
-        : `${renderTrophyIcon('supercup', 15)} Supercopa Nacional`;
+        ? `${renderIcon('check', { size: 17 })} Resultado — Supercopa Nacional`
+        : `${renderTrophyIcon('supercup', 18)} Supercopa Nacional`;
 
     if (hasTeams) {
       matchesSectionHtml = `
@@ -2264,17 +2268,17 @@ function renderCentralTab(state) {
         </div>
         ${seasonFinished && isViewingDefault ? `
           <div style="text-align:center; padding:14px 12px 4px;">
-            <button class="btn btn-gold" data-action="open-season-summary">${renderTrophyIcon('supercup', 15)} Ver Resumo de ${state.year} e Avançar</button>
+            <button class="btn btn-gold" data-action="open-season-summary">${renderTrophyIcon('supercup', 18)} Ver Resumo de ${state.year} e Avançar</button>
           </div>` : ''}`;
     } else {
       matchesSectionHtml = `
         <div class="tbd-notice">
-          <div class="tbd-notice-icon">${renderTrophyIcon('supercup', 32)}</div>
+          <div class="tbd-notice-icon">${renderTrophyIcon('supercup', 34)}</div>
           <div class="tbd-notice-title">Finalistas da Supercopa ${state.year} ainda não definidos</div>
           <p class="tbd-notice-text">
             A decisão única em campo neutro reunirá o Campeão da Série A e o Campeão da Copa Nacional (ou o Vice da Série A, caso o mesmo clube conquiste os dois títulos).
           </p>
-          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">${renderIcon('bracket', { size: 14 })} Ver Copa &amp; Supercopa</button>
+          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">${renderIcon('bracket', { size: 16 })} Ver Copa &amp; Supercopa</button>
         </div>`;
     }
   }
@@ -2294,7 +2298,7 @@ function renderCentralTab(state) {
   const headlinesHtml = (state.headlines || []).slice(0, 6).map(h => {
     const text = typeof h === 'string' ? h : h.text;
     const tone = typeof h === 'string' ? '' : (h.tone || '');
-    return `<div class="headline-item ${tone}">${renderTextWithIcons(text, 13)}</div>`;
+    return `<div class="headline-item ${tone}">${renderTextWithIcons(text, 15)}</div>`;
   }).join('');
 
   return `
@@ -2332,7 +2336,7 @@ function renderCentralTab(state) {
 
         <div class="card">
           <div class="card-header">
-            <div class="card-title">${renderIcon('table', { size: 15 })} Classificação${!isViewingDefault ? ' <span class="date-status-badge done">Atual</span>' : ''}</div>
+            <div class="card-title">${renderIcon('table', { size: 18 })} Classificação${!isViewingDefault ? ' <span class="date-status-badge done">Atual</span>' : ''}</div>
             <div class="card-header-actions">
               ${miniTableStepperHtml}
               <button class="btn btn-sm" data-action="switch-tab" data-tab="tables">Completa</button>
@@ -2343,7 +2347,7 @@ function renderCentralTab(state) {
 
         <div class="card">
           <div class="card-header">
-            <div class="card-title">${renderIcon('megaphone', { size: 15 })} Plantão da Temporada</div>
+            <div class="card-title">${renderIcon('megaphone', { size: 18 })} Plantão da Temporada</div>
           </div>
           <div class="headline-list">${headlinesHtml}</div>
         </div>
@@ -2373,7 +2377,7 @@ function renderTablesTab(state) {
     <div class="grid-2">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">${renderIcon('table', { size: 15 })} Classificação — ${league.name} (${state.year})</div>
+          <div class="card-title">${renderIcon('table', { size: 18 })} Classificação — ${league.name} (${state.year})</div>
           <span style="font-size:12px; color:var(--text-muted);">Turno e Returno (${totalRounds} rodadas • ${league.clubIds.length} clubes)</span>
         </div>
         ${renderStandingsTable(state, uiState.tableDiv, false)}
@@ -2381,7 +2385,7 @@ function renderTablesTab(state) {
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title">${renderIcon('clock', { size: 15 })} Jogos por Rodada</div>
+          <div class="card-title">${renderIcon('clock', { size: 18 })} Jogos por Rodada</div>
           <div class="stepper-nav">
             <button class="btn stepper-btn" data-action="step-table-round" data-delta="-1" ${prevDisabled} title="Rodada anterior (←)" aria-label="Rodada anterior">${CHEVRON_LEFT_SVG}</button>
             <span class="stepper-label stepper-label--round num">${statusDot}${uiState.tableRound + 1}ª Rodada</span>
@@ -2447,7 +2451,7 @@ function renderCupPrelimMatchesHtml(state) {
   if (!stage || stage.matches.length === 0) {
     return `
       <div class="tbd-notice">
-        <div class="tbd-notice-icon">${renderTrophyIcon('cup', 30)}</div>
+        <div class="tbd-notice-icon">${renderTrophyIcon('cup', 32)}</div>
         <div class="tbd-notice-title">Confrontos da ${stage ? stage.name : 'Fase'} ainda não definidos</div>
         <p class="tbd-notice-text">
           Os duelos desta fase serão gerados automaticamente após a conclusão da fase anterior da Copa Nacional.
@@ -2491,7 +2495,7 @@ function renderCupTab(state) {
 
   const supercupHtml = `
     <div class="supercup-hero">
-      <h3>${renderTrophyIcon('supercup', 18)} Supercopa Nacional ${state.year}</h3>
+      <h3 style="display:inline-flex; align-items:center; gap:8px;">${renderTrophyIcon('supercup', 22)} Supercopa Nacional ${state.year}</h3>
       <div style="font-size:12px; color:var(--text-muted);">Campo Neutro • Campeão da Série A vs. Campeão da Copa Nacional</div>
       ${scH && scA ? `
         <div class="supercup-match">
@@ -2517,10 +2521,10 @@ function renderCupTab(state) {
       ${supercupHtml}
       <div class="card">
         <div class="card-header">
-          <div class="card-title">${renderTrophyIcon('cup', 16)} Chaveamento da Copa Nacional (${state.year})</div>
+          <div class="card-title">${renderTrophyIcon('cup', 18)} Chaveamento da Copa Nacional (${state.year})</div>
           <div class="card-header-actions">
             <span style="font-size:12px; color:var(--text-muted);">Jogo único • Mando da divisão superior / Ranking</span>
-            <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Abrir regras da Copa no Manual">${renderIcon('manual', { size: 13 })} Regras</button>
+            <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Abrir regras da Copa no Manual">${renderIcon('manual', { size: 15 })} Regras</button>
           </div>
         </div>
         <div class="bracket-scroll">
@@ -2541,8 +2545,8 @@ function renderCupTab(state) {
 
   const viewSwitchHtml = `
     <div class="subtabs" style="margin-bottom:12px;">
-      <button class="subtab ${activeView === 'prelim' ? 'active' : ''}" data-action="set-cup-view" data-view="prelim">${renderIcon('tactic-ofensivo', { size: 14 })} Fases Preliminares (1ª a 3ª)</button>
-      <button class="subtab ${activeView === 'final' ? 'active' : ''}" data-action="set-cup-view" data-view="final">${renderIcon('bracket', { size: 14 })} Fase Final (Oitavas → Final)</button>
+      <button class="subtab ${activeView === 'prelim' ? 'active' : ''}" data-action="set-cup-view" data-view="prelim">${renderIcon('tactic-ofensivo', { size: 16 })} Fases Preliminares (1ª a 3ª)</button>
+      <button class="subtab ${activeView === 'final' ? 'active' : ''}" data-action="set-cup-view" data-view="final">${renderIcon('bracket', { size: 16 })} Fase Final (Oitavas → Final)</button>
     </div>`;
 
   let cupBodyHtml = '';
@@ -2553,7 +2557,7 @@ function renderCupTab(state) {
       const done = st && st.matches.length > 0 && st.matches.every(m => m.played);
       return `
         <button class="subtab ${prelimIdx === idx ? 'active' : ''}" data-action="set-cup-prelim-stage" data-stage="${idx}">
-          ${done ? `${renderIcon('check', { size: 12 })} ` : ''}${st.name} (${countTxt})
+          ${done ? `${renderIcon('check', { size: 14 })} ` : ''}${st.name} (${countTxt})
         </button>`;
     }).join('');
 
@@ -2586,10 +2590,10 @@ function renderCupTab(state) {
     ${supercupHtml}
     <div class="card">
       <div class="card-header">
-        <div class="card-title">${renderTrophyIcon('cup', 16)} Copa Nacional — 80 Clubes (${state.year})</div>
+        <div class="card-title">${renderTrophyIcon('cup', 18)} Copa Nacional — 80 Clubes (${state.year})</div>
         <div class="card-header-actions">
           <span style="font-size:12px; color:var(--text-muted);">7 fases • Jogo único eliminatório</span>
-          <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Ler regras completas da Copa e Supercopa">${renderIcon('manual', { size: 13 })} Regras</button>
+          <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Ler regras completas da Copa e Supercopa">${renderIcon('manual', { size: 15 })} Regras</button>
         </div>
       </div>
       ${viewSwitchHtml}
@@ -2625,7 +2629,7 @@ function renderChartsTab(state) {
     <div class="chart-filter-bar">
       ${filterDefs.map(f => `
         <button class="subtab ${uiState.chartFilter === f.key ? 'active' : ''}" data-action="set-chart-filter" data-filter="${f.key}">
-          ${renderIcon(f.icon, { size: 13 })} ${f.label}
+          ${renderIcon(f.icon, { size: 15 })} ${f.label}
         </button>`).join('')}
     </div>` : '';
 
@@ -2651,7 +2655,7 @@ function renderChartsTab(state) {
     <div style="display:flex; flex-direction:column; gap:16px;">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">${renderIcon('chart', { size: 15 })} Evolução de Posições na Temporada (${state.year})</div>
+          <div class="card-title">${renderIcon('chart', { size: 18 })} Evolução de Posições na Temporada (${state.year})</div>
           <div class="chart-controls" style="margin:0;">
             <select class="input-select" data-action="set-chart-div">${divOptions}</select>
           </div>
@@ -2669,14 +2673,14 @@ function renderChartsTab(state) {
       <div class="grid-equal">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">${renderIcon('ranking', { size: 15 })} Top 12 — Ranking Nacional</div>
+            <div class="card-title">${renderIcon('ranking', { size: 18 })} Top 12 — Ranking Nacional</div>
           </div>
           <div class="chart-box">${renderRankingBarChart(state)}</div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <div class="card-title">${renderTrophyIcon('supercup', 15)} Quadro Geral de Títulos</div>
+            <div class="card-title">${renderTrophyIcon('supercup', 18)} Quadro Geral de Títulos</div>
           </div>
           <div class="chart-box">${renderTitlesStackedChart(state)}</div>
         </div>
@@ -2684,7 +2688,7 @@ function renderChartsTab(state) {
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title">${renderIcon('chart', { size: 15 })} Curva Histórica de Força &amp; Divisões</div>
+          <div class="card-title">${renderIcon('chart', { size: 18 })} Curva Histórica de Força &amp; Divisões</div>
           <div class="chart-controls" style="margin:0;">
             <select class="input-select" data-action="set-chart-club">${clubOptions}</select>
           </div>
@@ -2820,7 +2824,7 @@ function renderRankingTab(state) {
   ];
 
   const subtabs = modes.map(m =>
-    `<button class="subtab ${uiState.rankingMode === m.key ? 'active' : ''}" data-action="set-ranking-mode" data-mode="${m.key}">${renderIcon(m.icon, { size: 14 })} ${m.label}</button>`
+    `<button class="subtab ${uiState.rankingMode === m.key ? 'active' : ''}" data-action="set-ranking-mode" data-mode="${m.key}">${renderIcon(m.icon, { size: 16 })} ${m.label}</button>`
   ).join('');
 
   const divFilterPills = [
@@ -2848,7 +2852,7 @@ function renderRankingTab(state) {
       <div class="subtabs">${subtabs}</div>
       <div class="card">
         <div class="card-header">
-          <div class="card-title">${renderIcon('ranking', { size: 15 })} Ranking Nacional de Clubes (${state.year})</div>
+          <div class="card-title">${renderIcon('ranking', { size: 18 })} Ranking Nacional de Clubes (${state.year})</div>
           <span style="font-size:12px; color:var(--text-muted);">Define o mando da Copa em duelos da mesma divisão</span>
         </div>
         ${toolbarHtml}
@@ -2878,7 +2882,7 @@ function renderRankingTab(state) {
     <div class="subtabs">${subtabs}</div>
     <div class="card">
       <div class="card-header">
-        <div class="card-title">${renderIcon(activeMode.icon, { size: 15 })} ${activeMode.label}</div>
+        <div class="card-title">${renderIcon(activeMode.icon, { size: 18 })} ${activeMode.label}</div>
       </div>
       ${toolbarHtml}
       <div class="table-wrap">
@@ -2918,19 +2922,19 @@ function renderHistoryTab(state) {
   const recordsHtml = `
     <div class="grid-records">
       <div class="record-card">
-        <span class="record-label">${renderTrophyIcon('serieA', 14)} Maior Campeão — Série A</span>
+        <span class="record-label">${renderTrophyIcon('serieA', 16)} Maior Campeão — Série A</span>
         <span class="record-value">${topA && topA.titles.serieA > 0 ? `${escapeHtml(topA.name)} (${topA.titles.serieA})` : '—'}</span>
       </div>
       <div class="record-card">
-        <span class="record-label">${renderTrophyIcon('cup', 14)} Maior Campeão — Copa</span>
+        <span class="record-label">${renderTrophyIcon('cup', 16)} Maior Campeão — Copa</span>
         <span class="record-value">${topCup && topCup.titles.cup > 0 ? `${escapeHtml(topCup.name)} (${topCup.titles.cup})` : '—'}</span>
       </div>
       <div class="record-card">
-        <span class="record-label">${renderIcon('chart', { size: 14 })} Recorde de Pontos (Série A)</span>
+        <span class="record-label">${renderIcon('chart', { size: 16 })} Recorde de Pontos (Série A)</span>
         <span class="record-value">${maxPtsClub ? `${maxPts.pts} pts — ${escapeHtml(maxPtsClub.name)} (${maxPts.year})` : '—'}</span>
       </div>
       <div class="record-card">
-        <span class="record-label">${renderIcon('goal', { size: 14 })} Maior Goleada</span>
+        <span class="record-label">${renderIcon('goal', { size: 16 })} Maior Goleada</span>
         <span class="record-value" title="${bigWClub && bigLClub ? `${escapeHtml(bigWClub.name)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.name)}` : ''}">${bigWClub ? `${escapeHtml(bigWClub.abbr)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.abbr)} (${bigWin.year})` : '—'}</span>
       </div>
     </div>`;
@@ -2965,7 +2969,7 @@ function renderHistoryTab(state) {
     ${recordsHtml}
     <div class="card">
       <div class="card-header">
-        <div class="card-title">${renderIcon('history', { size: 15 })} Campeões por Temporada</div>
+        <div class="card-title">${renderIcon('history', { size: 18 })} Campeões por Temporada</div>
         <span style="font-size:12px; color:var(--text-muted);">${state.history.length} temporada(s) concluída(s)</span>
       </div>
       <div class="table-wrap">
@@ -3047,16 +3051,16 @@ export function openClubModal(state, clubId) {
 
     <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; align-items:center; justify-content:space-between;">
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
-        <span class="trophy-pill">${renderTrophyIcon('serieA', 14)} Série A: ${club.titles.serieA}</span>
-        <span class="trophy-pill">${renderTrophyIcon('cup', 14)} Copa: ${club.titles.cup}</span>
-        <span class="trophy-pill">${renderTrophyIcon('supercup', 14)} Supercopa: ${club.titles.supercup}</span>
-        <span class="trophy-pill">${renderTrophyIcon('serieB', 14)} Série B: ${club.titles.serieB}</span>
-        <span class="trophy-pill">${renderTrophyIcon('serieC', 14)} Série C: ${club.titles.serieC}</span>
-        <span class="trophy-pill">${renderTrophyIcon('serieD', 14)} Série D: ${club.titles.serieD}</span>
+        <span class="trophy-pill">${renderTrophyIcon('serieA', 16)} Série A: ${club.titles.serieA}</span>
+        <span class="trophy-pill">${renderTrophyIcon('cup', 16)} Copa: ${club.titles.cup}</span>
+        <span class="trophy-pill">${renderTrophyIcon('supercup', 16)} Supercopa: ${club.titles.supercup}</span>
+        <span class="trophy-pill">${renderTrophyIcon('serieB', 16)} Série B: ${club.titles.serieB}</span>
+        <span class="trophy-pill">${renderTrophyIcon('serieC', 16)} Série C: ${club.titles.serieC}</span>
+        <span class="trophy-pill">${renderTrophyIcon('serieD', 16)} Série D: ${club.titles.serieD}</span>
       </div>
       ${isFollowed
-        ? `<button class="btn" data-action="open-club-selector">${renderIcon('swap', { size: 14 })} Trocar de Clube</button>`
-        : `<button class="btn btn-primary" data-action="follow-club" data-club-id="${club.id}">${renderIcon('star-full', { size: 14 })} Comandar Clube</button>`}
+        ? `<button class="btn" data-action="open-club-selector">${renderIcon('swap', { size: 16 })} Trocar de Clube</button>`
+        : `<button class="btn btn-primary" data-action="follow-club" data-club-id="${club.id}">${renderIcon('star-full', { size: 16 })} Comandar Clube</button>`}
     </div>
 
     <div class="table-wrap">
@@ -3090,19 +3094,19 @@ function getClubDossierProfile(state, club) {
   const totalInDiv = Math.max(1, sameDiv.length);
   const relPos = divRank / totalInDiv;
 
-  let expectationHtml = `${renderIcon('tactic-equilibrado', { size: 13 })} Meio de Tabela`;
+  let expectationHtml = `${renderIcon('tactic-equilibrado', { size: 15 })} Meio de Tabela`;
   if (club.div === 0) {
-    if (relPos <= 0.25) expectationHtml = `${renderTrophyIcon('serieA', 13)} Favorito ao Título`;
-    else if (relPos <= 0.55) expectationHtml = `${renderIcon('tactic-ofensivo', { size: 13 })} Parte de Cima`;
-    else if (relPos <= 0.80) expectationHtml = `${renderIcon('tactic-retranca', { size: 13 })} Permanência na Elite`;
-    else expectationHtml = `${renderIcon('tactic-allout', { size: 13 })} Luta contra o Z4`;
+    if (relPos <= 0.25) expectationHtml = `${renderTrophyIcon('serieA', 15)} Favorito ao Título`;
+    else if (relPos <= 0.55) expectationHtml = `${renderIcon('tactic-ofensivo', { size: 15 })} Parte de Cima`;
+    else if (relPos <= 0.80) expectationHtml = `${renderIcon('tactic-retranca', { size: 15 })} Permanência na Elite`;
+    else expectationHtml = `${renderIcon('tactic-allout', { size: 15 })} Luta contra o Z4`;
   } else {
-    if (relPos <= 0.25) expectationHtml = `${renderIcon('upload', { size: 13 })} Favorito ao Acesso (G4)`;
-    else if (relPos <= 0.55) expectationHtml = `${renderIcon('chart', { size: 13 })} Briga pelo Acesso`;
+    if (relPos <= 0.25) expectationHtml = `${renderIcon('upload', { size: 15 })} Favorito ao Acesso (G4)`;
+    else if (relPos <= 0.55) expectationHtml = `${renderIcon('chart', { size: 15 })} Briga pelo Acesso`;
     else if (relPos <= 0.80 || club.div === 3) expectationHtml = club.div === 3
-      ? `${renderIcon('spark', { size: 13 })} Projeto de Escalada`
-      : `${renderIcon('tactic-equilibrado', { size: 13 })} Meio de Tabela`;
-    else expectationHtml = `${renderIcon('tactic-allout', { size: 13 })} Luta contra o Z4`;
+      ? `${renderIcon('spark', { size: 15 })} Projeto de Escalada`
+      : `${renderIcon('tactic-equilibrado', { size: 15 })} Meio de Tabela`;
+    else expectationHtml = `${renderIcon('tactic-allout', { size: 15 })} Luta contra o Z4`;
   }
 
   let difficultyCount = 3;
@@ -3167,11 +3171,11 @@ function renderClubDossierHtml(state, displayClubId) {
   const info = getClubDossierProfile(state, displayClub);
   const hasCustomSvg = Boolean(displayClub.crest && displayClub.crest.customSvg);
   const confirmBtnHtml = uiState.selectorIsInitial
-    ? `${renderIcon('goal', { size: 15 })} Começar com ${escapeHtml(selectedClub.name)}`
-    : `${renderIcon('star-full', { size: 15 })} Comandar ${escapeHtml(selectedClub.name)}`;
+    ? `${renderIcon('goal', { size: 17 })} Começar com ${escapeHtml(selectedClub.name)}`
+    : `${renderIcon('star-full', { size: 17 })} Comandar ${escapeHtml(selectedClub.name)}`;
   const statusPill = isHoverPreview
-    ? `<span class="dossier-status-pill preview">${renderIcon('search', { size: 12 })} Prévia (clique no escudo para selecionar)</span>`
-    : `<span class="dossier-status-pill selected">${renderIcon('check', { size: 12 })} Clube Selecionado</span>`;
+    ? `<span class="dossier-status-pill preview">${renderIcon('search', { size: 13 })} Prévia (clique no escudo para selecionar)</span>`
+    : `<span class="dossier-status-pill selected">${renderIcon('check', { size: 13 })} Clube Selecionado</span>`;
 
   return `
     <div class="dossier-hero">
@@ -3184,7 +3188,7 @@ function renderClubDossierHtml(state, displayClubId) {
         <span>•</span>
         <span>${escapeHtml(displayClub.city)}</span>
       </div>
-      ${hasCustomSvg ? `<span class="dossier-svg-pill">${renderIcon('svg-file', { size: 12 })} Escudo SVG Próprio</span>` : ''}
+      ${hasCustomSvg ? `<span class="dossier-svg-pill">${renderIcon('svg-file', { size: 13 })} Escudo SVG Próprio</span>` : ''}
     </div>
 
     <div class="dossier-str-box">
@@ -3374,8 +3378,8 @@ export function openClubSelectorModal(state, options = {}) {
     </button>`).join('');
 
   const headerTitle = isInitial
-    ? `${renderIcon('goal', { size: 16 })} Escolha seu Clube — Temporada ${state.year}`
-    : `${renderIcon('star-full', { size: 16 })} Trocar de Clube`;
+    ? `${renderIcon('goal', { size: 18 })} Escolha seu Clube — Temporada ${state.year}`
+    : `${renderIcon('star-full', { size: 18 })} Trocar de Clube`;
   const headerSub = isInitial
     ? 'Passe o mouse para ver detalhes, clique 1× para fixar seu clube e confirme no botão (ou 2× para começar direto).'
     : 'Passe o mouse para comparar, clique 1× para selecionar ou 2× para assumir o comando direto.';
@@ -3387,7 +3391,7 @@ export function openClubSelectorModal(state, options = {}) {
         <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">${headerSub}</div>
       </div>
       <div class="modal-header-actions">
-        <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="overview" title="Abrir guia no Manual">${renderIcon('manual', { size: 14 })}</button>
+        <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="overview" title="Abrir guia no Manual">${renderIcon('manual', { size: 16 })}</button>
         ${isInitial ? '' : '<button type="button" class="modal-close" data-action="close-modal">✕</button>'}
       </div>
     </div>
@@ -3415,7 +3419,7 @@ export function openClubSelectorModal(state, options = {}) {
 }
 
 /* ==========================================================================
-   MODAL DE CONFIGURAÇÕES EXPANDIDO (SNES, SCANLINES, EMISSORAS & SAVE)
+   MODAL DE CONFIGURAÇÕES EXPANDIDO (ÍCONES 20px NOS CARDS E CANAIS)
    ========================================================================== */
 export function openSettingsModal(state) {
   const prefs = getPrefs();
@@ -3434,7 +3438,7 @@ export function openSettingsModal(state) {
       data-pref-key="theme"
       data-pref-val="${t.id}"
     >
-      <span class="settings-choice-title">${renderIcon(t.icon, { size: 15 })} ${t.title}</span>
+      <span class="settings-choice-title">${renderIcon(t.icon, { size: 20 })} ${t.title}</span>
       <span class="settings-choice-desc">${t.desc}</span>
     </button>`).join('');
 
@@ -3446,7 +3450,7 @@ export function openSettingsModal(state) {
       data-pref-key="fontMode"
       data-pref-val="${f.id}"
     >
-      <span class="settings-choice-title">${renderIcon('font', { size: 14 })} ${escapeHtml(f.name)}</span>
+      <span class="settings-choice-title">${renderIcon('font', { size: 20 })} ${escapeHtml(f.name)}</span>
       <span class="settings-choice-desc">${escapeHtml(f.desc)}</span>
     </button>`).join('');
 
@@ -3458,7 +3462,7 @@ export function openSettingsModal(state) {
       data-pref-key="crestStyle"
       data-pref-val="${cs.id}"
     >
-      <span class="settings-choice-title">${renderIcon('shield', { size: 14 })} ${escapeHtml(cs.name)}</span>
+      <span class="settings-choice-title">${renderIcon('shield', { size: 20 })} ${escapeHtml(cs.name)}</span>
       <span class="settings-choice-desc">${escapeHtml(cs.desc)}</span>
     </button>`).join('');
 
@@ -3473,24 +3477,24 @@ export function openSettingsModal(state) {
         data-pref-key="commentatorStyle"
         data-pref-val="${cid}"
       >
-        <span class="settings-channel-title">${renderIcon(getChannelIconKey(cid), { size: 15 })} ${escapeHtml(st.name)}</span>
+        <span class="settings-channel-title">${renderIcon(getChannelIconKey(cid), { size: 20 })} ${escapeHtml(st.name)}</span>
         <span class="settings-channel-desc">${escapeHtml(st.desc)}</span>
       </button>`;
   }).join('');
 
   openModal(`
     <div class="modal-header">
-      <h3>${renderIcon('settings', { size: 16 })} Configurações, Visual SNES &amp; Save</h3>
+      <h3>${renderIcon('settings', { size: 19 })} Configurações, Visual SNES &amp; Save</h3>
       <div class="modal-header-actions">
-        <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="visual-qol" title="Guia de Visual SNES e Atalhos">${renderIcon('manual', { size: 13 })} Visual &amp; Atalhos</button>
+        <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="visual-qol" title="Guia de Visual SNES e Atalhos">${renderIcon('manual', { size: 15 })} Visual &amp; Atalhos</button>
         <button type="button" class="modal-close" data-action="close-modal">✕</button>
       </div>
     </div>
 
     <!-- VISUAL SNES, TIPOGRAFIA & ESCUDOS -->
     <div class="settings-section-title">
-      <span>${renderIcon('crt', { size: 15 })} Identidade Visual, Tipografia &amp; Escudos</span>
-      <button type="button" class="btn btn-sm" data-action="reset-prefs" title="Voltar para Dia de Jogo + Híbrida SNES + Escudos 16-bit">${renderIcon('reset', { size: 13 })} Restaurar Padrões</button>
+      <span>${renderIcon('crt', { size: 17 })} Identidade Visual, Tipografia &amp; Escudos</span>
+      <button type="button" class="btn btn-sm" data-action="reset-prefs" title="Voltar para Dia de Jogo + Híbrida SNES + Escudos 16-bit">${renderIcon('reset', { size: 15 })} Restaurar Padrões</button>
     </div>
 
     <div class="settings-pref-grid-2">
@@ -3509,7 +3513,7 @@ export function openSettingsModal(state) {
     <div class="settings-toggles-list">
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="scanlines">
         <span class="settings-toggle-info">
-          <span class="settings-toggle-title">${renderIcon('crt', { size: 14 })} Scanlines (Filtro CRT 16-bit)</span>
+          <span class="settings-toggle-title">${renderIcon('crt', { size: 20 })} Scanlines (Filtro CRT 16-bit)</span>
           <span class="settings-toggle-desc">Adiciona ou remove linhas sutis de TV de tubo sobre qualquer modo de tipografia.</span>
         </span>
         <span class="settings-toggle-pill ${prefs.scanlines ? 'on' : ''}">${prefs.scanlines ? 'ATIVADO' : 'OFF'}</span>
@@ -3517,7 +3521,7 @@ export function openSettingsModal(state) {
 
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="soundEnabled">
         <span class="settings-toggle-info">
-          <span class="settings-toggle-title">${renderIcon(prefs.soundEnabled ? 'sound-on' : 'sound-off', { size: 14 })} Áudio 16-bit (Web Audio API)</span>
+          <span class="settings-toggle-title">${renderIcon(prefs.soundEnabled ? 'sound-on' : 'sound-off', { size: 20 })} Áudio 16-bit (Web Audio API)</span>
           <span class="settings-toggle-desc">Apitos, fanfarra de gol próprio, tom de gol sofrido e fanfarra de título.</span>
         </span>
         <span class="settings-toggle-pill ${prefs.soundEnabled ? 'on' : ''}">${prefs.soundEnabled ? 'ATIVADO' : 'MUDO'}</span>
@@ -3525,7 +3529,7 @@ export function openSettingsModal(state) {
 
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="uiClicksEnabled">
         <span class="settings-toggle-info">
-          <span class="settings-toggle-title">${renderIcon('whistle', { size: 14 })} Cliques Retrô de Menu &amp; Abas</span>
+          <span class="settings-toggle-title">${renderIcon('whistle', { size: 20 })} Cliques Retrô de Menu &amp; Abas</span>
           <span class="settings-toggle-desc">Desative se quiser manter só os sons da partida (apitos, gols e táticas).</span>
         </span>
         <span class="settings-toggle-pill ${prefs.uiClicksEnabled ? 'on' : ''}">${prefs.uiClicksEnabled ? 'ATIVADO' : 'OFF'}</span>
@@ -3533,7 +3537,7 @@ export function openSettingsModal(state) {
 
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="skipIntro">
         <span class="settings-toggle-info">
-          <span class="settings-toggle-title">${renderIcon('tactic-contra', { size: 14 })} Pular Tela de Abertura (Splash)</span>
+          <span class="settings-toggle-title">${renderIcon('tactic-contra', { size: 20 })} Pular Tela de Abertura (Splash)</span>
           <span class="settings-toggle-desc">Vai direto para o Menu Inicial sem exibir a vinheta de 1,2s ao abrir o jogo.</span>
         </span>
         <span class="settings-toggle-pill ${prefs.skipIntro ? 'on' : ''}">${prefs.skipIntro ? 'PULAR' : 'EXIBIR'}</span>
@@ -3544,8 +3548,8 @@ export function openSettingsModal(state) {
 
     <!-- CANAL DE TRANSMISSÃO -->
     <div class="settings-section-title">
-      <span>${renderIcon('radio', { size: 15 })} Canal de Transmissão (Narração Ao Vivo)</span>
-      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics">${renderIcon('manual', { size: 13 })} Sobre</button>
+      <span>${renderIcon('radio', { size: 17 })} Canal de Transmissão (Narração Ao Vivo)</span>
+      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics">${renderIcon('manual', { size: 15 })} Sobre</button>
     </div>
     <div class="settings-channels-grid">
       ${channelsHtml}
@@ -3555,12 +3559,12 @@ export function openSettingsModal(state) {
 
     <!-- AVANÇO RÁPIDO & FERRAMENTAS -->
     <div class="settings-section-title">
-      <span>${renderIcon('fast-forward', { size: 15 })} Avanço Rápido &amp; Ferramentas</span>
+      <span>${renderIcon('fast-forward', { size: 17 })} Avanço Rápido &amp; Ferramentas</span>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:8px;">
-      <button type="button" class="btn btn-primary" data-action="sim-multi-seasons" data-count="5" title="Simula 5 temporadas completas rapidamente">${renderIcon('fast-forward', { size: 14 })} +5 Temporadas</button>
-      <a class="btn" href="./tools/crest-studio.html">${renderIcon('studio', { size: 14 })} Abrir Oficina de Escudos</a>
-      <button type="button" class="btn" data-action="open-start-menu">${renderIcon('home', { size: 14 })} Ir para Menu Inicial</button>
+      <button type="button" class="btn btn-primary" data-action="sim-multi-seasons" data-count="5" title="Simula 5 temporadas completas rapidamente">${renderIcon('fast-forward', { size: 17 })} +5 Temporadas</button>
+      <a class="btn" href="./tools/crest-studio.html">${renderIcon('studio', { size: 17 })} Abrir Oficina de Escudos</a>
+      <button type="button" class="btn" data-action="open-start-menu">${renderIcon('home', { size: 17 })} Ir para Menu Inicial</button>
     </div>
 
     <hr class="settings-divider" />
@@ -3572,7 +3576,7 @@ export function openSettingsModal(state) {
 
     <div class="storage-meter">
       <div class="storage-meter-header">
-        <span>${renderIcon('save', { size: 14 })} Espaço ocupado no navegador (localStorage)</span>
+        <span>${renderIcon('save', { size: 16 })} Espaço ocupado no navegador (localStorage)</span>
         <strong class="num">${stats.jsonKB} KB (${stats.pctOf5MB}% de ~5 MB)</strong>
       </div>
       <div class="storage-bar">
@@ -3581,20 +3585,20 @@ export function openSettingsModal(state) {
     </div>
 
     <div class="settings-section-title">
-      <span>${renderIcon('backup', { size: 15 })} Save do Campeonato &amp; Clubes/Packs (.json)</span>
-      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="save-packs">${renderIcon('manual', { size: 13 })} Ajuda</button>
+      <span>${renderIcon('backup', { size: 17 })} Save do Campeonato &amp; Clubes/Packs (.json)</span>
+      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="save-packs">${renderIcon('manual', { size: 15 })} Ajuda</button>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-      <button type="button" class="btn btn-primary" data-action="export-save">${renderIcon('download', { size: 14 })} Exportar Save (.json)</button>
+      <button type="button" class="btn btn-primary" data-action="export-save">${renderIcon('download', { size: 16 })} Exportar Save (.json)</button>
       <label class="btn clickable">
-        ${renderIcon('backup', { size: 14 })} Importar Save (.json)
+        ${renderIcon('backup', { size: 16 })} Importar Save (.json)
         <input type="file" accept=".json" id="importSaveInput" class="hidden" />
       </label>
       <label class="btn clickable">
-        ${renderIcon('upload', { size: 14 })} Importar Clube ou Pack (.json)
+        ${renderIcon('upload', { size: 16 })} Importar Clube ou Pack (.json)
         <input type="file" accept=".json" id="importClubOrPackInput" class="hidden" />
       </label>
-      <button type="button" class="btn btn-danger" data-action="reset-universe">${renderIcon('trash', { size: 14 })} Reiniciar Universo (80)</button>
+      <button type="button" class="btn btn-danger" data-action="reset-universe">${renderIcon('trash', { size: 16 })} Reiniciar Universo (80)</button>
     </div>
 
     <div style="background:var(--bg-card); border:1.5px solid var(--border); border-radius:4px; padding:11px; font-size:12px; color:var(--text-muted);">
@@ -3629,7 +3633,7 @@ export function openImportClubModal(state, clubData) {
 
   openModal(`
     <div class="modal-header">
-      <h3>${renderIcon('upload', { size: 16 })} Colocar Clube Importado na Liga</h3>
+      <h3>${renderIcon('upload', { size: 18 })} Colocar Clube Importado na Liga</h3>
       <button type="button" class="modal-close" data-action="close-modal">✕</button>
     </div>
 
@@ -3639,7 +3643,7 @@ export function openImportClubModal(state, clubData) {
         <div style="font-size:16px; font-weight:800;">${escapeHtml(clubData.name)} (${escapeHtml(clubData.abbr)})</div>
         <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">
           ${escapeHtml(clubData.city)} • Força <strong>${clubData.str}</strong>
-          ${hasCustomSvg ? ` • <span class="dossier-svg-pill">${renderIcon('svg-file', { size: 12 })} SVG Próprio</span>` : ''}
+          ${hasCustomSvg ? ` • <span class="dossier-svg-pill">${renderIcon('svg-file', { size: 13 })} SVG Próprio</span>` : ''}
         </div>
       </div>
     </div>
@@ -3661,10 +3665,10 @@ export function openImportClubModal(state, clubData) {
 
     <div style="display:flex; flex-direction:column; gap:8px;">
       <button type="button" class="btn btn-primary" data-action="confirm-import-club-new">
-        ${renderIcon('play', { size: 14 })} Iniciar Novo Universo (2026) com este Clube
+        ${renderIcon('play', { size: 16 })} Iniciar Novo Universo (2026) com este Clube
       </button>
       <button type="button" class="btn" data-action="confirm-import-club-replace">
-        ${renderIcon('swap', { size: 14 })} Apenas atualizar identidade desse slot no Save Atual (mantém tabela e histórico)
+        ${renderIcon('swap', { size: 16 })} Apenas atualizar identidade desse slot no Save Atual (mantém tabela e histórico)
       </button>
     </div>
   `);
@@ -3687,9 +3691,9 @@ export function renderApp(state) {
       const c = getClubById(state, state.followedClubId);
       pill.innerHTML = c
         ? `${renderCrest(c, 20)} <strong>${escapeHtml(c.name)}</strong> <span class="div-badge div-${c.div}">${DIV_SHORT[c.div]}</span>`
-        : `${renderIcon('goal', { size: 15 })} <strong>Escolher Clube</strong>`;
+        : `${renderIcon('goal', { size: 16 })} <strong>Escolher Clube</strong>`;
     } else {
-      pill.innerHTML = `${renderIcon('goal', { size: 15 })} <strong>Escolher Clube</strong>`;
+      pill.innerHTML = `${renderIcon('goal', { size: 16 })} <strong>Escolher Clube</strong>`;
     }
   }
 
