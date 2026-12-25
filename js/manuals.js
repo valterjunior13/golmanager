@@ -1,7 +1,7 @@
 /* ==========================================================================
    SISTEMA DE MANUAIS DO GOLMANAGER (MANUAL GERAL + MANUAIS CONTEXTUAIS)
    Compartilhado entre o Jogo Principal (index.html) e a Oficina (tools/).
-   Sprint 7 (v0.9): Documentação do Visor Pixel-Art, pênaltis e comemorações.
+   Sprint 8 (v1.0): Nova 8ª aba — Carreira, Diretoria, Cartas & Mercado.
    ========================================================================== */
 
 import { renderIcon, renderTrophyIcon } from './icons.js';
@@ -20,6 +20,13 @@ export const MANUAL_TOPICS = [
     shortLabel: 'Táticas & Partida',
     title: 'Tela de Partida, Visor Pixel-Art, Táticas & Pênaltis',
     subtitle: 'Visor retrô em Canvas, 5 posturas táticas, pênaltis cobrança a cobrança e 3 emissoras.'
+  },
+  {
+    id: 'career',
+    icon: 'briefcase',
+    shortLabel: 'Carreira & Diretoria',
+    title: 'Modo Carreira: Diretoria, Eventos, Cartas & Mercado',
+    subtitle: 'Confiança, Moral, audiências de demissão, patrocínios, upgrades e troca de clube.'
   },
   {
     id: 'cup',
@@ -60,6 +67,44 @@ export const MANUAL_TOPICS = [
 
 function renderTopicBody(topicId) {
   switch (topicId) {
+    case 'career':
+      return `
+        <div class="manual-section">
+          <h4>${renderIcon('briefcase', { size: 15 })} Diretoria, Expectativa &amp; Moral do Grupo</h4>
+          <p>Na aba <strong>${renderIcon('briefcase', { size: 13 })} Diretoria</strong> você acompanha o pulso político e financeiro do seu clube — sempre <strong>sem elenco individual de jogadores</strong>, mantendo o ritmo ágil clássico:</p>
+          <ul class="manual-list">
+            <li><strong>Confiança da Diretoria (0 a 100):</strong> sobe quando você cumpre ou supera a <strong>Expectativa da Temporada</strong>, avança na Copa e mantém o caixa saudável; cai com tropeços em casa, goleadas sofridas e dívidas.</li>
+            <li><strong>Moral do Grupo (-10 a +10):</strong> reflete o ambiente do vestiário e aplica um ajuste equilibrado em campo (até <code>±2,0</code> de força). Todo modificador combinado de Carreira respeita o teto rígido de <code>±4,5</code> para preservar o realismo do campeonato.</li>
+            <li><strong>Audiência de Demissão (Não Determinística):</strong> se a confiança entrar na zona crítica (<code>≤ 20</code>), existe chance crescente de convocação para uma <strong>Audiência Extraordinária</strong> com 3 argumentos para tentar convencer o conselho (como assumir um <em>Ultimato de 5 jogos</em> ou usar a carta <em>Blindagem Política</em>). Se for demitido, você recebe <strong>3 propostas de novos clubes</strong> no mesmo universo (ou pode iniciar um Novo Universo).</li>
+            <li><strong>Modo Livre (Sem Demissão):</strong> prefere simular livremente sem risco de queda? Ative o toggle <em>Modo Livre</em> em <strong>Configurações</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>${renderIcon('card', { size: 15 })} Eventos de Temporada (3 Marcos) &amp; Sistema de Cartas</h4>
+          <ul class="manual-list">
+            <li><strong>3 Marcos Decisivos:</strong> na <em>Pré-Temporada</em>, na <em>Virada de Turno</em> e na <em>Reta Final</em>, surgem situações inesperadas com <strong>3 escolhas de trade-offs reais</strong> — como lesão do destaque, polêmica no <em>Jogada!</em> ou veto temporário a uma postura tática em troca de bônus.</li>
+            <li><strong>Mão de até 4 Cartas:</strong> cartas de <strong>Próximo Jogo</strong> (<em>Bicho de Vestiário</em>, <em>Treino Fechado</em> e <em>Pressão de Bastidores</em>) podem ser armadas para 1 partida específica; cartas de <strong>Uso Imediato</strong> (<em>Palestra</em>, <em>DM Relâmpago</em> e <em>Blindagem Política</em>) resolvem crises na hora (e <em>Blindagem Política</em> também turbina sua defesa em uma Audiência).</li>
+            <li><strong>Simulações Rápidas:</strong> ao usar <em>Simular Temporada</em> ou <em>+5 Temporadas</em>, eventos pendentes são resolvidos de forma neutra automática para não travar o fluxo com pop-ups.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>${renderIcon('coin', { size: 15 })} Finanças, Patrocínio, Upgrades &amp; Mercado Abstrato</h4>
+          <ul class="manual-list">
+            <li><strong>Patrocínio Máster:</strong> no início de cada ano, escolha entre 3 contratos de marcas paródia (<em>Fixo Seguro</em>, <em>Misto com Meta</em> ou <em>Performance Alta</em>) — receitas e custos são escalonados para cada divisão (Séries A–D).</li>
+            <li><strong>Bilheteria &amp; Premiações:</strong> jogos em casa e fases vencidas na Copa alimentam o caixa automaticamente; folha e estrutura cobram custo operacional por rodada.</li>
+            <li><strong>4 Upgrades (Níveis 1 a 4):</strong> <em>CT</em> (rendimento e proteção contra lesões), <em>DM &amp; Fisiologia</em> (menos desgaste físico no Ao Vivo), <em>Estádio &amp; Sócio</em> (+bilheteria) e <em>Base &amp; Scout</em> (+valor na venda de promessas e bônus de cartas).</li>
+            <li><strong>Negociações Genéricas:</strong> a cada janela, você pode <em>Vender uma Promessa</em> (caixa alto, queda temporária de rendimento), <em>Rescindir com "Laranja Podre"</em> (custo moderado, +Moral) ou trazer um <em>Reforço Pontual</em>.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>${renderIcon('handshake', { size: 15 })} Negociar Troca de Clube no Meio do Campeonato</h4>
+          <p>Ao tentar trocar de clube pelo topo ou pelo Perfil durante a temporada, você envia uma <strong>Proposta de Contrato</strong> avaliada pela sua reputação atual e pelo salto de divisão. Se o clube recusar, o flerte vaza para o <em>Jogada!</em> (custa confiança na diretoria atual e aplica espera de 3 datas). Em <strong>zona de crise (<code>≤ 25</code>)</strong> ou com Audiência pendente, a troca fica bloqueada — não dá para fugir da demissão!</p>
+        </div>
+      `;
+
     case 'tactics':
       return `
         <div class="manual-section">
@@ -79,6 +124,7 @@ function renderTopicBody(topicId) {
           <p>Ao clicar em <strong>${renderIcon('live', { size: 13 })} Comandar Ao Vivo (Táticas)</strong> ou <strong>${renderIcon('live', { size: 13 })} Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
           <ul class="manual-list">
             <li><strong>Controles Rápidos na Prancheta:</strong> além da barra superior, há botões quadrados de <strong>Pausa/Retomar</strong> e <strong>Velocidade</strong> (<code>1x/2x/4x</code>) direto na <em>Prancheta ao Vivo</em> para ajustar o ritmo sem tirar o mouse das táticas.</li>
+            <li><strong>Cartas &amp; Veto Tático:</strong> se você armou uma Carta de Jogo na aba Diretoria, ela aparece destacada na prancheta. Caso um evento da temporada tenha bloqueado uma postura tática temporariamente, o botão ficará sinalizado e bloqueado até o efeito passar.</li>
             <li><strong>Integridade da Partida:</strong> o botão <strong>Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida ou dos pênaltis, o jogo retoma exatamente de onde parou.</li>
             <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>Pular p/ Próximo Jogo</strong> ou acompanhar a rodada normalmente.</li>
           </ul>
@@ -115,7 +161,7 @@ function renderTopicBody(topicId) {
             <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão) e <em>Nítido (Vetorial)</em>.</li>
             <li><strong>${renderIcon('tv', { size: 14 })} Visor Pixel-Art (Canvas 2D):</strong> liga ou desliga as animações de melhores momentos, pré-jogo e pênaltis na Tela de Partida.</li>
             <li><strong>${renderIcon('crt', { size: 14 })} Scanlines (CRT 16-bit):</strong> flag opcional que adiciona linhas sutis de TV de tubo sobre a tela.</li>
-            <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, gols, bola na trave, defesaça, cartões, cobranças de pênalti, cliques de menu e fanfarra de título).</li>
+            <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, gols, bola na trave, defesaça, cartões, cobranças de pênalti, moedas/caixa, alertas de diretoria, cliques de menu e fanfarra de título).</li>
           </ul>
         </div>
 
@@ -136,7 +182,7 @@ function renderTopicBody(topicId) {
             <li><code>←</code> e <code>→</code> — Navegar entre datas na <em>Central da Rodada</em> ou entre rodadas em <em>Tabelas (A–D)</em>.</li>
             <li><code>S</code> — Simular rodada rapidamente (fora de modais e partidas ao vivo).</li>
             <li><code>L</code> — Abrir Modo Ao Vivo / Tela de Partida na data atual.</li>
-            <li><code>Esc</code> — Fechar modal aberto (exceto seleção obrigatória de clube).</li>
+            <li><code>Esc</code> — Fechar modal aberto (exceto decisões obrigatórias de Evento, Audiência, Demissão ou seleção inicial).</li>
           </ul>
         </div>
       `;
@@ -237,7 +283,7 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>${renderIcon('backup', { size: 15 })} Os 3 tipos de arquivo .json no GolManager</h4>
           <ul class="manual-list">
-            <li><strong>${renderIcon('save', { size: 14 })} Save Completo do Campeonato:</strong> exportado em <em>Configurações</em> no jogo. Guarda temporada atual, rodadas jogadas, Copa, Supercopa, recordes e todo o histórico de anos anteriores.</li>
+            <li><strong>${renderIcon('save', { size: 14 })} Save Completo do Campeonato:</strong> exportado em <em>Configurações</em> no jogo. Guarda temporada atual, rodadas jogadas, Copa, Supercopa, Diretoria/Carreira, recordes e todo o histórico de anos anteriores.</li>
             <li><strong>${renderIcon('shield', { size: 14 })} Clube Único (.json):</strong> exportado na Oficina (botão <em>Exportar Clube</em>). Guarda apenas os dados e o escudo (inclusive SVG próprio) de um único time, ideal para guardar seus times favoritos ou trocar com amigos.</li>
             <li><strong>${renderIcon('table', { size: 14 })} Pack de Liga (.json):</strong> exportado na Oficina (<em>Exportar Pack</em>). Contém a lista completa de 80 clubes (20 por série) para iniciar um novo universo personalizado em <em>Configurações</em>.</li>
           </ul>
@@ -262,8 +308,8 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>${renderIcon('star-full', { size: 15 })} Escolher &amp; Comandar seu Clube</h4>
-          <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Você também pode trocar de clube quando quiser clicando no escudo do seu time na barra superior.</p>
+          <h4>${renderIcon('star-full', { size: 15 })} Escolher &amp; Comandar seu Clube (Modo Carreira v1.0)</h4>
+          <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Durante o campeonato, gerencie finanças, patrocínios, upgrades, cartas e decisões na aba <strong>${renderIcon('briefcase', { size: 13 })} Diretoria</strong> — e, quando quiser buscar novos ares, negocie sua transferência para outro clube pelo topo ou pelo Perfil.</p>
         </div>
 
         <div class="manual-section">

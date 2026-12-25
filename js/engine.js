@@ -5,6 +5,8 @@
      desgaste + expulsões), regra oficial de mando na Copa e Berger (<= 2).
    - Sprint 7: Sequência detalhada de pênaltis cobrança a cobrança (apenas em
      memória / snapshot da partida, sem inflar o localStorage).
+   - Sprint 8 (v1.0): Hook puro opcional `careerMods` apenas para o clube
+     comandado (força limitada, cartas, fadiga reduzida e veto tático).
    ========================================================================== */
 
 import {
@@ -650,13 +652,24 @@ export function simulatePenalties() {
 /**
  * Calcula as expectativas base de gols (lambdaH, lambdaA) para uma partida.
  * Compartilhado entre simulação instantânea e motor minuto a minuto.
+ * Aceita `careerMods` opcional (aplicado exclusivamente ao clube comandado).
  */
-export function computeMatchBaseLambdas(homeClub, awayClub, isNeutral = false, homeLeague = null, awayLeague = null) {
+export function computeMatchBaseLambdas(
+  homeClub,
+  awayClub,
+  isNeutral = false,
+  homeLeague = null,
+  awayLeague = null,
+  careerMods = null
+) {
   const formH = getClubFormBonus(homeClub.id, homeLeague);
   const formA = getClubFormBonus(awayClub.id, awayLeague || homeLeague);
 
-  const effH = homeClub.str + formH + (isNeutral ? 0 : ENGINE_CONFIG.homeAdvantage);
-  const effA = awayClub.str + formA;
+  const modH = careerMods && careerMods.clubId === homeClub.id ? careerMods : null;
+  const modA = careerMods && careerMods.clubId === awayClub.id ? careerMods : null;
+
+  const effH = homeClub.str + formH + (isNeutral ? 0 : ENGINE_CONFIG.homeAdvantage) + (modH ? (Number(modH.strDelta) || 0) : 0);
+  const effA = awayClub.str + formA + (modA ? (Number(modA.strDelta) || 0) : 0);
   const diff = effH - effA;
 
   const randNoise = (Math.random() - 0.5) * ENGINE_CONFIG.noiseAmplitude;
@@ -684,14 +697,38 @@ export function computeMatchBaseLambdas(homeClub, awayClub, isNeutral = false, h
     );
   }
 
+  if (modH) {
+    lambdaH = Math.max(0.18, lambdaH * (Number(modH.atkMult) || 1));
+    lambdaA = Math.max(0.18, lambdaA * (Number(modH.oppAtkMult) || 1));
+  }
+  if (modA) {
+    lambdaA = Math.max(0.18, lambdaA * (Number(modA.atkMult) || 1));
+    lambdaH = Math.max(0.18, lambdaH * (Number(modA.oppAtkMult) || 1));
+  }
+
   return { lambdaH, lambdaA, effH, effA };
 }
 
 /**
  * Simula uma única partida instantaneamente (usada nos 39 jogos paralelos e simulação rápida).
  */
-export function simulateMatchResult(homeClub, awayClub, isNeutral = false, isKnockout = false, homeLeague = null, awayLeague = null) {
-  const { lambdaH, lambdaA } = computeMatchBaseLambdas(homeClub, awayClub, isNeutral, homeLeague, awayLeague);
+export function simulateMatchResult(
+  homeClub,
+  awayClub,
+  isNeutral = false,
+  isKnockout = false,
+  homeLeague = null,
+  awayLeague = null,
+  careerMods = null
+) {
+  const { lambdaH, lambdaA } = computeMatchBaseLambdas(
+    homeClub,
+    awayClub,
+    isNeutral,
+    homeLeague,
+    awayLeague,
+    careerMods
+  );
 
   const hg = samplePoisson(lambdaH);
   const ag = samplePoisson(lambdaA);
@@ -724,15 +761,28 @@ export function simulateMatchResult(homeClub, awayClub, isNeutral = false, isKno
 export function createLiveMatchSession(homeClub, awayClub, options = {}) {
   const isNeutral = Boolean(options.isNeutral);
   const isKnockout = Boolean(options.isKnockout);
+  const careerMods = options.careerMods || null;
+
   const { lambdaH, lambdaA, effH, effA } = computeMatchBaseLambdas(
     homeClub,
     awayClub,
     isNeutral,
     options.homeLeague || null,
-    options.awayLeague || null
+    options.awayLeague || null,
+    careerMods
   );
 
-  const initialTactic = TACTICS_CONFIG[options.initialTactic] ? options.initialTactic : 'equilibrado';
+  const vetoedTactic = careerMods &&
+    careerMods.vetoedTactic &&
+    careerMods.vetoedTactic !== 'equilibrado' &&
+    TACTICS_CONFIG[careerMods.vetoedTactic]
+    ? careerMods.vetoedTactic
+    : null;
+
+  let initialTactic = TACTICS_CONFIG[options.initialTactic] ? options.initialTactic : 'equilibrado';
+  if (vetoedTactic && initialTactic === vetoedTactic) {
+    initialTactic = 'equilibrado';
+  }
 
   return {
     matchKey: options.matchKey || null,
@@ -765,6 +815,12 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
     penaltyKicks: null,
     penaltyKickIndex: 0,
     tactic: initialTactic,
+    vetoedTactic,
+    fatigueMult: careerMods && Number.isFinite(Number(careerMods.fatigueMult)) ? Number(careerMods.fatigueMult) : 1.0,
+    redCardMult: careerMods && Number.isFinite(Number(careerMods.redCardMult)) ? Number(careerMods.redCardMult) : 1.0,
+    careerStrDelta: careerMods && Number.isFinite(Number(careerMods.strDelta)) ? Number(careerMods.strDelta) : 0,
+    activeCardId: careerMods?.activeCardId || null,
+    activeCardName: careerMods?.activeCardName || null,
     lastTacticChangeMinute: -10,
     tacticMinutes: {
       retranca: 0,
@@ -794,11 +850,19 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
 
 /**
  * Altera a postura tática da sessão ao vivo.
- * Retorna metadados para controle de log (evita spam ao trocar freneticamente).
+ * Respeita eventual veto tático de evento de temporada e evita spam no log.
  */
 export function setLiveMatchTactic(session, tacticId) {
   if (!session || session.finished || session.inPenalties || !TACTICS_CONFIG[tacticId]) {
     return { changed: false, shouldLog: false };
+  }
+  if (session.vetoedTactic && session.vetoedTactic === tacticId) {
+    return {
+      changed: false,
+      shouldLog: false,
+      blocked: true,
+      reason: `Postura "${TACTICS_CONFIG[tacticId].name}" vetada temporariamente por evento da temporada.`
+    };
   }
   const prevTactic = session.tactic;
   if (prevTactic === tacticId) {
@@ -931,7 +995,9 @@ export function stepLiveMatchMinute(session) {
   if (session.userSide) {
     const tac = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
     session.tacticMinutes[tac.id] = (session.tacticMinutes[tac.id] || 0) + 1;
-    session.fatigue = Math.max(0, Math.min(100, session.fatigue + tac.fatiguePerMin));
+    const rawDelta = tac.fatiguePerMin;
+    const fatigueDelta = rawDelta > 0 ? rawDelta * (session.fatigueMult ?? 1) : rawDelta;
+    session.fatigue = Math.max(0, Math.min(100, session.fatigue + fatigueDelta));
   }
 
   const { lH, lA } = computeMinuteLambdas(session);
@@ -1001,7 +1067,9 @@ export function stepLiveMatchMinute(session) {
     const rDisc = Math.random();
     if (rDisc < ENGINE_CONFIG.liveRedCardProbPerMin * 2) {
       const side = Math.random() < 0.5 ? 'home' : 'away';
-      if ((side === 'home' && session.redHome === 0) || (side === 'away' && session.redAway === 0)) {
+      const userRedMult = (side === session.userSide) ? (session.redCardMult ?? 1) : 1;
+      const allowRed = userRedMult >= 1 || Math.random() <= userRedMult;
+      if (allowRed && ((side === 'home' && session.redHome === 0) || (side === 'away' && session.redAway === 0))) {
         if (side === 'home') session.redHome += 1;
         else session.redAway += 1;
         minuteEvents.push({
@@ -1240,9 +1308,9 @@ function prepareSupercup(state) {
 
 /**
  * Executa a data atual do calendário (liga, copa ou supercopa).
- * Aceita resultados pré-simulados (usado pelo Modo Ao Vivo / Tela de Partida).
+ * Aceita resultados pré-simulados (Modo Ao Vivo) e `careerMods` opcional do clube comandado.
  */
-export function executeCurrentDate(state, precomputedResults = null) {
+export function executeCurrentDate(state, precomputedResults = null, careerMods = null) {
   if (state.dateIndex >= state.calendar.length) return null;
   const dateObj = state.calendar[state.dateIndex];
 
@@ -1260,7 +1328,7 @@ export function executeCurrentDate(state, precomputedResults = null) {
         const key = `L_${league.div}_${idx}`;
         const res = precomputedResults && precomputedResults[key]
           ? precomputedResults[key]
-          : simulateMatchResult(clubH, clubA, false, false, league, league);
+          : simulateMatchResult(clubH, clubA, false, false, league, league, careerMods);
 
         m.hg = res.hg;
         m.ag = res.ag;
@@ -1322,7 +1390,7 @@ export function executeCurrentDate(state, precomputedResults = null) {
 
       const res = precomputedResults && precomputedResults[key]
         ? precomputedResults[key]
-        : simulateMatchResult(clubH, clubA, m.isNeutral, true, leagueH, leagueA);
+        : simulateMatchResult(clubH, clubA, m.isNeutral, true, leagueH, leagueA, careerMods);
 
       m.hg = res.hg;
       m.ag = res.ag;
@@ -1405,7 +1473,7 @@ export function executeCurrentDate(state, precomputedResults = null) {
 
     const res = precomputedResults && precomputedResults[key]
       ? precomputedResults[key]
-      : simulateMatchResult(clubH, clubA, true, true, leagueH, leagueA);
+      : simulateMatchResult(clubH, clubA, true, true, leagueH, leagueA, careerMods);
 
     sc.hg = res.hg;
     sc.ag = res.ag;

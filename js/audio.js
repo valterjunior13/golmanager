@@ -2,6 +2,7 @@
    MOTOR DE ÁUDIO 16-BIT CHIPTUNE (WEB AUDIO API NATIVA)
    Sintetizador retrô leve, zero arquivos externos e seguro contra autoplay.
    Sprint 7: Efeitos de trave metálica, defesaça, cartões e cobrança de pênalti.
+   Sprint 8 (v1.0): Efeitos de caixa/moeda, alerta de evento e audiência.
    ========================================================================== */
 
 import { getPrefs } from './prefs.js';
@@ -230,6 +231,52 @@ export function playPenaltyKickSound(phase = 'kick') {
     { f: 190, d: 0.05, t: 'triangle', v: 0.06, at: 0 },
     { f: 320, d: 0.04, t: 'square', v: 0.035, at: 0.02 }
   ]);
+}
+
+/**
+ * Caixa / Moeda 16-bit (patrocínio, venda de promessa, compra de upgrade).
+ */
+export function playCashSound() {
+  const prefs = getPrefs();
+  if (!prefs.soundEnabled) return;
+  playSequence([
+    { f: 987.77, d: 0.07, t: 'square', v: 0.048, at: 0 },
+    { f: 1318.51, d: 0.18, t: 'square', v: 0.052, at: 0.065 }
+  ]);
+}
+
+/**
+ * Alerta de Evento de Temporada / Diretoria (sinalização dramática curta).
+ */
+export function playEventAlertSound() {
+  const prefs = getPrefs();
+  if (!prefs.soundEnabled) return;
+  playSequence([
+    { f: 587.33, d: 0.08, t: 'square', v: 0.048, at: 0 },
+    { f: 440.0, d: 0.08, t: 'square', v: 0.048, at: 0.09 },
+    { f: 659.25, d: 0.14, t: 'triangle', v: 0.055, at: 0.18 }
+  ]);
+}
+
+/**
+ * Martelo do Conselho / Audiência de Demissão (tensão ou veredito).
+ */
+export function playGavelSound(survived = false) {
+  const prefs = getPrefs();
+  if (!prefs.soundEnabled) return;
+  if (survived) {
+    playSequence([
+      { f: 220, d: 0.07, t: 'triangle', v: 0.06, at: 0 },
+      { f: 523.25, d: 0.09, t: 'square', v: 0.05, at: 0.09 },
+      { f: 659.25, d: 0.18, t: 'triangle', v: 0.06, at: 0.19 }
+    ]);
+  } else {
+    playSequence([
+      { f: 210, d: 0.08, t: 'sawtooth', v: 0.06, at: 0 },
+      { f: 185, d: 0.09, t: 'sawtooth', v: 0.06, at: 0.11 },
+      { f: 146.83, d: 0.28, t: 'triangle', v: 0.07, at: 0.22 }
+    ]);
+  }
 }
 
 /**

@@ -1,12 +1,15 @@
 /* ==========================================================================
-   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, TÁTICAS, NARRAÇÃO, ÍCONES & VISOR
+   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, CARREIRA, TÁTICAS, ÍCONES & VISOR
    Executa em universo isolado sem alterar o save ativo do jogador.
+   Sprint 8 (v1.0 / saveVersion = 7): Auditoria completa de js/career.js,
+   migração v2..v6 -> v7, tetos de força, veto tático, audiência e economia.
    ========================================================================== */
 
 import {
   CUP_STAGE_NAMES,
   LEGACY_CUP_STAGE_NAMES,
-  CURRENT_SAVE_VERSION
+  CURRENT_SAVE_VERSION,
+  CAREER_CONFIG
 } from './config.js';
 import {
   CREST_SHAPES,
@@ -55,6 +58,7 @@ import {
   simulateMatchResult,
   simulatePenalties,
   createLiveMatchSession,
+  setLiveMatchTactic,
   stepLiveMatchMinute,
   resolveLiveMatchPenalties,
   finalizeLiveMatch,
@@ -63,6 +67,26 @@ import {
   advanceToNextSeason,
   getSortedStandings
 } from './engine.js';
+import {
+  getDivEconomy,
+  resetCareerForClub,
+  getCareerMatchModifiers,
+  addCardToHand,
+  useOrArmCard,
+  chooseSponsor,
+  buyCareerUpgrade,
+  executeMarketOffer,
+  triggerMilestoneEvent,
+  resolveCareerEventChoice,
+  buildBoardHearing,
+  generateJobOffersAfterFiring,
+  resolveHearingChoice,
+  acceptPostFiringOffer,
+  evaluateClubTransferEligibility,
+  processCareerAfterDate,
+  settleCareerEndOfSeason,
+  prepareCareerForNewSeason
+} from './career.js';
 
 function validateIconsCatalog(errors) {
   const requiredKeys = [
@@ -74,7 +98,8 @@ function validateIconsCatalog(errors) {
     'play', 'live', 'fast-forward', 'pause', 'speed', 'settings', 'manual',
     'sound-on', 'sound-off', 'sun', 'moon',
     'goal', 'whistle', 'card-yellow', 'card-red', 'penalty', 'warning',
-    'newspaper', 'search', 'backup'
+    'newspaper', 'search', 'backup',
+    'briefcase', 'coin', 'card', 'contract', 'upgrade', 'morale', 'handshake'
   ];
 
   const keySet = new Set(ICON_KEYS);
@@ -298,24 +323,41 @@ function validateCustomSvgAndLeagueUpload(errors) {
 function validateSaveMigration(errors) {
   const base80 = createNewUniverse(null, { needsClubSelection: false });
 
-  // 1. Migração v5 -> v6
+  // 1. Migração v6 -> v7 (Modo Carreira inicializado automaticamente)
+  const mockV6 = structuredClone(base80);
+  mockV6.saveVersion = 6;
+  mockV6.followedClubId = 0;
+  delete mockV6.career;
+  const migratedV6 = migrateState(mockV6);
+  if (!migratedV6 || migratedV6.saveVersion !== CURRENT_SAVE_VERSION) {
+    errors.push(`[Migração] v6 -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedV6?.saveVersion}).`);
+    return false;
+  }
+  if (!migratedV6.career || migratedV6.career.clubId !== 0 || migratedV6.career.boardTrust !== CAREER_CONFIG.initialTrust) {
+    errors.push('[Migração] v6 -> v7 não inicializou state.career corretamente para o clube acompanhado.');
+    return false;
+  }
+
+  // 2. Migração v5 -> v7
   const mockV5 = structuredClone(base80);
   mockV5.saveVersion = 5;
   delete mockV5.gazette;
+  delete mockV5.career;
   const migratedV5 = migrateState(mockV5);
   if (!migratedV5 || migratedV5.saveVersion !== CURRENT_SAVE_VERSION) {
     errors.push(`[Migração] v5 -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedV5?.saveVersion}).`);
     return false;
   }
-  if (migratedV5.gazette !== null) {
-    errors.push('[Migração] v5 -> v6 deveria inicializar gazette = null.');
+  if (migratedV5.gazette !== null || !migratedV5.career) {
+    errors.push('[Migração] v5 -> v7 deveria inicializar gazette = null e state.career.');
   }
 
-  // 2. Migração v4 (80 clubes) -> v6 incluindo re-sanitização de customSvg inseguro
+  // 3. Migração v4 (80 clubes) -> v7 incluindo re-sanitização de customSvg inseguro
   const mockV4 = structuredClone(base80);
   mockV4.saveVersion = 4;
   delete mockV4.needsClubSelection;
   delete mockV4.gazette;
+  delete mockV4.career;
   mockV4.clubs[0].crest.customSvg = '<svg viewBox="0 0 40 40"><script>evil()</script><circle cx="20" cy="20" r="15" fill="#d90429"/></svg>';
 
   const migratedV4 = migrateState(mockV4);
@@ -324,13 +366,13 @@ function validateSaveMigration(errors) {
     return false;
   }
   if (migratedV4.needsClubSelection !== false) {
-    errors.push('[Migração] Save migrado v4 -> v6 não deve forçar seleção inicial.');
+    errors.push('[Migração] Save migrado v4 -> v7 não deve forçar seleção inicial.');
   }
   if (!migratedV4.clubs[0].crest.customSvg || migratedV4.clubs[0].crest.customSvg.toLowerCase().includes('<script')) {
-    errors.push('[Migração] Re-sanitização de customSvg na migração v4 -> v6 falhou.');
+    errors.push('[Migração] Re-sanitização de customSvg na migração v4 -> v7 falhou.');
   }
 
-  // 3. Migração de save legado v3 (32 clubes) -> v6 (preservando 32 clubes jogáveis)
+  // 4. Migração de save legado v3 (32 clubes) -> v7 (preservando 32 clubes jogáveis)
   const legacyClubs = [0, 1, 2, 3].flatMap(div =>
     base80.clubs.filter(c => c.div === div).slice(0, 8)
   );
@@ -364,12 +406,12 @@ function validateSaveMigration(errors) {
     errors.push(`[Migração] v3 legado -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedLegacy?.saveVersion}).`);
     return false;
   }
-  if (migratedLegacy.clubs.length !== 32 || migratedLegacy.cup.format !== '32-5') {
+  if (migratedLegacy.clubs.length !== 32 || migratedLegacy.cup.format !== '32-5' || !migratedLegacy.career) {
     errors.push(`[Migração] Save legado de 32 clubes foi corrompido (clubes=${migratedLegacy.clubs.length}, format=${migratedLegacy.cup?.format}).`);
     return false;
   }
 
-  // 4. Migração de save v2 (escudo básico) -> v6
+  // 5. Migração de save v2 (escudo básico) -> v7
   const mockV2 = structuredClone(mockV3Legacy);
   mockV2.saveVersion = 2;
   mockV2.clubs = mockV2.clubs.map(c => ({
@@ -390,6 +432,164 @@ function validateSaveMigration(errors) {
   }
 
   return true;
+}
+
+function validateCareerSystem(errors) {
+  // 1. Escala econômica decrescente entre Séries A, B, C e D
+  const ecos = [0, 1, 2, 3].map(d => getDivEconomy(d));
+  for (let i = 0; i < 3; i++) {
+    if (!(ecos[i].startingCash > ecos[i + 1].startingCash && ecos[i].baseOperatingCost > ecos[i + 1].baseOperatingCost)) {
+      errors.push(`[Carreira] Escala econômica inconsistente entre Série ${i} e Série ${i + 1}.`);
+    }
+  }
+
+  // 2. Fluxo completo de Diretoria, Patrocínio, Upgrades, Mercado, Eventos e Cartas
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  resetCareerForClub(st, 0, { keepManagerStats: false });
+
+  if (!st.career || st.career.clubId !== 0 || st.career.sponsorOffers.length !== 3 || st.career.marketOffers.length !== 3) {
+    errors.push('[Carreira] Inicialização do estado de Carreira incompleta.');
+    return { ok: false, strCapOk: false };
+  }
+
+  const spRes = chooseSponsor(st, st.career.sponsorOffers[0].id);
+  if (!spRes.ok || !st.career.sponsor) {
+    errors.push('[Carreira] Escolha de patrocínio máster falhou.');
+  }
+
+  const upRes = buyCareerUpgrade(st, 'dm');
+  if (!upRes.ok || st.career.upgrades.dm !== 2) {
+    errors.push('[Carreira] Compra de upgrade (DM) falhou.');
+  }
+
+  const sellOffer = st.career.marketOffers.find(o => o.kind === 'sell_promise');
+  const mktRes = executeMarketOffer(st, sellOffer?.id);
+  if (!mktRes.ok || !sellOffer?.used) {
+    errors.push('[Carreira] Negociação abstrata de venda de promessa falhou.');
+  }
+
+  // Evento de pré-temporada (3 opções) + resolução
+  const ev = triggerMilestoneEvent(st, 'preseason');
+  if (!ev || !Array.isArray(ev.options) || ev.options.length !== 3 || !st.career.pendingEvent) {
+    errors.push('[Carreira] Disparo do evento de pré-temporada com 3 opções falhou.');
+  } else {
+    const resEv = resolveCareerEventChoice(st, ev.options[0].id);
+    if (!resEv.ok || st.career.pendingEvent !== null) {
+      errors.push('[Carreira] Resolução de opção de evento falhou.');
+    }
+  }
+
+  // Cartas: armar carta de jogo
+  addCardToHand(st.career, 'bicho_vestiario');
+  const cardIdx = st.career.cards.indexOf('bicho_vestiario');
+  const armRes = useOrArmCard(st, cardIdx);
+  if (!armRes.ok || st.career.activeMatchCard !== 'bicho_vestiario') {
+    errors.push('[Carreira] Armação de carta de partida (Bicho de Vestiário) falhou.');
+  }
+
+  // 3. Teto rígido de modificadores (±4,5) e isolamento apenas ao clube comandado
+  st.career.morale = 10;
+  st.career.upgrades.ct = 4;
+  st.career.activeEffects.push({ id: 'diag_big', label: 'Teste Teto', kind: 'boost', strDelta: 8.0, vetoedTactic: 'retranca', roundsLeft: 2 });
+  const modsUser = getCareerMatchModifiers(st, 0);
+  const modsOther = getCareerMatchModifiers(st, 1);
+  const strCapOk = Boolean(
+    modsUser &&
+    modsUser.strDelta <= CAREER_CONFIG.maxCombinedStrMod &&
+    modsUser.strDelta >= -CAREER_CONFIG.maxCombinedStrMod &&
+    modsOther === null
+  );
+  if (!strCapOk) {
+    errors.push(`[Carreira] Teto combinado de força violado ou vazamento para outro clube (strDelta=${modsUser?.strDelta}).`);
+  }
+
+  // 4. Veto tático bloqueando a postura na sessão ao vivo
+  const vetoSess = createLiveMatchSession(st.clubs[0], st.clubs[1], {
+    userSide: 'home',
+    initialTactic: 'retranca',
+    careerMods: modsUser
+  });
+  if (vetoSess.tactic === 'retranca') {
+    errors.push('[Carreira] Veto tático não impediu início na postura vetada.');
+  }
+  const blockTry = setLiveMatchTactic(vetoSess, 'retranca');
+  if (!blockTry.blocked || vetoSess.tactic === 'retranca') {
+    errors.push('[Carreira] setLiveMatchTactic permitiu selecionar postura vetada.');
+  }
+
+  // 5. Bloqueio anti-fuga de demissão em zona de crise vs. Modo Livre
+  st.career.boardTrust = 18;
+  st.career.firingEnabled = true;
+  const crisisCheck = evaluateClubTransferEligibility(st, 5);
+  if (crisisCheck.allowed) {
+    errors.push('[Carreira] Troca de clube não foi bloqueada com confiança em zona de crise (<= 25).');
+  }
+  st.career.firingEnabled = false;
+  const freeCheck = evaluateClubTransferEligibility(st, 5);
+  if (!freeCheck.allowed || !freeCheck.freeMode) {
+    errors.push('[Carreira] Modo Livre não liberou negociação de clube.');
+  }
+  st.career.firingEnabled = true;
+  st.career.boardTrust = 72;
+  const normalTransfer = evaluateClubTransferEligibility(st, 5);
+  if (!normalTransfer.allowed || normalTransfer.chancePct < 14 || normalTransfer.chancePct > 96) {
+    errors.push(`[Carreira] Avaliação de transferência normal fora da faixa (chance=${normalTransfer.chancePct}).`);
+  }
+
+  // 6. Audiência de Demissão + 3 propostas pós-demissão + aceite
+  st.career.pendingHearing = buildBoardHearing(st, 'Teste diagnóstico de audiência.');
+  if (!st.career.pendingHearing || st.career.pendingHearing.options.length !== 3) {
+    errors.push('[Carreira] Audiência de demissão não gerou 3 argumentos.');
+  } else {
+    const hRes = resolveHearingChoice(st, 'promise_results');
+    if (!hRes.ok || st.career.pendingHearing !== null) {
+      errors.push('[Carreira] Resolução da audiência falhou.');
+    }
+  }
+
+  const offers = generateJobOffersAfterFiring(st, 0);
+  if (!Array.isArray(offers) || offers.length !== 3 || offers.some(o => o.clubId === 0)) {
+    errors.push('[Carreira] Propostas pós-demissão inválidas (esperado 3 clubes distintos do antigo).');
+  } else {
+    st.career.firedState = { year: st.year, clubId: 0, clubName: st.clubs[0].name, offers };
+    const acc = acceptPostFiringOffer(st, offers[0].clubId);
+    if (!acc.ok || st.followedClubId !== offers[0].clubId || st.career.firedState !== null) {
+      errors.push('[Carreira] Aceite de proposta pós-demissão falhou.');
+    }
+  }
+
+  // 7. Ciclo completo de 1 temporada com Carreira (autoResolve) + virada + Jogada!
+  let lastRes = null;
+  while (st.dateIndex < st.calendar.length) {
+    const mods = getCareerMatchModifiers(st, st.followedClubId);
+    lastRes = executeCurrentDate(st, null, mods);
+    processCareerAfterDate(st, lastRes, { autoResolve: true });
+  }
+  const gaz = buildRoundGazette(st, lastRes);
+  if (!gaz || !gaz.headline?.title) {
+    errors.push('[Carreira] Jornal Jogada! falhou ao integrar notícias de Carreira.');
+  }
+  settleCareerEndOfSeason(st);
+  advanceToNextSeason(st);
+  prepareCareerForNewSeason(st);
+
+  if (
+    !Number.isFinite(st.career.cash) ||
+    !Number.isFinite(st.career.boardTrust) ||
+    !Number.isFinite(st.career.morale) ||
+    st.career.ledger.length > CAREER_CONFIG.maxLedgerEntries ||
+    st.career.cards.length > CAREER_CONFIG.maxCardsInHand
+  ) {
+    errors.push('[Carreira] Inconsistência numérica ou de limites após 1 temporada completa.');
+  }
+
+  const careerKB = Number((JSON.stringify(st.career).length / 1024).toFixed(2));
+  if (careerKB > 6) {
+    errors.push(`[Carreira] Payload de state.career acima do esperado (${careerKB} KB > 6 KB).`);
+  }
+
+  return { ok: true, strCapOk, careerKB };
 }
 
 function validateLiveEngineAndTactics(errors) {
@@ -979,6 +1179,7 @@ export function runDiagnostics(seasons = 50) {
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
+  const careerStats = validateCareerSystem(errors);
   const liveStats = validateLiveEngineAndTactics(errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
@@ -1048,6 +1249,11 @@ export function runDiagnostics(seasons = 50) {
   console.group(`GolManager Diagnostics (80 Clubes • v${CURRENT_SAVE_VERSION}) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? 'APROVADO' : 'FALHOU'}`);
   console.table([
     {
+      Teste: 'Modo Carreira (Diretoria, Eventos, Cartas, Mercado & Audiência)',
+      Resultado: careerStats.ok ? `OK (Teto ±4,5 & Veto OK • state.career ~${careerStats.careerKB} KB)` : 'FALHOU',
+      Meta: 'Zero NaN / < 6 KB / anti-fuga'
+    },
+    {
       Teste: 'Catálogo de Ícones Pixel-Art (js/icons.js)',
       Resultado: `${iconsChecked} ícones 16x16 válidos (crispEdges, 6 troféus distintos, 0 IDs internos)`,
       Meta: '100% válidos sem colisão'
@@ -1093,7 +1299,7 @@ export function runDiagnostics(seasons = 50) {
       Meta: '< 2500 KB'
     },
     {
-      Teste: `Migração de Save (v2/v3/v4/v5 → v${CURRENT_SAVE_VERSION})`,
+      Teste: `Migração de Save (v2/v3/v4/v5/v6 → v${CURRENT_SAVE_VERSION})`,
       Resultado: migrationOk ? `OK (legado 32 preservado, saveVersion = ${CURRENT_SAVE_VERSION})` : 'FALHOU',
       Meta: `saveVersion = ${CURRENT_SAVE_VERSION}`
     },
@@ -1115,7 +1321,7 @@ export function runDiagnostics(seasons = 50) {
   ]);
 
   if (passed) {
-    console.log(`APROVADO: todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: ícones pixel-art, visor pixel-art, pênaltis detalhados, 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, Rede Blob/JoséTV/Transatlântica 100,3, Jogada!, SVG próprio, storage e calibração) passaram sem erros.`);
+    console.log(`APROVADO: todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: Modo Carreira/Diretoria, ${iconsChecked} ícones pixel-art, visor pixel-art, pênaltis detalhados, 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, 3 canais, Jogada!, SVG próprio, storage e calibração) passaram sem erros.`);
   } else {
     console.error(`FALHOU: ${errors.length} erro(s) encontrado(s):`);
     errors.slice(0, 20).forEach(err => console.error('  •', err));
@@ -1129,6 +1335,7 @@ export function runDiagnostics(seasons = 50) {
     iconsChecked,
     crestsChecked,
     customSvgOk,
+    careerStats,
     maxStreakAllSeasons,
     liveStats,
     visorStats,

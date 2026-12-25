@@ -52,6 +52,20 @@ import {
   FONT_MODES,
   CREST_STYLES
 } from './prefs.js';
+import {
+  ensureCareerState,
+  getCareerMatchModifiers,
+  getCareerPendingBadgeCount
+} from './career.js';
+import {
+  renderCareerMiniStripHtml,
+  renderMatchCareerStripHtml,
+  renderBoardTabHtml,
+  renderCareerEventModalHtml,
+  renderBoardHearingModalHtml,
+  renderFiredModalHtml,
+  renderClubTransferModalHtml
+} from './career-ui.js';
 
 const LIVE_SPEED_SESSION_KEY = 'golmanager_live_speed_v1';
 
@@ -125,6 +139,7 @@ export const uiState = {
   selectorSelectedId: null,
   selectorHoverId: null,
   selectorIsInitial: false,
+  modalLocked: false,
   pendingClubImport: null,
   legacyBannerDismissed: false,
   theme: 'light',
@@ -519,9 +534,9 @@ export function renderStartMenu(state) {
           </div>
         </div>
         <div class="start-menu-badges">
-          <span class="snes-pill gold">v0.9 SNES</span>
+          <span class="snes-pill gold">v1.0 CARREIRA</span>
           <span class="snes-pill pitch">80 CLUBES</span>
-          <span class="snes-pill">VISOR 16-BIT</span>
+          <span class="snes-pill">DIRETORIA &amp; CARTAS</span>
         </div>
       </header>
 
@@ -763,6 +778,7 @@ export function prepareLiveSimulation(state) {
   if (userMatchInfo) {
     const clubH = getClubById(state, userMatchInfo.homeId);
     const clubA = getClubById(state, userMatchInfo.awayId);
+    const careerMods = getCareerMatchModifiers(state, state.followedClubId);
     matchSession = createLiveMatchSession(clubH, clubA, {
       matchKey: userMatchInfo.key,
       compLabel: userMatchInfo.compLabel,
@@ -771,7 +787,8 @@ export function prepareLiveSimulation(state) {
       userSide: userMatchInfo.userSide,
       homeLeague: userMatchInfo.homeLeague,
       awayLeague: userMatchInfo.awayLeague,
-      initialTactic: uiState.lastTactic || 'equilibrado'
+      initialTactic: uiState.lastTactic || 'equilibrado',
+      careerMods
     });
     const introLines = generatePreMatchIntro(matchSession, uiState.commentatorStyle);
     feed = [...introLines].reverse();
@@ -1159,21 +1176,22 @@ function renderInteractiveMatchScreen(state, live) {
   const tacticsDisabled = Boolean(live.completed || s.inPenalties);
   const tacticButtonsHtml = TACTICS_ORDER.map(tid => {
     const t = TACTICS_CONFIG[tid];
+    const isVetoed = Boolean(s.vetoedTactic && s.vetoedTactic === tid);
     return `
       <button
         type="button"
-        class="tactic-btn ${s.tactic === tid ? 'active' : ''}"
+        class="tactic-btn ${s.tactic === tid ? 'active' : ''} ${isVetoed ? 'is-vetoed' : ''}"
         data-action="set-live-tactic"
         data-tactic="${tid}"
-        ${tacticsDisabled ? 'disabled' : ''}
-        title="${escapeHtml(t.summary)}"
+        ${tacticsDisabled || isVetoed ? 'disabled' : ''}
+        title="${isVetoed ? 'Postura vetada temporariamente por evento da temporada.' : escapeHtml(t.summary)}"
       >
         <div class="tactic-btn-top">
           <span class="tactic-icon">${renderIcon(getTacticIconKey(tid), { size: 22 })}</span>
           <span class="tactic-name">${t.shortName}</span>
-          <span class="tactic-key">${t.hotkey}</span>
+          ${isVetoed ? '<span class="tactic-veto-tag">Vetada</span>' : `<span class="tactic-key">${t.hotkey}</span>`}
         </div>
-        <div class="tactic-badge">${t.badge}</div>
+        <div class="tactic-badge">${isVetoed ? 'Bloqueada neste jogo' : t.badge}</div>
       </button>`;
   }).join('');
 
@@ -1350,6 +1368,8 @@ function renderInteractiveMatchScreen(state, live) {
               <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics" title="Entender trade-offs das 5 táticas">${renderIcon('manual', { size: 15 })} Guia</button>
             </div>
           </div>
+
+          ${renderMatchCareerStripHtml(s)}
 
           <div class="tactics-grid" id="matchTacticsGrid">
             ${tacticButtonsHtml}
@@ -1600,8 +1620,10 @@ export function updateLiveView(state) {
 
     const tacticsDisabled = Boolean(live.completed || s.inPenalties);
     document.querySelectorAll('#matchTacticsGrid .tactic-btn').forEach(btn => {
+      const isVetoed = Boolean(s.vetoedTactic && s.vetoedTactic === btn.dataset.tactic);
       btn.classList.toggle('active', btn.dataset.tactic === s.tactic);
-      btn.disabled = tacticsDisabled;
+      btn.classList.toggle('is-vetoed', isVetoed);
+      btn.disabled = tacticsDisabled || isVetoed;
     });
 
     const tacSummaryEl = document.getElementById('activeTacticSummary');
@@ -1696,6 +1718,7 @@ function renderFollowedClubNextMatchCard(state) {
           <button type="button" class="btn btn-sm" data-action="sim-round">${renderIcon('play', { size: 15 })} Simular Data</button>
           <button type="button" class="btn btn-live btn-sm" data-action="watch-live">${renderIcon('live', { size: 17 })} Assistir Rodada</button>
         </div>
+        <div style="width:100%;">${renderCareerMiniStripHtml(state)}</div>
       </div>`;
   }
 
@@ -1743,6 +1766,8 @@ function renderFollowedClubNextMatchCard(state) {
         <button type="button" class="btn btn-live" data-action="watch-live">${renderIcon('live', { size: 18 })} Comandar Ao Vivo (Táticas)</button>
         <button type="button" class="btn btn-primary" data-action="sim-round">${renderIcon('play', { size: 17 })} Simular Rápido</button>
       </div>
+
+      ${renderCareerMiniStripHtml(state)}
     </div>`;
 }
 
@@ -3223,6 +3248,7 @@ export function openModal(html, options = {}) {
   const backdrop = document.getElementById('modalBackdrop');
   const box = document.getElementById('modalBox');
   if (!backdrop || !box) return;
+  uiState.modalLocked = Boolean(options.locked);
   box.classList.toggle('modal-wide', Boolean(options.wide));
   box.classList.toggle('modal-gazette', Boolean(options.gazette));
   box.innerHTML = html;
@@ -3231,6 +3257,7 @@ export function openModal(html, options = {}) {
 
 export function closeModal() {
   destroyCelebrationController();
+  uiState.modalLocked = false;
   const backdrop = document.getElementById('modalBackdrop');
   const box = document.getElementById('modalBox');
   if (box) {
@@ -3242,6 +3269,26 @@ export function closeModal() {
 
 export function openManualModal(topicId = 'overview') {
   openModal(renderManualModalHtml(topicId), { wide: true });
+}
+
+export function openCareerEventModal(state) {
+  const html = renderCareerEventModalHtml(state);
+  if (html) openModal(html, { locked: true });
+}
+
+export function openBoardHearingModal(state) {
+  const html = renderBoardHearingModalHtml(state);
+  if (html) openModal(html, { locked: true });
+}
+
+export function openFiredModal(state) {
+  const html = renderFiredModalHtml(state);
+  if (html) openModal(html, { wide: true, locked: true });
+}
+
+export function openClubTransferModal(state, targetClubId) {
+  const html = renderClubTransferModalHtml(state, targetClubId);
+  if (html) openModal(html);
 }
 
 export function openClubModal(state, clubId) {
@@ -3779,6 +3826,22 @@ export function openSettingsModal(state) {
     <hr class="settings-divider" />
 
     <div class="settings-section-title">
+      <span>${renderIcon('briefcase', { size: 17 })} Regras do Modo Carreira</span>
+      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="career">${renderIcon('manual', { size: 15 })} Sobre</button>
+    </div>
+    <div class="settings-toggles-list">
+      <button type="button" class="settings-toggle-row" data-action="toggle-firing-mode">
+        <span class="settings-toggle-info">
+          <span class="settings-toggle-title">${renderIcon('warning', { size: 20 })} Risco de Demissão pela Diretoria</span>
+          <span class="settings-toggle-desc">Desative para jogar em <strong>Modo Livre</strong> (sem demissão e troca de clube livre sem vazamento).</span>
+        </span>
+        <span class="settings-toggle-pill ${ensureCareerState(state)?.firingEnabled ? 'on' : ''}">${ensureCareerState(state)?.firingEnabled ? 'ATIVADO' : 'MODO LIVRE'}</span>
+      </button>
+    </div>
+
+    <hr class="settings-divider" />
+
+    <div class="settings-section-title">
       <span>${renderIcon('radio', { size: 17 })} Canal de Transmissão (Narração &amp; Cabine Ao Vivo)</span>
       <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="tactics">${renderIcon('manual', { size: 15 })} Sobre</button>
     </div>
@@ -3831,7 +3894,7 @@ export function openSettingsModal(state) {
     </div>
 
     <div style="background:var(--bg-card); border:1.5px solid var(--border); border-radius:4px; padding:11px; font-size:12px; color:var(--text-muted);">
-      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para validar 50 temporadas completas (visor pixel-art, 5.000 disputas de pênaltis, choque de uniformes, 68 ícones, 80 clubes, Berger, Copa 7 fases, motor ao vivo + 5 táticas, 3 canais, Jogada!, SVG próprio, storage, migração v6 e calibração de 10.000 partidas).
+      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> para validar 50 temporadas completas (Modo Carreira/Diretoria, 75 ícones pixel-art, visor pixel-art, 5.000 disputas de pênaltis, 80 clubes, Berger, Copa 7 fases, motor ao vivo + 5 táticas, 3 canais, Jogada!, SVG próprio, storage, migração v7 e calibração de 10.000 partidas).
     </div>
   `, { wide: true });
 }
@@ -3912,6 +3975,7 @@ export function renderApp(state) {
 
   const seasonFinished = state.dateIndex >= state.calendar.length;
   const isLiveRunning = Boolean(uiState.live && !uiState.live.completed);
+  const isFiredLocked = Boolean(state.career?.firedState);
 
   const pill = document.getElementById('followedPill');
   if (pill) {

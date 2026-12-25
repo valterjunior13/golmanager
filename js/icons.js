@@ -1,7 +1,8 @@
 /* ==========================================================================
    CATÁLOGO NATIVO DE ÍCONES PIXEL-ART 16x16 (ZERO DEPENDÊNCIA DE DOM)
    Sprint 6.5 (v0.8.5): Identidade uniforme entre Windows, Mac, Android e iOS.
-   Todos os ícones usam grid 16x16, shape-rendering="crispEdges" e zero IDs.
+   Sprint 8 (v1.0): +7 ícones do Modo Carreira (Diretoria, Caixa, Cartas,
+   Contrato, Upgrade, Moral e Mercado). Todos em 16x16, crispEdges e 0 IDs.
    ========================================================================== */
 
 const INK = '#0f172a';
@@ -636,7 +637,6 @@ const ICONS = {
   /* ------------------------------------------------------------------------
      BLOCO 5 — EMISSORAS, JORNAL & UTILIDADES
      ------------------------------------------------------------------------ */
-  // Rede Blob: TV retrô CRT com anteninhas
   tv: `
     <rect x="4" y="1" width="1" height="2" fill="#64748b"/>
     <rect x="5" y="2" width="1" height="2" fill="#64748b"/>
@@ -654,7 +654,6 @@ const ICONS = {
     <rect x="11" y="14" width="2" height="1" fill="${INK}"/>
   `,
 
-  // JoséTV: tela moderna de notebook / computador
   laptop: `
     <rect x="2" y="2" width="12" height="9" fill="${INK}"/>
     <rect x="3" y="3" width="10" height="7" fill="#1e293b"/>
@@ -665,7 +664,6 @@ const ICONS = {
     <rect x="6" y="12" width="4" height="1" fill="#cbd5e1"/>
   `,
 
-  // Transatlântica 100,3: rádio portátil clássico com antena e dial
   radio: `
     <rect x="4" y="3" width="3" height="1" fill="#94a3b8"/>
     <rect x="7" y="2" width="4" height="1" fill="#cbd5e1"/>
@@ -680,7 +678,6 @@ const ICONS = {
     <rect x="11" y="10" width="1" height="1" fill="${INK}"/>
   `,
 
-  // Jogada!: jornal esportivo dobrado com faixa vermelha
   newspaper: `
     <rect x="1" y="2" width="14" height="12" fill="${INK}"/>
     <rect x="2" y="3" width="12" height="10" fill="#f5eedb"/>
@@ -713,6 +710,95 @@ const ICONS = {
     <rect x="10" y="10" width="3" height="3" fill="#0f172a"/>
     <rect x="11" y="9" width="2" height="1" fill="#86efac"/>
     <rect x="10" y="13" width="2" height="1" fill="#86efac"/>
+  `,
+
+  /* ------------------------------------------------------------------------
+     BLOCO 6 — MODO CARREIRA (DIRETORIA, CAIXA, CARTAS, MERCADO — v1.0)
+     ------------------------------------------------------------------------ */
+  briefcase: `
+    <rect x="5" y="2" width="6" height="2" fill="${INK}"/>
+    <rect x="6" y="3" width="4" height="1" fill="#d97706"/>
+    <rect x="1" y="4" width="14" height="10" fill="${INK}"/>
+    <rect x="2" y="5" width="12" height="8" fill="#92400e"/>
+    <rect x="2" y="5" width="12" height="3" fill="#b45309"/>
+    <rect x="2" y="8" width="12" height="1" fill="${INK}"/>
+    <rect x="6" y="7" width="4" height="3" fill="${INK}"/>
+    <rect x="7" y="8" width="2" height="1" fill="#facc15"/>
+  `,
+
+  coin: `
+    <rect x="5" y="1" width="6" height="1" fill="${INK}"/>
+    <rect x="3" y="2" width="2" height="1" fill="${INK}"/>
+    <rect x="11" y="2" width="2" height="1" fill="${INK}"/>
+    <rect x="2" y="3" width="1" height="10" fill="${INK}"/>
+    <rect x="13" y="3" width="1" height="10" fill="${INK}"/>
+    <rect x="3" y="13" width="2" height="1" fill="${INK}"/>
+    <rect x="11" y="13" width="2" height="1" fill="${INK}"/>
+    <rect x="5" y="14" width="6" height="1" fill="${INK}"/>
+    <rect x="3" y="3" width="10" height="10" fill="#facc15"/>
+    <rect x="4" y="2" width="8" height="12" fill="#facc15"/>
+    <rect x="4" y="3" width="3" height="9" fill="#fef08a"/>
+    <rect x="10" y="4" width="2" height="8" fill="#d97706"/>
+    <rect x="7" y="4" width="2" height="8" fill="#92400e"/>
+    <rect x="6" y="5" width="4" height="1" fill="#92400e"/>
+    <rect x="6" y="10" width="4" height="1" fill="#92400e"/>
+  `,
+
+  card: `
+    <rect x="2" y="1" width="12" height="14" fill="${INK}"/>
+    <rect x="3" y="2" width="10" height="12" fill="#f8fafc"/>
+    <rect x="4" y="3" width="8" height="10" fill="#2563eb"/>
+    <polygon points="8,4 11,8 8,12 5,8" fill="#facc15"/>
+    <rect x="7" y="7" width="2" height="2" fill="#fef08a"/>
+  `,
+
+  contract: `
+    <rect x="2" y="1" width="10" height="14" fill="${INK}"/>
+    <rect x="3" y="2" width="8" height="12" fill="#fef3c7"/>
+    <rect x="4" y="4" width="6" height="1" fill="#78716c"/>
+    <rect x="4" y="6" width="6" height="1" fill="#78716c"/>
+    <rect x="4" y="8" width="4" height="1" fill="#78716c"/>
+    <rect x="4" y="11" width="5" height="1" fill="#2563eb"/>
+    <rect x="10" y="9" width="4" height="4" fill="${INK}"/>
+    <rect x="11" y="10" width="2" height="2" fill="#dc2626"/>
+    <rect x="11" y="13" width="2" height="2" fill="#ef4444"/>
+  `,
+
+  upgrade: `
+    <rect x="1" y="2" width="14" height="12" fill="${INK}"/>
+    <rect x="2" y="3" width="12" height="10" fill="#1e293b"/>
+    <polygon points="8,4 13,9 10,9 10,12 6,12 6,9 3,9" fill="#22c55e"/>
+    <rect x="7" y="5" width="2" height="5" fill="#86efac"/>
+  `,
+
+  morale: `
+    <rect x="4" y="1" width="8" height="1" fill="${INK}"/>
+    <rect x="2" y="2" width="2" height="2" fill="${INK}"/>
+    <rect x="12" y="2" width="2" height="2" fill="${INK}"/>
+    <rect x="1" y="4" width="1" height="8" fill="${INK}"/>
+    <rect x="14" y="4" width="1" height="8" fill="${INK}"/>
+    <rect x="2" y="12" width="2" height="2" fill="${INK}"/>
+    <rect x="12" y="12" width="2" height="2" fill="${INK}"/>
+    <rect x="4" y="14" width="8" height="1" fill="${INK}"/>
+    <rect x="2" y="4" width="12" height="8" fill="#facc15"/>
+    <rect x="4" y="2" width="8" height="12" fill="#facc15"/>
+    <rect x="4" y="3" width="3" height="3" fill="#fef08a"/>
+    <rect x="5" y="5" width="2" height="2" fill="${INK}"/>
+    <rect x="9" y="5" width="2" height="2" fill="${INK}"/>
+    <rect x="4" y="9" width="2" height="1" fill="${INK}"/>
+    <rect x="10" y="9" width="2" height="1" fill="${INK}"/>
+    <rect x="6" y="10" width="4" height="1" fill="${INK}"/>
+  `,
+
+  handshake: `
+    <rect x="1" y="5" width="4" height="6" fill="${INK}"/>
+    <rect x="11" y="5" width="4" height="6" fill="${INK}"/>
+    <rect x="2" y="6" width="2" height="4" fill="#2563eb"/>
+    <rect x="12" y="6" width="2" height="4" fill="#16a34a"/>
+    <rect x="4" y="4" width="8" height="8" fill="${INK}"/>
+    <rect x="5" y="5" width="6" height="6" fill="#fdba74"/>
+    <rect x="5" y="7" width="6" height="1" fill="#c2410c"/>
+    <rect x="6" y="9" width="4" height="1" fill="#c2410c"/>
   `,
 
   /* ------------------------------------------------------------------------
@@ -838,6 +924,11 @@ const ICONS = {
   `
 };
 
+const ICON_ALIASES = {
+  star: 'star-full',
+  tactic_counter: 'tactic-contra'
+};
+
 export const ICON_KEYS = Object.keys(ICONS);
 
 export const TROPHY_ICON_MAP = {
@@ -905,7 +996,10 @@ const LEGACY_EMOJI_MAP = [
   ['💾', 'save'],
   ['🔍', 'search'],
   ['🧩', 'svg-file'],
-  ['✅', 'check']
+  ['✅', 'check'],
+  ['💼', 'briefcase'],
+  ['💰', 'coin'],
+  ['🃏', 'card']
 ];
 
 function escapeAttr(str) {
@@ -929,7 +1023,8 @@ export function escapeHtml(str) {
  * Renderiza um ícone pixel-art SVG 16x16 sem IDs internos.
  */
 export function renderIcon(name, options = {}) {
-  const key = ICONS[name] ? name : 'info';
+  const resolved = ICON_ALIASES[name] || name;
+  const key = ICONS[resolved] ? resolved : 'info';
   const size = Number(options.size) || 16;
   const cls = options.className ? `gm-icon ${options.className}` : 'gm-icon';
   const titleAttr = options.title

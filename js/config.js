@@ -3,7 +3,7 @@
    ========================================================================== */
 
 export const STORAGE_KEY = 'golmanager_save_v1';
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 export const INITIAL_YEAR = 2026;
 
 // Divisões orientadas a dados — Expansão Sprint 3 (4 Séries de 20 clubes, G4/Z4)
@@ -217,6 +217,224 @@ export const ENGINE_CONFIG = {
   rankCupChampBonus: 260,
   rankCupRunnerUpBonus: 130,
   rankSupercupChampBonus: 90
+};
+
+// Parâmetros do Modo Carreira: Diretoria, Moral, Finanças, Upgrades e Cartas (Sprint 8 — v1.0)
+export const CAREER_CONFIG = {
+  initialTrust: 65,
+  minTrust: 0,
+  maxTrust: 100,
+  minMorale: -10,
+  maxMorale: 10,
+  maxCardsInHand: 4,
+  maxLedgerEntries: 10,
+
+  // Limiares de crise e blindagem contra fuga de demissão
+  criticalTrustThreshold: 20,
+  transferBlockTrustThreshold: 25,
+  transferLeakTrustPenalty: 8,
+  transferCooldownDates: 3,
+
+  // Teto rígido de impacto combinado sobre a força do clube comandado
+  maxCombinedStrMod: 4.5,
+  moraleStrFactor: 0.20,
+  ctStrPerLevel: 0.45,
+  dmFatigueReductionPerLevel: 0.10,
+  stadiumGateBonusPerLevel: 0.16,
+  scoutSaleBonusPerLevel: 0.15,
+
+  // Escalas econômicas por divisão (valores em R$ mil)
+  divEconomy: [
+    {
+      div: 0,
+      startingCash: 4200,
+      baseGateReceipt: 380,
+      cupGateBonus: 160,
+      baseOperatingCost: 220,
+      sponsorScale: 1.00,
+      upgradeScale: 1.00,
+      marketScale: 1.00,
+      prizeChampion: 3200,
+      prizeTarget: 1300
+    },
+    {
+      div: 1,
+      startingCash: 2100,
+      baseGateReceipt: 190,
+      cupGateBonus: 100,
+      baseOperatingCost: 110,
+      sponsorScale: 0.52,
+      upgradeScale: 0.54,
+      marketScale: 0.52,
+      prizeChampion: 1600,
+      prizeTarget: 750
+    },
+    {
+      div: 2,
+      startingCash: 1050,
+      baseGateReceipt: 96,
+      cupGateBonus: 65,
+      baseOperatingCost: 56,
+      sponsorScale: 0.27,
+      upgradeScale: 0.30,
+      marketScale: 0.27,
+      prizeChampion: 850,
+      prizeTarget: 420
+    },
+    {
+      div: 3,
+      startingCash: 540,
+      baseGateReceipt: 50,
+      cupGateBonus: 45,
+      baseOperatingCost: 28,
+      sponsorScale: 0.15,
+      upgradeScale: 0.17,
+      marketScale: 0.15,
+      prizeChampion: 450,
+      prizeTarget: 220
+    }
+  ],
+
+  cupStageWinPrize: [70, 120, 220, 380, 620, 1000, 1800],
+
+  upgrades: {
+    ct: {
+      id: 'ct',
+      name: 'Centro de Treinamento',
+      shortName: 'CT',
+      iconKey: 'upgrade',
+      maxLevel: 4,
+      baseCosts: [0, 1400, 2400, 3800],
+      extraOpCostPerLevel: 26,
+      effectLabel: '+0,45 força efetiva por nível e atenua desfalques.'
+    },
+    dm: {
+      id: 'dm',
+      name: 'DM & Fisiologia',
+      shortName: 'DM',
+      iconKey: 'shield',
+      maxLevel: 4,
+      baseCosts: [0, 1100, 1900, 3100],
+      extraOpCostPerLevel: 20,
+      effectLabel: '-10% de desgaste físico na Tela de Partida por nível.'
+    },
+    stadium: {
+      id: 'stadium',
+      name: 'Estádio & Sócio',
+      shortName: 'Estádio',
+      iconKey: 'stadium',
+      maxLevel: 4,
+      baseCosts: [0, 1500, 2600, 4200],
+      extraOpCostPerLevel: 24,
+      effectLabel: '+16% de receita de bilheteria em casa por nível.'
+    },
+    scout: {
+      id: 'scout',
+      name: 'Base & Scout',
+      shortName: 'Base',
+      iconKey: 'star',
+      maxLevel: 4,
+      baseCosts: [0, 1200, 2100, 3400],
+      extraOpCostPerLevel: 18,
+      effectLabel: '+15% na venda de promessas e melhores ofertas de mercado.'
+    }
+  },
+
+  sponsorTemplates: [
+    {
+      id: 'safe',
+      tierLabel: 'Fixo Seguro',
+      brands: ['Banco Grana Certa', 'Supermercados Preço Justo', 'Tintas Pinta Tudo'],
+      perRoundBase: 145,
+      goalBonusBase: 450,
+      missPenaltyBase: 0,
+      desc: 'Fluxo previsível toda rodada, sem multa caso a campanha oscile.'
+    },
+    {
+      id: 'balanced',
+      tierLabel: 'Misto c/ Meta',
+      brands: ['Guaraná Chute Certo', 'Pneus Carecaço', 'Construtora Cimento Forte'],
+      perRoundBase: 125,
+      goalBonusBase: 1350,
+      missPenaltyBase: 320,
+      desc: 'Cota mensal moderada e prêmio forte se atingir a expectativa da diretoria.'
+    },
+    {
+      id: 'aggressive',
+      tierLabel: 'Performance Alta',
+      brands: ['Churrascaria Boi na Linha', 'Energético Vira-Lata', 'Cervejaria Caneco Cheio'],
+      perRoundBase: 95,
+      goalBonusBase: 2650,
+      missPenaltyBase: 780,
+      desc: 'Aposta ousada: bolada pesada se bater a meta, mas corte duro no caixa se falhar.'
+    }
+  ],
+
+  cardsCatalog: {
+    bicho_vestiario: {
+      id: 'bicho_vestiario',
+      name: 'Bicho de Vestiário',
+      kind: 'match',
+      iconKey: 'coin',
+      badge: 'PRÓX. JOGO',
+      summary: 'Impulsiona o ataque (+1,0 força e +10% volume ofensivo) na próxima partida.',
+      strBonus: 1.0,
+      atkMult: 1.10,
+      oppAtkMult: 1.02,
+      fatigueMult: 1.0,
+      redCardMult: 1.0
+    },
+    treino_fechado: {
+      id: 'treino_fechado',
+      name: 'Treino Fechado',
+      kind: 'match',
+      iconKey: 'tactic_counter',
+      badge: 'PRÓX. JOGO',
+      summary: 'Reduz em 35% o desgaste físico e dá +0,6 de organização na próxima partida.',
+      strBonus: 0.6,
+      atkMult: 1.0,
+      oppAtkMult: 0.97,
+      fatigueMult: 0.65,
+      redCardMult: 1.0
+    },
+    bastidores: {
+      id: 'bastidores',
+      name: 'Pressão de Bastidores',
+      kind: 'match',
+      iconKey: 'briefcase',
+      badge: 'PRÓX. JOGO',
+      summary: 'Proteção defensiva (-10% ataque rival) e reduz risco de expulsão no próximo jogo.',
+      strBonus: 0.4,
+      atkMult: 1.0,
+      oppAtkMult: 0.90,
+      fatigueMult: 1.0,
+      redCardMult: 0.45
+    },
+    palestra_fogo: {
+      id: 'palestra_fogo',
+      name: 'Palestra de Vestiário',
+      kind: 'instant',
+      iconKey: 'morale',
+      badge: 'USO IMEDIATO',
+      summary: 'Eleva imediatamente a Moral do Grupo em +3 pontos.'
+    },
+    dm_relampago: {
+      id: 'dm_relampago',
+      name: 'DM Relâmpago',
+      kind: 'instant',
+      iconKey: 'shield',
+      badge: 'USO IMEDIATO',
+      summary: 'Remove 1 efeito negativo ativo (desfalque ou veto tático) ou dá +2 Moral.'
+    },
+    blindagem_politica: {
+      id: 'blindagem_politica',
+      name: 'Blindagem Política',
+      kind: 'instant',
+      iconKey: 'contract',
+      badge: 'USO / AUDIÊNCIA',
+      summary: '+10 Confiança agora — ou guarde para turbinar sua defesa numa Audiência de Demissão.'
+    }
+  }
 };
 
 // 80 Clubes brasileiros fictícios (20 por série — 32 originais preservados + 48 novos no mesmo padrão)

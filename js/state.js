@@ -1,5 +1,5 @@
 /* ==========================================================================
-   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v6, CLUBES & PACKS)
+   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v7, CARREIRA & PACKS)
    ========================================================================== */
 
 import {
@@ -17,6 +17,11 @@ import {
   initSeasonCompetitions,
   resolveSerieACupGroups
 } from './engine.js';
+import {
+  createInitialCareerState,
+  normalizeCareerState,
+  compactCareerForStorage
+} from './career.js';
 
 export function createEmptyStats() {
   return {
@@ -114,7 +119,7 @@ function ensureUniqueAbbrInList(desiredAbbr, existingClubs, ignoreId = -1) {
 }
 
 /**
- * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v6).
+ * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v7).
  * Aceita opcionalmente um catálogo customizado de 80 clubes (20 por divisão).
  */
 export function createNewUniverse(customClubsData = null, options = {}) {
@@ -164,6 +169,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     cup: null,
     supercup: null,
     gazette: null,
+    career: null,
     headlines: [`Bem-vindo ao GolManager! 80 clubes nas Séries A–D prontos para a temporada ${INITIAL_YEAR}.`],
     history: [],
     records: {
@@ -174,6 +180,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
 
   newState.cupQualification = resolveSerieACupGroups(newState);
   initSeasonCompetitions(newState);
+  newState.career = createInitialCareerState(newState, newState.followedClubId, null, true);
   return newState;
 }
 
@@ -371,7 +378,7 @@ function normalizeEvents(events) {
 /**
  * Compacta campos redundantes antes de serializar no localStorage (sem perder dados).
  * O log detalhado da Tela de Partida fica apenas em memória; apenas state.gazette
- * (a última capa da Gazeta do Gol, ~1 KB) é persistido.
+ * (~1 KB) e state.career (~1,8 KB) são persistidos.
  */
 function compactStateForStorage(state) {
   if (!state || typeof state !== 'object') return state;
@@ -380,6 +387,9 @@ function compactStateForStorage(state) {
   }
   if (state.gazette && Array.isArray(state.gazette.stories) && state.gazette.stories.length > 4) {
     state.gazette.stories.length = 4;
+  }
+  if (state.career) {
+    compactCareerForStorage(state.career);
   }
   if (Array.isArray(state.clubs)) {
     for (const c of state.clubs) {
@@ -420,7 +430,7 @@ export function getStateStorageStats(state) {
 }
 
 /**
- * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4 -> v5 -> v6) sem corromper histórico.
+ * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7) sem corromper histórico.
  */
 export function migrateState(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -675,20 +685,33 @@ export function migrateState(raw) {
     migrated.saveVersion = 5;
   }
 
-  // Migração v5 -> v6 (Sprint 5: Gazeta do Gol compacta no estado)
+  // Migração v5 -> v6 (Sprint 5: Gazeta do Gol / Jogada! compacta no estado)
   if (version < 6) {
     if (migrated.gazette === undefined) {
       migrated.gazette = null;
     }
+    version = 6;
+    migrated.saveVersion = 6;
+  }
+
+  // Migração v6 -> v7 (Sprint 8 — v1.0: Modo Carreira — Diretoria, Eventos, Cartas e Mercado)
+  if (version < 7) {
+    if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
+      migrated.career = normalizeCareerState(migrated, migrated.career);
+    } else {
+      migrated.career = null;
+    }
+    version = 7;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
-  // Re-sanitiza customSvg em qualquer importação (defesa em profundidade)
-  if (Array.isArray(migrated.clubs)) {
+  // Defesa em profundidade: re-sanitiza customSvg e normaliza state.career em qualquer importação
+  if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
     migrated.clubs = migrated.clubs.map(c => ({
       ...c,
       crest: sanitizeCrestObject(c.crest)
     }));
+    migrated.career = normalizeCareerState(migrated, migrated.career);
   }
 
   compactStateForStorage(migrated);

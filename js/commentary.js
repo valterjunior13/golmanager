@@ -3,6 +3,8 @@
    100% puro (zero dependência de DOM/window) e 100% autoral/paródia.
    Sprint 7: Placas paródia para o visor canvas, legendas de pré-jogo na cabine
    e narração cobrança a cobrança da disputa de pênaltis.
+   Sprint 8 (v1.0): Cobertura de Diretoria, Cartas, Mercado, Ultimatos,
+   Demissões e Dança das Cadeiras no jornal Jogada! e na cabine pré-jogo.
    ========================================================================== */
 
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
@@ -177,6 +179,30 @@ export function generatePreMatchIntro(session, styleId = 'classico') {
     });
   }
 
+  // Nota de bastidores da Carreira (Carta armada ou Veto Tático)
+  const userName = session.userSide === 'home' ? home : session.userSide === 'away' ? away : null;
+  if (userName && session.activeCardName) {
+    lines.push({
+      min: 0,
+      type: 'career_note',
+      tone: 'info',
+      icon: 'card',
+      text: style === 'debochado'
+        ? `Bastidores quentes: o ${userName} sacou a carta "${session.activeCardName}" do bolso pra esse jogo!`
+        : `Informação de vestiário: o ${userName} entra em campo com a carta "${session.activeCardName}" ativada para esta partida.`
+    });
+  }
+  if (userName && session.vetoedTactic && TACTICS_CONFIG[session.vetoedTactic]) {
+    const vetoName = TACTICS_CONFIG[session.vetoedTactic].name;
+    lines.push({
+      min: 0,
+      type: 'career_note',
+      tone: 'warn',
+      icon: 'warning',
+      text: `Restrição da temporada: a postura "${vetoName}" está bloqueada hoje no banco do ${userName}.`
+    });
+  }
+
   return lines;
 }
 
@@ -194,7 +220,7 @@ export function narratePenaltyKick(kick, session, styleId = 'classico') {
     const text = style === 'classico'
       ? `Pênaltis (${label}): ${kick.scorer} (${sideName}) bate firme e CONVERTE! ${scoreTxt}`
       : style === 'debochado'
-        ? `Pênaltis (${label}): ${kick.scorer} (${sideName}) tirou onda e GUARDAVA com frieza! ${scoreTxt}`
+        ? `Pênaltis (${label}): ${kick.scorer} (${sideName}) tirou onda e GUARDOU com frieza! ${scoreTxt}`
         : `PÊNALTIS (${label.toUpperCase()}): PARTIU ${kick.scorer.toUpperCase()}... É REDE DO ${sideName.toUpperCase()}! ${scoreTxt}!`;
     return {
       min: 90,
@@ -571,9 +597,26 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
   return out;
 }
 
+function getCareerNewsMeta(news) {
+  if (!news || !news.title) return null;
+  const map = {
+    fired: { tag: 'BOMBA NA DIRETORIA', icon: 'warning', tone: 'red', promoteHeadline: true },
+    transfer: { tag: 'DANÇA DAS CADEIRAS', icon: 'handshake', tone: 'gold', promoteHeadline: false },
+    transfer_leak: { tag: 'BASTIDORES QUENTES', icon: 'warning', tone: 'red', promoteHeadline: true },
+    hearing_survived: { tag: 'SALA DA DIRETORIA', icon: 'briefcase', tone: 'default', promoteHeadline: false },
+    ultimatum_passed: { tag: 'PACTO CUMPRIDO', icon: 'check', tone: 'gold', promoteHeadline: false },
+    market_sale: { tag: 'MERCADO DA BOLA', icon: 'coin', tone: 'default', promoteHeadline: false },
+    market_release: { tag: 'VESTIÁRIO', icon: 'morale', tone: 'default', promoteHeadline: false },
+    market_buy: { tag: 'REFORÇO', icon: 'handshake', tone: 'default', promoteHeadline: false },
+    sponsor: { tag: 'NEGÓCIOS', icon: 'contract', tone: 'default', promoteHeadline: false },
+    event: { tag: 'BASTIDORES', icon: 'briefcase', tone: 'default', promoteHeadline: false }
+  };
+  return map[news.type] || { tag: 'DIRETORIA', icon: 'briefcase', tone: 'default', promoteHeadline: false };
+}
+
 /* ==========================================================================
    JOGADA! — CAPA E EDIÇÃO COMPLETA DA RODADA (COMPACTA PARA O STATE)
-   Mantém o campo interno state.gazette para 100% de compatibilidade (v6).
+   Mantém o campo interno state.gazette para 100% de compatibilidade (v7).
    ========================================================================== */
 export function buildRoundGazette(state, dateResult, options = {}) {
   if (!state || !dateResult) return null;
@@ -586,8 +629,10 @@ export function buildRoundGazette(state, dateResult, options = {}) {
   const divisions = getDivisionsConfig(state);
   const stories = [];
   let headline = null;
+  let isHistoricHeadline = false;
 
   if (dateResult.type === 'supercup') {
+    isHistoricHeadline = true;
     const sc = state.supercup;
     const winner = getClubById(state, sc.winnerId);
     const loser = getClubById(state, sc.winnerId === sc.homeId ? sc.awayId : sc.homeId);
@@ -622,6 +667,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
     const isFinal = sIdx === state.cup.stages.length - 1;
 
     if (isFinal) {
+      isHistoricHeadline = true;
       const fm = stage.matches[0];
       const champ = getClubById(state, state.cup.championId);
       const runner = getClubById(state, state.cup.runnerUpId);
@@ -757,6 +803,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
     }
 
     if (isFinalRound) {
+      isHistoricHeadline = true;
       headline = {
         icon: 'trophy-a',
         badge: 'CAMPEÃO NACIONAL',
@@ -779,6 +826,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         score: `${followedMatchInfo.m.hg} x ${followedMatchInfo.m.ag}`
       };
     } else if (gapA > (totalRounds - 1 - r) * 3) {
+      isHistoricHeadline = true;
       headline = {
         icon: 'trophy-a',
         badge: 'TÍTULO ANTECIPADO',
@@ -863,9 +911,34 @@ export function buildRoundGazette(state, dateResult, options = {}) {
     });
   }
 
+  // Cobertura editorial do Modo Carreira (Diretoria, Mercado, Ultimato, Demissão e Dança das Cadeiras)
+  const careerNews = options.careerNews || state.career?.lastNews || null;
+  if (careerNews && careerNews.title) {
+    const meta = getCareerNewsMeta(careerNews);
+    stories.unshift({
+      tag: meta.tag,
+      title: careerNews.title,
+      text: careerNews.detail || 'Bastidores agitados nos corredores do clube.'
+    });
+
+    if (meta.promoteHeadline && !isHistoricHeadline && !options.matchAnomaly) {
+      headline = {
+        icon: meta.icon,
+        badge: meta.tag,
+        title: careerNews.title,
+        subtitle: careerNews.detail || 'Crise política domina as capas esportivas da rodada.',
+        tone: meta.tone,
+        homeId: state.followedClubId,
+        awayId: null,
+        score: ''
+      };
+    }
+  }
+
   const standingsA = getSortedStandings(state.leagues[0], state.clubs);
   const bottomClub = getClubById(state, standingsA[standingsA.length - 1]?.clubId) || state.clubs[0];
   const topClub = getClubById(state, standingsA[0]?.clubId) || state.clubs[0];
+  const userClub = state.followedClubId !== null ? getClubById(state, state.followedClubId) : null;
 
   const cornetaPool = [
     {
@@ -889,6 +962,26 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       text: `Conselheiros de arquibancada afirmam que resolveriam o esquema tático do ${bottomClub.name} "em cinco minutos de conversa no bar".`
     }
   ];
+
+  // Cornetas personalizadas pela situação da carreira do jogador
+  if (userClub && state.career) {
+    if (state.career.ultimatum) {
+      cornetaPool.push({
+        title: 'Relógio Correndo no CT!',
+        text: `Torcida do ${userClub.name} já conta nos dedos: restam ${state.career.ultimatum.gamesLeft} jogo(s) para bater a meta do ultimato da diretoria.`
+      });
+    } else if (state.career.boardTrust <= 32) {
+      cornetaPool.push({
+        title: 'Fritura nos Bastidores',
+        text: `Conselheiros do ${userClub.name} já circulam nomes de substitutos no grupo de mensagens — a confiança anda por um fio.`
+      });
+    } else if (state.career.cash < 0) {
+      cornetaPool.push({
+        title: 'Calculadora no Departamento Financeiro',
+        text: `No ${userClub.name}, o tesoureiro já pediu café sem açúcar e sugeriu vender alguma promessa para tirar o caixa do vermelho.`
+      });
+    }
+  }
 
   return {
     year,
