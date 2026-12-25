@@ -4013,23 +4013,23 @@ select.input-select.input-select-sm {
    POLIMENTO SPRINT 6.5 — PROPORÇÃO DE ÍCONES & FAIXA VERDE "JOGADA!"
    ========================================================================== */
 
-/* Linha de abas: ícones de 20px sem aumentar a fonte nem quebrar linha */
+/* Linha de abas: ícones de 28px sem aumentar a fonte nem quebrar linha */
 .nav-tab {
-  padding: 8px 14px;
-  gap: 7px;
+  padding: 6px 11px;
+  gap: 8px;
 }
 [data-font="pixel"] .nav-tab {
-  padding: 8px 12px;
+  padding: 6px 9px;
 }
 
-/* Menu Inicial SNES: ícones de 28px em destaque, sem seta lateral */
+/* Menu Inicial SNES: ícones de 36px em destaque, sem seta lateral */
 .snes-menu-btn {
-  gap: 13px;
-  padding: 12px 15px;
+  gap: 14px;
+  padding: 11px 15px;
 }
 .snes-menu-icon {
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
 }
 
 /* Prancheta ao Vivo & Configurações: ícones maiores com ótimo respiro */
@@ -4049,7 +4049,7 @@ select.input-select.input-select-sm {
   margin-right: 6px;
 }
 .btn-icon {
-  padding: 6px 8px;
+  padding: 5px 7px;
 }
 
 /* ==========================================================================

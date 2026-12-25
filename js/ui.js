@@ -401,7 +401,7 @@ function renderGazetteEditorialArt(headline) {
 }
 
 /* ==========================================================================
-   MENU INICIAL ESTILO SUPER NINTENDO (ÍCONES 28px SEM SETA LATERAL)
+   MENU INICIAL ESTILO SUPER NINTENDO (ÍCONES 36px SEM SETA LATERAL)
    ========================================================================== */
 export function renderStartMenu(state) {
   const container = document.getElementById('startMenuScreen');
@@ -437,12 +437,12 @@ export function renderStartMenu(state) {
 
   const fontName = FONT_MODES[prefs.fontMode]?.name || 'Híbrida SNES';
   const themeBtnHtml = prefs.theme === 'dark'
-    ? `${renderIcon('moon', { size: 16 })} Estádio Noturno`
-    : `${renderIcon('sun', { size: 16 })} Dia de Jogo`;
+    ? `${renderIcon('moon', { size: 18 })} Estádio Noturno`
+    : `${renderIcon('sun', { size: 18 })} Dia de Jogo`;
   const soundBtnHtml = prefs.soundEnabled
-    ? `${renderIcon('sound-on', { size: 16 })} Som: ON`
-    : `${renderIcon('sound-off', { size: 16 })} Som: OFF`;
-  const crtBtnHtml = `${renderIcon('crt', { size: 16 })} CRT: ${prefs.scanlines ? 'ON' : 'OFF'}`;
+    ? `${renderIcon('sound-on', { size: 18 })} Som: ON`
+    : `${renderIcon('sound-off', { size: 18 })} Som: OFF`;
+  const crtBtnHtml = `${renderIcon('crt', { size: 18 })} CRT: ${prefs.scanlines ? 'ON' : 'OFF'}`;
 
   const saveCardHtml = club
     ? `
@@ -511,10 +511,10 @@ export function renderStartMenu(state) {
 
       <div class="start-menu-grid">
         <div class="snes-menu-panel">
-          <div class="snes-panel-kicker">${renderIcon('play', { size: 15 })} MENU PRINCIPAL</div>
+          <div class="snes-panel-kicker">${renderIcon('play', { size: 16 })} MENU PRINCIPAL</div>
           <div class="snes-menu-list">
             <button type="button" class="snes-menu-btn is-primary" data-action="menu-continue">
-              <span class="snes-menu-icon">${renderIcon('goal', { size: 28 })}</span>
+              <span class="snes-menu-icon">${renderIcon('goal', { size: 36 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">${hasProgress ? 'Continuar Carreira' : 'Iniciar Campeonato'}</span>
                 <span class="snes-menu-desc">
@@ -524,7 +524,7 @@ export function renderStartMenu(state) {
             </button>
 
             <button type="button" class="snes-menu-btn" data-action="menu-new-universe">
-              <span class="snes-menu-icon">${renderIcon('spark', { size: 28 })}</span>
+              <span class="snes-menu-icon">${renderIcon('spark', { size: 36 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Novo Universo (2026)</span>
                 <span class="snes-menu-desc">Começar do zero com os 80 clubes e escolher um novo desafio</span>
@@ -532,7 +532,7 @@ export function renderStartMenu(state) {
             </button>
 
             <a class="snes-menu-btn" href="./tools/crest-studio.html">
-              <span class="snes-menu-icon">${renderIcon('studio', { size: 28 })}</span>
+              <span class="snes-menu-icon">${renderIcon('studio', { size: 36 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Oficina de Escudos &amp; Clubes</span>
                 <span class="snes-menu-desc">Criar times, escudos procedurais ou SVG próprio e enviar para a liga</span>
@@ -540,7 +540,7 @@ export function renderStartMenu(state) {
             </a>
 
             <label class="snes-menu-btn">
-              <span class="snes-menu-icon">${renderIcon('backup', { size: 28 })}</span>
+              <span class="snes-menu-icon">${renderIcon('backup', { size: 36 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Importar Save, Clube ou Pack (.json)</span>
                 <span class="snes-menu-desc">Carregar um backup salvo, um clube individual ou pack de 80 clubes</span>
@@ -549,7 +549,7 @@ export function renderStartMenu(state) {
             </label>
 
             <button type="button" class="snes-menu-btn" data-action="open-settings">
-              <span class="snes-menu-icon">${renderIcon('settings', { size: 28 })}</span>
+              <span class="snes-menu-icon">${renderIcon('settings', { size: 36 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Configurações (Visual, Scanlines &amp; Áudio)</span>
                 <span class="snes-menu-desc">Tipografia, escudos 16-bit, CRT, emissora de narração, som e backups</span>
@@ -557,7 +557,7 @@ export function renderStartMenu(state) {
             </button>
 
             <button type="button" class="snes-menu-btn" data-action="open-manual" data-topic="overview">
-              <span class="snes-menu-icon">${renderIcon('manual', { size: 28 })}</span>
+              <span class="snes-menu-icon">${renderIcon('manual', { size: 36 })}</span>
               <span class="snes-menu-copy">
                 <span class="snes-menu-label">Manual do GolManager</span>
                 <span class="snes-menu-desc">Regras das ligas, Copa 7 fases, 5 táticas ao vivo e atalhos no PC</span>
@@ -567,7 +567,7 @@ export function renderStartMenu(state) {
         </div>
 
         <aside class="snes-menu-panel start-menu-save-card">
-          <div class="snes-panel-kicker">${renderIcon('save', { size: 16 })} CARTUCHO ATUAL (SAVE v${state.saveVersion})</div>
+          <div class="snes-panel-kicker">${renderIcon('save', { size: 17 })} CARTUCHO ATUAL (SAVE v${state.saveVersion})</div>
           ${saveCardHtml}
         </aside>
       </div>
@@ -577,7 +577,7 @@ export function renderStartMenu(state) {
         <div class="start-menu-quick-toggles">
           <button type="button" class="btn btn-sm" data-action="toggle-theme">${themeBtnHtml}</button>
           <button type="button" class="btn btn-sm" data-action="toggle-sound">${soundBtnHtml}</button>
-          <button type="button" class="btn btn-sm" data-action="cycle-font-mode" title="Alternar tipografia entre Híbrida SNES, 100% Pixel e Moderna Limpa">${renderIcon('font', { size: 16 })} ${escapeHtml(fontName)}</button>
+          <button type="button" class="btn btn-sm" data-action="cycle-font-mode" title="Alternar tipografia entre Híbrida SNES, 100% Pixel e Moderna Limpa">${renderIcon('font', { size: 18 })} ${escapeHtml(fontName)}</button>
           <button type="button" class="btn btn-sm" data-action="toggle-pref" data-pref-key="scanlines" title="Ligar/desligar linhas CRT 16-bit">${crtBtnHtml}</button>
         </div>
       </footer>
