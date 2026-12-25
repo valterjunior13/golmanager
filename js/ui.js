@@ -4020,6 +4020,13 @@ export function renderApp(state) {
     btnSettings.disabled = isLiveRunning;
   }
 
+  const badgeEl = document.getElementById('boardNavBadge');
+  if (badgeEl) {
+    const pendingCount = getCareerPendingBadgeCount(state);
+    badgeEl.textContent = pendingCount > 0 ? String(pendingCount) : '';
+    badgeEl.classList.toggle('hidden', pendingCount <= 0);
+  }
+
   document.querySelectorAll('.nav-tab').forEach(tab => {
     tab.classList.toggle('active', tab.dataset.tab === uiState.activeTab);
     tab.disabled = isLiveRunning;
@@ -4029,6 +4036,7 @@ export function renderApp(state) {
   if (!main) return;
 
   if (uiState.activeTab === 'central') main.innerHTML = renderCentralTab(state);
+  else if (uiState.activeTab === 'board') main.innerHTML = renderBoardTabHtml(state);
   else if (uiState.activeTab === 'tables') main.innerHTML = renderTablesTab(state);
   else if (uiState.activeTab === 'cup') main.innerHTML = renderCupTab(state);
   else if (uiState.activeTab === 'charts') main.innerHTML = renderChartsTab(state);
