@@ -111,6 +111,8 @@ import {
   showToast,
   prepareLiveSimulation,
   refreshPreMatchSession,
+  refreshPreMatchIntro,
+  getFeedToggleLabel,
   stopLiveTimer,
   openClubModal,
   openClubSelectorModal,
@@ -259,7 +261,6 @@ function mountMatchVisor(live) {
     matchVisorCtrl = null;
   }
   if (!live || !live.isMatchScreen || !live.matchSession) return;
-  if (!uiState.matchVisor || uiState.visorCollapsed) return;
 
   const canvas = document.getElementById('matchVisorCanvas');
   if (!canvas) return;
@@ -387,6 +388,10 @@ function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
 
   if (uiState.screen === 'menu') {
     renderStartMenu(state);
+  } else if (uiState.screen === 'app' && uiState.live?.isPreMatch) {
+    refreshPreMatchIntro(uiState.live);
+    renderApp(state);
+    mountMatchVisor(uiState.live);
   } else if (uiState.screen === 'app' && (!uiState.live || uiState.live.completed)) {
     renderApp(state);
     if (uiState.live && uiState.live.completed && uiState.live.isMatchScreen) {
@@ -1537,8 +1542,6 @@ function setupEventListeners() {
 
         if (key === 'scanlines') {
           showToast(next.scanlines ? 'Scanlines CRT ativadas' : 'Scanlines CRT desativadas', 'crt');
-        } else if (key === 'matchVisor') {
-          showToast(next.matchVisor ? 'Visor Pixel-Art ativado' : 'Visor Pixel-Art ocultado', 'tv');
         }
         break;
       }
@@ -1604,23 +1607,12 @@ function setupEventListeners() {
         }
         break;
 
-      case 'toggle-visor-collapsed': {
-        if (!uiState.live || !uiState.live.isMatchScreen) break;
-        uiState.visorCollapsed = !uiState.visorCollapsed;
+      case 'toggle-match-feed': {
+        uiState.feedCollapsed = !uiState.feedCollapsed;
         playClickSound();
-        const cardEl = document.getElementById('matchVisorCard');
-        const bodyEl = document.getElementById('matchVisorBody');
-        if (cardEl) cardEl.classList.toggle('is-collapsed', uiState.visorCollapsed);
-        if (bodyEl) bodyEl.classList.toggle('hidden', uiState.visorCollapsed);
-        target.textContent = uiState.visorCollapsed ? '▼ Mostrar Visor' : '▲ Recolher';
-        if (uiState.visorCollapsed) {
-          if (matchVisorCtrl) {
-            matchVisorCtrl.destroy();
-            matchVisorCtrl = null;
-          }
-        } else {
-          mountMatchVisor(uiState.live);
-        }
+        document.getElementById('matchCommentaryFeed')?.classList.toggle('hidden', uiState.feedCollapsed);
+        target.textContent = getFeedToggleLabel();
+        target.setAttribute('aria-expanded', String(!uiState.feedCollapsed));
         break;
       }
 

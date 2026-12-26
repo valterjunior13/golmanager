@@ -112,11 +112,11 @@ function renderTopicBody(topicId) {
           <h4>${renderIcon('tv', { size: 15 })} Visor Retrô Pixel-Art &amp; Disputa de Pênaltis</h4>
           <p>A Tela de Partida conta com um <strong>visor nativo em Canvas 2D pixel-art (16-bit)</strong> pintado dinamicamente com as cores reais dos clubes em campo (incluindo troca automática para <strong>Uniforme 2</strong> quando há choque de camisas):</p>
           <ul class="manual-list">
-            <li><strong>Cabine Pré-Jogo:</strong> ao abrir o jogo, a emissora ativa (<em>Rede Blob</em>, <em>JoséTV</em> ou <em>Transatlântica 100,3</em>) faz a abertura na sua própria cabine — clique no visor para pular direto ao gramado se quiser.</li>
+            <li><strong>Cabine Pré-Jogo:</strong> ao abrir o jogo, a emissora ativa (<em>Rede Blob</em>, <em>JoséTV</em> ou <em>Transatlântica 100,3</em>) faz a abertura na sua própria cabine. Em <strong>Quem narra este jogo?</strong>, logo abaixo do visor, você troca a emissora antes de começar; a escolha fica valendo para os próximos jogos.</li>
             <li><strong>Animação Padrão + Placas Paródia:</strong> entre os lances decisivos, o gramado acompanha a barra de <em>Pressão</em> enquanto placas publicitárias fictícias giram à beira do campo.</li>
             <li><strong>Melhores Momentos (2s a 3s):</strong> gols variados (chute de longe, cabeçada, contra-ataque, pênalti, frango e colocado), <em>bola na trave</em>, <em>defesaça do goleiro</em> e <em>cartões</em> com efeitos sonoros 16-bit dedicados.</li>
             <li><strong>Pênaltis Cobrança a Cobrança (Copa &amp; Supercopa):</strong> em caso de empate aos 90' em mata-mata, a câmera vai para trás do batedor com cobranças em tempo real, placar de bolinhas e botão <strong>Pular Pênaltis</strong> (com blindagem anti-F5 preservando a disputa).</li>
-            <li><strong>Recolher / Desativar:</strong> você pode recolher o visor na hora durante o jogo ou desligá-lo permanentemente em <strong>Configurações</strong> para um layout mais compacto no celular.</li>
+            <li><strong>Lance a Lance:</strong> a narração em texto fica embaixo da prancheta e do visor. Use <strong>Recolher</strong> para esconder e <strong>Mostrar</strong> para trazer de volta.</li>
           </ul>
         </div>
 
@@ -157,12 +157,11 @@ function renderTopicBody(topicId) {
       return `
         <div class="manual-section">
           <h4>${renderIcon('crt', { size: 15 })} Preferências Visuais SNES, Visor, Scanlines &amp; Áudio 16-bit</h4>
-          <p>Em <strong>${renderIcon('settings', { size: 13 })} Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>). O padrão oficial de estreia é <strong>Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit + Visor Ligado</strong> — e você pode voltar a ele a qualquer momento com <strong>Restaurar Padrões</strong>:</p>
+          <p>Em <strong>${renderIcon('settings', { size: 13 })} Configurações</strong> você personaliza o visual e o som do GolManager de forma independente do seu save (guardado em <code>golmanager_prefs_v1</code>). O padrão oficial de estreia é <strong>Dia de Jogo (Claro) + Híbrida SNES + Escudos Retrô 16-bit</strong> — e você pode voltar a ele a qualquer momento com <strong>Restaurar Padrões</strong>:</p>
           <ul class="manual-list">
             <li><strong>${renderIcon('sun', { size: 14 })} Tema:</strong> escolha entre <em>Dia de Jogo</em> (claro, padrão) e <em>Estádio Noturno</em> (escuro), ambos com molduras duplas, sombras sólidas e placares adaptados ao contraste do tema.</li>
             <li><strong>${renderIcon('font', { size: 14 })} Tipografia:</strong> <em>Híbrida SNES</em> (padrão — títulos e placares 16-bit com tabelas nítidas), <em>100% Pixel</em> (arcade completo com proteção de largura nas tabelas) ou <em>Moderna Limpa</em>.</li>
             <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão) e <em>Nítido (Vetorial)</em>.</li>
-            <li><strong>${renderIcon('tv', { size: 14 })} Visor Pixel-Art (Canvas 2D):</strong> liga ou desliga as animações de melhores momentos, pré-jogo e pênaltis na Tela de Partida.</li>
             <li><strong>${renderIcon('crt', { size: 14 })} Scanlines (CRT 16-bit):</strong> flag opcional que adiciona linhas sutis de TV de tubo sobre a tela.</li>
             <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, gols, bola na trave, defesaça, cartões, cobranças de pênalti, moedas/caixa, alertas de diretoria, cliques de menu e fanfarra de título).</li>
           </ul>

@@ -134,7 +134,7 @@ export function renderPreMatchCardsHtml(state) {
   const hasArmedCard = Boolean(career.activeMatchCard);
   return `
     <div class="prematch-cards">
-      <div class="prematch-cards-title">${renderIcon('card', { size: 16 })} Cartas para este jogo</div>
+      <div class="prematch-section-title">${renderIcon('card', { size: 16 })} Cartas para este jogo</div>
       ${matchCards.map(({ card, index }) => `
         <div class="prematch-card-row">
           <span><strong>${escapeHtml(card.name)}:</strong> ${escapeHtml(card.summary)}</span>

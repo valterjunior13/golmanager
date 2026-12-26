@@ -79,6 +79,8 @@ import {
   findFollowedMatchOnDate,
   prepareLiveSimulation,
   refreshPreMatchSession,
+  refreshPreMatchIntro,
+  getFeedToggleLabel,
   stopLiveTimer,
   renderPauseButtonInner,
   renderInteractiveMatchScreen,
@@ -100,6 +102,8 @@ export {
   findFollowedMatchOnDate,
   prepareLiveSimulation,
   refreshPreMatchSession,
+  refreshPreMatchIntro,
+  getFeedToggleLabel,
   stopLiveTimer,
   updateLiveView
 };
@@ -329,8 +333,8 @@ export function renderStartMenu(state) {
             <button type="button" class="snes-menu-btn" data-action="open-settings">
               <span class="snes-menu-icon">${renderIcon('settings', { size: 36 })}</span>
               <span class="snes-menu-copy">
-                <span class="snes-menu-label">Configurações (Visual, Visor &amp; Áudio)</span>
-                <span class="snes-menu-desc">Tipografia, visor pixel-art, escudos 16-bit, CRT, emissora e backups</span>
+                <span class="snes-menu-label">Configurações (Visual &amp; Áudio)</span>
+                <span class="snes-menu-desc">Tipografia, escudos 16-bit, CRT, emissora e backups</span>
               </span>
             </button>
 
@@ -2224,7 +2228,7 @@ export function openClubSelectorModal(state, options = {}) {
 }
 
 /* ==========================================================================
-   MODAL DE CONFIGURAÇÕES EXPANDIDO (VISUAL, VISOR, CARREIRA & SAVE)
+   MODAL DE CONFIGURAÇÕES EXPANDIDO (VISUAL, CARREIRA & SAVE)
    ========================================================================== */
 export function openSettingsModal(state) {
   const prefs = getPrefs();
@@ -2298,7 +2302,7 @@ export function openSettingsModal(state) {
 
     <div class="settings-section-title">
       <span>${renderIcon('crt', { size: 17 })} Identidade Visual, Tipografia &amp; Escudos</span>
-      <button type="button" class="btn btn-sm" data-action="reset-prefs" title="Voltar para Dia de Jogo + Híbrida SNES + Escudos 16-bit + Visor Ligado">${renderIcon('reset', { size: 15 })} Restaurar Padrões</button>
+      <button type="button" class="btn btn-sm" data-action="reset-prefs" title="Voltar para Dia de Jogo + Híbrida SNES + Escudos 16-bit">${renderIcon('reset', { size: 15 })} Restaurar Padrões</button>
     </div>
 
     <div class="settings-pref-grid-2">
@@ -2314,14 +2318,6 @@ export function openSettingsModal(state) {
     </div>
 
     <div class="settings-toggles-list">
-      <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="matchVisor">
-        <span class="settings-toggle-info">
-          <span class="settings-toggle-title">${renderIcon('tv', { size: 20 })} Visor Pixel-Art (Canvas 2D na Partida)</span>
-          <span class="settings-toggle-desc">Cabine pré-jogo, melhores momentos, placas paródia e pênaltis em tempo real.</span>
-        </span>
-        <span class="settings-toggle-pill ${prefs.matchVisor ? 'on' : ''}">${prefs.matchVisor ? 'LIGADO' : 'OCULTO'}</span>
-      </button>
-
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="scanlines">
         <span class="settings-toggle-info">
           <span class="settings-toggle-title">${renderIcon('crt', { size: 20 })} Scanlines (Filtro CRT 16-bit)</span>

@@ -19,6 +19,7 @@ import { BUILD_INFO } from './build-info.js';
 import {
   prepareLiveSimulation,
   refreshPreMatchSession,
+  refreshPreMatchIntro,
   getFatigueDisplay
 } from './match-ui.js';
 import {
@@ -874,7 +875,13 @@ function validatePreMatch(errors) {
   if (first.matchSession.tactic !== 'ofensivo') {
     errors.push('[Pré-jogo] Usar uma carta apagou a postura escolhida.');
   }
+  if (!refreshPreMatchIntro(first) || first.feed.length === 0) {
+    errors.push('[Pré-jogo] Trocar a emissora não refez a abertura.');
+  }
   first.isPreMatch = false;
+  if (refreshPreMatchIntro(first)) {
+    errors.push('[Pré-jogo] A abertura pôde ser refeita depois do início da partida.');
+  }
   if (refreshPreMatchSession(st, first)) {
     errors.push('[Pré-jogo] A sessão pôde ser refeita depois do início da partida.');
   }

@@ -1549,7 +1549,7 @@ button, select, input {
   flex-wrap: wrap;
   gap: 8px;
 }
-.prematch-cards-title {
+.prematch-section-title {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1578,6 +1578,27 @@ button, select, input {
 }
 .btn.prematch-kickoff-bottom {
   display: none;
+}
+.match-feed-order {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.prematch-channels {
+  margin-top: 12px;
+}
+.prematch-channels-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.tactic-btn.prematch-channel-btn {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.prematch-channels-grid .tactic-btn.prematch-channel-btn:last-child {
+  grid-column: auto;
 }
 
 .match-finished-banner {
@@ -1743,7 +1764,7 @@ button, select, input {
   display: grid;
   grid-template-columns: minmax(300px, 0.95fr) minmax(0, 1.25fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .tactics-grid {
@@ -1914,7 +1935,7 @@ button, select, input {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  max-height: 430px;
+  max-height: 260px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -3695,6 +3716,9 @@ select.input-select.input-select-sm {
   .match-main-grid {
     grid-template-columns: 1fr;
   }
+  .match-visor-card {
+    order: -1;
+  }
   .btn.prematch-kickoff-bottom {
     display: flex;
     justify-content: center;
@@ -3854,6 +3878,21 @@ select.input-select.input-select-sm {
   }
   .tactics-grid {
     grid-template-columns: 1fr;
+  }
+  .match-feed-order {
+    display: none;
+  }
+  .tactic-btn.prematch-channel-btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 4px;
+    text-align: center;
+  }
+  .prematch-channel-btn .tactic-name {
+    flex: none;
+    font-size: 11px;
+    line-height: 1.25;
   }
 }
 
@@ -4227,9 +4266,6 @@ select.input-select.input-select-sm {
   gap: 8px;
   margin-bottom: 8px;
 }
-.match-visor-card.is-collapsed .match-visor-header {
-  margin-bottom: 0;
-}
 .match-visor-title {
   display: inline-flex;
   align-items: center;
@@ -4270,7 +4306,7 @@ select.input-select.input-select-sm {
 .match-visor-stage {
   position: relative;
   width: 100%;
-  max-width: 560px;
+  max-width: 760px;
   margin: 0 auto;
   background: #050a14;
   border: 3px solid var(--border-strong);
@@ -4286,12 +4322,6 @@ select.input-select.input-select-sm {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: pointer;
-}
-.match-visor-hint {
-  text-align: center;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 6px;
 }
 
 /* Placar de Cobranças de Pênaltis em Tempo Real */

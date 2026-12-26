@@ -17,6 +17,7 @@ import {
   renderTextWithIcons
 } from './icons.js';
 import {
+  COMMENTATOR_ORDER,
   COMMENTATOR_STYLES,
   generatePreMatchIntro
 } from './commentary.js';
@@ -201,6 +202,14 @@ export function refreshPreMatchSession(state, live) {
   return true;
 }
 
+/** Refaz a abertura na voz da emissora atual. Só no pré-jogo, quando não há lances a perder. */
+export function refreshPreMatchIntro(live) {
+  if (!live || !live.isPreMatch || !live.matchSession) return false;
+  live.feed = generatePreMatchIntro(live.matchSession, uiState.commentatorStyle).reverse();
+  live.feedDirty = true;
+  return true;
+}
+
 export function prepareLiveSimulation(state) {
   if (state.dateIndex >= state.calendar.length) return null;
   const dateObj = state.calendar[state.dateIndex];
@@ -213,8 +222,7 @@ export function prepareLiveSimulation(state) {
 
   if (userMatchInfo) {
     matchSession = createFollowedMatchSession(state, userMatchInfo);
-    const introLines = generatePreMatchIntro(matchSession, uiState.commentatorStyle);
-    feed = [...introLines].reverse();
+    feed = generatePreMatchIntro(matchSession, uiState.commentatorStyle).reverse();
   }
 
   if (dateObj.type === 'league') {
@@ -582,6 +590,36 @@ export function getFatigueDisplay(fatigue) {
   return { pct, color: 'var(--pitch)', label: 'Bom' };
 }
 
+export function getFeedToggleLabel() {
+  return uiState.feedCollapsed ? '▼ Mostrar' : '▲ Recolher';
+}
+
+/** Escolha da emissora no pré-jogo. Usa a mesma preferência de Configurações. */
+function renderChannelPickerHtml(activeId) {
+  return `
+    <div class="prematch-channels">
+      <div class="prematch-section-title">${renderIcon('tv', { size: 16 })} Quem narra este jogo?</div>
+      <div class="prematch-channels-grid">
+        ${COMMENTATOR_ORDER.map(id => {
+          const channel = COMMENTATOR_STYLES[id];
+          return `
+            <button
+              type="button"
+              class="tactic-btn prematch-channel-btn ${id === activeId ? 'active' : ''}"
+              data-action="set-pref"
+              data-pref-key="commentatorStyle"
+              data-pref-val="${id}"
+              title="${escapeHtml(channel.desc)}"
+              aria-pressed="${id === activeId}"
+            >
+              <span class="tactic-icon">${renderIcon(getChannelIconKey(id), { size: 20 })}</span>
+              <span class="tactic-name">${escapeHtml(channel.name)}</span>
+            </button>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
 function renderKickoffButtonHtml(extraClass = '') {
   return `<button type="button" class="btn btn-primary ${extraClass}" data-action="live-kickoff" title="Começar partida (Espaço)">${renderIcon('play', { size: 16 })} Começar Partida</button>`;
 }
@@ -645,9 +683,8 @@ export function renderInteractiveMatchScreen(state, live) {
     ? `<div class="match-pen-banner" id="matchPenTag">${renderIcon('penalty', { size: 15 })} Pênaltis: ${penScore.ph} x ${penScore.pa}</div>`
     : '<div class="match-pen-banner hidden" id="matchPenTag"></div>';
 
-  const visorCardHtml = uiState.matchVisor
-    ? `
-      <div class="card match-visor-card ${uiState.visorCollapsed ? 'is-collapsed' : ''}" id="matchVisorCard">
+  const visorCardHtml = `
+      <div class="card match-visor-card" id="matchVisorCard">
         <div class="match-visor-header">
           <div class="match-visor-title">
             ${renderIcon(channelIcon, { size: 16 })}
@@ -659,19 +696,13 @@ export function renderInteractiveMatchScreen(state, live) {
               <span style="opacity:0.5;">×</span>
               <span class="visor-kit-swatch" style="background:${kits.away.shirt};"></span>${escapeHtml(kits.away.abbr)}${kits.clashResolved ? ' (Unif. 2)' : ''}
             </span>
-            <button type="button" class="btn btn-sm" data-action="toggle-visor-collapsed">
-              ${uiState.visorCollapsed ? '▼ Mostrar Visor' : '▲ Recolher'}
-            </button>
           </div>
         </div>
-        <div id="matchVisorBody" class="${uiState.visorCollapsed ? 'hidden' : ''}">
-          <div class="match-visor-stage">
-            <canvas id="matchVisorCanvas" width="256" height="128" data-action="visor-click" title="Clique no visor para pular a cabine pré-jogo"></canvas>
-          </div>
-          <div class="match-visor-hint">Clique no visor para pular a cabine pré-jogo • Desative permanentemente em Configurações</div>
+        <div class="match-visor-stage">
+          <canvas id="matchVisorCanvas" width="256" height="128" data-action="visor-click"${isPreMatch ? ' title="Clique para trocar a cabine pelo gramado"' : ''}></canvas>
         </div>
-      </div>`
-    : '';
+        ${isPreMatch ? renderChannelPickerHtml(activeChannel.id) : ''}
+      </div>`;
 
   const penaltyPanelHtml = `
     <div class="match-penalty-panel ${showPenPanel ? '' : 'hidden'}" id="matchPenaltyPanel">
@@ -740,7 +771,7 @@ export function renderInteractiveMatchScreen(state, live) {
           <span class="live-clock num ${live.completed ? 'done' : ''}" id="matchClockValue">${clockLabel}</span>
           <div>
             <div class="match-comp-title">${escapeHtml(s.compLabel)} ${venueBadge}</div>
-            <div class="broadcast-badge">${renderIcon(channelIcon, { size: 18 })} ${escapeHtml(activeChannel.name)} • altere a emissora em Configurações</div>
+            <div class="broadcast-badge">${renderIcon(channelIcon, { size: 18 })} ${escapeHtml(activeChannel.name)} • ${isPreMatch ? 'troque a emissora junto ao visor' : 'emissora escolhida no pré-jogo'}</div>
           </div>
         </div>
         <div class="match-topbar-controls">
@@ -798,7 +829,6 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>
       </div>
 
-      ${isPreMatch ? '' : visorCardHtml}
       ${penaltyPanelHtml}
 
       <div class="match-main-grid">
@@ -881,18 +911,19 @@ export function renderInteractiveMatchScreen(state, live) {
           </div>`}
         </div>
 
-        <div class="card match-feed-card">
-          <div class="card-header">
-            <div class="card-title">${renderIcon(channelIcon, { size: 18 })} Lance a Lance (${escapeHtml(activeChannel.name)})</div>
-            <span style="font-size:11.5px; color:var(--text-muted);">Mais recentes no topo</span>
-          </div>
-          <div class="commentary-feed" id="matchCommentaryFeed">
-            ${renderCommentaryFeedItemsHtml(live.feed)}
-          </div>
-        </div>
+        ${visorCardHtml}
       </div>
 
-      ${isPreMatch ? visorCardHtml : ''}
+      <div class="card match-feed-card">
+        <div class="card-header">
+          <div class="card-title">${renderIcon(channelIcon, { size: 18 })} Lance a Lance (${escapeHtml(activeChannel.name)})</div>
+          <span class="match-feed-order">Mais recentes no topo</span>
+          <button type="button" class="btn btn-sm" id="btnToggleMatchFeed" data-action="toggle-match-feed" aria-expanded="${!uiState.feedCollapsed}">${getFeedToggleLabel()}</button>
+        </div>
+        <div class="commentary-feed ${uiState.feedCollapsed ? 'hidden' : ''}" id="matchCommentaryFeed">
+          ${renderCommentaryFeedItemsHtml(live.feed)}
+        </div>
+      </div>
 
       <div class="card match-others-card">
         <div class="match-others-header">

@@ -59,8 +59,7 @@ export const uiState = {
   soundEnabled: true,
   uiClicksEnabled: true,
   skipIntro: false,
-  matchVisor: true,
-  visorCollapsed: false,
+  feedCollapsed: false,       // lance a lance recolhido na Tela de Partida
   liveSpeed: loadSessionLiveSpeed(),
   commentatorStyle: 'classico',
   live: null
@@ -85,7 +84,6 @@ export function syncUiWithPrefs(prefs = getPrefs()) {
   uiState.soundEnabled = prefs.soundEnabled;
   uiState.uiClicksEnabled = prefs.uiClicksEnabled;
   uiState.skipIntro = prefs.skipIntro;
-  uiState.matchVisor = prefs.matchVisor !== false;
   uiState.commentatorStyle = prefs.commentatorStyle;
 }
 
