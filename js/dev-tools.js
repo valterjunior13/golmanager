@@ -107,7 +107,8 @@ const devState = {
     bg: 'light',
     halo: 'auto', // 'auto' | 'on' | 'off'
     group: 'all',
-    crestSize: 46
+    crestSize: 46,
+    crestStyle: ''
   },
   // Contador dos 5 cliques no carimbo BUILD_INFO
   buildTapCount: 0,
@@ -798,15 +799,24 @@ function renderVisualTabHtml(state) {
             <option value="score" ${vis.bg === 'score' ? 'selected' : ''}>Placar Escuro</option>
           </select>
         </div>
+        <div class="dev-field">
+          <label>Estilo do Escudo</label>
+          <select class="dev-select" data-dev-visual="crestStyle">
+            <option value="" ${!vis.crestStyle ? 'selected' : ''}>O de Configurações</option>
+            <option value="pixel" ${vis.crestStyle === 'pixel' ? 'selected' : ''}>Pixel 16-bit</option>
+            <option value="chunky" ${vis.crestStyle === 'chunky' ? 'selected' : ''}>Pixel Grosso</option>
+            <option value="relief" ${vis.crestStyle === 'relief' ? 'selected' : ''}>Relevo Arcade</option>
+          </select>
+        </div>
       </div>
       <div class="dev-crest-compare">
         <div class="dev-crest-card ${surfCls}">
-          ${renderCrest(procWithTitles, vis.crestSize)}
+          ${renderCrest(procWithTitles, vis.crestSize, vis.crestStyle || undefined)}
           <strong>Escudo Padrão</strong>
           <span>3 títulos → 3 estrelas ativas</span>
         </div>
         <div class="dev-crest-card ${surfCls}">
-          ${renderCrest(customWithTitles, vis.crestSize)}
+          ${renderCrest(customWithTitles, vis.crestSize, vis.crestStyle || undefined)}
           <strong>SVG Próprio</strong>
           <span>3 títulos → 0 estrelas (box cheio)</span>
         </div>

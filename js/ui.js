@@ -2265,6 +2265,13 @@ export function openSettingsModal(state) {
       <span class="settings-choice-desc">${escapeHtml(f.desc)}</span>
     </button>`).join('');
 
+  const followed = getClubById(state, state?.followedClubId);
+  const previewClub = followed && !followed.crest?.customSvg
+    ? followed
+    : state?.clubs?.find(c => !c.crest?.customSvg) || null;
+  const crestPreviewHtml = styleId => previewClub
+    ? `<span class="crest-style-preview ${styleId === 'crisp' ? 'is-crisp' : ''}" ${styleId === 'retro' ? 'data-crest-style="retro"' : ''}>${renderCrest(previewClub, 46, styleId)}${renderCrest(previewClub, 22, styleId)}</span>`
+    : '';
   const crestCardsHtml = Object.values(CREST_STYLES).map(cs => `
     <button
       type="button"
@@ -2273,7 +2280,8 @@ export function openSettingsModal(state) {
       data-pref-key="crestStyle"
       data-pref-val="${cs.id}"
     >
-      <span class="settings-choice-title">${renderIcon('shield', { size: 20 })} ${escapeHtml(cs.name)}</span>
+      ${crestPreviewHtml(cs.id)}
+      <span class="settings-choice-title">${escapeHtml(cs.name)}</span>
       <span class="settings-choice-desc">${escapeHtml(cs.desc)}</span>
     </button>`).join('');
 
@@ -2315,9 +2323,10 @@ export function openSettingsModal(state) {
       ${fontCardsHtml}
     </div>
 
-    <div class="settings-pref-grid-2">
+    <div class="settings-crest-grid">
       ${crestCardsHtml}
     </div>
+    <p class="settings-choice-note">Pixel e Relevo valem para os escudos padrão. Escudos com SVG próprio não mudam.</p>
 
     <div class="settings-toggles-list">
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="scanlines">

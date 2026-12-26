@@ -164,6 +164,22 @@
   filter: contrast(1.14) saturate(1.16) drop-shadow(1px 1px 0 rgba(5, 8, 17, 0.45));
 }
 
+/* Estilos desenhados em js/crests.js (Pixel e Relevo): dispensam o filtro retrô.
+   A sombra sólida entra só nos tamanhos grandes. */
+svg.gm-crest.gm-crest--pixel,
+svg.gm-crest.gm-crest--relief {
+  filter: none;
+}
+svg.gm-crest.gm-crest--pixel-lg,
+svg.gm-crest.gm-crest--relief-lg {
+  filter: drop-shadow(2px 2px 0 rgba(5, 8, 17, 0.45));
+}
+/* No tema escuro o contorno some no fundo: um fio claro devolve a silhueta */
+[data-theme="dark"] svg.gm-crest.gm-crest--pixel,
+[data-theme="dark"] svg.gm-crest.gm-crest--relief {
+  filter: drop-shadow(1px 1px 0 #5b78a8) drop-shadow(-1px -1px 0 #5b78a8);
+}
+
 /* Ícones vetoriais 100x100 protegidos do filtro dos escudos + halo automático */
 .gm-icon {
   display: inline-block;

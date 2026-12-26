@@ -162,7 +162,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>${renderIcon('sun', { size: 14 })} Tema:</strong> escolha entre <em>Dia de Jogo</em> (claro, padrão) e <em>Estádio Noturno</em> (escuro), ambos com molduras duplas, sombras sólidas e placares adaptados ao contraste do tema.</li>
             <li><strong>${renderIcon('font', { size: 14 })} Tipografia:</strong> <em>Híbrida SNES</em> (padrão — títulos e placares 16-bit com tabelas nítidas), <em>100% Pixel</em> (arcade completo com proteção de largura nas tabelas) ou <em>Moderna Limpa</em>.</li>
-            <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> alterne entre <em>Retrô 16-bit</em> (padrão) e <em>Nítido (Vetorial)</em>.</li>
+            <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> escolha entre <em>Retrô 16-bit</em> (padrão), <em>Pixel 16-bit</em>, <em>Pixel Grosso</em>, <em>Relevo Arcade</em> e <em>Nítido (Vetorial)</em>. Pixel e Relevo não mudam escudos com SVG próprio.</li>
             <li><strong>${renderIcon('crt', { size: 14 })} Scanlines (CRT 16-bit):</strong> flag opcional que adiciona linhas sutis de TV de tubo sobre a tela.</li>
             <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, gols, bola na trave, defesaça, cartões, cobranças de pênalti, moedas/caixa, alertas de diretoria, cliques de menu e fanfarra de título).</li>
           </ul>

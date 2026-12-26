@@ -5,6 +5,8 @@
    ========================================================================== */
 
 import { prepareCustomSvgForRender } from './svg-utils.js';
+import { getPrefs } from './prefs.js';
+import { renderPixelCrest } from './crest-pixel.js';
 
 let crestUidCounter = 0;
 
@@ -829,16 +831,46 @@ function escapeXml(text) {
     .replace(/>/g, '&gt;');
 }
 
-function buildStarsSvg(club, size) {
+function countTitleStars(club, size) {
   const titlesA = club && club.titles ? club.titles.serieA : 0;
-  if (titlesA <= 0 || size < 22) return { html: '', hasStars: false };
-  const count = Math.min(titlesA, 5);
+  if (!(titlesA > 0) || size < 22) return 0;
+  return Math.min(titlesA, 5);
+}
+
+function buildStarsSvg(club, size) {
+  const count = countTitleStars(club, size);
+  if (count <= 0) return { html: '', hasStars: false };
   const startX = 20 - ((count - 1) * 5.8) / 2;
   let html = '';
   for (let i = 0; i < count; i++) {
     html += `<circle data-crest-star="1" cx="${startX + i * 5.8}" cy="4.2" r="2.1" fill="#facc15" stroke="#78350f" stroke-width="0.6" />`;
   }
   return { html, hasStars: true };
+}
+
+const PIXEL_COLOR_KIT = { mixHex, getRelativeLuminance, getContrastRatio, getBestTextColor };
+
+function renderPixelStyle(club, cfg, shape, size, height, isCoarse) {
+  return renderPixelCrest({
+    cfg,
+    shape,
+    size,
+    height,
+    isCoarse,
+    abbr: String(club.abbr || 'CLB').toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'CLB',
+    stars: countTitleStars(club, size),
+    patternSvg: buildPatternSvg(cfg.pat, cfg.c1, cfg.c2, cfg.c3),
+    symbolMarkup: stroke => buildSymbolShape(cfg.symbol, cfg.symbolColor, stroke, cfg.c3),
+    kit: PIXEL_COLOR_KIT
+  });
+}
+
+/** Camadas do estilo Relevo: sombra e luz internas e o contorno escuro externo. */
+function buildReliefLayers(path) {
+  return {
+    inner: `<path d="${path}" fill="none" stroke="#0b1030" stroke-opacity="0.38" stroke-width="7" transform="translate(-1.3,-1.6)" /><path d="${path}" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="5.4" transform="translate(1.1,1.3)" />`,
+    outline: `<path d="${path}" fill="none" stroke="#0f172a" stroke-width="4.4" stroke-linejoin="round" />`
+  };
 }
 
 /**
@@ -848,8 +880,9 @@ function buildStarsSvg(club, size) {
  *   (Sprint 10), aproveitando o box central completo.
  * - Caso contrário (ou se o SVG próprio falhar), usa o motor procedural v3
  *   mantendo as estrelas de título da Série A ativas.
+ * - O estilo vem das preferências (js/prefs.js) e só afeta o escudo procedural.
  */
-export function renderCrest(club, size = 26) {
+export function renderCrest(club, size = 26, style = getPrefs().crestStyle) {
   if (!club) return '';
   crestUidCounter += 1;
   const uid = `cr_${club.id ?? 'x'}_${size}_${crestUidCounter}`;
@@ -869,10 +902,17 @@ export function renderCrest(club, size = 26) {
     }
   }
 
-  const stars = buildStarsSvg(club, size);
+  const shapeObj = SHAPE_MAP.get(cfg.shape) || SHAPE_MAP.get('shield') || CREST_SHAPES[0];
+
+  if (style === 'pixel' || style === 'chunky') {
+    const pixelSvg = renderPixelStyle(club, cfg, shapeObj, size, height, style === 'chunky');
+    if (pixelSvg) return pixelSvg; // vazio = navegador sem leitura de canvas: segue no vetorial
+  }
 
   // Modo Procedural (v3 — padrão e fallback automático)
-  const shapeObj = SHAPE_MAP.get(cfg.shape) || SHAPE_MAP.get('shield') || CREST_SHAPES[0];
+  const stars = buildStarsSvg(club, size);
+  const isRelief = style === 'relief';
+  const relief = isRelief ? buildReliefLayers(shapeObj.path) : { inner: '', outline: '' };
   const abbr = escapeXml((club.abbr || 'CLB').slice(0, 4).toUpperCase());
   const isMicro = size < 21;
 
@@ -1002,7 +1042,7 @@ export function renderCrest(club, size = 26) {
   }
 
   return `
-    <svg class="gm-crest gm-crest--procedural" width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
+    <svg class="gm-crest gm-crest--procedural${isRelief ? ' gm-crest--relief' : ''}${isRelief && size > 30 ? ' gm-crest--relief-lg' : ''}" width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
       <defs>
         <clipPath id="${uid}">
           <path d="${shapeObj.path}" />
@@ -1010,8 +1050,8 @@ export function renderCrest(club, size = 26) {
       </defs>
       <g clip-path="url(#${uid})">
         ${patternSvg}
-        ${overlayInsideClip}
-      </g>
+        ${overlayInsideClip}${relief.inner}
+      </g>${relief.outline}
       <path d="${shapeObj.path}" fill="none" stroke="${cfg.borderColor}" stroke-width="1.8" stroke-linejoin="round" />
       ${foregroundSvg}
       ${stars.html}

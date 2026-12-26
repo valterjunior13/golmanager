@@ -32,6 +32,21 @@ export const CREST_STYLES = {
     name: 'Retrô 16-bit',
     desc: 'Paleta quantizada em degraus 16-bit com sombra sólida arcade (padrão).'
   },
+  pixel: {
+    id: 'pixel',
+    name: 'Pixel 16-bit',
+    desc: 'Pixels de verdade, luz e sombra em três tons e sigla em letra pixelada.'
+  },
+  chunky: {
+    id: 'chunky',
+    name: 'Pixel Grosso',
+    desc: 'Como o Pixel 16-bit, com pixels maiores nos escudos de destaque.'
+  },
+  relief: {
+    id: 'relief',
+    name: 'Relevo Arcade',
+    desc: 'Desenho liso com contorno escuro, luz e sombra marcadas.'
+  },
   crisp: {
     id: 'crisp',
     name: 'Nítido (Vetorial)',
@@ -122,7 +137,9 @@ export function applyPrefsToDocument(prefs = getPrefs()) {
   if (!root) return;
   root.setAttribute('data-theme', prefs.theme);
   root.setAttribute('data-font', prefs.fontMode);
-  root.setAttribute('data-crest-style', prefs.crestStyle);
+  // Os filtros CSS só conhecem retro/crisp. Os outros estilos são desenhados em
+  // js/crests.js e mantêm "retro" aqui para o SVG próprio continuar como sempre foi.
+  root.setAttribute('data-crest-style', prefs.crestStyle === 'crisp' ? 'crisp' : 'retro');
   root.setAttribute('data-scanlines', prefs.scanlines ? 'on' : 'off');
 }
 

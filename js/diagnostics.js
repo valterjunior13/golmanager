@@ -34,6 +34,8 @@ import {
   getContrastRatio,
   renderCrest
 } from './crests.js';
+import { isPixelCrestSupported } from './crest-pixel.js';
+import { CREST_STYLES } from './prefs.js';
 import {
   ICON_GRID_SIZE,
   ICON_KEYS,
@@ -247,12 +249,18 @@ function validateCrestsAndCatalogIntegrity(state, errors) {
       }
     });
 
-    [24, 18].forEach(sz => {
-      const svg = renderCrest(club, sz);
-      if (!svg || !svg.includes('<svg') || !svg.includes('</svg>') || svg.includes('undefined') || svg.includes('NaN')) {
-        errors.push(`[Escudos] Renderização SVG corrompida para ${club.name} em ${sz}px.`);
-      }
-    });
+    for (const styleId of Object.keys(CREST_STYLES)) {
+      [24, 18].forEach(sz => {
+        const svg = renderCrest(club, sz, styleId);
+        if (!svg || !svg.includes('<svg') || !svg.includes('</svg>') || svg.includes('undefined') || svg.includes('NaN')) {
+          errors.push(`[Escudos] Renderização SVG corrompida para ${club.name} em ${sz}px (${styleId}).`);
+        }
+        const isPixel = styleId === 'pixel' || styleId === 'chunky';
+        if (isPixel && !cr.customSvg && isPixelCrestSupported() && !svg.includes('gm-crest--pixel')) {
+          errors.push(`[Escudos] Estilo ${styleId} não desenhou ${club.name} em ${sz}px.`);
+        }
+      });
+    }
 
     const darkColor = getAccessibleClubColor(club, 'dark');
     const lightColor = getAccessibleClubColor(club, 'light');
@@ -335,6 +343,13 @@ function validateCustomSvgAndLeagueUpload(errors) {
     errors.push('[SVG Próprio] Estrelas de título deveriam estar desativadas e o box centralizado em customSvg.');
   }
 
+  const withoutUid = svg => svg.replace(/cr_\w+/g, 'cr');
+  for (const styleId of Object.keys(CREST_STYLES)) {
+    if (withoutUid(renderCrest(customClub, 24, styleId)) !== withoutUid(r1)) {
+      errors.push(`[SVG Próprio] O estilo de escudo ${styleId} alterou o SVG próprio.`);
+    }
+  }
+
   const id1 = (r1.match(/id="([^"]+_g1)"/) || [])[1];
   const id2 = (r2.match(/id="([^"]+_g1)"/) || [])[1];
   if (!id1 || !id2 || id1 === id2) {
@@ -351,7 +366,7 @@ function validateCustomSvgAndLeagueUpload(errors) {
     ...customClub,
     crest: { ...customClub.crest, customSvg: undefined }
   };
-  const procSvg = renderCrest(proceduralWithTitles, 24);
+  const procSvg = renderCrest(proceduralWithTitles, 24, 'retro');
   const starMatches = procSvg.match(/data-crest-star="1"/g) || [];
   if (!procSvg.includes('gm-crest--procedural') || starMatches.length !== 2) {
     errors.push(`[Escudos] Escudo procedural com 2 títulos da Série A deveria exibir 2 estrelas (encontrado: ${starMatches.length}).`);
@@ -361,7 +376,7 @@ function validateCustomSvgAndLeagueUpload(errors) {
     ...customClub,
     crest: { ...customClub.crest, customSvg: 'texto-invalido' }
   };
-  const fbSvg = renderCrest(fallbackClub, 24);
+  const fbSvg = renderCrest(fallbackClub, 24, 'retro');
   if (!fbSvg || !fbSvg.includes('<clipPath') || fbSvg.includes('undefined')) {
     errors.push('[SVG Próprio] Fallback automático para escudo procedural falhou.');
   }
@@ -1532,7 +1547,7 @@ export function runDiagnostics(seasons = 50) {
     },
     {
       Teste: 'Catálogo, Escudos & Contraste (Dark/Light)',
-      Resultado: `${crestsChecked} clubes únicos (SVG 24px/18px + WCAG >= 3.0)`,
+      Resultado: `${crestsChecked} clubes únicos (SVG 24px/18px nos ${Object.keys(CREST_STYLES).length} estilos + WCAG >= 3.0)`,
       Meta: '80 clubes 100% válidos'
     },
     {
