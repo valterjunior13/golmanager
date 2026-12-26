@@ -81,6 +81,7 @@ import {
   refreshPreMatchSession,
   refreshPreMatchIntro,
   getFeedToggleLabel,
+  getOthersToggleLabel,
   stopLiveTimer,
   renderPauseButtonInner,
   renderInteractiveMatchScreen,
@@ -104,6 +105,7 @@ export {
   refreshPreMatchSession,
   refreshPreMatchIntro,
   getFeedToggleLabel,
+  getOthersToggleLabel,
   stopLiveTimer,
   updateLiveView
 };

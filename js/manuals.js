@@ -117,6 +117,7 @@ function renderTopicBody(topicId) {
             <li><strong>Melhores Momentos (2s a 3s):</strong> gols variados (chute de longe, cabeçada, contra-ataque, pênalti, frango e colocado), <em>bola na trave</em>, <em>defesaça do goleiro</em> e <em>cartões</em> com efeitos sonoros 16-bit dedicados.</li>
             <li><strong>Pênaltis Cobrança a Cobrança (Copa &amp; Supercopa):</strong> em caso de empate aos 90' em mata-mata, a câmera vai para trás do batedor com cobranças em tempo real, placar de bolinhas e botão <strong>Pular Pênaltis</strong> (com blindagem anti-F5 preservando a disputa).</li>
             <li><strong>Lance a Lance:</strong> a narração em texto fica embaixo da prancheta e do visor. Use <strong>Recolher</strong> para esconder e <strong>Mostrar</strong> para trazer de volta.</li>
+            <li><strong>Placar ao Vivo:</strong> ao lado da força aparecem a posição e os pontos de cada clube como se a rodada acabasse agora, com ▲ ou ▼ em relação ao início dela. Na Copa, aparece a campanha na edição atual. A faixa abaixo do placar mostra os outros jogos da sua série ou da mesma fase; borda dourada indica gol recente.</li>
           </ul>
         </div>
 

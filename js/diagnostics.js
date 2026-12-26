@@ -20,7 +20,9 @@ import {
   prepareLiveSimulation,
   refreshPreMatchSession,
   refreshPreMatchIntro,
-  getFatigueDisplay
+  getFatigueDisplay,
+  splitOtherGames,
+  getClubStanding
 } from './match-ui.js';
 import {
   CREST_SHAPES,
@@ -66,6 +68,7 @@ import {
   getDivisionsConfig,
   getCupFormat,
   getClubById,
+  getCupCampaign,
   compareClubRanking,
   simulateMatchResult,
   simulatePenalties,
@@ -897,6 +900,62 @@ function validatePreMatch(errors) {
   return true;
 }
 
+/**
+ * Placar ao vivo: a posição provisória, com todos os jogos no placar final, tem que
+ * coincidir com a tabela oficial depois da rodada; e a campanha da Copa, com os jogos disputados.
+ */
+function validateLiveScoreboard(errors) {
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  resetCareerForClub(st, 0);
+  let leagueRounds = 0;
+
+  while (st.dateIndex < st.calendar.length) {
+    const live = prepareLiveSimulation(st);
+    const s = live.matchSession;
+    if (s) {
+      const { strip, rest } = splitOtherGames(st, live);
+      if (strip.length > 9 || strip.length + rest.length !== live.matches.length) {
+        errors.push('[Placar ao vivo] Faixa de jogos simultâneos incompleta.');
+        return false;
+      }
+      live.isPreMatch = false;
+      const res = finalizeLiveMatch(s);
+      live.matches.forEach(m => {
+        m.curH = m.res.hg;
+        m.curA = m.res.ag;
+      });
+      live.precomputed[s.matchKey] = res;
+    }
+    const tableBefore = JSON.stringify(st.leagues[0].table);
+    const during = s && live.dateObj.type === 'league' ? getClubStanding(st, live, 0) : null;
+    if (JSON.stringify(st.leagues[0].table) !== tableBefore) {
+      errors.push('[Placar ao vivo] A posição provisória alterou a tabela oficial.');
+      return false;
+    }
+    executeCurrentDate(st, live.precomputed);
+    if (during) {
+      leagueRounds += 1;
+      live.completed = true;
+      const after = getClubStanding(st, live, 0);
+      if (during.text !== after.text || during.delta !== after.delta) {
+        errors.push(`[Placar ao vivo] Posição provisória (${during.text}) diferente da oficial (${after.text}).`);
+        return false;
+      }
+    }
+  }
+
+  const wrongCampaign = st.clubs.find(c => {
+    const campaign = getCupCampaign(st, c.id);
+    return ['j', 'v', 'e', 'd'].some(k => campaign[k] !== c.cupStats[k]);
+  });
+  if (leagueRounds !== 38 || wrongCampaign) {
+    errors.push(`[Placar ao vivo] Campanha na Copa ou rodadas divergentes (${leagueRounds} rodadas).`);
+    return false;
+  }
+  return true;
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1388,6 +1447,7 @@ export function runDiagnostics(seasons = 50) {
   const liveStats = validateLiveEngineAndTactics(errors);
   const tacticsBenchmark = validateTacticsBalance(errors);
   const preMatchOk = validatePreMatch(errors);
+  const liveScoreboardOk = validateLiveScoreboard(errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
 
@@ -1501,6 +1561,11 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Nenhuma postura domina o Equilibrado'
     },
     {
+      Teste: 'Placar ao Vivo (Posição Provisória x Tabela Oficial)',
+      Resultado: liveScoreboardOk ? 'OK' : 'FALHOU',
+      Meta: 'Provisória = oficial em 38 rodadas / campanha da Copa'
+    },
+    {
       Teste: 'Pré-jogo (Relógio Parado, Equilibrado & Cartas)',
       Resultado: preMatchOk ? 'OK' : 'FALHOU',
       Meta: 'Sempre Equilibrado / carta aplicada'
@@ -1563,6 +1628,7 @@ export function runDiagnostics(seasons = 50) {
     liveStats,
     tacticsBenchmark,
     preMatchOk,
+    liveScoreboardOk,
     visorStats,
     commentaryOk,
     peakJsonKB,

@@ -2023,6 +2023,76 @@ button, select, input {
   border-left-color: var(--text-dim);
 }
 
+/* Placar ao vivo: posição dos clubes e faixa com os jogos simultâneos */
+.standing-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  font-weight: 800;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.standing-up {
+  color: var(--pitch);
+}
+.standing-down {
+  color: var(--red);
+}
+.round-strip {
+  padding: 9px 12px;
+}
+.round-strip-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 12.5px;
+}
+.round-strip-header span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.round-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--strip-cols), minmax(0, 220px));
+  gap: 6px;
+}
+.round-strip-game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 5px 6px;
+  font-size: 11.5px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+}
+.round-strip-game.recent-goal {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.round-strip-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+}
+.round-strip-score {
+  font-weight: 900;
+  color: var(--pitch);
+  text-align: center;
+  white-space: nowrap;
+}
+.round-strip-score small {
+  display: block;
+  font-size: 10px;
+}
+
 /* Outros jogos paralelos recolhíveis */
 .match-others-header {
   display: flex;
@@ -3712,7 +3782,16 @@ select.input-select.input-select-sm {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 1320px) {
+  .round-strip-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
+  .round-strip-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .match-main-grid {
     grid-template-columns: 1fr;
   }
@@ -3730,6 +3809,12 @@ select.input-select.input-select-sm {
   }
   .cup-prelim-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 359px) {
+  .round-strip-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -3881,6 +3966,9 @@ select.input-select.input-select-sm {
   }
   .match-feed-order {
     display: none;
+  }
+  .round-strip-team .gm-crest {
+    display: none !important; /* o escudo traz display embutido */
   }
   .tactic-btn.prematch-channel-btn {
     flex-direction: column;

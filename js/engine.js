@@ -1190,11 +1190,12 @@ export function simulateLiveMatchFull(homeClub, awayClub, options = {}) {
  * Classificação ordenada pelos critérios oficiais: Pontos, Vitórias, SG, GP, Nome.
  */
 export function getSortedStandings(league, clubs) {
-  const clubMap = new Map();
-  for (let i = 0; i < clubs.length; i++) {
-    clubMap.set(clubs[i].id, clubs[i]);
-  }
-  return Object.values(league.table).sort((a, b) => {
+  return sortStandingRows(Object.values(league.table), clubs);
+}
+
+function sortStandingRows(rows, clubs) {
+  const clubMap = new Map(clubs.map(c => [c.id, c]));
+  return rows.sort((a, b) => {
     if (b.pts !== a.pts) return b.pts - a.pts;
     if (b.v !== a.v) return b.v - a.v;
     const sgA = a.gp - a.gc;
@@ -1214,6 +1215,39 @@ function addStats(statObj, gf, ga) {
   if (gf > ga) statObj.v += 1;
   else if (gf === ga) statObj.e += 1;
   else statObj.d += 1;
+}
+
+/**
+ * Classificação "como está agora": soma à tabela placares ainda não encerrados.
+ * Trabalha em cópias; a tabela oficial não é alterada.
+ * `games`: [{ homeId, awayId, hg, ag }]
+ */
+export function getProvisionalStandings(league, clubs, games) {
+  const rows = new Map(Object.values(league.table).map(row => [row.clubId, { ...row }]));
+  const add = (clubId, gf, ga) => {
+    const row = rows.get(clubId);
+    if (!row) return;
+    addStats(row, gf, ga);
+    row.pts += gf > ga ? 3 : gf === ga ? 1 : 0;
+  };
+  games.forEach(g => {
+    add(g.homeId, g.hg, g.ag);
+    add(g.awayId, g.ag, g.hg);
+  });
+  return sortStandingRows([...rows.values()], clubs);
+}
+
+/** Campanha do clube na Copa da temporada atual (decisão por pênaltis conta como empate). */
+export function getCupCampaign(state, clubId) {
+  const campaign = { j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0 };
+  state.cup.stages.forEach(stage => {
+    stage.matches.forEach(m => {
+      if (!m.played) return;
+      if (m.homeId === clubId) addStats(campaign, m.hg, m.ag);
+      else if (m.awayId === clubId) addStats(campaign, m.ag, m.hg);
+    });
+  });
+  return campaign;
 }
 
 function checkBiggestWinRecord(state, winnerId, loserId, gf, ga, compLabel) {

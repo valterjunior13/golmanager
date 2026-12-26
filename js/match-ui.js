@@ -25,7 +25,10 @@ import { resolveMatchKitColors } from './match-canvas.js';
 import {
   getClubById,
   simulateMatchResult,
-  createLiveMatchSession
+  createLiveMatchSession,
+  getSortedStandings,
+  getProvisionalStandings,
+  getCupCampaign
 } from './engine.js';
 import { getCareerMatchModifiers } from './career.js';
 import {
@@ -421,49 +424,148 @@ function getPartialPenaltyScore(s) {
   return { ph, pa };
 }
 
-function renderMatchScreenOtherGamesHtml(state, live) {
-  if (!live || !Array.isArray(live.matches) || live.matches.length === 0) {
-    return '<div style="color:var(--text-muted); font-size:12.5px; padding:10px 0;">Nenhum outro jogo simultâneo nesta data.</div>';
-  }
+const ROUND_STRIP_LIMIT = 9;
+const RECENT_GOAL_MINUTES = 5;
 
-  const userDiv = live.matchSession?.userSide === 'home'
-    ? live.matchSession.homeDiv
-    : live.matchSession?.awayDiv;
-
+/**
+ * Divide os jogos simultâneos: `strip` vai para a faixa do placar (até 9, da mesma
+ * divisão do usuário) e `rest` fica atrás do botão Espiar.
+ */
+export function splitOtherGames(state, live) {
+  const session = live?.matchSession;
+  if (!session) return { strip: [], rest: [] };
+  const userDiv = session.userSide === 'home' ? session.homeDiv : session.awayDiv;
   if (live.dateObj.type === 'league') {
-    const sameDiv = live.matches.filter(m => m.div === userDiv);
-    const otherDivs = live.matches.filter(m => m.div !== userDiv);
-    const ordered = [...sameDiv, ...otherDivs];
-    return `
-      <div class="other-live-grid">
-        ${ordered.map(lm => {
-          const cH = getClubById(state, lm.homeId);
-          const cA = getClubById(state, lm.awayId);
-          return `
-            <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}" title="${escapeHtml(cH.name)} x ${escapeHtml(cA.name)}">
-              <span class="div-badge div-${lm.div}">${DIV_SHORT[lm.div]}</span>
-              <span class="other-live-team home">${escapeHtml(cH.abbr)} ${renderCrest(cH, 16)}</span>
-              <span class="other-live-score num">${lm.curH} x ${lm.curA}</span>
-              <span class="other-live-team away">${renderCrest(cA, 16)} ${escapeHtml(cA.abbr)}</span>
-            </div>`;
-        }).join('')}
-      </div>`;
+    return {
+      strip: live.matches.filter(m => m.div === userDiv),
+      rest: live.matches.filter(m => m.div !== userDiv)
+    };
+  }
+  const isSameDiv = m => [m.homeId, m.awayId].some(id => getClubById(state, id)?.div === userDiv);
+  const ordered = [...live.matches.filter(isSameDiv), ...live.matches.filter(m => !isSameDiv(m))];
+  return { strip: ordered.slice(0, ROUND_STRIP_LIMIT), rest: ordered.slice(ROUND_STRIP_LIMIT) };
+}
+
+function getUserLeague(state, live) {
+  const s = live.matchSession;
+  return state.leagues[s.userSide === 'home' ? s.homeDiv : s.awayDiv];
+}
+
+/** Posições antes da rodada, para mostrar quem sobe e quem desce. Só vale antes de o resultado entrar na tabela. */
+function getRoundStartPositions(state, live) {
+  if (!live.startPositions && !live.completed) {
+    live.startPositions = {};
+    getSortedStandings(getUserLeague(state, live), state.clubs).forEach((row, idx) => {
+      if (row.j > 0) live.startPositions[row.clubId] = idx + 1;
+    });
+  }
+  return live.startPositions || {};
+}
+
+/** Situação do clube mostrada ao lado da força: posição no campeonato, campanha na Copa ou vaga na Supercopa. */
+export function getClubStanding(state, live, clubId) {
+  if (live.dateObj.type === 'supercup') {
+    return { text: clubId === state.supercup.homeId ? state.supercup.homeLabel : state.supercup.awayLabel, delta: 0 };
+  }
+  if (live.dateObj.type === 'cup') {
+    const c = getCupCampaign(state, clubId);
+    return { text: c.j > 0 ? `Copa: ${c.v}V ${c.e}E ${c.d}D` : 'Estreia na Copa', delta: 0 };
   }
 
+  const s = live.matchSession;
+  const league = getUserLeague(state, live);
+  const start = getRoundStartPositions(state, live);
+  const inProgress = !live.isPreMatch && !live.completed;
+  const games = inProgress
+    ? [
+        ...splitOtherGames(state, live).strip.map(m => ({ homeId: m.homeId, awayId: m.awayId, hg: m.curH, ag: m.curA })),
+        { homeId: s.homeId, awayId: s.awayId, hg: s.hg, ag: s.ag }
+      ]
+    : [];
+  const rows = getProvisionalStandings(league, state.clubs, games);
+  const idx = rows.findIndex(row => row.clubId === clubId);
+  if (idx < 0) return { text: '', delta: 0 };
+  if (rows[idx].j === 0) return { text: 'Estreia', delta: 0 };
+  return {
+    text: `${idx + 1}º • ${rows[idx].pts} ${rows[idx].pts === 1 ? 'pt' : 'pts'}`,
+    delta: start[clubId] ? start[clubId] - (idx + 1) : 0
+  };
+}
+
+function renderClubStandingHtml(state, live, clubId) {
+  const { text, delta } = getClubStanding(state, live, clubId);
+  if (!text) return '';
+  const title = delta === 0 ? '' : ` title="${delta > 0 ? 'Subiu' : 'Caiu'} ${Math.abs(delta)} em relação ao início da rodada"`;
+  const move = delta === 0
+    ? ''
+    : ` <span class="${delta > 0 ? 'standing-up' : 'standing-down'}">${delta > 0 ? '▲' : '▼'}${Math.abs(delta)}</span>`;
+  return `<span class="standing-pill"${title}>${escapeHtml(text)}${move}</span>`;
+}
+
+function hasRecentGoal(live, m) {
+  if (live.isPreMatch || live.completed || live.matchSession.inPenalties) return false;
+  return m.shownEvents.some(ev => live.minute - ev.min < RECENT_GOAL_MINUTES);
+}
+
+function renderRoundStripHtml(state, live) {
+  const { strip } = splitOtherGames(state, live);
+  if (strip.length === 0) return '';
+  const isLeague = live.dateObj.type === 'league';
+  const compName = isLeague ? getUserLeague(state, live).name : state.cup.stages[live.dateObj.stage].name;
+  const phase = live.isPreMatch ? 'jogos ao mesmo tempo' : live.completed ? 'placares finais' : 'agora';
+  return `
+    <div class="round-strip-header">
+      <strong>${escapeHtml(compName)}: ${phase}</strong>
+      <span>${live.isPreMatch || live.completed ? '' : 'Borda dourada: gol recente'}</span>
+    </div>
+    <div class="round-strip-grid" style="--strip-cols:${strip.length};">
+      ${strip.map(m => {
+        const cH = getClubById(state, m.homeId);
+        const cA = getClubById(state, m.awayId);
+        const pens = live.completed && m.res.ph != null ? `<small>(${m.res.ph}x${m.res.pa})</small>` : '';
+        return `
+          <div class="round-strip-game ${hasRecentGoal(live, m) ? 'recent-goal' : ''}" title="${escapeHtml(cH.name)} x ${escapeHtml(cA.name)}">
+            <span class="round-strip-team">${renderCrest(cH, 16)}<span>${escapeHtml(cH.abbr)}</span></span>
+            <strong class="round-strip-score">${live.isPreMatch ? 'x' : `${m.curH} x ${m.curA}`}${pens}</strong>
+            <span class="round-strip-team"><span>${escapeHtml(cA.abbr)}</span>${renderCrest(cA, 16)}</span>
+          </div>`;
+      }).join('')}
+    </div>`;
+}
+
+export function getOthersToggleLabel(state, live) {
+  const count = splitOtherGames(state, live).rest.length;
+  const what = live.dateObj.type === 'league' ? 'Outras Séries' : 'Mais Jogos da Fase';
+  return `${live.showOthers ? '▼ Ocultar' : '▶ Espiar'} ${what} (${count})`;
+}
+
+function renderMatchScreenOtherGamesHtml(state, live) {
+  const isLeague = live.dateObj.type === 'league';
   return `
     <div class="other-live-grid">
-      ${live.matches.map(lm => {
+      ${splitOtherGames(state, live).rest.map(lm => {
         const cH = getClubById(state, lm.homeId);
         const cA = getClubById(state, lm.awayId);
         const penTxt = live.completed && lm.res.ph != null ? ` (${lm.res.ph}x${lm.res.pa})` : '';
         return `
           <div class="other-live-row ${lm.flash ? 'goal-flash' : ''}" title="${escapeHtml(cH.name)} x ${escapeHtml(cA.name)}">
+            ${isLeague ? `<span class="div-badge div-${lm.div}">${DIV_SHORT[lm.div]}</span>` : ''}
             <span class="other-live-team home">${escapeHtml(cH.abbr)} ${renderCrest(cH, 16)}</span>
             <span class="other-live-score num">${lm.curH} x ${lm.curA}${penTxt}</span>
             <span class="other-live-team away">${renderCrest(cA, 16)} ${escapeHtml(cA.abbr)}</span>
           </div>`;
       }).join('')}
     </div>`;
+}
+
+const lastHtml = new WeakMap();
+
+/** Troca o conteúdo só quando ele muda (a tela é atualizada a cada minuto de jogo). */
+function setHtmlIfChanged(id, html) {
+  const el = document.getElementById(id);
+  if (!el || lastHtml.get(el) === html) return;
+  el.innerHTML = html;
+  lastHtml.set(el, html);
 }
 
 function normalizeHex6(raw) {
@@ -704,6 +806,18 @@ export function renderInteractiveMatchScreen(state, live) {
         ${isPreMatch ? renderChannelPickerHtml(activeChannel.id) : ''}
       </div>`;
 
+  const roundStripHtml = renderRoundStripHtml(state, live);
+  const otherGamesHtml = splitOtherGames(state, live).rest.length === 0 ? '' : `
+      <div class="card match-others-card">
+        <div class="match-others-header">
+          <button type="button" class="btn btn-sm" data-action="toggle-live-others">${getOthersToggleLabel(state, live)}</button>
+          <span style="font-size:12px; color:var(--text-muted);">Atualizados em paralelo ao seu jogo</span>
+        </div>
+        <div id="matchOtherGamesList" class="${live.showOthers ? '' : 'hidden'}" style="margin-top:10px;">
+          ${live.showOthers ? renderMatchScreenOtherGamesHtml(state, live) : ''}
+        </div>
+      </div>`;
+
   const penaltyPanelHtml = `
     <div class="match-penalty-panel ${showPenPanel ? '' : 'hidden'}" id="matchPenaltyPanel">
       <div class="match-penalty-top">
@@ -794,6 +908,7 @@ export function renderInteractiveMatchScreen(state, live) {
             <div class="scoreboard-sub">
               <span class="div-badge div-${clubH.div}">${DIV_SHORT[clubH.div]}</span>
               <span>F${clubH.str}</span>
+              <span id="matchStandingHome">${renderClubStandingHtml(state, live, clubH.id)}</span>
               ${s.userSide === 'home' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
               <span id="matchCardsHome">${renderMatchCardsTags(s.yellowHome, s.redHome)}</span>
             </div>
@@ -817,6 +932,7 @@ export function renderInteractiveMatchScreen(state, live) {
             <div class="scoreboard-sub">
               <span class="div-badge div-${clubA.div}">${DIV_SHORT[clubA.div]}</span>
               <span>F${clubA.str}</span>
+              <span id="matchStandingAway">${renderClubStandingHtml(state, live, clubA.id)}</span>
               ${s.userSide === 'away' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
               <span id="matchCardsAway">${renderMatchCardsTags(s.yellowAway, s.redAway)}</span>
             </div>
@@ -828,6 +944,8 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="events-home">${homeEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(homeEv)}` : ''}</div>
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>
       </div>
+
+      ${roundStripHtml ? `<div class="card round-strip" id="matchRoundStrip">${roundStripHtml}</div>` : ''}
 
       ${penaltyPanelHtml}
 
@@ -925,17 +1043,7 @@ export function renderInteractiveMatchScreen(state, live) {
         </div>
       </div>
 
-      <div class="card match-others-card">
-        <div class="match-others-header">
-          <button type="button" class="btn btn-sm" data-action="toggle-live-others">
-            ${live.showOthers ? '▼ Ocultar' : '▶ Espiar'} Outros Jogos da Rodada (${live.matches.length})
-          </button>
-          <span style="font-size:12px; color:var(--text-muted);">Atualizados em paralelo ao seu jogo</span>
-        </div>
-        <div id="matchOtherGamesList" class="${live.showOthers ? '' : 'hidden'}" style="margin-top:10px;">
-          ${live.showOthers ? renderMatchScreenOtherGamesHtml(state, live) : ''}
-        </div>
-      </div>
+      ${otherGamesHtml}
     </div>`;
 }
 
@@ -1057,6 +1165,10 @@ export function updateLiveView(state) {
         <div class="events-home">${homeEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(homeEv)}` : ''}</div>
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>`;
     }
+
+    setHtmlIfChanged('matchStandingHome', renderClubStandingHtml(state, live, s.homeId));
+    setHtmlIfChanged('matchStandingAway', renderClubStandingHtml(state, live, s.awayId));
+    setHtmlIfChanged('matchRoundStrip', renderRoundStripHtml(state, live));
 
     const isPausedNow = Boolean(live.paused || live.isHalftime);
     const pauseBtn = document.getElementById('btnLivePause');

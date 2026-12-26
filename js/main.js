@@ -113,6 +113,7 @@ import {
   refreshPreMatchSession,
   refreshPreMatchIntro,
   getFeedToggleLabel,
+  getOthersToggleLabel,
   stopLiveTimer,
   openClubModal,
   openClubSelectorModal,
@@ -1709,7 +1710,7 @@ function setupEventListeners() {
           if (container) {
             container.classList.toggle('hidden', !uiState.live.showOthers);
           }
-          target.textContent = `${uiState.live.showOthers ? '▼ Ocultar' : '▶ Espiar'} Outros Jogos da Rodada (${uiState.live.matches.length})`;
+          target.textContent = getOthersToggleLabel(state, uiState.live);
           if (uiState.live.showOthers) {
             updateLiveView(state);
           }
