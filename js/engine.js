@@ -1684,3 +1684,213 @@ export function simulateMultipleSeasons(state, count = 5) {
     advanceToNextSeason(state);
   }
 }
+
+/* ==========================================================================
+   INSPEÇÃO ANALÍTICA DE PROBABILIDADES E INDICADORES (MODO DEV & CALIBRAÇÃO)
+   Usa exatamente as mesmas fórmulas e constantes de computeMatchBaseLambdas,
+   computeMinuteLambdas e samplePoisson, integrando o ruído aleatório.
+   ========================================================================== */
+function computeTruncatedPoissonProbs(lambda, maxGoals) {
+  const probs = new Array(maxGoals + 1).fill(0);
+  const safeLambda = Math.max(0.05, Number(lambda) || 0.05);
+  let p = Math.exp(-safeLambda);
+  let sum = 0;
+  for (let k = 0; k < maxGoals; k++) {
+    probs[k] = p;
+    sum += p;
+    p = (p * safeLambda) / (k + 1);
+  }
+  probs[maxGoals] = Math.max(0, 1 - sum);
+  return probs;
+}
+
+export function inspectMatchProbabilities(homeClub, awayClub, options = {}) {
+  if (!homeClub || !awayClub) return null;
+
+  const isNeutral = Boolean(options.isNeutral);
+  const homeLeague = options.homeLeague || null;
+  const awayLeague = options.awayLeague || homeLeague;
+  const formH = options.homeFormOverride != null
+    ? Number(options.homeFormOverride)
+    : getClubFormBonus(homeClub.id, homeLeague);
+  const formA = options.awayFormOverride != null
+    ? Number(options.awayFormOverride)
+    : getClubFormBonus(awayClub.id, awayLeague);
+
+  const careerDeltaH = Number(options.homeCareerDelta) || 0;
+  const careerDeltaA = Number(options.awayCareerDelta) || 0;
+  const homeAdv = isNeutral ? 0 : ENGINE_CONFIG.homeAdvantage;
+
+  const effH = homeClub.str + formH + homeAdv + careerDeltaH;
+  const effA = awayClub.str + formA + careerDeltaA;
+  const diff = effH - effA;
+
+  const tacticSide = options.tacticSide === 'home' || options.tacticSide === 'away'
+    ? options.tacticSide
+    : 'none';
+  const tacticId = TACTICS_CONFIG[options.tacticId] ? options.tacticId : 'equilibrado';
+  const tac = TACTICS_CONFIG[tacticId];
+  const fatigue = Math.max(0, Math.min(100, Number(options.fatigue) || 0));
+
+  let multH = 1.0;
+  let multA = 1.0;
+  let counterBonusApplied = false;
+  let fatigueAtkPenaltyPct = 0;
+  let fatigueDefPenaltyPct = 0;
+
+  if (tacticSide !== 'none') {
+    const isHomeTac = tacticSide === 'home';
+    const userStr = isHomeTac ? homeClub.str : awayClub.str;
+    const oppStr = isHomeTac ? awayClub.str : homeClub.str;
+
+    let userAtkMult = tac.atkMult;
+    let oppAtkMult = tac.oppAtkMult;
+
+    if (tac.counterBonus > 0 && oppStr >= userStr + 3) {
+      userAtkMult += tac.counterBonus;
+      counterBonusApplied = true;
+    }
+
+    if (fatigue > ENGINE_CONFIG.liveFatigueThreshold) {
+      const excess = (fatigue - ENGINE_CONFIG.liveFatigueThreshold) / (100 - ENGINE_CONFIG.liveFatigueThreshold);
+      fatigueAtkPenaltyPct = Number((excess * ENGINE_CONFIG.liveFatigueAtkPenaltyMax * 100).toFixed(1));
+      fatigueDefPenaltyPct = Number((excess * ENGINE_CONFIG.liveFatigueDefPenaltyMax * 100).toFixed(1));
+      userAtkMult *= (1 - excess * ENGINE_CONFIG.liveFatigueAtkPenaltyMax);
+      oppAtkMult *= (1 + excess * ENGINE_CONFIG.liveFatigueDefPenaltyMax);
+    }
+
+    if (isHomeTac) {
+      multH = userAtkMult;
+      multA = oppAtkMult;
+    } else {
+      multA = userAtkMult;
+      multH = oppAtkMult;
+    }
+  }
+
+  const evalLambdasForU = u => {
+    const noise = u * ENGINE_CONFIG.noiseAmplitude;
+    let baseH;
+    let baseA;
+    if (isNeutral) {
+      baseH = Math.max(ENGINE_CONFIG.minLambdaNeutral, ENGINE_CONFIG.neutralBaseLambda + diff * ENGINE_CONFIG.diffMultiplierNeutral + noise);
+      baseA = Math.max(ENGINE_CONFIG.minLambdaNeutral, ENGINE_CONFIG.neutralBaseLambda - diff * ENGINE_CONFIG.diffMultiplierNeutral - noise);
+    } else {
+      baseH = Math.max(ENGINE_CONFIG.minLambdaHome, ENGINE_CONFIG.homeBaseLambda + diff * ENGINE_CONFIG.diffMultiplierHome + noise);
+      baseA = Math.max(ENGINE_CONFIG.minLambdaAway, ENGINE_CONFIG.awayBaseLambda - diff * ENGINE_CONFIG.diffMultiplierAway - noise * ENGINE_CONFIG.awayNoiseFactor);
+    }
+    return {
+      baseH,
+      baseA,
+      finalH: Math.max(0.12, baseH * multH),
+      finalA: Math.max(0.12, baseA * multA)
+    };
+  };
+
+  const center = evalLambdasForU(0);
+  const lowNoise = evalLambdasForU(-0.5);
+  const highNoise = evalLambdasForU(0.5);
+
+  // Integração por 5 pontos sobre o ruído uniforme [-0.5, +0.5]
+  const uPoints = [-0.4, -0.2, 0, 0.2, 0.4];
+  const weight = 1 / uPoints.length;
+  const maxG = ENGINE_CONFIG.maxGoalsPerTeam;
+
+  let pHomeWin = 0;
+  let pDraw = 0;
+  let pAwayWin = 0;
+  let pOver25 = 0;
+  let pBtts = 0;
+  let pCleanH = 0;
+  let pCleanA = 0;
+  const scoreGrid = Array.from({ length: maxG + 1 }, () => new Array(maxG + 1).fill(0));
+
+  for (const u of uPoints) {
+    const { finalH, finalA } = evalLambdasForU(u);
+    const distH = computeTruncatedPoissonProbs(finalH, maxG);
+    const distA = computeTruncatedPoissonProbs(finalA, maxG);
+
+    for (let hg = 0; hg <= maxG; hg++) {
+      for (let ag = 0; ag <= maxG; ag++) {
+        const p = weight * distH[hg] * distA[ag];
+        scoreGrid[hg][ag] += p;
+        if (hg > ag) pHomeWin += p;
+        else if (hg === ag) pDraw += p;
+        else pAwayWin += p;
+        if (hg + ag >= 3) pOver25 += p;
+        if (hg > 0 && ag > 0) pBtts += p;
+        if (ag === 0) pCleanH += p;
+        if (hg === 0) pCleanA += p;
+      }
+    }
+  }
+
+  const allScores = [];
+  for (let hg = 0; hg <= maxG; hg++) {
+    for (let ag = 0; ag <= maxG; ag++) {
+      allScores.push({ hg, ag, probPct: Number((scoreGrid[hg][ag] * 100).toFixed(1)) });
+    }
+  }
+  allScores.sort((a, b) => b.probPct - a.probPct);
+
+  const totalLambda = center.finalH + center.finalA;
+
+  return {
+    isNeutral,
+    tacticSide,
+    tacticId,
+    tacticName: tac.name,
+    fatigue,
+    counterBonusApplied,
+    fatigueAtkPenaltyPct,
+    fatigueDefPenaltyPct,
+    home: {
+      id: homeClub.id,
+      name: homeClub.name,
+      abbr: homeClub.abbr,
+      baseStr: homeClub.str,
+      formBonus: Number(formH.toFixed(2)),
+      homeAdvantage: homeAdv,
+      careerDelta: Number(careerDeltaH.toFixed(2)),
+      effectiveStr: Number(effH.toFixed(2)),
+      tacticMult: Number(multH.toFixed(3)),
+      baseLambda: Number(center.baseH.toFixed(3)),
+      finalLambda: Number(center.finalH.toFixed(3)),
+      lambdaRange: [Number(Math.min(lowNoise.finalH, highNoise.finalH).toFixed(2)), Number(Math.max(lowNoise.finalH, highNoise.finalH).toFixed(2))],
+      sharePct: Number(((center.finalH / Math.max(0.01, totalLambda)) * 100).toFixed(1))
+    },
+    away: {
+      id: awayClub.id,
+      name: awayClub.name,
+      abbr: awayClub.abbr,
+      baseStr: awayClub.str,
+      formBonus: Number(formA.toFixed(2)),
+      homeAdvantage: 0,
+      careerDelta: Number(careerDeltaA.toFixed(2)),
+      effectiveStr: Number(effA.toFixed(2)),
+      tacticMult: Number(multA.toFixed(3)),
+      baseLambda: Number(center.baseA.toFixed(3)),
+      finalLambda: Number(center.finalA.toFixed(3)),
+      lambdaRange: [Number(Math.min(lowNoise.finalA, highNoise.finalA).toFixed(2)), Number(Math.max(lowNoise.finalA, highNoise.finalA).toFixed(2))],
+      sharePct: Number(((center.finalA / Math.max(0.01, totalLambda)) * 100).toFixed(1))
+    },
+    diff: {
+      baseStr: homeClub.str - awayClub.str,
+      effectiveStr: Number(diff.toFixed(2)),
+      lambda: Number((center.finalH - center.finalA).toFixed(3))
+    },
+    probs: {
+      homeWinPct: Number((pHomeWin * 100).toFixed(1)),
+      drawPct: Number((pDraw * 100).toFixed(1)),
+      awayWinPct: Number((pAwayWin * 100).toFixed(1))
+    },
+    goalLines: {
+      totalExpectedGoals: Number(totalLambda.toFixed(2)),
+      over25Pct: Number((pOver25 * 100).toFixed(1)),
+      bttsPct: Number((pBtts * 100).toFixed(1)),
+      cleanSheetHomePct: Number((pCleanH * 100).toFixed(1)),
+      cleanSheetAwayPct: Number((pCleanA * 100).toFixed(1))
+    },
+    topScores: allScores.slice(0, 6)
+  };
+}

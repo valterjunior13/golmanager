@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import {
+  INITIAL_YEAR,
   CAREER_CONFIG,
   DIVISIONS_CONFIG,
   TACTICS_CONFIG
@@ -96,7 +97,7 @@ export function computeSeasonExpectation(state, clubId) {
 /**
  * Gera 3 propostas de Patrocínio Máster escalonadas para a divisão atual.
  */
-export function buildSponsorOffers(div, year = 2026) {
+export function buildSponsorOffers(div, year = INITIAL_YEAR) {
   const eco = getDivEconomy(div);
   return CAREER_CONFIG.sponsorTemplates.map((tpl, idx) => {
     const brandName = tpl.brands[(year + div + idx) % tpl.brands.length];

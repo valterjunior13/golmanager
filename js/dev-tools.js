@@ -1,0 +1,1197 @@
+/* ==========================================================================
+   PAINEL DE MODO DESENVOLVEDOR (GAVETA LATERAL RECOLHÍVEL + MINI HUD FPS)
+   Sprint 9 (v1.1):
+   - Ativação discreta: ?dev=1, window.toggleDevMode() ou 5 cliques no BUILD_INFO.
+   - Zero overhead quando desligado (sem DOM e sem requestAnimationFrame).
+   - Snapshot/Restaurar de segurança, Perf & runDiagnostics(50), Calculadora
+     Analítica de Probabilidades, Disparadores de Carreira/Calendário e Visor.
+   ========================================================================== */
+
+import {
+  DIV_NAMES,
+  DIV_SHORT,
+  TACTICS_ORDER,
+  TACTICS_CONFIG,
+  CAREER_CONFIG
+} from './config.js';
+import { BUILD_INFO } from './build-info.js';
+import {
+  getClubById,
+  inspectMatchProbabilities,
+  executeCurrentDate
+} from './engine.js';
+import { getStateStorageStats } from './state.js';
+import {
+  ensureCareerState,
+  formatCash,
+  addCardToHand,
+  triggerMilestoneEvent,
+  buildBoardHearing,
+  generateJobOffersAfterFiring,
+  processCareerAfterDate,
+  getCareerMatchModifiers
+} from './career.js';
+import {
+  COMMENTATOR_ORDER,
+  COMMENTATOR_STYLES,
+  getVisorSponsorBoards,
+  getPreMatchVisorCaption,
+  buildRoundGazette
+} from './commentary.js';
+import { createMatchVisorController } from './match-canvas.js';
+import { runDiagnostics } from './diagnostics.js';
+import { escapeHtml } from './icons.js';
+import { renderCrest } from './crests.js';
+
+const DEV_SESSION_KEY = 'golmanager_dev_mode_v1';
+const DEV_SNAPSHOT_KEY = 'golmanager_dev_snapshot_v1';
+
+const devState = {
+  enabled: false,
+  collapsed: false,
+  activeTab: 'perf', // 'perf' | 'calc' | 'career' | 'visor'
+  fpsMonitorOn: false,
+  fpsCurrent: null,
+  fpsMin: null,
+  lastSimMs: null,
+  lastRenderMs: null,
+  diagRunning: false,
+  diagSeasons: 50,
+  diagResult: null,
+  // Estado da Calculadora de Probabilidades
+  calc: {
+    homeId: 0,
+    awayId: 1,
+    isNeutral: false,
+    tacticSide: 'home',
+    tacticId: 'equilibrado',
+    fatigue: 0,
+    homeCareerDelta: 0,
+    awayCareerDelta: 0,
+    useCurrentForm: true
+  },
+  // Estado da bancada do Visor
+  visor: {
+    homeId: 0,
+    awayId: 1,
+    channel: 'classico',
+    titleKey: 'serieA'
+  },
+  // Contador dos 5 cliques no carimbo BUILD_INFO
+  buildTapCount: 0,
+  buildTapTimer: null
+};
+
+let bridge = null;
+let rootEl = null;
+let fpsRafId = null;
+let fpsFrameCount = 0;
+let fpsWindowStart = 0;
+let previewVisorCtrl = null;
+let listenersBound = false;
+
+/* ==========================================================================
+   SNAPSHOT DE SEGURANÇA (PARA TESTES DESTRUTIVOS SEM PERDER O SAVE REAL)
+   ========================================================================== */
+function getSnapshotMeta() {
+  try {
+    const raw = sessionStorage.getItem(DEV_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.meta || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveDevSnapshot() {
+  if (!bridge) return;
+  const st = bridge.getState();
+  if (!st) return;
+  try {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const club = st.followedClubId != null ? getClubById(st, st.followedClubId) : null;
+    const payload = {
+      meta: {
+        savedAt: `${hh}:${mm}`,
+        year: st.year,
+        dateIndex: st.dateIndex,
+        clubAbbr: club ? club.abbr : '—'
+      },
+      state: st
+    };
+    sessionStorage.setItem(DEV_SNAPSHOT_KEY, JSON.stringify(payload));
+    bridge.showToast(`Snapshot Dev salvo (${st.year} • Data ${st.dateIndex})!`, 'save');
+    renderDevTools();
+  } catch (e) {
+    bridge.showToast('Falha ao salvar snapshot no sessionStorage.', 'warning');
+  }
+}
+
+function restoreDevSnapshot() {
+  if (!bridge) return;
+  if (bridge.isLiveRunning()) {
+    bridge.showToast('Finalize a partida ao vivo antes de restaurar snapshot.', 'warning');
+    return;
+  }
+  try {
+    const raw = sessionStorage.getItem(DEV_SNAPSHOT_KEY);
+    if (!raw) {
+      bridge.showToast('Nenhum snapshot salvo nesta sessão.', 'warning');
+      return;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.state) return;
+    bridge.restoreState(parsed.state);
+    bridge.showToast(`Snapshot restaurado (${parsed.meta?.year} • Data ${parsed.meta?.dateIndex})!`, 'reset');
+    renderDevTools();
+  } catch (e) {
+    bridge.showToast('Erro ao restaurar snapshot.', 'warning');
+  }
+}
+
+/* ==========================================================================
+   MONITOR DE FPS (SOMENTE ATIVO QUANDO O USUÁRIO LIGAR — ZERO OVERHEAD)
+   ========================================================================== */
+function updateLiveFpsNodes() {
+  const fpsVal = devState.fpsCurrent;
+  const cls = fpsVal == null ? '' : fpsVal >= 50 ? '' : fpsVal >= 30 ? 'warn' : 'bad';
+  const text = fpsVal == null ? '— FPS' : `${fpsVal} FPS`;
+
+  const hudEl = document.getElementById('devHudFpsValue');
+  if (hudEl) {
+    hudEl.textContent = text;
+    hudEl.className = `dev-hud-fps ${cls}`;
+  }
+  const kpiEl = document.getElementById('devPerfFpsKpi');
+  if (kpiEl) {
+    kpiEl.textContent = fpsVal == null
+      ? 'Desligado'
+      : `${fpsVal} FPS (mín ${devState.fpsMin ?? fpsVal})`;
+  }
+}
+
+function stopFpsLoop() {
+  if (fpsRafId) {
+    cancelAnimationFrame(fpsRafId);
+    fpsRafId = null;
+  }
+  devState.fpsCurrent = null;
+  devState.fpsMin = null;
+  updateLiveFpsNodes();
+}
+
+function startFpsLoop() {
+  stopFpsLoop();
+  if (!devState.enabled || !devState.fpsMonitorOn) return;
+  fpsFrameCount = 0;
+  fpsWindowStart = performance.now();
+
+  const tick = now => {
+    if (!devState.enabled || !devState.fpsMonitorOn) {
+      fpsRafId = null;
+      return;
+    }
+    fpsFrameCount += 1;
+    const delta = now - fpsWindowStart;
+    if (delta >= 500) {
+      const fps = Math.round((fpsFrameCount * 1000) / delta);
+      devState.fpsCurrent = fps;
+      devState.fpsMin = devState.fpsMin == null ? fps : Math.min(devState.fpsMin, fps);
+      fpsFrameCount = 0;
+      fpsWindowStart = now;
+      updateLiveFpsNodes();
+    }
+    fpsRafId = requestAnimationFrame(tick);
+  };
+  fpsRafId = requestAnimationFrame(tick);
+}
+
+/* ==========================================================================
+   CONTROLE DO CANVAS PREVIEW DO VISOR (SOMENTE NA ABA VISOR)
+   ========================================================================== */
+function destroyPreviewVisor() {
+  if (previewVisorCtrl) {
+    previewVisorCtrl.destroy();
+    previewVisorCtrl = null;
+  }
+}
+
+function mountPreviewVisor() {
+  destroyPreviewVisor();
+  if (!devState.enabled || devState.collapsed || devState.activeTab !== 'visor' || !bridge) return;
+  const canvas = document.getElementById('devVisorCanvas');
+  if (!canvas) return;
+
+  const st = bridge.getState();
+  const clubH = getClubById(st, Number(devState.visor.homeId)) || st.clubs[0];
+  const clubA = getClubById(st, Number(devState.visor.awayId)) || st.clubs[1];
+
+  previewVisorCtrl = createMatchVisorController(canvas);
+  previewVisorCtrl.configure({
+    homeClub: clubH,
+    awayClub: clubA,
+    sponsorBoards: getVisorSponsorBoards()
+  });
+  previewVisorCtrl.setMatchState({
+    minute: 32,
+    hg: 1,
+    ag: 1,
+    momentum: 52,
+    speed: 1,
+    paused: false,
+    isHalftime: false,
+    completed: false
+  });
+}
+
+/* ==========================================================================
+   RENDERIZAÇÃO DAS 4 ABAS DA GAVETA
+   ========================================================================== */
+function renderClubOptions(state, selectedId) {
+  return [...state.clubs]
+    .sort((a, b) => (a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')))
+    .map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>[${DIV_SHORT[c.div]}] ${escapeHtml(c.name)} (F${c.str})</option>`)
+    .join('');
+}
+
+function renderPerfTabHtml(state) {
+  const storage = getStateStorageStats(state);
+  const mem = performance && performance.memory
+    ? `${(performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(1)} MB`
+    : 'N/D neste nav.';
+  const fpsTxt = devState.fpsMonitorOn
+    ? (devState.fpsCurrent != null ? `${devState.fpsCurrent} FPS (mín ${devState.fpsMin ?? devState.fpsCurrent})` : 'Medindo...')
+    : 'Desligado';
+
+  let diagHtml = '<div style="font-size:11.5px; color:var(--text-muted);">Clique acima para executar a bateria completa sem alterar seu save atual.</div>';
+  if (devState.diagRunning) {
+    diagHtml = '<div class="dev-diag-result"><strong>Executando runDiagnostics...</strong><span>Aguarde alguns milissegundos.</span></div>';
+  } else if (devState.diagResult) {
+    const r = devState.diagResult;
+    diagHtml = `
+      <div class="dev-diag-result">
+        <span class="dev-diag-badge ${r.passed ? 'ok' : 'fail'}">
+          ${r.passed ? '✓ APROVADO' : `✕ FALHOU (${r.errors.length} erro(s))`} • ${r.seasons} temps em ${r.elapsedMs} ms
+        </span>
+        <div class="dev-diag-list num">
+          <div><strong>Build / Save:</strong> ${escapeHtml(BUILD_INFO.version)} • saveVersion = ${state.saveVersion} • Pico ${r.peakJsonKB} KB</div>
+          <div><strong>Casa/Fora (10k):</strong> ${r.stats.homeWinPct.toFixed(1)}% / ${r.stats.drawPct.toFixed(1)}% / ${r.stats.awayWinPct.toFixed(1)}%</div>
+          <div><strong>Neutro (10k):</strong> Δ ${r.stats.neutralDiffPct.toFixed(2)}% • <strong>Pênaltis (5k):</strong> ${r.visorStats.conversionPct.toFixed(1)}%</div>
+          <div><strong>Carreira:</strong> ${r.careerStats.ok ? `OK (~${r.careerStats.careerKB} KB)` : 'FALHOU'} • <strong>Ícones:</strong> ${r.iconsChecked}</div>
+          <div><strong>Força A–D:</strong> [${r.initialAvgStr.join('/')}] → [${r.finalAvgStr.join('/')}]</div>
+        </div>
+        ${r.errors.length > 0 ? `
+          <div class="dev-diag-errors">
+            ${r.errors.slice(0, 12).map(e => `<div>• ${escapeHtml(e)}</div>`).join('')}
+          </div>` : ''}
+      </div>`;
+  }
+
+  return `
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Telemetria em Tempo Real</span>
+        <button type="button" class="btn btn-sm ${devState.fpsMonitorOn ? 'btn-primary' : ''}" data-dev-action="toggle-fps">
+          ${devState.fpsMonitorOn ? 'FPS: LIGADO' : 'Ligar Monitor FPS'}
+        </button>
+      </div>
+      <div class="dev-kpi-grid num">
+        <div class="dev-kpi">
+          <span class="dev-kpi-label">FPS (rAF)</span>
+          <span class="dev-kpi-val" id="devPerfFpsKpi">${fpsTxt}</span>
+        </div>
+        <div class="dev-kpi">
+          <span class="dev-kpi-label">localStorage</span>
+          <span class="dev-kpi-val">${storage.jsonKB} KB (${storage.pctOf5MB}%)</span>
+        </div>
+        <div class="dev-kpi">
+          <span class="dev-kpi-label">Última Simulação</span>
+          <span class="dev-kpi-val">${devState.lastSimMs != null ? `${devState.lastSimMs.toFixed(1)} ms` : '—'}</span>
+        </div>
+        <div class="dev-kpi">
+          <span class="dev-kpi-label">Último Render</span>
+          <span class="dev-kpi-val">${devState.lastRenderMs != null ? `${devState.lastRenderMs.toFixed(1)} ms` : '—'}</span>
+        </div>
+        <div class="dev-kpi" style="grid-column:span 2;">
+          <span class="dev-kpi-label">Memória JS Heap (Chromium)</span>
+          <span class="dev-kpi-val">${mem}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Suíte runDiagnostics (Motor &amp; Integridade)</span>
+      </div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn btn-primary" data-dev-action="run-diag" data-seasons="50" ${devState.diagRunning ? 'disabled' : ''}>Rodar runDiagnostics(50)</button>
+        <button type="button" class="btn" data-dev-action="run-diag" data-seasons="10" ${devState.diagRunning ? 'disabled' : ''}>Rápido (10 temps)</button>
+      </div>
+      ${diagHtml}
+    </div>`;
+}
+
+function renderCalcTabHtml(state) {
+  const cfg = devState.calc;
+  const clubH = getClubById(state, Number(cfg.homeId)) || state.clubs[0];
+  const clubA = getClubById(state, Number(cfg.awayId)) || state.clubs[1];
+  const lgH = cfg.useCurrentForm ? state.leagues[clubH.div] : null;
+  const lgA = cfg.useCurrentForm ? state.leagues[clubA.div] : null;
+
+  const res = inspectMatchProbabilities(clubH, clubA, {
+    isNeutral: cfg.isNeutral,
+    homeLeague: lgH,
+    awayLeague: lgA,
+    tacticSide: cfg.tacticSide,
+    tacticId: cfg.tacticId,
+    fatigue: cfg.fatigue,
+    homeCareerDelta: cfg.homeCareerDelta,
+    awayCareerDelta: cfg.awayCareerDelta
+  });
+
+  const tacticOpts = TACTICS_ORDER.map(tid =>
+    `<option value="${tid}" ${cfg.tacticId === tid ? 'selected' : ''}>${TACTICS_CONFIG[tid].name}</option>`
+  ).join('');
+
+  const fmtSigned = v => (v > 0 ? `+${v}` : String(v));
+
+  return `
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Confronto &amp; Variáveis</span>
+        <button type="button" class="btn btn-sm" data-dev-action="calc-load-next">Próximo do Meu Clube</button>
+      </div>
+      <div class="dev-form-grid">
+        <div class="dev-field span-2">
+          <label>Mandante (Casa)</label>
+          <select class="dev-select" data-dev-calc="homeId">${renderClubOptions(state, clubH.id)}</select>
+        </div>
+        <div class="dev-field span-2">
+          <label>Visitante (Fora)</label>
+          <select class="dev-select" data-dev-calc="awayId">${renderClubOptions(state, clubA.id)}</select>
+        </div>
+        <div class="dev-field">
+          <label>Local</label>
+          <select class="dev-select" data-dev-calc="isNeutral">
+            <option value="false" ${!cfg.isNeutral ? 'selected' : ''}>Casa vs. Fora</option>
+            <option value="true" ${cfg.isNeutral ? 'selected' : ''}>Campo Neutro</option>
+          </select>
+        </div>
+        <div class="dev-field">
+          <label>Fase Recente (5J)</label>
+          <select class="dev-select" data-dev-calc="useCurrentForm">
+            <option value="true" ${cfg.useCurrentForm ? 'selected' : ''}>Usar Fase Atual</option>
+            <option value="false" ${!cfg.useCurrentForm ? 'selected' : ''}>Zerar Fase (0)</option>
+          </select>
+        </div>
+        <div class="dev-field">
+          <label>Aplicar Tática em</label>
+          <select class="dev-select" data-dev-calc="tacticSide">
+            <option value="none" ${cfg.tacticSide === 'none' ? 'selected' : ''}>Nenhum (Instantâneo)</option>
+            <option value="home" ${cfg.tacticSide === 'home' ? 'selected' : ''}>Mandante (${escapeHtml(clubH.abbr)})</option>
+            <option value="away" ${cfg.tacticSide === 'away' ? 'selected' : ''}>Visitante (${escapeHtml(clubA.abbr)})</option>
+          </select>
+        </div>
+        <div class="dev-field">
+          <label>Postura Tática</label>
+          <select class="dev-select" data-dev-calc="tacticId">${tacticOpts}</select>
+        </div>
+        <div class="dev-field span-2">
+          <label>Desgaste Físico do Clube com Tática: <strong class="num">${cfg.fatigue}%</strong></label>
+          <input type="range" min="0" max="100" step="5" value="${cfg.fatigue}" data-dev-calc="fatigue" />
+        </div>
+        <div class="dev-field">
+          <label>Carreira ${escapeHtml(clubH.abbr)} (${fmtSigned(cfg.homeCareerDelta)})</label>
+          <input type="range" min="-4.5" max="4.5" step="0.5" value="${cfg.homeCareerDelta}" data-dev-calc="homeCareerDelta" />
+        </div>
+        <div class="dev-field">
+          <label>Carreira ${escapeHtml(clubA.abbr)} (${fmtSigned(cfg.awayCareerDelta)})</label>
+          <input type="range" min="-4.5" max="4.5" step="0.5" value="${cfg.awayCareerDelta}" data-dev-calc="awayCareerDelta" />
+        </div>
+      </div>
+    </div>
+
+    ${res ? `
+      <div class="dev-section">
+        <div class="dev-section-title">
+          <span>Probabilidades Reais (Poisson Integrado)</span>
+          <span class="num" style="font-size:10.5px; color:var(--text-muted);">xG total ${res.goalLines.totalExpectedGoals}</span>
+        </div>
+
+        <div class="dev-prob-bar num">
+          <div class="dev-prob-seg home" style="width:${res.probs.homeWinPct}%;">${escapeHtml(clubH.abbr)} ${res.probs.homeWinPct}%</div>
+          <div class="dev-prob-seg draw" style="width:${res.probs.drawPct}%;">E ${res.probs.drawPct}%</div>
+          <div class="dev-prob-seg away" style="width:${res.probs.awayWinPct}%;">${escapeHtml(clubA.abbr)} ${res.probs.awayWinPct}%</div>
+        </div>
+
+        <table class="dev-table num">
+          <thead>
+            <tr>
+              <th class="left">Indicador</th>
+              <th>${escapeHtml(clubH.abbr)}</th>
+              <th>${escapeHtml(clubA.abbr)}</th>
+              <th>Δ (C−F)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="left">Força Base</td><td>${res.home.baseStr}</td><td>${res.away.baseStr}</td><td>${fmtSigned(res.diff.baseStr)}</td></tr>
+            <tr><td class="left">Fase Recente (5J)</td><td>${fmtSigned(res.home.formBonus)}</td><td>${fmtSigned(res.away.formBonus)}</td><td>${fmtSigned(Number((res.home.formBonus - res.away.formBonus).toFixed(2)))}</td></tr>
+            <tr><td class="left">Mando de Campo</td><td>${fmtSigned(res.home.homeAdvantage)}</td><td>0</td><td>${fmtSigned(res.home.homeAdvantage)}</td></tr>
+            <tr><td class="left">Delta Carreira</td><td>${fmtSigned(res.home.careerDelta)}</td><td>${fmtSigned(res.away.careerDelta)}</td><td>${fmtSigned(Number((res.home.careerDelta - res.away.careerDelta).toFixed(2)))}</td></tr>
+            <tr><td class="left"><strong>Força Efetiva</strong></td><td><strong>${res.home.effectiveStr}</strong></td><td><strong>${res.away.effectiveStr}</strong></td><td><strong>${fmtSigned(res.diff.effectiveStr)}</strong></td></tr>
+            <tr><td class="left">Mult. Tática/Fadiga</td><td>×${res.home.tacticMult}</td><td>×${res.away.tacticMult}</td><td>—</td></tr>
+            <tr><td class="left"><strong>λ Gols Esperados</strong></td><td><strong>${res.home.finalLambda}</strong></td><td><strong>${res.away.finalLambda}</strong></td><td><strong>${fmtSigned(res.diff.lambda)}</strong></td></tr>
+            <tr><td class="left">Faixa λ (c/ ruído)</td><td>${res.home.lambdaRange[0]}–${res.home.lambdaRange[1]}</td><td>${res.away.lambdaRange[0]}–${res.away.lambdaRange[1]}</td><td>—</td></tr>
+            <tr><td class="left">Pressão Relativa</td><td>${res.home.sharePct}%</td><td>${res.away.sharePct}%</td><td>—</td></tr>
+          </tbody>
+        </table>
+
+        <div style="font-size:11px; color:var(--text-muted); line-height:1.45;">
+          <strong>Over 2.5:</strong> ${res.goalLines.over25Pct}% •
+          <strong>Ambos marcam:</strong> ${res.goalLines.bttsPct}% •
+          <strong>SG 0 (${escapeHtml(clubH.abbr)}/${escapeHtml(clubA.abbr)}):</strong> ${res.goalLines.cleanSheetHomePct}% / ${res.goalLines.cleanSheetAwayPct}%
+          ${res.counterBonusApplied ? ' • <strong>Bônus Contra-ataque ATIVO</strong>' : ''}
+          ${res.fatigueAtkPenaltyPct > 0 ? ` • <strong>Fadiga: -${res.fatigueAtkPenaltyPct}% ATA / +${res.fatigueDefPenaltyPct}% RIVAL</strong>` : ''}
+        </div>
+
+        <div>
+          <div style="font-size:10.5px; font-weight:800; color:var(--text-muted); margin-bottom:4px;">PLACARES MAIS PROVÁVEIS</div>
+          <div class="dev-scores-row num">
+            ${res.topScores.map(sc => `<span class="dev-score-chip">${sc.hg}×${sc.ag} (${sc.probPct}%)</span>`).join('')}
+          </div>
+        </div>
+      </div>` : ''}`;
+}
+
+function renderCareerTabHtml(state) {
+  const club = state.followedClubId != null ? getClubById(state, state.followedClubId) : null;
+  const career = ensureCareerState(state);
+
+  if (!club || !career) {
+    return '<div class="dev-section">Escolha um clube primeiro para usar os disparadores de Carreira.</div>';
+  }
+
+  const cardOptions = Object.values(CAREER_CONFIG.cardsCatalog).map(c =>
+    `<option value="${c.id}">${escapeHtml(c.name)} (${c.badge})</option>`
+  ).join('');
+
+  return `
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Estado Atual — ${escapeHtml(club.name)}</span>
+        <span class="num">${state.year} • Data ${state.dateIndex}/${state.calendar.length}</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; font-size:11.5px;">
+        ${renderCrest(club, 26)}
+        <div>
+          <div>Confiança: <strong class="num">${career.boardTrust}/100</strong> • Moral: <strong class="num">${career.morale > 0 ? '+' + career.morale : career.morale}</strong></div>
+          <div>Caixa: <strong class="num">${formatCash(career.cash)}</strong> • Cartas: <strong class="num">${career.cards.length}/${CAREER_CONFIG.maxCardsInHand}</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Caixa, Confiança &amp; Moral</span></div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="career-cash" data-delta="500">+R$ 500k</button>
+        <button type="button" class="btn" data-dev-action="career-cash" data-delta="2000">+R$ 2 mi</button>
+        <button type="button" class="btn" data-dev-action="career-cash" data-delta="-500">-R$ 500k</button>
+        <button type="button" class="btn btn-danger" data-dev-action="career-cash-neg">Caixa -R$ 300k</button>
+      </div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="career-trust" data-delta="15">Conf +15</button>
+        <button type="button" class="btn" data-dev-action="career-trust" data-delta="-15">Conf -15</button>
+        <button type="button" class="btn btn-danger" data-dev-action="career-trust-set" data-val="15">Crise (15)</button>
+        <button type="button" class="btn" data-dev-action="career-morale" data-delta="5">Moral +5</button>
+        <button type="button" class="btn" data-dev-action="career-morale" data-delta="-5">Moral -5</button>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Injetar Carta na Mão</span></div>
+      <div style="display:flex; gap:6px;">
+        <select class="dev-select" id="devCardSelect" style="flex:1;">${cardOptions}</select>
+        <button type="button" class="btn btn-primary btn-sm" data-dev-action="career-add-card">+ Carta</button>
+      </div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="career-clear-cards">Limpar Mão</button>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Disparar Eventos, Audiência &amp; Demissão</span></div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="preseason">Evento Pré-Temp.</button>
+        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="midseason">Evento Virada</button>
+        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="final_stretch">Evento Reta Final</button>
+        <button type="button" class="btn btn-gold" data-dev-action="trigger-hearing">Forçar Audiência</button>
+        <button type="button" class="btn btn-danger" data-dev-action="trigger-fired">Forçar Demissão (3 Propostas)</button>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Saltos Rápidos no Calendário</span></div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="jump-cal" data-target="r38">Ir p/ 38ª Rodada</button>
+        <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
+        <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
+        <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="end_season">Encerrar Temporada</button>
+      </div>
+      <div style="font-size:10.5px; color:var(--text-muted);">Simula datas intermediárias com auto-resolve seguro para testar finais, resumos e viradas.</div>
+    </div>`;
+}
+
+function renderVisorTabHtml(state) {
+  const v = devState.visor;
+  const channelOpts = COMMENTATOR_ORDER.map(id =>
+    `<option value="${id}" ${v.channel === id ? 'selected' : ''}>${escapeHtml(COMMENTATOR_STYLES[id].name)}</option>`
+  ).join('');
+
+  return `
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Bancada do Visor Pixel-Art (256×128)</span>
+        <button type="button" class="btn btn-sm" data-dev-action="visor-clash-test">2 Rubros</button>
+      </div>
+      <div class="dev-form-grid">
+        <div class="dev-field">
+          <label>Mandante</label>
+          <select class="dev-select" data-dev-visor="homeId">${renderClubOptions(state, Number(v.homeId))}</select>
+        </div>
+        <div class="dev-field">
+          <label>Visitante</label>
+          <select class="dev-select" data-dev-visor="awayId">${renderClubOptions(state, Number(v.awayId))}</select>
+        </div>
+        <div class="dev-field span-2">
+          <label>Emissora (Cabine Pré-Jogo)</label>
+          <select class="dev-select" data-dev-visor="channel">${channelOpts}</select>
+        </div>
+      </div>
+
+      <div class="dev-visor-stage">
+        <canvas id="devVisorCanvas" width="256" height="128"></canvas>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Disparar Vinhetas &amp; Lances</span></div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn btn-primary" data-dev-action="visor-prematch">Cabine Pré-Jogo</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed">Gol Colocado</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="long_shot">Golaço Longe</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="header">Gol Cabeça</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="counter">Gol Contra-Atq</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="penalty">Gol Pênalti</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error">Gol Frango</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork">Bola na Trave</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save">Defesaça</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="yellow">Cartão Amarelo</button>
+        <button type="button" class="btn btn-danger" data-dev-action="visor-event" data-ev="red">Expulsão</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="halftime">Intervalo</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime">Fim de Jogo</button>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Pênaltis &amp; Festa de Título</span></div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="goal">Pênalti: Gol</button>
+        <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="save">Pênalti: Defesa</button>
+        <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="post">Pênalti: Trave</button>
+        <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="miss">Pênalti: Fora</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-top:4px;">
+        <select class="dev-select" data-dev-visor="titleKey" style="flex:1;">
+          <option value="serieA" ${v.titleKey === 'serieA' ? 'selected' : ''}>Taça Série A</option>
+          <option value="cup" ${v.titleKey === 'cup' ? 'selected' : ''}>Taça Copa Nacional</option>
+          <option value="supercup" ${v.titleKey === 'supercup' ? 'selected' : ''}>Taça Supercopa</option>
+          <option value="serieB" ${v.titleKey === 'serieB' ? 'selected' : ''}>Taça Série B</option>
+          <option value="serieC" ${v.titleKey === 'serieC' ? 'selected' : ''}>Taça Série C</option>
+          <option value="serieD" ${v.titleKey === 'serieD' ? 'selected' : ''}>Taça Série D</option>
+        </select>
+        <button type="button" class="btn btn-gold btn-sm" data-dev-action="visor-title-modal">Abrir Festa</button>
+      </div>
+    </div>`;
+}
+
+function ensureRootEl() {
+  if (!rootEl) {
+    rootEl = document.getElementById('devToolsRoot');
+    if (!rootEl) {
+      rootEl = document.createElement('div');
+      rootEl.id = 'devToolsRoot';
+      rootEl.className = 'dev-tools-root';
+      document.body.appendChild(rootEl);
+    }
+  }
+  return rootEl;
+}
+
+function renderDevTools() {
+  const root = ensureRootEl();
+  destroyPreviewVisor();
+
+  if (!devState.enabled || !bridge) {
+    root.innerHTML = '';
+    return;
+  }
+
+  const state = bridge.getState();
+  const snap = getSnapshotMeta();
+  const fpsVal = devState.fpsCurrent;
+  const fpsCls = fpsVal == null ? '' : fpsVal >= 50 ? '' : fpsVal >= 30 ? 'warn' : 'bad';
+  const fpsLabel = devState.fpsMonitorOn ? (fpsVal != null ? `${fpsVal} FPS` : '... FPS') : 'FPS OFF';
+
+  const miniHudHtml = `
+    <div class="dev-mini-hud">
+      <span class="dev-hud-badge">DEV</span>
+      <span class="dev-hud-fps ${fpsCls}" id="devHudFpsValue">${fpsLabel}</span>
+      <button type="button" class="dev-hud-btn" data-dev-action="toggle-collapse">
+        ${devState.collapsed ? 'Abrir Painel' : 'Recolher'}
+      </button>
+    </div>`;
+
+  if (devState.collapsed) {
+    root.innerHTML = miniHudHtml;
+    return;
+  }
+
+  let tabBodyHtml = '';
+  if (devState.activeTab === 'perf') tabBodyHtml = renderPerfTabHtml(state);
+  else if (devState.activeTab === 'calc') tabBodyHtml = renderCalcTabHtml(state);
+  else if (devState.activeTab === 'career') tabBodyHtml = renderCareerTabHtml(state);
+  else if (devState.activeTab === 'visor') tabBodyHtml = renderVisorTabHtml(state);
+
+  root.innerHTML = `
+    ${miniHudHtml}
+    <aside class="dev-drawer" aria-label="Painel Modo Desenvolvedor">
+      <div class="dev-drawer-header">
+        <div class="dev-drawer-title">
+          <strong>MODO DEV • ${escapeHtml(BUILD_INFO.version)}</strong>
+          <span>${escapeHtml(BUILD_INFO.updatedAt)} (${escapeHtml(BUILD_INFO.timezone)})</span>
+        </div>
+        <div class="dev-drawer-header-actions">
+          <button type="button" class="btn" data-dev-action="toggle-collapse" title="Recolher gaveta">_</button>
+          <button type="button" class="btn" data-dev-action="disable-dev" title="Desligar Modo Dev">✕</button>
+        </div>
+      </div>
+
+      <div class="dev-snapshot-bar">
+        <span class="dev-snapshot-meta">
+          ${snap ? `Snap: ${snap.clubAbbr} ${snap.year} D${snap.dateIndex} (${snap.savedAt})` : 'Sem snapshot salvo'}
+        </span>
+        <div class="dev-snapshot-actions">
+          <button type="button" class="btn btn-sm" data-dev-action="snap-save">Salvar Snap</button>
+          <button type="button" class="btn btn-sm" data-dev-action="snap-restore" ${snap ? '' : 'disabled'}>Restaurar</button>
+        </div>
+      </div>
+
+      <div class="dev-tabs">
+        <button type="button" class="dev-tab ${devState.activeTab === 'perf' ? 'active' : ''}" data-dev-tab="perf">Perf &amp; QA</button>
+        <button type="button" class="dev-tab ${devState.activeTab === 'calc' ? 'active' : ''}" data-dev-tab="calc">Probabil.</button>
+        <button type="button" class="dev-tab ${devState.activeTab === 'career' ? 'active' : ''}" data-dev-tab="career">Carreira</button>
+        <button type="button" class="dev-tab ${devState.activeTab === 'visor' ? 'active' : ''}" data-dev-tab="visor">Visor</button>
+      </div>
+
+      <div class="dev-body">
+        ${tabBodyHtml}
+      </div>
+    </aside>`;
+
+  if (devState.activeTab === 'visor') {
+    mountPreviewVisor();
+  }
+}
+
+/* ==========================================================================
+   AÇÕES INTERNAS DA GAVETA (SALTOS, CARREIRA, VISOR & DIAGNÓSTICO)
+   ========================================================================== */
+function jumpCalendarTo(target) {
+  if (!bridge) return;
+  if (bridge.isLiveRunning()) {
+    bridge.showToast('Finalize a partida ao vivo antes de saltar no calendário.', 'warning');
+    return;
+  }
+  const st = bridge.getState();
+  const cal = st.calendar || [];
+  let targetIndex = cal.length;
+
+  if (target === 'r38') {
+    const idx = cal.findIndex(d => d.type === 'league' && d.round === (st.leagues[0]?.rounds?.length || 38) - 1);
+    targetIndex = idx >= 0 ? idx : cal.length;
+  } else if (target === 'cup_final') {
+    const lastStage = (st.cup?.stages?.length || 7) - 1;
+    const idx = cal.findIndex(d => d.type === 'cup' && d.stage === lastStage);
+    targetIndex = idx >= 0 ? idx : cal.length;
+  } else if (target === 'supercup') {
+    const idx = cal.findIndex(d => d.type === 'supercup');
+    targetIndex = idx >= 0 ? idx : cal.length;
+  } else if (target === 'end_season') {
+    targetIndex = cal.length;
+  }
+
+  if (st.dateIndex >= targetIndex) {
+    bridge.showToast('O calendário já está neste marco ou adiante.', 'info');
+    return;
+  }
+
+  let lastRes = null;
+  let count = 0;
+  const t0 = performance.now();
+  while (st.dateIndex < targetIndex && st.dateIndex < cal.length) {
+    const mods = getCareerMatchModifiers(st, st.followedClubId);
+    lastRes = executeCurrentDate(st, null, mods);
+    processCareerAfterDate(st, lastRes, { autoResolve: true });
+    count += 1;
+  }
+  recordDevPerfMetric('sim', performance.now() - t0);
+
+  if (lastRes) {
+    st.gazette = buildRoundGazette(st, lastRes);
+  }
+  bridge.syncTableRound();
+  bridge.persistAndRender();
+  bridge.showToast(`Salto Dev: ${count} data(s) avançada(s)!`, 'fast-forward');
+  renderDevTools();
+}
+
+function loadNextClubMatchIntoCalc() {
+  if (!bridge) return;
+  const st = bridge.getState();
+  const nextDate = st.calendar[st.dateIndex];
+  if (nextDate && st.followedClubId != null) {
+    const info = bridge.findFollowedMatch(nextDate);
+    if (info) {
+      devState.calc.homeId = info.homeId;
+      devState.calc.awayId = info.awayId;
+      devState.calc.isNeutral = Boolean(info.isNeutral);
+      devState.calc.tacticSide = info.userSide || 'home';
+      const mods = getCareerMatchModifiers(st, st.followedClubId);
+      const delta = mods ? mods.strDelta : 0;
+      devState.calc.homeCareerDelta = info.userSide === 'home' ? delta : 0;
+      devState.calc.awayCareerDelta = info.userSide === 'away' ? delta : 0;
+      renderDevTools();
+      return;
+    }
+  }
+  bridge.showToast('Seu clube não atua na data atual — mantendo clubes selecionados.', 'info');
+}
+
+function bindDevListeners() {
+  if (listenersBound) return;
+  listenersBound = true;
+
+  document.addEventListener('click', evt => {
+    const root = document.getElementById('devToolsRoot');
+    if (!root || !root.contains(evt.target)) return;
+
+    const tabBtn = evt.target.closest('[data-dev-tab]');
+    if (tabBtn) {
+      devState.activeTab = tabBtn.dataset.devTab;
+      renderDevTools();
+      return;
+    }
+
+    const actBtn = evt.target.closest('[data-dev-action]');
+    if (!actBtn || !bridge) return;
+    const act = actBtn.dataset.devAction;
+    const st = bridge.getState();
+
+    switch (act) {
+      case 'toggle-collapse':
+        devState.collapsed = !devState.collapsed;
+        renderDevTools();
+        break;
+
+      case 'disable-dev':
+        toggleDevMode(false);
+        break;
+
+      case 'snap-save':
+        saveDevSnapshot();
+        break;
+
+      case 'snap-restore':
+        restoreDevSnapshot();
+        break;
+
+      case 'toggle-fps':
+        devState.fpsMonitorOn = !devState.fpsMonitorOn;
+        if (devState.fpsMonitorOn) startFpsLoop();
+        else stopFpsLoop();
+        renderDevTools();
+        break;
+
+      case 'run-diag': {
+        const seasons = Number(actBtn.dataset.seasons) || 50;
+        devState.diagRunning = true;
+        devState.diagSeasons = seasons;
+        renderDevTools();
+        setTimeout(() => {
+          try {
+            devState.diagResult = runDiagnostics(seasons);
+          } finally {
+            devState.diagRunning = false;
+            renderDevTools();
+          }
+        }, 30);
+        break;
+      }
+
+      case 'calc-load-next':
+        loadNextClubMatchIntoCalc();
+        break;
+
+      case 'career-cash': {
+        const career = ensureCareerState(st);
+        if (!career) break;
+        career.cash += Number(actBtn.dataset.delta) || 0;
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+      }
+
+      case 'career-cash-neg': {
+        const career = ensureCareerState(st);
+        if (!career) break;
+        career.cash = -300;
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+      }
+
+      case 'career-trust': {
+        const career = ensureCareerState(st);
+        if (!career) break;
+        career.boardTrust = Math.max(0, Math.min(100, career.boardTrust + (Number(actBtn.dataset.delta) || 0)));
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+      }
+
+      case 'career-trust-set': {
+        const career = ensureCareerState(st);
+        if (!career) break;
+        career.boardTrust = Number(actBtn.dataset.val) || 15;
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+      }
+
+      case 'career-morale': {
+        const career = ensureCareerState(st);
+        if (!career) break;
+        career.morale = Math.max(-10, Math.min(10, career.morale + (Number(actBtn.dataset.delta) || 0)));
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+      }
+
+      case 'career-add-card': {
+        const career = ensureCareerState(st);
+        const sel = document.getElementById('devCardSelect');
+        if (!career || !sel) break;
+        const res = addCardToHand(career, sel.value);
+        bridge.showToast(res.ok ? `Carta "${res.card.name}" adicionada!` : res.reason, res.ok ? 'card' : 'warning');
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+      }
+
+      case 'career-clear-cards': {
+        const career = ensureCareerState(st);
+        if (!career) break;
+        career.cards = [];
+        career.activeMatchCard = null;
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+      }
+
+      case 'trigger-event': {
+        if (bridge.isLiveRunning()) {
+          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
+          break;
+        }
+        const career = ensureCareerState(st);
+        const ms = actBtn.dataset.milestone || 'midseason';
+        if (!career) break;
+        career.pendingEvent = null;
+        career.pendingHearing = null;
+        career.firedState = null;
+        career.triggeredMilestones = (career.triggeredMilestones || []).filter(m => m !== ms);
+        const ev = triggerMilestoneEvent(st, ms, { autoResolve: false });
+        if (ev) {
+          bridge.persistAndRender();
+          bridge.openCareerEvent();
+        }
+        break;
+      }
+
+      case 'trigger-hearing': {
+        if (bridge.isLiveRunning()) {
+          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
+          break;
+        }
+        const career = ensureCareerState(st);
+        if (!career) break;
+        career.pendingEvent = null;
+        career.firedState = null;
+        career.boardTrust = Math.min(career.boardTrust, 18);
+        career.pendingHearing = buildBoardHearing(st, 'Audiência disparada manualmente pelo Painel Modo Dev.');
+        bridge.persistAndRender();
+        bridge.openBoardHearing();
+        renderDevTools();
+        break;
+      }
+
+      case 'trigger-fired': {
+        if (bridge.isLiveRunning()) {
+          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
+          break;
+        }
+        const career = ensureCareerState(st);
+        const club = getClubById(st, career?.clubId);
+        if (!career || !club) break;
+        career.pendingEvent = null;
+        career.pendingHearing = null;
+        career.firedState = {
+          year: st.year,
+          clubId: club.id,
+          clubName: club.name,
+          seasonsAtClub: career.seasonsAtClub,
+          finalTrust: career.boardTrust,
+          reason: 'Demissão simulada pelo Painel Modo Dev.',
+          offers: generateJobOffersAfterFiring(st, club.id)
+        };
+        bridge.persistAndRender();
+        bridge.openFiredModal();
+        renderDevTools();
+        break;
+      }
+
+      case 'jump-cal':
+        jumpCalendarTo(actBtn.dataset.target);
+        break;
+
+      case 'visor-clash-test': {
+        // Atlético Paulista (vermelho) vs Colorado dos Pampas (vermelho)
+        devState.visor.homeId = 0;
+        devState.visor.awayId = 8;
+        renderDevTools();
+        bridge.showToast('Choque de uniformes carregado (ATP × COL — Uniforme 2 ativo)!', 'tv');
+        break;
+      }
+
+      case 'visor-prematch': {
+        if (!previewVisorCtrl) mountPreviewVisor();
+        if (!previewVisorCtrl) break;
+        const cH = getClubById(st, Number(devState.visor.homeId)) || st.clubs[0];
+        const cA = getClubById(st, Number(devState.visor.awayId)) || st.clubs[1];
+        const cap = getPreMatchVisorCaption({
+          homeName: cH.name,
+          awayName: cA.name,
+          homeAbbr: cH.abbr,
+          awayAbbr: cA.abbr,
+          compLabel: 'Série A — Bancada Dev'
+        }, devState.visor.channel);
+        previewVisorCtrl.playPreMatch(cap, 3200);
+        break;
+      }
+
+      case 'visor-goal': {
+        if (!previewVisorCtrl) mountPreviewVisor();
+        if (!previewVisorCtrl) break;
+        previewVisorCtrl.triggerEvent({
+          type: 'goal',
+          side: 'home',
+          kind: actBtn.dataset.kind || 'placed',
+          scorer: 'Gabriel',
+          min: 38
+        });
+        break;
+      }
+
+      case 'visor-event': {
+        if (!previewVisorCtrl) mountPreviewVisor();
+        if (!previewVisorCtrl) break;
+        const kind = actBtn.dataset.ev;
+        if (kind === 'woodwork') {
+          previewVisorCtrl.triggerEvent({ type: 'chance', side: 'home', kind: 'woodwork', actor: 'Pedro', min: 44 });
+        } else if (kind === 'save') {
+          previewVisorCtrl.triggerEvent({ type: 'chance', side: 'away', kind: 'save', actor: 'Lucas', min: 51 });
+        } else if (kind === 'yellow') {
+          previewVisorCtrl.triggerEvent({ type: 'yellow_card', side: 'home', actor: 'Bruno', min: 62 });
+        } else if (kind === 'red') {
+          previewVisorCtrl.triggerEvent({ type: 'red_card', side: 'away', actor: 'Caio', min: 74 });
+        } else if (kind === 'halftime') {
+          previewVisorCtrl.triggerEvent({ type: 'halftime', min: 45 });
+        } else if (kind === 'fulltime') {
+          previewVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
+        }
+        break;
+      }
+
+      case 'visor-pen': {
+        if (!previewVisorCtrl) mountPreviewVisor();
+        if (!previewVisorCtrl) break;
+        const outcome = actBtn.dataset.outcome || 'goal';
+        previewVisorCtrl.startPenaltyShootout('TESTE DE PENALTI!');
+        previewVisorCtrl.playPenaltyKick({
+          index: 0,
+          round: 1,
+          isSuddenDeath: false,
+          side: 'home',
+          scorer: 'Rafael',
+          scored: outcome === 'goal',
+          outcome,
+          targetCorner: 'left',
+          keeperDive: outcome === 'save' ? 'left' : 'right',
+          phAfter: outcome === 'goal' ? 1 : 0,
+          paAfter: 0
+        }, 2100);
+        break;
+      }
+
+      case 'visor-title-modal': {
+        const clubId = Number(devState.visor.homeId);
+        const key = devState.visor.titleKey || 'serieA';
+        const compNames = {
+          serieA: DIV_NAMES[0],
+          serieB: DIV_NAMES[1],
+          serieC: DIV_NAMES[2],
+          serieD: DIV_NAMES[3],
+          cup: 'Copa Nacional',
+          supercup: 'Supercopa Nacional'
+        };
+        bridge.openTitleCelebration({
+          clubId,
+          titleKey: key,
+          competitionName: compNames[key] || 'Campeonato Nacional',
+          year: st.year
+        });
+        break;
+      }
+
+      default:
+        break;
+    }
+  });
+
+  const handleFieldUpdate = evt => {
+    const root = document.getElementById('devToolsRoot');
+    if (!root || !root.contains(evt.target)) return;
+
+    const calcKey = evt.target.dataset.devCalc;
+    if (calcKey) {
+      const raw = evt.target.value;
+      if (calcKey === 'isNeutral' || calcKey === 'useCurrentForm') {
+        devState.calc[calcKey] = raw === 'true';
+      } else if (calcKey === 'tacticSide' || calcKey === 'tacticId') {
+        devState.calc[calcKey] = raw;
+      } else {
+        devState.calc[calcKey] = Number(raw);
+      }
+      renderDevTools();
+      return;
+    }
+
+    const visorKey = evt.target.dataset.devVisor;
+    if (visorKey) {
+      devState.visor[visorKey] = (visorKey === 'homeId' || visorKey === 'awayId')
+        ? Number(evt.target.value)
+        : evt.target.value;
+      renderDevTools();
+    }
+  };
+
+  document.addEventListener('change', handleFieldUpdate);
+  document.addEventListener('input', evt => {
+    if (evt.target && evt.target.type === 'range' && evt.target.dataset.devCalc) {
+      handleFieldUpdate(evt);
+    }
+  });
+}
+
+/* ==========================================================================
+   API PÚBLICA PARA js/main.js E CONSOLE (F12)
+   ========================================================================== */
+export function recordDevPerfMetric(kind, ms) {
+  if (!Number.isFinite(ms)) return;
+  if (kind === 'sim') devState.lastSimMs = ms;
+  else if (kind === 'render') devState.lastRenderMs = ms;
+}
+
+export function toggleDevMode(forceState = null) {
+  const next = typeof forceState === 'boolean' ? forceState : !devState.enabled;
+  devState.enabled = next;
+  if (next) devState.collapsed = false;
+  try {
+    if (next) sessionStorage.setItem(DEV_SESSION_KEY, '1');
+    else sessionStorage.removeItem(DEV_SESSION_KEY);
+  } catch (e) {
+    // Ignora bloqueio de sessionStorage
+  }
+
+  if (!next) {
+    devState.fpsMonitorOn = false;
+    stopFpsLoop();
+    destroyPreviewVisor();
+  } else if (devState.fpsMonitorOn) {
+    startFpsLoop();
+  }
+
+  renderDevTools();
+  if (bridge) {
+    bridge.showToast(
+      next ? `Modo Desenvolvedor ativado (${BUILD_INFO.version})` : 'Modo Desenvolvedor desativado.',
+      'settings'
+    );
+  }
+  return devState.enabled;
+}
+
+export function handleBuildTagTap() {
+  devState.buildTapCount += 1;
+  clearTimeout(devState.buildTapTimer);
+  devState.buildTapTimer = setTimeout(() => {
+    devState.buildTapCount = 0;
+  }, 2400);
+
+  if (devState.buildTapCount >= 5) {
+    devState.buildTapCount = 0;
+    clearTimeout(devState.buildTapTimer);
+    toggleDevMode();
+  }
+}
+
+export function initDevTools(appBridge) {
+  bridge = appBridge;
+  bindDevListeners();
+  window.toggleDevMode = toggleDevMode;
+
+  const params = new URLSearchParams(window.location.search);
+  const urlRequested = params.get('dev') === '1' || params.get('dev') === 'true';
+  let sessionActive = false;
+  try {
+    sessionActive = sessionStorage.getItem(DEV_SESSION_KEY) === '1';
+  } catch (e) {
+    sessionActive = false;
+  }
+
+  if (urlRequested || sessionActive) {
+    devState.enabled = true;
+    devState.collapsed = false;
+    if (urlRequested) {
+      try {
+        sessionStorage.setItem(DEV_SESSION_KEY, '1');
+      } catch (e) {
+        // Ignora
+      }
+    }
+    renderDevTools();
+  }
+}

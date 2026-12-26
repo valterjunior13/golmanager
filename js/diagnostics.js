@@ -6,11 +6,13 @@
    ========================================================================== */
 
 import {
+  INITIAL_YEAR,
   CUP_STAGE_NAMES,
   LEGACY_CUP_STAGE_NAMES,
   CURRENT_SAVE_VERSION,
   CAREER_CONFIG
 } from './config.js';
+import { BUILD_INFO } from './build-info.js';
 import {
   CREST_SHAPES,
   CREST_PATTERNS,
@@ -63,6 +65,7 @@ import {
   resolveLiveMatchPenalties,
   finalizeLiveMatch,
   simulateLiveMatchFull,
+  inspectMatchProbabilities,
   executeCurrentDate,
   advanceToNextSeason,
   getSortedStandings
@@ -87,6 +90,44 @@ import {
   settleCareerEndOfSeason,
   prepareCareerForNewSeason
 } from './career.js';
+
+function validateBuildAndProbabilityCalc(state, errors) {
+  if (INITIAL_YEAR !== 2027 || state.year !== 2027) {
+    errors.push(`[Build/Ano] INITIAL_YEAR esperado = 2027 (atual: ${INITIAL_YEAR}, state.year: ${state.year}).`);
+  }
+  if (!BUILD_INFO || !BUILD_INFO.version || !BUILD_INFO.updatedAt || !BUILD_INFO.label) {
+    errors.push('[Build/Ano] BUILD_INFO incompleto em js/build-info.js.');
+  }
+
+  const cA = { id: 951, name: 'Teste A', abbr: 'TSA', str: 75, div: 0 };
+  const cB = { id: 952, name: 'Teste B', abbr: 'TSB', str: 75, div: 0 };
+
+  const pHome = inspectMatchProbabilities(cA, cB, { isNeutral: false, tacticSide: 'none' });
+  const sumHome = pHome ? pHome.probs.homeWinPct + pHome.probs.drawPct + pHome.probs.awayWinPct : 0;
+  if (!pHome || sumHome < 99.5 || sumHome > 100.5 || pHome.probs.homeWinPct <= pHome.probs.awayWinPct || pHome.topScores.length === 0) {
+    errors.push(`[Calc Dev] Probabilidades Casa vs Fora inconsistentes (soma=${sumHome.toFixed(1)}%).`);
+  }
+
+  const pNeut = inspectMatchProbabilities(cA, cB, { isNeutral: true, tacticSide: 'none' });
+  if (!pNeut || Math.abs(pNeut.probs.homeWinPct - pNeut.probs.awayWinPct) > 0.2) {
+    errors.push('[Calc Dev] Campo neutro não retornou probabilidades simétricas.');
+  }
+
+  const pFat = inspectMatchProbabilities(cA, cB, {
+    isNeutral: false,
+    tacticSide: 'home',
+    tacticId: 'tudo_ou_nada',
+    fatigue: 80
+  });
+  if (!pFat || pFat.fatigueAtkPenaltyPct <= 0 || pFat.fatigueDefPenaltyPct <= 0) {
+    errors.push('[Calc Dev] Penalidade de desgaste não refletida em inspectMatchProbabilities.');
+  }
+
+  return {
+    ok: Boolean(pHome && pNeut && pFat),
+    buildLabel: BUILD_INFO?.label || '—'
+  };
+}
 
 function validateIconsCatalog(errors) {
   const requiredKeys = [
@@ -1175,6 +1216,7 @@ export function runDiagnostics(seasons = 50) {
   const errors = [];
   const initialAvgStr = getAverageStrengthsByDiv(simState);
 
+  const buildCalcStats = validateBuildAndProbabilityCalc(simState, errors);
   const iconsChecked = validateIconsCatalog(errors);
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
@@ -1248,6 +1290,11 @@ export function runDiagnostics(seasons = 50) {
 
   console.group(`GolManager Diagnostics (80 Clubes • v${CURRENT_SAVE_VERSION}) — ${seasons} temporadas (${elapsedMs} ms) — ${passed ? 'APROVADO' : 'FALHOU'}`);
   console.table([
+    {
+      Teste: 'Build Info, Ano Inicial (2027) & Calculadora Dev',
+      Resultado: buildCalcStats.ok ? `OK (${buildCalcStats.buildLabel} • Ano ${INITIAL_YEAR})` : 'FALHOU',
+      Meta: 'Ano 2027 / soma 100% / neutro simétrico'
+    },
     {
       Teste: 'Modo Carreira (Diretoria, Eventos, Cartas, Mercado & Audiência)',
       Resultado: careerStats.ok ? `OK (Teto ±4,5 & Veto OK • state.career ~${careerStats.careerKB} KB)` : 'FALHOU',
@@ -1332,6 +1379,7 @@ export function runDiagnostics(seasons = 50) {
     passed,
     seasons,
     elapsedMs,
+    buildCalcStats,
     iconsChecked,
     crestsChecked,
     customSvgOk,

@@ -5,7 +5,7 @@
    Negociação de Troca de Clube e Modo Livre).
    ========================================================================== */
 
-import { DIV_NAMES, TACTICS_ORDER } from './config.js';
+import { INITIAL_YEAR, DIV_NAMES, TACTICS_ORDER } from './config.js';
 import {
   loadState,
   saveState,
@@ -54,6 +54,11 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { runDiagnostics } from './diagnostics.js';
+import {
+  initDevTools,
+  handleBuildTagTap,
+  recordDevPerfMetric
+} from './dev-tools.js';
 import {
   FONT_MODES,
   CREST_STYLES,
@@ -461,11 +466,13 @@ function persistAndRender() {
   if (res && !res.ok && res.quotaExceeded) {
     showToast('Limite do localStorage atingido! Exporte um backup em Configurações.', 'warning');
   }
+  const tRender0 = performance.now();
   if (uiState.screen === 'menu') {
     renderStartMenu(state);
   } else {
     renderApp(state);
   }
+  recordDevPerfMetric('render', performance.now() - tRender0);
 }
 
 function resetUiToFreshUniverse(nextState, highlightClubId = null) {
@@ -968,12 +975,14 @@ function runQuickSimRound() {
   if (state.dateIndex >= state.calendar.length || uiState.live) return;
   if (guardPendingCareerDecision()) return;
 
+  const tSim0 = performance.now();
   const careerMods = getCareerMatchModifiers(state, state.followedClubId);
   const dateRes = executeCurrentDate(state, null, careerMods);
   if (dateRes) {
     processCareerAfterDate(state, dateRes, { autoResolve: false });
     state.gazette = buildRoundGazette(state, dateRes);
   }
+  recordDevPerfMetric('sim', performance.now() - tSim0);
   uiState.centralDateIndex = null;
   syncTableRoundToLatest(state);
   playWhistleSound();
@@ -1131,7 +1140,7 @@ function handleImportClubOrPackFile(file) {
           showToast(`Pack inválido: ${check.errors[0]}`, 'warning');
           return;
         }
-        if (!window.confirm('Iniciar um novo universo em 2026 com este Pack de 80 clubes (20 por série)? O save atual será substituído.')) {
+        if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} com este Pack de 80 clubes (20 por série)? O save atual será substituído.`)) {
           return;
         }
         const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
@@ -1248,6 +1257,10 @@ function setupEventListeners() {
         skipSplashToMenu();
         break;
 
+      case 'dev-build-tap':
+        handleBuildTagTap();
+        break;
+
       case 'open-start-menu':
         if (isActiveLiveMatchRunning()) {
           showToast('Finalize a partida em andamento antes de voltar ao Menu Inicial.', 'warning');
@@ -1274,7 +1287,7 @@ function setupEventListeners() {
         );
         resetToFresh80Universe(
           hasProgress
-            ? 'Iniciar um Novo Universo em 2026 com 80 clubes? O campeonato atual salvo no navegador será substituído.'
+            ? `Iniciar um Novo Universo em ${INITIAL_YEAR} com 80 clubes? O campeonato atual salvo no navegador será substituído.`
             : null
         );
         break;
@@ -1913,7 +1926,7 @@ function setupEventListeners() {
 
       case 'start-80-universe':
         resetToFresh80Universe(
-          'Iniciar um novo universo em 2026 com 80 clubes (4 Séries de 20, 38 rodadas e Copa em 7 fases)? Se quiser preservar o save atual de 32 clubes, clique em Cancelar e use Backup primeiro.'
+          `Iniciar um novo universo em ${INITIAL_YEAR} com 80 clubes (4 Séries de 20, 38 rodadas e Copa em 7 fases)? Se quiser preservar o save atual de 32 clubes, clique em Cancelar e use Backup primeiro.`
         );
         break;
 
@@ -1961,7 +1974,7 @@ function setupEventListeners() {
         const slotSel = document.getElementById('importClubSlotSelect');
         if (!clubData || !slotSel) break;
         const slotId = Number(slotSel.value);
-        if (!window.confirm(`Iniciar um novo universo em 2026 com "${clubData.name}" substituindo o clube selecionado?`)) {
+        if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} com "${clubData.name}" substituindo o clube selecionado?`)) {
           break;
         }
         const created = createUniverseWithCustomClub(clubData, slotId);
@@ -2007,7 +2020,7 @@ function setupEventListeners() {
 
       case 'reset-universe':
         resetToFresh80Universe(
-          'Tem certeza que deseja apagar o histórico atual e iniciar um novo universo em 2026 com 80 clubes?'
+          `Tem certeza que deseja apagar o histórico atual e iniciar um novo universo em ${INITIAL_YEAR} com 80 clubes?`
         );
         break;
 
@@ -2218,3 +2231,29 @@ if (restoredLive) {
     startSplashSequence();
   }
 }
+
+// 3) Inicializa ponte do Painel Modo Desenvolvedor (inativo por padrão)
+initDevTools({
+  getState: () => state,
+  isLiveRunning: isActiveLiveMatchRunning,
+  restoreState: snapState => {
+    stopLiveTimer();
+    destroyMatchVisor();
+    clearActiveMatchSnapshot();
+    uiState.live = null;
+    state = structuredClone(snapState);
+    ensureCareerState(state);
+    uiState.centralDateIndex = null;
+    syncUiWithFollowedClub(state, false);
+    closeModal();
+    persistAndRender();
+  },
+  persistAndRender,
+  syncTableRound: () => syncTableRoundToLatest(state),
+  findFollowedMatch: dateObj => findFollowedMatchOnDate(state, dateObj),
+  showToast,
+  openCareerEvent: () => openCareerEventModal(state),
+  openBoardHearing: () => openBoardHearingModal(state),
+  openFiredModal: () => openFiredModal(state),
+  openTitleCelebration: cfg => openTitleCelebrationModal(state, cfg)
+});
