@@ -10,6 +10,9 @@ import {
   CUP_STAGE_NAMES,
   LEGACY_CUP_STAGE_NAMES,
   CURRENT_SAVE_VERSION,
+  TACTICS_ORDER,
+  TACTICS_CONFIG,
+  ENGINE_CONFIG,
   CAREER_CONFIG
 } from './config.js';
 import { BUILD_INFO } from './build-info.js';
@@ -706,7 +709,7 @@ function validateLiveEngineAndTactics(errors) {
   };
 
   const mRetranca = avgFor('retranca', clubB);
-  const mEquil = { gf: eqGF / sampleN, ga: eqGA / sampleN, fatigue: 0 };
+  const mEquil = { gf: eqGF / sampleN, ga: eqGA / sampleN };
   const mOfensivo = avgFor('ofensivo', clubB);
   const mAllOut = avgFor('tudo_ou_nada', clubB);
   const mCounterVsStrong = avgFor('contra_ataque', strongB);
@@ -754,6 +757,94 @@ function validateLiveEngineAndTactics(errors) {
     mOfensivo,
     mAllOut
   };
+}
+
+/**
+ * Comparativo das 5 posturas no motor ao vivo real (usado no runDiagnostics e no Painel Dev).
+ * Devolve pontos por jogo (média entre casa e fora) e o cansaço ao fim dos 90 minutos.
+ */
+export const TACTIC_BENCHMARK_SCENARIOS = Object.freeze([
+  { id: 'stronger', label: 'Rival +8', oppDelta: 8 },
+  { id: 'equal', label: 'Igual', oppDelta: 0 },
+  { id: 'weaker', label: 'Rival −8', oppDelta: -8 },
+  { id: 'winning', label: "1×0 aos 75'", oppDelta: 0, start: { minute: 75, userGoals: 1, oppGoals: 0 } },
+  { id: 'losing', label: "0×1 aos 75'", oppDelta: 0, start: { minute: 75, userGoals: 0, oppGoals: 1 } }
+]);
+
+export function runTacticsBenchmark(matchesPerSide = 3000) {
+  const n = Math.max(1, Math.floor(Number(matchesPerSide) || 0));
+  const user = { id: 911, name: 'Clube Teste', abbr: 'TST', str: 70, div: 0 };
+
+  const playScenario = (tacticId, scenario) => {
+    const opp = { id: 912, name: 'Clube Rival', abbr: 'RIV', str: user.str + scenario.oppDelta, div: 0 };
+    let points = 0;
+    let fatigue = 0;
+    for (const side of ['home', 'away']) {
+      const isHome = side === 'home';
+      for (let i = 0; i < n; i++) {
+        const session = createLiveMatchSession(isHome ? user : opp, isHome ? opp : user, {
+          userSide: side,
+          initialTactic: tacticId
+        });
+        if (scenario.start) {
+          session.minute = scenario.start.minute;
+          session.hg = isHome ? scenario.start.userGoals : scenario.start.oppGoals;
+          session.ag = isHome ? scenario.start.oppGoals : scenario.start.userGoals;
+          session.fatigue = scenario.start.minute * TACTICS_CONFIG.equilibrado.fatiguePerMin;
+        }
+        finalizeLiveMatch(session);
+        const diff = isHome ? session.hg - session.ag : session.ag - session.hg;
+        points += diff > 0 ? 3 : diff === 0 ? 1 : 0;
+        fatigue += session.fatigue;
+      }
+    }
+    return { points: points / (2 * n), fatigue: fatigue / (2 * n) };
+  };
+
+  return TACTICS_ORDER.map(tacticId => {
+    const points = {};
+    let endFatigue = 0;
+    for (const scenario of TACTIC_BENCHMARK_SCENARIOS) {
+      const res = playScenario(tacticId, scenario);
+      points[scenario.id] = res.points;
+      if (scenario.id === 'equal') endFatigue = res.fatigue;
+    }
+    return { tacticId, points, endFatigue };
+  });
+}
+
+function validateTacticsBalance(errors) {
+  const rows = runTacticsBenchmark(3000);
+  const by = Object.fromEntries(rows.map(r => [r.tacticId, r]));
+  const eq = by.equilibrado;
+  const fmt = v => v.toFixed(2);
+
+  rows.forEach(r => {
+    if (r.points.equal > eq.points.equal + 0.10) {
+      errors.push(`[Equilíbrio Tático] ${r.tacticId} supera o Equilibrado em jogo igual (${fmt(r.points.equal)} vs ${fmt(eq.points.equal)} pts/jogo).`);
+    }
+  });
+  if (!(by.contra_ataque.points.stronger > eq.points.stronger)) {
+    errors.push(`[Equilíbrio Tático] Contra-ataque não rende mais contra rival forte (${fmt(by.contra_ataque.points.stronger)} vs ${fmt(eq.points.stronger)}).`);
+  }
+  if (!(by.retranca.points.winning > eq.points.winning)) {
+    errors.push(`[Equilíbrio Tático] Retranca não segura vantagem no fim (${fmt(by.retranca.points.winning)} vs ${fmt(eq.points.winning)}).`);
+  }
+  if (!(by.tudo_ou_nada.points.losing > eq.points.losing)) {
+    errors.push(`[Equilíbrio Tático] Tudo ou Nada não ajuda quem está perdendo no fim (${fmt(by.tudo_ou_nada.points.losing)} vs ${fmt(eq.points.losing)}).`);
+  }
+  if (!(by.tudo_ou_nada.points.equal < eq.points.equal)) {
+    errors.push('[Equilíbrio Tático] Tudo ou Nada pelos 90 minutos deveria render menos que o Equilibrado.');
+  }
+  if (eq.endFatigue > ENGINE_CONFIG.liveFatigueThreshold) {
+    errors.push(`[Cansaço] Equilibrado termina acima do limite sem punição (${eq.endFatigue.toFixed(1)}%).`);
+  }
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].endFatigue <= (i > 0 ? rows[i - 1].endFatigue : 0)) {
+      errors.push(`[Cansaço] ${rows[i].tacticId} deveria cansar mais que a postura anterior (${rows[i].endFatigue.toFixed(1)}%).`);
+    }
+  }
+  return rows;
 }
 
 function validateVisorAndPenalties(state, errors) {
@@ -1245,6 +1336,7 @@ export function runDiagnostics(seasons = 50) {
   const migrationOk = validateSaveMigration(errors);
   const careerStats = validateCareerSystem(errors);
   const liveStats = validateLiveEngineAndTactics(errors);
+  const tacticsBenchmark = validateTacticsBalance(errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
 
@@ -1353,6 +1445,11 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Trade-offs reais & equivalência'
     },
     {
+      Teste: 'Equilíbrio Tático (pts/jogo em jogo igual)',
+      Resultado: tacticsBenchmark.map(r => `${TACTICS_CONFIG[r.tacticId].shortName} ${r.points.equal.toFixed(2)}`).join(' | '),
+      Meta: 'Nenhuma postura domina o Equilibrado'
+    },
+    {
       Teste: 'Visor Pixel-Art, Pênaltis (5.000) & Choque Uniformes',
       Resultado: `Conversão ${visorStats.conversionPct.toFixed(1)}% | ${visorStats.boardsCount} placas | Anti-F5 & Clash OK`,
       Meta: '72–79% / zero vazamento state'
@@ -1408,6 +1505,7 @@ export function runDiagnostics(seasons = 50) {
     careerStats,
     maxStreakAllSeasons,
     liveStats,
+    tacticsBenchmark,
     visorStats,
     commentaryOk,
     peakJsonKB,

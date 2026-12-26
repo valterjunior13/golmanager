@@ -39,7 +39,11 @@ import {
   publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
-import { runDiagnostics } from './diagnostics.js';
+import {
+  runDiagnostics,
+  runTacticsBenchmark,
+  TACTIC_BENCHMARK_SCENARIOS
+} from './diagnostics.js';
 import {
   ICON_GRID_SIZE,
   ICON_GROUPS,
@@ -76,6 +80,8 @@ const devState = {
   diagRunning: false,
   diagSeasons: 50,
   diagResult: null,
+  tacticsBenchRunning: false,
+  tacticsBenchRows: null,
   // Estado da Calculadora de Probabilidades
   calc: {
     homeId: 0,
@@ -368,6 +374,49 @@ function renderPerfTabHtml(state) {
     </div>`;
 }
 
+function renderTacticsBenchHtml() {
+  const rows = devState.tacticsBenchRows;
+  const running = devState.tacticsBenchRunning;
+  let bodyHtml = '<div style="font-size:11.5px; color:var(--text-muted);">Joga partidas de teste com cada postura e mostra os pontos por jogo, sem alterar seu save.</div>';
+  if (running) {
+    bodyHtml = '<div class="dev-diag-result"><strong>Simulando partidas...</strong><span>Aguarde alguns segundos.</span></div>';
+  } else if (rows) {
+    const best = Object.fromEntries(TACTIC_BENCHMARK_SCENARIOS.map(sc => [sc.id, Math.max(...rows.map(r => r.points[sc.id]))]));
+    bodyHtml = `
+      <div style="overflow-x:auto;">
+        <table class="dev-table num">
+          <thead>
+            <tr>
+              <th class="left" style="white-space:normal;">Pontos por jogo</th>
+              ${TACTIC_BENCHMARK_SCENARIOS.map(sc => `<th style="white-space:normal;">${escapeHtml(sc.label)}</th>`).join('')}
+              <th>Cansaço</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td class="left">${escapeHtml(TACTICS_CONFIG[r.tacticId].shortName)}</td>
+                ${TACTIC_BENCHMARK_SCENARIOS.map(sc => {
+                  const val = r.points[sc.id].toFixed(2);
+                  return `<td>${r.points[sc.id] === best[sc.id] ? `<strong>${val}</strong>` : val}</td>`;
+                }).join('')}
+                <td>${Math.round(r.endFatigue)}%</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div style="font-size:11px; color:var(--text-muted); line-height:1.45;">Média entre casa e fora, mesma postura até o fim. O cansaço é o do fim dos 90 minutos. Diferenças de até 0,03 podem ser sorte.</div>`;
+  }
+  return `
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Comparativo das 5 Táticas</span>
+        <button type="button" class="btn btn-sm" data-dev-action="run-tactics-bench" ${running ? 'disabled' : ''}>Rodar Comparativo</button>
+      </div>
+      ${bodyHtml}
+    </div>`;
+}
+
 function renderCalcTabHtml(state) {
   const cfg = devState.calc;
   const clubH = getClubById(state, Number(cfg.homeId)) || state.clubs[0];
@@ -497,7 +546,8 @@ function renderCalcTabHtml(state) {
             ${res.topScores.map(sc => `<span class="dev-score-chip">${sc.hg}×${sc.ag} (${sc.probPct}%)</span>`).join('')}
           </div>
         </div>
-      </div>` : ''}`;
+      </div>` : ''}
+    ${renderTacticsBenchHtml()}`;
 }
 
 /**
@@ -1025,6 +1075,19 @@ function bindDevListeners() {
         }, 30);
         break;
       }
+
+      case 'run-tactics-bench':
+        devState.tacticsBenchRunning = true;
+        renderDevTools();
+        setTimeout(() => {
+          try {
+            devState.tacticsBenchRows = runTacticsBenchmark(10000);
+          } finally {
+            devState.tacticsBenchRunning = false;
+            renderDevTools();
+          }
+        }, 30);
+        break;
 
       case 'calc-load-next':
         loadNextClubMatchIntoCalc();

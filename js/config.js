@@ -81,7 +81,9 @@ export const LEGACY_CUP_STAGE_NAMES = [
   'Grande Final'
 ];
 
-// 5 posturas táticas com trade-offs reais de ataque, defesa, contra-ataque e desgaste
+// 5 posturas táticas com trade-offs reais de ataque, defesa, contra-ataque e desgaste.
+// Toda postura cansa: o Equilibrado chega aos 90' no limite de liveFatigueThreshold (45%),
+// sem punição, e por isso continua equivalente às partidas do cálculo instantâneo.
 export const TACTICS_ORDER = [
   'retranca',
   'contra_ataque',
@@ -98,11 +100,11 @@ export const TACTICS_CONFIG = {
     icon: '🛡️',
     hotkey: '1',
     badge: 'ATA ▼▼ | DEF ▲▲',
-    summary: 'Fecha a casinha. Ótima para segurar vantagem no fim; usada cedo demais chama pressão.',
-    atkMult: 0.62,
-    oppAtkMult: 0.68,
+    summary: 'Fecha a casinha e poupa o fôlego. Ótima para segurar vantagem no fim; o jogo todo assim rende pouco.',
+    atkMult: 0.55,
+    oppAtkMult: 0.60,
     counterBonus: 0,
-    fatiguePerMin: -0.45,
+    fatiguePerMin: 0.30,
     riskLevel: 1
   },
   contra_ataque: {
@@ -112,11 +114,11 @@ export const TACTICS_CONFIG = {
     icon: '⚡',
     hotkey: '2',
     badge: 'DEF ▲ | Contra ▲',
-    summary: 'Linhas compactas e saída em velocidade. Pune adversários mais fortes ou abertos.',
-    atkMult: 0.90,
-    oppAtkMult: 0.86,
-    counterBonus: 0.24,
-    fatiguePerMin: -0.15,
+    summary: 'Linhas compactas e saída em velocidade. Pune rival mais forte ou que corre atrás do placar; fora disso, ataca menos.',
+    atkMult: 0.84,
+    oppAtkMult: 0.88,
+    counterBonus: 0.20,
+    fatiguePerMin: 0.45,
     riskLevel: 2
   },
   equilibrado: {
@@ -126,11 +128,11 @@ export const TACTICS_CONFIG = {
     icon: '⚖️',
     hotkey: '3',
     badge: 'ATA ▬ | DEF ▬',
-    summary: 'Padrão natural do time. Mantém consistência sem sacrificar fôlego.',
+    summary: 'Padrão natural do time. Aguenta os 90 minutos sem perder rendimento.',
     atkMult: 1.00,
     oppAtkMult: 1.00,
     counterBonus: 0,
-    fatiguePerMin: -0.30,
+    fatiguePerMin: 0.50,
     riskLevel: 3
   },
   ofensivo: {
@@ -140,11 +142,11 @@ export const TACTICS_CONFIG = {
     icon: '⚔️',
     hotkey: '4',
     badge: 'ATA ▲ | DEF ▼',
-    summary: 'Adianta a marcação para buscar o gol, mas concede espaço nas costas da zaga.',
-    atkMult: 1.24,
-    oppAtkMult: 1.20,
+    summary: 'Adianta a marcação para buscar o gol, mas concede espaço nas costas da zaga e cansa no 2º tempo.',
+    atkMult: 1.30,
+    oppAtkMult: 1.25,
     counterBonus: 0,
-    fatiguePerMin: 0.85,
+    fatiguePerMin: 0.90,
     riskLevel: 4
   },
   tudo_ou_nada: {
@@ -154,11 +156,11 @@ export const TACTICS_CONFIG = {
     icon: '🔥',
     hotkey: '5',
     badge: 'ATA ▲▲ | DEF ▼▼ | Fôlego ▼',
-    summary: 'Abafa total! Dispara o volume ofensivo, mas cansa rápido e escancara a defesa.',
-    atkMult: 1.50,
-    oppAtkMult: 1.56,
+    summary: 'Abafa total! Dispara o volume ofensivo, mas cansa rápido e escancara a defesa. Arma para o fim do jogo.',
+    atkMult: 1.75,
+    oppAtkMult: 1.70,
     counterBonus: 0,
-    fatiguePerMin: 2.35,
+    fatiguePerMin: 2.00,
     riskLevel: 5
   }
 };

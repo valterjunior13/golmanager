@@ -134,11 +134,12 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>${renderIcon('clipboard', { size: 15 })} As 5 Posturas Táticas (Trade-offs Reais)</h4>
           <ul class="manual-list">
-            <li><strong>${renderIcon('tactic-retranca', { size: 14 })} Retranca (<code>ATA ▼▼ | DEF ▲▲</code>):</strong> reduz bastante o perigo adversário, mas sacrifica seu próprio ataque. Excelente para segurar uma vantagem nos 15–20 minutos finais; usada cedo demais convida pressão constante.</li>
-            <li><strong>${renderIcon('tactic-contra', { size: 14 })} Contra-ataque (<code>DEF ▲ | Contra ▲</code>):</strong> compacta o meio e ganha <strong>bônus real de finalização</strong> quando o adversário é mais forte ou está correndo atrás do placar. Excelente controle de fôlego.</li>
-            <li><strong>${renderIcon('tactic-equilibrado', { size: 14 })} Equilibrado (<code>ATA ▬ | DEF ▬</code>):</strong> linha de base natural da equipe. Mantém o rendimento estável e recupera o desgaste físico aos poucos.</li>
-            <li><strong>${renderIcon('tactic-ofensivo', { size: 14 })} Ofensivo (<code>ATA ▲ | DEF ▼</code>):</strong> adianta as linhas para buscar o gol, abrindo espaço moderado nas costas da defesa e acumulando desgaste gradual.</li>
-            <li><strong>${renderIcon('tactic-allout', { size: 14 })} Tudo ou Nada (<code>ATA ▲▲ | DEF ▼▼ | Fôlego ▼</code>):</strong> abafa total nos minutos decisivos. Dispara a criação de chances, mas escancara a retaguarda e drena o fôlego rapidamente — após cerca de 20–25 minutos seguidos, o cansaço começa a derrubar tanto o ataque quanto a marcação.</li>
+            <li><strong>${renderIcon('tactic-retranca', { size: 14 })} Retranca (<code>ATA ▼▼ | DEF ▲▲</code>):</strong> reduz bastante o perigo adversário, mas sacrifica seu próprio ataque. É a postura que menos cansa e a melhor para segurar uma vantagem no fim; usada o jogo inteiro, rende poucos pontos.</li>
+            <li><strong>${renderIcon('tactic-contra', { size: 14 })} Contra-ataque (<code>DEF ▲ | Contra ▲</code>):</strong> compacta o meio e ganha <strong>bônus real de finalização</strong> quando o adversário é mais forte ou está correndo atrás do placar. Fora dessas situações, ataca menos que o Equilibrado.</li>
+            <li><strong>${renderIcon('tactic-equilibrado', { size: 14 })} Equilibrado (<code>ATA ▬ | DEF ▬</code>):</strong> linha de base natural da equipe. Cansa no ritmo normal e chega ao apito final sem perder rendimento.</li>
+            <li><strong>${renderIcon('tactic-ofensivo', { size: 14 })} Ofensivo (<code>ATA ▲ | DEF ▼</code>):</strong> adianta as linhas para buscar o gol, abrindo espaço moderado nas costas da defesa. Rende mais contra adversários mais fracos e começa a pesar nas pernas no início do 2º tempo.</li>
+            <li><strong>${renderIcon('tactic-allout', { size: 14 })} Tudo ou Nada (<code>ATA ▲▲ | DEF ▼▼ | Fôlego ▼</code>):</strong> abafa total nos minutos decisivos. Dispara a criação de chances, mas escancara a retaguarda e drena o fôlego rapidamente. Guarde para o fim do jogo, quando estiver perdendo.</li>
+            <li><strong>Como funciona o cansaço:</strong> toda postura cansa e, durante a partida, o fôlego não volta. Até <strong>45%</strong> não há perda; acima disso, seu ataque cai e o rival cria mais. O upgrade <strong>DM &amp; Fisiologia</strong> e a carta <strong>Treino Fechado</strong> reduzem o desgaste em todas as posturas.</li>
           </ul>
         </div>
 
