@@ -78,6 +78,7 @@ import {
   renderMatchCard,
   findFollowedMatchOnDate,
   prepareLiveSimulation,
+  refreshPreMatchSession,
   stopLiveTimer,
   renderPauseButtonInner,
   renderInteractiveMatchScreen,
@@ -98,6 +99,7 @@ export {
   showToast,
   findFollowedMatchOnDate,
   prepareLiveSimulation,
+  refreshPreMatchSession,
   stopLiveTimer,
   updateLiveView
 };

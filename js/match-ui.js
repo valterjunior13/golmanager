@@ -6,7 +6,8 @@
 import {
   DIV_SHORT,
   TACTICS_ORDER,
-  TACTICS_CONFIG
+  TACTICS_CONFIG,
+  ENGINE_CONFIG
 } from './config.js';
 import { renderCrest } from './crests.js';
 import {
@@ -26,7 +27,10 @@ import {
   createLiveMatchSession
 } from './engine.js';
 import { getCareerMatchModifiers } from './career.js';
-import { renderMatchCareerStripHtml } from './career-ui.js';
+import {
+  renderMatchCareerStripHtml,
+  renderPreMatchCardsHtml
+} from './career-ui.js';
 import {
   uiState,
   renderResponsiveClubName,
@@ -159,6 +163,44 @@ export function findFollowedMatchOnDate(state, dateObj) {
   return null;
 }
 
+/**
+ * Cria a sessão da partida do clube comandado, já com os efeitos de Carreira do momento.
+ */
+function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibrado') {
+  return createLiveMatchSession(
+    getClubById(state, matchInfo.homeId),
+    getClubById(state, matchInfo.awayId),
+    {
+      matchKey: matchInfo.key,
+      compLabel: matchInfo.compLabel,
+      isNeutral: matchInfo.isNeutral,
+      isKnockout: matchInfo.isKnockout,
+      userSide: matchInfo.userSide,
+      homeLeague: matchInfo.homeLeague,
+      awayLeague: matchInfo.awayLeague,
+      initialTactic,
+      careerMods: getCareerMatchModifiers(state, state.followedClubId)
+    }
+  );
+}
+
+/**
+ * Refaz a sessão no pré-jogo depois de usar uma carta, mantendo a postura já escolhida.
+ * Só vale com o relógio parado: depois do apito, a sessão não pode ser trocada.
+ */
+export function refreshPreMatchSession(state, live) {
+  if (!live || !live.isPreMatch || !live.matchSession) return false;
+  const matchInfo = findFollowedMatchOnDate(state, live.dateObj);
+  if (!matchInfo) return false;
+
+  live.matchSession = createFollowedMatchSession(state, matchInfo, live.matchSession.tactic);
+  const cardNotes = generatePreMatchIntro(live.matchSession, uiState.commentatorStyle)
+    .filter(line => line.type === 'career_note' && line.icon === 'card');
+  live.feed = [...cardNotes, ...live.feed];
+  live.feedDirty = true;
+  return true;
+}
+
 export function prepareLiveSimulation(state) {
   if (state.dateIndex >= state.calendar.length) return null;
   const dateObj = state.calendar[state.dateIndex];
@@ -170,20 +212,7 @@ export function prepareLiveSimulation(state) {
   let feed = [];
 
   if (userMatchInfo) {
-    const clubH = getClubById(state, userMatchInfo.homeId);
-    const clubA = getClubById(state, userMatchInfo.awayId);
-    const careerMods = getCareerMatchModifiers(state, state.followedClubId);
-    matchSession = createLiveMatchSession(clubH, clubA, {
-      matchKey: userMatchInfo.key,
-      compLabel: userMatchInfo.compLabel,
-      isNeutral: userMatchInfo.isNeutral,
-      isKnockout: userMatchInfo.isKnockout,
-      userSide: userMatchInfo.userSide,
-      homeLeague: userMatchInfo.homeLeague,
-      awayLeague: userMatchInfo.awayLeague,
-      initialTactic: uiState.lastTactic || 'equilibrado',
-      careerMods
-    });
+    matchSession = createFollowedMatchSession(state, userMatchInfo);
     const introLines = generatePreMatchIntro(matchSession, uiState.commentatorStyle);
     feed = [...introLines].reverse();
   }
@@ -274,11 +303,12 @@ export function prepareLiveSimulation(state) {
 
   return {
     isMatchScreen: Boolean(matchSession),
+    isPreMatch: Boolean(matchSession), // relógio parado até "Começar Partida"
     completed: false,
     isHalftime: false,
     dateObj,
     minute: 0,
-    paused: false,
+    paused: Boolean(matchSession),
     speed: uiState.liveSpeed,
     timerId: null,
     precomputed,
@@ -535,6 +565,27 @@ export function renderPauseButtonInner(live) {
   return `${renderIcon('pause', { size: 16 })} Pausar`;
 }
 
+function getMatchClockLabel(live) {
+  const s = live.matchSession;
+  if (live.completed) return 'FIM';
+  if (live.isPreMatch) return 'PRÉ';
+  if (s.inPenalties) return 'PÊN';
+  if (live.isHalftime) return 'INT';
+  return `${s.minute}'`;
+}
+
+/** O aviso "Alto" só aparece quando o cansaço já reduz o rendimento no motor. */
+export function getFatigueDisplay(fatigue) {
+  const pct = Math.round(fatigue);
+  if (pct >= 70) return { pct, color: 'var(--red)', label: 'Crítico' };
+  if (fatigue > ENGINE_CONFIG.liveFatigueThreshold) return { pct, color: 'var(--gold)', label: 'Alto' };
+  return { pct, color: 'var(--pitch)', label: 'Bom' };
+}
+
+function renderKickoffButtonHtml(extraClass = '') {
+  return `<button type="button" class="btn btn-primary ${extraClass}" data-action="live-kickoff" title="Começar partida (Espaço)">${renderIcon('play', { size: 16 })} Começar Partida</button>`;
+}
+
 export function renderInteractiveMatchScreen(state, live) {
   const s = live.matchSession;
   const clubH = getClubById(state, s.homeId);
@@ -546,9 +597,8 @@ export function renderInteractiveMatchScreen(state, live) {
   const kits = resolveMatchKitColors(clubH, clubA);
   const momH = Math.max(0, Math.min(100, s.momentum));
   const momA = 100 - momH;
-  const fatiguePct = Math.round(s.fatigue);
-  const fatigueColor = fatiguePct >= 70 ? 'var(--red)' : fatiguePct >= 45 ? 'var(--gold)' : 'var(--pitch)';
-  const fatigueLabel = fatiguePct >= 70 ? 'Crítico' : fatiguePct >= 45 ? 'Alto' : 'Bom';
+  const isPreMatch = Boolean(live.isPreMatch);
+  const fatigue = getFatigueDisplay(s.fatigue);
 
   const venueBadge = s.isNeutral
     ? `<span class="venue-badge neutral">${renderIcon('tactic-equilibrado', { size: 15 })} Campo Neutro</span>`
@@ -559,7 +609,7 @@ export function renderInteractiveMatchScreen(state, live) {
   const homeEv = s.events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
   const awayEv = s.events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
 
-  const clockLabel = live.completed ? 'FIM' : s.inPenalties ? 'PÊN' : live.isHalftime ? 'INT' : `${s.minute}'`;
+  const clockLabel = getMatchClockLabel(live);
   const isPausedNow = Boolean(live.paused || live.isHalftime);
   const miniPauseTitle = live.isHalftime
     ? 'Iniciar 2º Tempo (Espaço)'
@@ -637,6 +687,20 @@ export function renderInteractiveMatchScreen(state, live) {
       </div>
     </div>`;
 
+  const preMatchBannerHtml = isPreMatch
+    ? `
+      <div class="match-halftime-banner" id="matchPreMatchBanner">
+        <div>
+          <div class="match-halftime-title">${renderIcon('clipboard', { size: 18 })} Pré-jogo: defina sua postura</div>
+          <div class="match-halftime-sub">A partida só começa quando você apertar Começar Partida.</div>
+        </div>
+        <div class="match-prematch-actions">
+          <button type="button" class="btn btn-sm" data-action="live-leave-prematch">Voltar à Central</button>
+          ${renderKickoffButtonHtml('btn-sm')}
+        </div>
+      </div>`
+    : '';
+
   const halftimeBannerHtml = `
     <div class="match-halftime-banner ${live.isHalftime && !live.completed ? '' : 'hidden'}" id="matchHalftimeBanner">
       <div>
@@ -680,7 +744,7 @@ export function renderInteractiveMatchScreen(state, live) {
           </div>
         </div>
         <div class="match-topbar-controls">
-          ${live.completed ? '' : `
+          ${live.completed || isPreMatch ? '' : `
             <button type="button" class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${renderPauseButtonInner(live)}</button>
             <button type="button" class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x</button>
             <button type="button" class="btn btn-sm btn-primary" id="btnLiveSkip" data-action="live-skip" title="Simula até o final mantendo o placar parcial e sua tática ativa">${renderIcon('fast-forward', { size: 16 })} ${s.inPenalties ? 'Pular Pênaltis' : 'Ir p/ Final'}</button>
@@ -688,6 +752,7 @@ export function renderInteractiveMatchScreen(state, live) {
         </div>
       </div>
 
+      ${preMatchBannerHtml}
       ${halftimeBannerHtml}
       ${finishedBannerHtml}
 
@@ -733,15 +798,15 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>
       </div>
 
-      ${visorCardHtml}
+      ${isPreMatch ? '' : visorCardHtml}
       ${penaltyPanelHtml}
 
       <div class="match-main-grid">
         <div class="card match-tactics-card">
           <div class="card-header">
-            <div class="card-title">${renderIcon('clipboard', { size: 18 })} Prancheta ao Vivo</div>
+            <div class="card-title">${renderIcon('clipboard', { size: 18 })} ${isPreMatch ? 'Prancheta do Pré-jogo' : 'Prancheta ao Vivo'}</div>
             <div class="tactics-header-actions">
-              ${live.completed ? '' : `
+              ${live.completed || isPreMatch ? '' : `
                 <button
                   type="button"
                   class="btn btn-mini-sq ${isPausedNow ? 'is-paused' : ''}"
@@ -773,6 +838,10 @@ export function renderInteractiveMatchScreen(state, live) {
             ${renderIcon(getTacticIconKey(s.tactic), { size: 17 })} <strong>${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}
           </div>
 
+          ${isPreMatch ? `
+            ${renderPreMatchCardsHtml(state)}
+            ${renderKickoffButtonHtml('prematch-kickoff-bottom')}
+          ` : `
           <div class="match-meters">
             <div class="meter-block">
               <div class="meter-header momentum-header">
@@ -797,10 +866,10 @@ export function renderInteractiveMatchScreen(state, live) {
             <div class="meter-block">
               <div class="meter-header">
                 <span>${renderIcon('warning', { size: 15 })} Desgaste Físico (Seu Clube)</span>
-                <strong class="num" id="matchFatigueValue" style="color:${fatigueColor};">${fatiguePct}% (${fatigueLabel})</strong>
+                <strong class="num" id="matchFatigueValue" style="color:${fatigue.color};">${fatigue.pct}% (${fatigue.label})</strong>
               </div>
               <div class="fatigue-bar">
-                <div class="fatigue-fill" id="matchFatigueFill" style="width:${fatiguePct}%; background:${fatigueColor};"></div>
+                <div class="fatigue-fill" id="matchFatigueFill" style="width:${fatigue.pct}%; background:${fatigue.color};"></div>
               </div>
             </div>
           </div>
@@ -809,7 +878,7 @@ export function renderInteractiveMatchScreen(state, live) {
             <span>${renderIcon('penalty', { size: 15 })} Perigo: <strong class="num">${s.chancesHome}</strong> x <strong class="num">${s.chancesAway}</strong></span>
             <span>${renderIcon('woodwork', { size: 15 })} Trave: <strong class="num">${s.woodworkHome}</strong> x <strong class="num">${s.woodworkAway}</strong></span>
             <span>${renderIcon('glove', { size: 15 })} Defesas: <strong class="num">${s.savesAway}</strong> x <strong class="num">${s.savesHome}</strong></span>
-          </div>
+          </div>`}
         </div>
 
         <div class="card match-feed-card">
@@ -822,6 +891,8 @@ export function renderInteractiveMatchScreen(state, live) {
           </div>
         </div>
       </div>
+
+      ${isPreMatch ? visorCardHtml : ''}
 
       <div class="card match-others-card">
         <div class="match-others-header">
@@ -897,7 +968,7 @@ export function updateLiveView(state) {
 
     const clockEl = document.getElementById('matchClockValue');
     if (clockEl) {
-      clockEl.textContent = live.completed ? 'FIM' : s.inPenalties ? 'PÊN' : live.isHalftime ? 'INT' : `${s.minute}'`;
+      clockEl.textContent = getMatchClockLabel(live);
       clockEl.classList.toggle('done', Boolean(live.completed));
     }
 
@@ -990,18 +1061,16 @@ export function updateLiveView(state) {
     if (momPctH) momPctH.textContent = `${momH}%`;
     if (momPctA) momPctA.textContent = `${momA}%`;
 
-    const fatiguePct = Math.round(s.fatigue);
-    const fatigueColor = fatiguePct >= 70 ? 'var(--red)' : fatiguePct >= 45 ? 'var(--gold)' : 'var(--pitch)';
-    const fatigueLabel = fatiguePct >= 70 ? 'Crítico' : fatiguePct >= 45 ? 'Alto' : 'Bom';
+    const fatigue = getFatigueDisplay(s.fatigue);
     const fatFill = document.getElementById('matchFatigueFill');
     const fatVal = document.getElementById('matchFatigueValue');
     if (fatFill) {
-      fatFill.style.width = `${fatiguePct}%`;
-      fatFill.style.background = fatigueColor;
+      fatFill.style.width = `${fatigue.pct}%`;
+      fatFill.style.background = fatigue.color;
     }
     if (fatVal) {
-      fatVal.textContent = `${fatiguePct}% (${fatigueLabel})`;
-      fatVal.style.color = fatigueColor;
+      fatVal.textContent = `${fatigue.pct}% (${fatigue.label})`;
+      fatVal.style.color = fatigue.color;
     }
 
     const statsMini = document.getElementById('matchStatsMini');

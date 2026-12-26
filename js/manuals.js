@@ -122,10 +122,11 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>${renderIcon('stadium', { size: 15 })} Como funciona a Tela de Partida (Motor Híbrido)</h4>
-          <p>Ao clicar em <strong>${renderIcon('live', { size: 13 })} Comandar Ao Vivo (Táticas)</strong> ou <strong>${renderIcon('live', { size: 13 })} Ao Vivo</strong>, o jogo do seu clube entra no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
+          <p>Ao clicar em <strong>${renderIcon('live', { size: 13 })} Comandar Ao Vivo (Táticas)</strong> ou <strong>${renderIcon('live', { size: 13 })} Ao Vivo</strong>, você entra no <strong>pré-jogo</strong>, com o relógio parado. Escolha a postura inicial, use uma carta se quiser e aperte <strong>Começar Partida</strong>. A partir daí, o jogo corre no <strong>motor minuto a minuto</strong> (0' a 90') enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
           <ul class="manual-list">
+            <li><strong>Pré-jogo:</strong> todo jogo começa em <strong>Equilibrado</strong>, seja qual for a postura usada na partida anterior. <strong>Voltar à Central</strong> sai sem jogar. A postura só vale no Ao Vivo: <strong>Simular Rápido</strong> não usa táticas.</li>
             <li><strong>Controles Rápidos na Prancheta:</strong> além da barra superior, há botões quadrados de <strong>Pausa/Retomar</strong> e <strong>Velocidade</strong> (<code>1x/2x/4x</code>) direto na <em>Prancheta ao Vivo</em> para ajustar o ritmo sem tirar o mouse das táticas.</li>
-            <li><strong>Cartas &amp; Veto Tático:</strong> se você armou uma Carta de Jogo na aba Diretoria, ela aparece destacada na prancheta. Caso um evento da temporada tenha bloqueado uma postura tática temporariamente, o botão ficará sinalizado e bloqueado até o efeito passar.</li>
+            <li><strong>Cartas &amp; Veto Tático:</strong> use uma Carta de Jogo no próprio pré-jogo ou arme antes na aba Diretoria (uma por partida); ela aparece destacada na prancheta. Caso um evento da temporada tenha bloqueado uma postura tática temporariamente, o botão ficará sinalizado e bloqueado até o efeito passar.</li>
             <li><strong>Integridade da Partida:</strong> o botão <strong>Ir p/ Final</strong> simula minuto a minuto o restante do jogo respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida ou dos pênaltis, o jogo retoma exatamente de onde parou.</li>
             <li><strong>Datas em que seu clube não joga:</strong> quando seu time está de folga na Copa ou fora da Supercopa, você pode usar <strong>Pular p/ Próximo Jogo</strong> ou acompanhar a rodada normalmente.</li>
           </ul>
@@ -180,10 +181,10 @@ function renderTopicBody(topicId) {
           <h4>${renderIcon('speed', { size: 15 })} Atalhos de Teclado (PC)</h4>
           <ul class="manual-list">
             <li><code>1</code> a <code>5</code> — Trocar postura tática em tempo real na Tela de Partida.</li>
-            <li><code>Espaço</code> — Pausar / Retomar partida (ou pular pré-jogo / iniciar o 2º tempo no intervalo).</li>
+            <li><code>Espaço</code> — Começar a partida no pré-jogo, pausar / retomar ou iniciar o 2º tempo no intervalo.</li>
             <li><code>←</code> e <code>→</code> — Navegar entre datas na <em>Central da Rodada</em> ou entre rodadas em <em>Tabelas (A–D)</em>.</li>
             <li><code>S</code> — Simular rodada rapidamente (fora de modais e partidas ao vivo).</li>
-            <li><code>L</code> — Abrir Modo Ao Vivo / Tela de Partida na data atual.</li>
+            <li><code>L</code> — Abrir o pré-jogo / Tela de Partida na data atual.</li>
             <li><code>Esc</code> — Fechar modal aberto (exceto decisões obrigatórias de Evento, Audiência, Demissão ou seleção inicial).</li>
           </ul>
         </div>

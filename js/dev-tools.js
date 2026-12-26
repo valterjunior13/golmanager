@@ -639,6 +639,7 @@ function renderCareerTabHtml(state) {
       <div class="dev-section-title"><span>Saltos Rápidos no Calendário</span></div>
       <div class="dev-btn-grid">
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="r38">Ir p/ 38ª Rodada</button>
+        <button type="button" class="btn" data-dev-action="open-prematch">Abrir Pré-Jogo</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
         <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="end_season">Encerrar Temporada</button>
@@ -1220,6 +1221,15 @@ function bindDevListeners() {
         renderDevTools();
         break;
       }
+
+      case 'open-prematch':
+        if (bridge.isLiveRunning()) {
+          bridge.showToast('Finalize a partida ao vivo antes de abrir outro pré-jogo.', 'warning');
+          break;
+        }
+        bridge.openPreMatch();
+        renderDevTools();
+        break;
 
       case 'jump-cal':
         jumpCalendarTo(actBtn.dataset.target);

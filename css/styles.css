@@ -1544,6 +1544,42 @@ button, select, input {
   margin-top: 3px;
 }
 
+.match-prematch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prematch-cards-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+.prematch-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg-card);
+  border-left: 4px solid var(--pitch);
+  border-radius: 0 4px 4px 0;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.prematch-card-row strong {
+  color: var(--text-main);
+}
+.prematch-card-row .btn {
+  flex-shrink: 0;
+}
+.btn.prematch-kickoff-bottom {
+  display: none;
+}
+
 .match-finished-banner {
   background: linear-gradient(135deg, var(--gold-bg), var(--bg-panel) 55%, var(--pitch-glow));
   border: 2px solid var(--gold);
@@ -3658,6 +3694,12 @@ select.input-select.input-select-sm {
 @media (max-width: 900px) {
   .match-main-grid {
     grid-template-columns: 1fr;
+  }
+  .btn.prematch-kickoff-bottom {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin-top: 4px;
   }
   .commentary-feed {
     max-height: 310px;

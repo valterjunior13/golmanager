@@ -122,6 +122,33 @@ export function renderMatchCareerStripHtml(session) {
   return `<div class="match-career-strip">${pills.join('')}</div>`;
 }
 
+/** Cartas de jogo da mão, para usar no pré-jogo. As de uso imediato ficam na Diretoria. */
+export function renderPreMatchCardsHtml(state) {
+  const career = ensureCareerState(state);
+  if (!career) return '';
+  const matchCards = (career.cards || [])
+    .map((cardId, index) => ({ card: CAREER_CONFIG.cardsCatalog[cardId], index }))
+    .filter(({ card }) => card && card.kind === 'match');
+  if (matchCards.length === 0) return '';
+
+  const hasArmedCard = Boolean(career.activeMatchCard);
+  return `
+    <div class="prematch-cards">
+      <div class="prematch-cards-title">${renderIcon('card', { size: 16 })} Cartas para este jogo</div>
+      ${matchCards.map(({ card, index }) => `
+        <div class="prematch-card-row">
+          <span><strong>${escapeHtml(card.name)}:</strong> ${escapeHtml(card.summary)}</span>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-action="use-career-card"
+            data-card-index="${index}"
+            ${hasArmedCard ? 'disabled title="Só uma carta por jogo"' : ''}
+          >Usar</button>
+        </div>`).join('')}
+    </div>`;
+}
+
 /* ==========================================================================
    3. ABA DIRETORIA (CONFIANÇA, MORAL, PATROCÍNIO, UPGRADES, CARTAS & MERCADO)
    ========================================================================== */

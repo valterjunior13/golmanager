@@ -63,7 +63,6 @@ export const uiState = {
   visorCollapsed: false,
   liveSpeed: loadSessionLiveSpeed(),
   commentatorStyle: 'classico',
-  lastTactic: 'equilibrado',
   live: null
 };
 

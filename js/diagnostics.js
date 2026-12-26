@@ -17,6 +17,11 @@ import {
 } from './config.js';
 import { BUILD_INFO } from './build-info.js';
 import {
+  prepareLiveSimulation,
+  refreshPreMatchSession,
+  getFatigueDisplay
+} from './match-ui.js';
+import {
   CREST_SHAPES,
   CREST_PATTERNS,
   CREST_SYMBOLS,
@@ -847,6 +852,44 @@ function validateTacticsBalance(errors) {
   return rows;
 }
 
+/** Pré-jogo: relógio parado, Equilibrado sempre, carta aplicada e veto respeitado. */
+function validatePreMatch(errors) {
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  resetCareerForClub(st, 0);
+
+  const first = prepareLiveSimulation(st);
+  if (!first?.isPreMatch || !first.paused || first.matchSession?.minute !== 0) {
+    errors.push('[Pré-jogo] A partida deveria abrir com o relógio parado.');
+    return false;
+  }
+  setLiveMatchTactic(first.matchSession, 'ofensivo');
+
+  st.career.cards = ['treino_fechado'];
+  const armed = useOrArmCard(st, 0);
+  const refreshed = refreshPreMatchSession(st, first);
+  if (!armed.ok || !refreshed || first.matchSession.activeCardId !== 'treino_fechado') {
+    errors.push('[Pré-jogo] Carta usada no pré-jogo não chegou à partida.');
+  }
+  if (first.matchSession.tactic !== 'ofensivo') {
+    errors.push('[Pré-jogo] Usar uma carta apagou a postura escolhida.');
+  }
+  first.isPreMatch = false;
+  if (refreshPreMatchSession(st, first)) {
+    errors.push('[Pré-jogo] A sessão pôde ser refeita depois do início da partida.');
+  }
+
+  if (prepareLiveSimulation(st).matchSession.tactic !== 'equilibrado') {
+    errors.push('[Pré-jogo] A postura do jogo anterior passou para o jogo seguinte.');
+  }
+
+  const limit = ENGINE_CONFIG.liveFatigueThreshold;
+  if (getFatigueDisplay(limit).label !== 'Bom' || getFatigueDisplay(limit + 1).label !== 'Alto') {
+    errors.push('[Cansaço] O aviso "Alto" não acompanha o limite usado pelo motor.');
+  }
+  return true;
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1337,6 +1380,7 @@ export function runDiagnostics(seasons = 50) {
   const careerStats = validateCareerSystem(errors);
   const liveStats = validateLiveEngineAndTactics(errors);
   const tacticsBenchmark = validateTacticsBalance(errors);
+  const preMatchOk = validatePreMatch(errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
 
@@ -1450,6 +1494,11 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Nenhuma postura domina o Equilibrado'
     },
     {
+      Teste: 'Pré-jogo (Relógio Parado, Equilibrado & Cartas)',
+      Resultado: preMatchOk ? 'OK' : 'FALHOU',
+      Meta: 'Sempre Equilibrado / carta aplicada'
+    },
+    {
       Teste: 'Visor Pixel-Art, Pênaltis (5.000) & Choque Uniformes',
       Resultado: `Conversão ${visorStats.conversionPct.toFixed(1)}% | ${visorStats.boardsCount} placas | Anti-F5 & Clash OK`,
       Meta: '72–79% / zero vazamento state'
@@ -1506,6 +1555,7 @@ export function runDiagnostics(seasons = 50) {
     maxStreakAllSeasons,
     liveStats,
     tacticsBenchmark,
+    preMatchOk,
     visorStats,
     commentaryOk,
     peakJsonKB,

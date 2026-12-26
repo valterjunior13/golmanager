@@ -110,6 +110,7 @@ import {
   setLiveSpeed,
   showToast,
   prepareLiveSimulation,
+  refreshPreMatchSession,
   stopLiveTimer,
   openClubModal,
   openClubSelectorModal,
@@ -245,7 +246,14 @@ function syncVisorMatchState(live) {
   });
 }
 
-function mountMatchVisor(live, options = {}) {
+/** Desenha a tela de partida do começo e religa o visor. */
+function renderMatchScreenFromTop() {
+  renderApp(state);
+  mountMatchVisor(uiState.live);
+  window.scrollTo(0, 0);
+}
+
+function mountMatchVisor(live) {
   if (matchVisorCtrl) {
     matchVisorCtrl.destroy();
     matchVisorCtrl = null;
@@ -279,9 +287,10 @@ function mountMatchVisor(live, options = {}) {
     } else {
       matchVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
     }
-  } else if (options.playPreMatch && s.minute === 0) {
+  } else if (live.isPreMatch) {
+    // A cabine fica no ar até o jogador começar a partida (ou clicar no visor)
     const cap = getPreMatchVisorCaption(s, uiState.commentatorStyle);
-    matchVisorCtrl.playPreMatch(cap, 2600);
+    matchVisorCtrl.playPreMatch(cap, Number.POSITIVE_INFINITY);
   } else if (live.isHalftime) {
     matchVisorCtrl.triggerEvent({ type: 'halftime', min: 45 });
   }
@@ -381,7 +390,7 @@ function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
   } else if (uiState.screen === 'app' && (!uiState.live || uiState.live.completed)) {
     renderApp(state);
     if (uiState.live && uiState.live.completed && uiState.live.isMatchScreen) {
-      mountMatchVisor(uiState.live, { playPreMatch: false });
+      mountMatchVisor(uiState.live);
     }
   }
 
@@ -397,7 +406,8 @@ function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
    ========================================================================== */
 function saveActiveMatchSnapshot() {
   const live = uiState.live;
-  if (!live || !live.isMatchScreen || !live.matchSession || live.completed) return;
+  // No pré-jogo nada aconteceu ainda: recarregar a página volta ao menu, sem perda
+  if (!live || !live.isMatchScreen || !live.matchSession || live.completed || live.isPreMatch) return;
   try {
     const payload = {
       year: state.year,
@@ -687,7 +697,7 @@ function advanceParallelMatchesToMinute(live, targetMinute) {
 
 function finishLiveSimulation(options = {}) {
   const live = uiState.live;
-  if (!live || live.completed) return;
+  if (!live || live.completed || live.isPreMatch) return;
 
   stopLiveTimer();
   clearPenaltyTimers();
@@ -761,7 +771,7 @@ function finishLiveSimulation(options = {}) {
     }
 
     persistAndRender();
-    mountMatchVisor(live, { playPreMatch: false });
+    mountMatchVisor(live);
 
     if (userWonTitle) {
       clearAutoCelebrationTimer();
@@ -903,16 +913,45 @@ function startWatchLive() {
   uiState.centralDateIndex = null;
   uiState.live = prepareLiveSimulation(state);
   if (!uiState.live) return;
-  saveActiveMatchSnapshot();
+  if (uiState.live.isPreMatch) {
+    playClickSound();
+    renderMatchScreenFromTop();
+    return;
+  }
   playWhistleSound();
   renderApp(state);
-  mountMatchVisor(uiState.live, { playPreMatch: true });
   restartLiveInterval();
+}
+
+/** Sai do pré-jogo: apito, relógio rodando e proteção contra recarregamento. */
+function kickOffLiveMatch() {
+  const live = uiState.live;
+  if (!live || !live.isPreMatch) return;
+  live.isPreMatch = false;
+  live.paused = false;
+  playWhistleSound();
+  saveActiveMatchSnapshot();
+  renderMatchScreenFromTop();
+  restartLiveInterval();
+}
+
+/** Volta à Central sem jogar. A data e os resultados continuam como estavam. */
+function leavePreMatch() {
+  if (!uiState.live || !uiState.live.isPreMatch) return;
+  destroyMatchVisor();
+  uiState.live = null;
+  playClickSound();
+  renderApp(state);
+  window.scrollTo(0, 0);
 }
 
 function toggleLivePause() {
   const live = uiState.live;
   if (!live || live.completed) return;
+  if (live.isPreMatch) {
+    kickOffLiveMatch();
+    return;
+  }
 
   if (live.matchSession?.inPenalties) {
     live.paused = !live.paused;
@@ -955,7 +994,6 @@ function applyLiveTacticChange(tacticId) {
   }
   if (!res.changed) return;
 
-  uiState.lastTactic = tacticId;
   playTacticSound();
   if (res.shouldLog) {
     const lines = narrateMatchEvent(
@@ -1353,7 +1391,9 @@ function setupEventListeners() {
         }
         playConfirmSound();
         showToast(res.message, 'card');
+        refreshPreMatchSession(state, uiState.live);
         persistAndRender();
+        if (uiState.live?.isPreMatch) mountMatchVisor(uiState.live);
         break;
       }
 
@@ -1579,7 +1619,7 @@ function setupEventListeners() {
             matchVisorCtrl = null;
           }
         } else {
-          mountMatchVisor(uiState.live, { playPreMatch: false });
+          mountMatchVisor(uiState.live);
         }
         break;
       }
@@ -1611,6 +1651,14 @@ function setupEventListeners() {
 
       case 'watch-live':
         startWatchLive();
+        break;
+
+      case 'live-kickoff':
+        kickOffLiveMatch();
+        break;
+
+      case 'live-leave-prematch':
+        leavePreMatch();
         break;
 
       case 'live-toggle-pause':
@@ -2204,7 +2252,7 @@ if (restoredLive) {
   uiState.live = restoredLive;
   setActiveScreen('app');
   renderApp(state);
-  mountMatchVisor(restoredLive, { playPreMatch: false });
+  mountMatchVisor(restoredLive);
   if (!restoredLive.matchSession?.inPenalties) {
     restartLiveInterval();
   }
@@ -2257,6 +2305,11 @@ initDevTools({
   syncTableRound: () => syncTableRoundToLatest(state),
   findFollowedMatch: dateObj => findFollowedMatchOnDate(state, dateObj),
   showToast,
+  openPreMatch: () => {
+    skipToNextFollowedClubMatch();
+    if (findFollowedMatchOnDate(state, state.calendar[state.dateIndex])) startWatchLive();
+    else showToast('Nenhum jogo do seu clube disponível nesta data.', 'info');
+  },
   openCareerEvent: () => openCareerEventModal(state),
   openBoardHearing: () => openBoardHearingModal(state),
   openFiredModal: () => openFiredModal(state),
