@@ -5,7 +5,7 @@
    Auto-save isolado em golmanager_crest_studio_draft_v1.
    ========================================================================== */
 
-import { DIV_NAMES, DIV_SHORT, INITIAL_CLUBS_DATA } from '../js/config.js';
+import { INITIAL_YEAR, DIV_NAMES, DIV_SHORT, INITIAL_CLUBS_DATA } from '../js/config.js';
 import {
   CREST_SHAPES,
   CREST_PATTERNS,
@@ -531,11 +531,24 @@ function renderPreview() {
   const metaEl = document.getElementById('previewClubMeta');
   const svgBadge = document.getElementById('previewSvgBadge');
   const procNotice = document.getElementById('proceduralSvgNotice');
+  const starsControl = document.getElementById('previewStarsControl');
+  const starsRange = document.getElementById('previewStarsRange');
+  const starsLabel = document.getElementById('previewStarsLabel');
 
   if (titleEl) titleEl.textContent = `${club.name} (${club.abbr})`;
   if (metaEl) metaEl.textContent = `${club.city} • ${DIV_NAMES[club.div]} • Força ${club.str}`;
   if (svgBadge) svgBadge.classList.toggle('hidden', !hasCustomSvg);
   if (procNotice) procNotice.classList.toggle('hidden', !hasCustomSvg);
+  if (starsRange) starsRange.disabled = hasCustomSvg;
+  if (starsControl) {
+    starsControl.classList.toggle('is-disabled-svg', hasCustomSvg);
+    starsControl.title = hasCustomSvg
+      ? 'Estrelas automáticas de título ficam desativadas em clubes com SVG Próprio'
+      : 'Simular estrelas de título da Série A acima do escudo';
+  }
+  if (starsLabel) {
+    starsLabel.textContent = hasCustomSvg ? 'OFF' : String(studioState.previewStars);
+  }
 
   const slots = [
     ['previewSize128', 112],
@@ -1178,7 +1191,7 @@ function setupEvents() {
     const slotId = Number(slotSel.value);
 
     const existing = loadExistingStateOrNull();
-    if (existing && !window.confirm(`Iniciar um novo universo em 2026 com "${club.name}"? O save atual (Temporada ${existing.year}) será substituído.`)) {
+    if (existing && !window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} com "${club.name}"? O save atual (Temporada ${existing.year}) será substituído.`)) {
       return;
     }
 
@@ -1197,7 +1210,7 @@ function setupEvents() {
       showToast(`Catálogo inválido: ${check.errors[0]}`, 'warning');
       return;
     }
-    if (!window.confirm('Iniciar um novo universo em 2026 usando todos os 80 clubes da Oficina? O save atual será substituído.')) {
+    if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} usando todos os 80 clubes da Oficina? O save atual será substituído.`)) {
       return;
     }
     const selected = getSelectedClub();

@@ -40,8 +40,26 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { runDiagnostics } from './diagnostics.js';
-import { escapeHtml } from './icons.js';
+import {
+  ICON_GRID_SIZE,
+  ICON_GROUPS,
+  ICON_KEYS,
+  escapeHtml,
+  renderIcon
+} from './icons.js';
 import { renderCrest } from './crests.js';
+import {
+  loadPrefs,
+  updatePref,
+  applyPrefsToDocument
+} from './prefs.js';
+
+const DEV_SAMPLE_CUSTOM_SVG =
+  '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
+  '<path d="M16,12 L84,12 L84,56 C84,78 50,92 50,92 C50,92 16,78 16,56 Z" fill="#1d4ed8" stroke="#facc15" stroke-width="6"/>' +
+  '<path d="M19,44 L81,44 L81,58 L19,58 Z" fill="#facc15"/>' +
+  '<polygon points="50,22 55,34 68,35 58,43 61,56 50,49 39,56 42,43 32,35 45,34" fill="#ffffff"/>' +
+  '</svg>';
 
 const DEV_SESSION_KEY = 'golmanager_dev_mode_v1';
 const DEV_SNAPSHOT_KEY = 'golmanager_dev_snapshot_v1';
@@ -49,7 +67,7 @@ const DEV_SNAPSHOT_KEY = 'golmanager_dev_snapshot_v1';
 const devState = {
   enabled: false,
   collapsed: false,
-  activeTab: 'perf', // 'perf' | 'calc' | 'career' | 'visor'
+  activeTab: 'perf', // 'perf' | 'calc' | 'career' | 'visor' | 'visual'
   fpsMonitorOn: false,
   fpsCurrent: null,
   fpsMin: null,
@@ -76,6 +94,13 @@ const devState = {
     awayId: 1,
     channel: 'classico',
     titleKey: 'serieA'
+  },
+  // Estado da Bancada Visual Sprint 10 (Ícones 24x24 & Estrelas customSvg)
+  visual: {
+    iconSize: 24,
+    bg: 'light',
+    group: 'all',
+    crestSize: 46
   },
   // Contador dos 5 cliques no carimbo BUILD_INFO
   buildTapCount: 0,
@@ -617,6 +642,126 @@ function renderVisorTabHtml(state) {
     </div>`;
 }
 
+function renderVisualTabHtml(state) {
+  const vis = devState.visual;
+  const prefs = loadPrefs();
+  const surfCls = `dev-surface-${vis.bg}`;
+
+  const sampleClub = state.clubs[0] || {
+    id: 0,
+    name: 'Atlético Paulista',
+    abbr: 'ATP',
+    crest: { shape: 'shield', c1: '#dc2626', c2: '#111827', c3: '#f8fafc', pat: 'stripes', symbol: 'star', symbolColor: '#facc15', textMode: 'band', borderColor: '#f8fafc' }
+  };
+
+  const procWithTitles = {
+    ...sampleClub,
+    titles: { serieA: 3 },
+    crest: { ...sampleClub.crest, customSvg: undefined }
+  };
+
+  const customWithTitles = {
+    ...sampleClub,
+    name: 'Escudo SVG Próprio',
+    abbr: 'SVG',
+    titles: { serieA: 3 },
+    crest: { ...sampleClub.crest, customSvg: DEV_SAMPLE_CUSTOM_SVG }
+  };
+
+  const groupOpts = [
+    `<option value="all" ${vis.group === 'all' ? 'selected' : ''}>Todos (${ICON_KEYS.length})</option>`,
+    ...ICON_GROUPS.map(g =>
+      `<option value="${g.id}" ${vis.group === g.id ? 'selected' : ''}>${escapeHtml(g.label)} (${g.keys.length})</option>`
+    )
+  ].join('');
+
+  const activeKeys = vis.group === 'all'
+    ? ICON_KEYS
+    : (ICON_GROUPS.find(g => g.id === vis.group)?.keys || ICON_KEYS);
+
+  return `
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Tema ISS, Scanlines &amp; Abertura (Splash)</span>
+      </div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn btn-primary" data-dev-action="visual-toggle-theme">
+          Tema: ${prefs.theme === 'dark' ? 'Estádio Noturno' : 'Dia de Jogo'}
+        </button>
+        <button type="button" class="btn" data-dev-action="visual-toggle-scanlines">
+          Scanlines: ${prefs.scanlines ? 'ON' : 'OFF'}
+        </button>
+        <button type="button" class="btn btn-gold" data-dev-action="visual-replay-splash">
+          ▶ Testar Abertura (Splash)
+        </button>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Estrelas: Procedural vs. customSvg (3× Série A)</span>
+      </div>
+      <div class="dev-form-grid">
+        <div class="dev-field">
+          <label>Tamanho Escudo</label>
+          <select class="dev-select" data-dev-visual="crestSize">
+            <option value="24" ${vis.crestSize === 24 ? 'selected' : ''}>24px (Tabela)</option>
+            <option value="46" ${vis.crestSize === 46 ? 'selected' : ''}>46px (Perfil)</option>
+            <option value="64" ${vis.crestSize === 64 ? 'selected' : ''}>64px (Destaque)</option>
+          </select>
+        </div>
+        <div class="dev-field">
+          <label>Fundo de Teste</label>
+          <select class="dev-select" data-dev-visual="bg">
+            <option value="light" ${vis.bg === 'light' ? 'selected' : ''}>Dia de Jogo (Claro)</option>
+            <option value="dark" ${vis.bg === 'dark' ? 'selected' : ''}>Estádio Noturno (ISS)</option>
+            <option value="royal" ${vis.bg === 'royal' ? 'selected' : ''}>Cabeçalho Royal ISS</option>
+            <option value="score" ${vis.bg === 'score' ? 'selected' : ''}>Placar Escuro</option>
+          </select>
+        </div>
+      </div>
+      <div class="dev-crest-compare">
+        <div class="dev-crest-card ${surfCls}">
+          ${renderCrest(procWithTitles, vis.crestSize)}
+          <strong>Escudo Padrão</strong>
+          <span>3 títulos → 3 estrelas ativas</span>
+        </div>
+        <div class="dev-crest-card ${surfCls}">
+          ${renderCrest(customWithTitles, vis.crestSize)}
+          <strong>SVG Próprio</strong>
+          <span>3 títulos → 0 estrelas (box cheio)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title">
+        <span>Catálogo ${ICON_GRID_SIZE}×${ICON_GRID_SIZE} Hi-Bit (${activeKeys.length}/${ICON_KEYS.length})</span>
+      </div>
+      <div class="dev-form-grid">
+        <div class="dev-field">
+          <label>Grupo</label>
+          <select class="dev-select" data-dev-visual="group">${groupOpts}</select>
+        </div>
+        <div class="dev-field">
+          <label>Tamanho Render</label>
+          <select class="dev-select" data-dev-visual="iconSize">
+            <option value="16" ${vis.iconSize === 16 ? 'selected' : ''}>16px (Compacto)</option>
+            <option value="24" ${vis.iconSize === 24 ? 'selected' : ''}>24px (Nativo 1:1)</option>
+            <option value="36" ${vis.iconSize === 36 ? 'selected' : ''}>36px (Menu SNES)</option>
+          </select>
+        </div>
+      </div>
+      <div class="dev-icons-grid">
+        ${activeKeys.map(key => `
+          <div class="dev-icon-tile ${surfCls}" title="${escapeHtml(key)}">
+            ${renderIcon(key, { size: vis.iconSize })}
+            <span class="dev-icon-key">${escapeHtml(key)}</span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
 function ensureRootEl() {
   if (!rootEl) {
     rootEl = document.getElementById('devToolsRoot');
@@ -664,6 +809,7 @@ function renderDevTools() {
   else if (devState.activeTab === 'calc') tabBodyHtml = renderCalcTabHtml(state);
   else if (devState.activeTab === 'career') tabBodyHtml = renderCareerTabHtml(state);
   else if (devState.activeTab === 'visor') tabBodyHtml = renderVisorTabHtml(state);
+  else if (devState.activeTab === 'visual') tabBodyHtml = renderVisualTabHtml(state);
 
   root.innerHTML = `
     ${miniHudHtml}
@@ -690,10 +836,11 @@ function renderDevTools() {
       </div>
 
       <div class="dev-tabs">
-        <button type="button" class="dev-tab ${devState.activeTab === 'perf' ? 'active' : ''}" data-dev-tab="perf">Perf &amp; QA</button>
-        <button type="button" class="dev-tab ${devState.activeTab === 'calc' ? 'active' : ''}" data-dev-tab="calc">Probabil.</button>
+        <button type="button" class="dev-tab ${devState.activeTab === 'perf' ? 'active' : ''}" data-dev-tab="perf">Perf/QA</button>
+        <button type="button" class="dev-tab ${devState.activeTab === 'calc' ? 'active' : ''}" data-dev-tab="calc">Probab.</button>
         <button type="button" class="dev-tab ${devState.activeTab === 'career' ? 'active' : ''}" data-dev-tab="career">Carreira</button>
         <button type="button" class="dev-tab ${devState.activeTab === 'visor' ? 'active' : ''}" data-dev-tab="visor">Visor</button>
+        <button type="button" class="dev-tab ${devState.activeTab === 'visual' ? 'active' : ''}" data-dev-tab="visual">Visual</button>
       </div>
 
       <div class="dev-body">
@@ -1076,6 +1223,41 @@ function bindDevListeners() {
         break;
       }
 
+      case 'visual-toggle-theme': {
+        const cur = loadPrefs();
+        const next = updatePref('theme', cur.theme === 'dark' ? 'light' : 'dark');
+        applyPrefsToDocument(next);
+        renderDevTools();
+        break;
+      }
+
+      case 'visual-toggle-scanlines': {
+        const cur = loadPrefs();
+        const next = updatePref('scanlines', !cur.scanlines);
+        applyPrefsToDocument(next);
+        renderDevTools();
+        break;
+      }
+
+      case 'visual-replay-splash': {
+        const splash = document.getElementById('splashScreen');
+        if (!splash) break;
+        splash.classList.remove('hidden', 'fade-out');
+        const fill = splash.querySelector('.splash-bar-fill');
+        if (fill) {
+          fill.style.animation = 'none';
+          void fill.offsetWidth;
+          fill.style.animation = '';
+        }
+        setTimeout(() => {
+          if (!splash.classList.contains('hidden')) {
+            splash.classList.add('fade-out');
+            setTimeout(() => splash.classList.add('hidden'), 260);
+          }
+        }, 1350);
+        break;
+      }
+
       default:
         break;
     }
@@ -1102,6 +1284,15 @@ function bindDevListeners() {
     const visorKey = evt.target.dataset.devVisor;
     if (visorKey) {
       devState.visor[visorKey] = (visorKey === 'homeId' || visorKey === 'awayId')
+        ? Number(evt.target.value)
+        : evt.target.value;
+      renderDevTools();
+      return;
+    }
+
+    const visualKey = evt.target.dataset.devVisual;
+    if (visualKey) {
+      devState.visual[visualKey] = (visualKey === 'iconSize' || visualKey === 'crestSize')
         ? Number(evt.target.value)
         : evt.target.value;
       renderDevTools();

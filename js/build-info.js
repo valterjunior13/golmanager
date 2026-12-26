@@ -4,9 +4,9 @@
    ========================================================================== */
 
 export const BUILD_INFO = Object.freeze({
-  version: 'v1.1',
-  sprint: 'Sprint 9',
-  updatedAt: '25/12/2026 22:30',
+  version: 'v1.2',
+  sprint: 'Sprint 10',
+  updatedAt: '26/12/2026 00:25',
   timezone: 'BRT',
-  label: 'v1.1 • 25/12/2026 22:30'
+  label: 'v1.2 • 26/12/2026 00:25'
 });

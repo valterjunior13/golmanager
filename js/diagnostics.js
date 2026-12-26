@@ -24,6 +24,7 @@ import {
   renderCrest
 } from './crests.js';
 import {
+  ICON_GRID_SIZE,
   ICON_KEYS,
   TROPHY_ICON_MAP,
   TACTIC_ICON_MAP,
@@ -150,24 +151,29 @@ function validateIconsCatalog(errors) {
     }
   }
 
+  if (ICON_GRID_SIZE !== 24) {
+    errors.push(`[Ícones] Resolução base esperada = 24x24 Hi-Bit (encontrado: ${ICON_GRID_SIZE}).`);
+  }
+
   for (const key of ICON_KEYS) {
-    const svg = renderIcon(key, { size: 16 });
+    const svg = renderIcon(key, { size: 24 });
     if (
       !svg ||
       !svg.startsWith('<svg') ||
       !svg.endsWith('</svg>') ||
+      !svg.includes('viewBox="0 0 24 24"') ||
       !svg.includes('crispEdges') ||
       svg.includes('undefined') ||
       svg.includes('NaN')
     ) {
-      errors.push(`[Ícones] SVG inválido ou corrompido na chave "${key}".`);
+      errors.push(`[Ícones] SVG 24x24 Hi-Bit inválido ou corrompido na chave "${key}".`);
     }
     if (/\bid\s*=/i.test(svg)) {
       errors.push(`[Ícones] Atributo id interno proibido encontrado na chave "${key}" (risco de colisão).`);
     }
   }
 
-  const trophySvgs = Object.values(TROPHY_ICON_MAP).map(k => renderIcon(k, { size: 16 }));
+  const trophySvgs = Object.values(TROPHY_ICON_MAP).map(k => renderIcon(k, { size: 24 }));
   if (new Set(trophySvgs).size !== trophySvgs.length) {
     errors.push('[Ícones] Os 6 troféus oficiais precisam ser visualmente distintos entre si.');
   }
@@ -313,6 +319,9 @@ function validateCustomSvgAndLeagueUpload(errors) {
     errors.push('[SVG Próprio] Renderização híbrida corrompida.');
     return false;
   }
+  if (!r1.includes('gm-crest--custom') || r1.includes('data-crest-star="1"') || !r1.includes('y="3" width="36" height="40"')) {
+    errors.push('[SVG Próprio] Estrelas de título deveriam estar desativadas e o box centralizado em customSvg.');
+  }
 
   const id1 = (r1.match(/id="([^"]+_g1)"/) || [])[1];
   const id2 = (r2.match(/id="([^"]+_g1)"/) || [])[1];
@@ -324,6 +333,16 @@ function validateCustomSvgAndLeagueUpload(errors) {
   }
   if (!r1.includes('.st0') || !r1.match(/\.cr_[^\s]+\s+\.st0/)) {
     errors.push('[SVG Próprio] Escopo automático de <style> falhou.');
+  }
+
+  const proceduralWithTitles = {
+    ...customClub,
+    crest: { ...customClub.crest, customSvg: undefined }
+  };
+  const procSvg = renderCrest(proceduralWithTitles, 24);
+  const starMatches = procSvg.match(/data-crest-star="1"/g) || [];
+  if (!procSvg.includes('gm-crest--procedural') || starMatches.length !== 2) {
+    errors.push(`[Escudos] Escudo procedural com 2 títulos da Série A deveria exibir 2 estrelas (encontrado: ${starMatches.length}).`);
   }
 
   const fallbackClub = {
@@ -1301,9 +1320,9 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Zero NaN / < 6 KB / anti-fuga'
     },
     {
-      Teste: 'Catálogo de Ícones Pixel-Art (js/icons.js)',
-      Resultado: `${iconsChecked} ícones 16x16 válidos (crispEdges, 6 troféus distintos, 0 IDs internos)`,
-      Meta: '100% válidos sem colisão'
+      Teste: 'Catálogo de Ícones Pixel-Art Hi-Bit (js/icons.js)',
+      Resultado: `${iconsChecked} ícones ${ICON_GRID_SIZE}x${ICON_GRID_SIZE} Hi-Bit válidos (crispEdges, 6 troféus distintos, 0 IDs)`,
+      Meta: '24x24 Hi-Bit 100% válidos'
     },
     {
       Teste: 'Catálogo, Escudos & Contraste (Dark/Light)',
@@ -1311,9 +1330,9 @@ export function runDiagnostics(seasons = 50) {
       Meta: '80 clubes 100% válidos'
     },
     {
-      Teste: 'SVG Próprio (XSS, IDs, <style>, Fallback & Upload)',
-      Resultado: customSvgOk ? 'OK (sanitização, isolamento e temporada customizada)' : 'FALHOU',
-      Meta: 'Zero XSS / zero colisão'
+      Teste: 'SVG Próprio (XSS, IDs, <style>, Sem Estrelas & Upload)',
+      Resultado: customSvgOk ? 'OK (sanitização, isolamento, sem estrelas em customSvg e fallback)' : 'FALHOU',
+      Meta: 'Zero XSS / sem estrelas em customSvg'
     },
     {
       Teste: 'Revezamento Casa/Fora na Liga (Berger)',

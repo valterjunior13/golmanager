@@ -1468,3 +1468,205 @@ button, select, input, textarea {
     grid-column: span 1;
   }
 }
+
+/* ==========================================================================
+   IDENTIDADE VISUAL ISS / ISS DELUXE (SNES 16-BIT) — SPRINT 10 (v1.2)
+   Sincronizada com css/theme-iss.css do jogo principal.
+   ========================================================================== */
+:root {
+  --bg-body: #071128;
+  --bg-app: #071128;
+  --bg-panel: #0e1d40;
+  --bg-card: #142856;
+  --bg-card-hover: #1b3670;
+  --bg-elevated: #1f3c7a;
+  --border: #2c4f8f;
+  --border-strong: #537cc7;
+  --inner-bevel: rgba(191, 219, 254, 0.16);
+  --text-main: #f8fafc;
+  --text-muted: #a9c1e8;
+  --text-dim: #7391c2;
+  --iss-header-bg: linear-gradient(180deg, #214db8 0%, #16347d 52%, #10265e 100%);
+  --iss-header-accent: #facc15;
+  --iss-frame-border: #4e78c4;
+  --iss-bevel-light: rgba(191, 219, 254, 0.28);
+  --iss-bevel-dark: rgba(3, 8, 22, 0.72);
+  --iss-bevel-box:
+    inset 2px 2px 0 var(--iss-bevel-light),
+    inset -2px -2px 0 var(--iss-bevel-dark),
+    0 0 0 1px #030816,
+    4px 4px 0 rgba(3, 8, 22, 0.88);
+  --iss-bevel-sm:
+    inset 1.5px 1.5px 0 var(--iss-bevel-light),
+    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
+    2px 2px 0 rgba(3, 8, 22, 0.78);
+  --iss-crest-halo: drop-shadow(0 0 1.5px rgba(226, 232, 240, 0.58)) drop-shadow(1px 2px 0 rgba(3, 8, 22, 0.65));
+}
+
+[data-theme="light"] {
+  --bg-body: #d5e2f5;
+  --bg-app: #d5e2f5;
+  --bg-panel: #f8fbff;
+  --bg-card: #ebf2fc;
+  --bg-card-hover: #dde9fa;
+  --bg-elevated: #cdddf5;
+  --border: #93add1;
+  --border-strong: #2d4e85;
+  --inner-bevel: rgba(255, 255, 255, 0.92);
+  --text-main: #0f1b33;
+  --text-muted: #394e70;
+  --text-dim: #5d7294;
+  --iss-header-bg: linear-gradient(180deg, #2563eb 0%, #1d4ed8 54%, #163a91 100%);
+  --iss-header-accent: #fde047;
+  --iss-frame-border: #2c5296;
+  --iss-bevel-light: rgba(255, 255, 255, 0.92);
+  --iss-bevel-dark: rgba(23, 52, 125, 0.24);
+  --iss-bevel-box:
+    inset 2px 2px 0 var(--iss-bevel-light),
+    inset -2px -2px 0 var(--iss-bevel-dark),
+    0 0 0 1px rgba(22, 55, 133, 0.25),
+    4px 4px 0 rgba(15, 27, 51, 0.22);
+  --iss-bevel-sm:
+    inset 1.5px 1.5px 0 var(--iss-bevel-light),
+    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
+    2px 2px 0 rgba(15, 27, 51, 0.2);
+  --iss-crest-halo: drop-shadow(0 0 1.2px rgba(15, 27, 51, 0.36)) drop-shadow(1px 1px 0 rgba(15, 27, 51, 0.24));
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 50% -120px, rgba(37, 99, 235, 0.2), transparent 55%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 52px,
+      rgba(29, 78, 216, 0.045) 52px,
+      rgba(29, 78, 216, 0.045) 104px
+    );
+}
+
+.studio-topbar {
+  background: var(--iss-header-bg);
+  border-color: var(--iss-header-accent);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.24),
+    inset -2px -2px 0 rgba(4, 11, 28, 0.55),
+    4px 4px 0 rgba(4, 11, 28, 0.35);
+  color: #ffffff;
+}
+
+.studio-topbar .studio-brand h1,
+[data-theme="light"] .studio-topbar .studio-brand h1 {
+  color: #fde047;
+  text-shadow: 2px 2px 0 #091533;
+}
+
+.studio-topbar .studio-sub {
+  color: #dbeafe;
+}
+
+.studio-topbar .studio-badge {
+  background: rgba(7, 17, 40, 0.65);
+  border-color: #fde047;
+}
+
+.studio-topbar .btn:not(.btn-primary):not(.btn-gold):not(.btn-danger-ghost) {
+  background: linear-gradient(180deg, #1f4294 0%, #142c66 100%);
+  border-color: #60a5fa;
+  color: #f8fafc;
+}
+
+[data-theme="light"] .studio-topbar .btn:not(.btn-primary):not(.btn-gold):not(.btn-danger-ghost) {
+  background: linear-gradient(180deg, #ffffff 0%, #e1ecfc 100%);
+  border-color: #93c5fd;
+  color: #0f1b33;
+}
+
+.card,
+.status-strip,
+.modal-box {
+  border-color: var(--iss-frame-border);
+  box-shadow: var(--iss-bevel-box);
+}
+
+.card > .card-header:first-child {
+  margin: -14px -14px 12px -14px;
+  padding: 10px 14px;
+  background: var(--iss-header-bg);
+  border-bottom: 2px solid var(--iss-header-accent);
+  border-radius: 4px 4px 0 0;
+  color: #ffffff;
+}
+
+.card > .card-header:first-child h2,
+.card > .card-header:first-child h3 {
+  color: #ffffff;
+  text-shadow: 1.5px 1.5px 0 rgba(3, 8, 22, 0.65);
+}
+
+.card > .card-header:first-child .preview-meta,
+.card > .card-header:first-child .catalog-count,
+.card > .card-header:first-child .stars-control {
+  color: #dbeafe;
+}
+
+.card > .card-header:first-child .btn {
+  background: rgba(7, 17, 40, 0.58);
+  border-color: rgba(147, 197, 253, 0.62);
+  color: #f8fafc;
+}
+
+.card > .card-header:first-child .btn:hover:not(:disabled) {
+  border-color: #fde047;
+  color: #fde047;
+}
+
+.modal-box > .modal-header:first-child {
+  margin: -18px -18px 12px -18px;
+  padding: 12px 18px;
+  background: var(--iss-header-bg);
+  border-bottom: 2px solid var(--iss-header-accent);
+  border-radius: 4px 4px 0 0;
+  color: #ffffff;
+}
+
+.modal-box > .modal-header:first-child h3 {
+  color: #fde047;
+  text-shadow: 1.5px 1.5px 0 rgba(3, 8, 22, 0.65);
+}
+
+.btn,
+.filter-pill,
+.club-item,
+.palette-btn {
+  box-shadow: var(--iss-bevel-sm);
+}
+
+.filter-pill.active,
+.mode-tab.active,
+.manual-tab.active {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: var(--iss-header-accent);
+  color: #ffffff;
+}
+
+.stars-control.is-disabled-svg {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.gm-crest {
+  filter: var(--iss-crest-halo);
+}
+
+[data-crest-style="retro"] svg.gm-crest[width="46"],
+[data-crest-style="retro"] svg.gm-crest[width="54"],
+[data-crest-style="retro"] svg.gm-crest[width="112"] {
+  filter: url(#gmRetroCrestFilter);
+}
+
+[data-crest-style="retro"] svg.gm-crest[width="18"],
+[data-crest-style="retro"] svg.gm-crest[width="24"],
+[data-crest-style="retro"] svg.gm-crest[width="30"] {
+  filter: contrast(1.12) saturate(1.14) var(--iss-crest-halo);
+}

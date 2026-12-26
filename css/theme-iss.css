@@ -1,0 +1,654 @@
+/* ==========================================================================
+   IDENTIDADE VISUAL ISS / ISS DELUXE (SNES 16-BIT) — SPRINT 10 (v1.2)
+   Foco PC-first com adaptação limpa para celular.
+   Todas as molduras, biséis 3D, cabeçalhos metálicos e selos de contraste
+   ficam parametrizados nos tokens abaixo para ajuste fino rápido.
+   ========================================================================== */
+
+:root {
+  /* Paleta Estádio Noturno (ISS Deluxe — Azul-Marinho & Royal Esportivo) */
+  --bg-app: #071128;
+  --bg-panel: #0e1d40;
+  --bg-card: #142856;
+  --bg-card-hover: #1b3670;
+  --bg-elevated: #1f3c7a;
+  --border: #2c4f8f;
+  --border-strong: #537cc7;
+  --inner-bevel: rgba(191, 219, 254, 0.16);
+  --text-main: #f8fafc;
+  --text-muted: #a9c1e8;
+  --text-dim: #7391c2;
+
+  --pitch: #10b981;
+  --pitch-dark: #059669;
+  --pitch-glow: rgba(16, 185, 129, 0.24);
+  --gold: #facc15;
+  --gold-dark: #d97706;
+  --gold-bg: rgba(250, 204, 21, 0.16);
+  --blue: #38bdf8;
+  --blue-bg: rgba(56, 189, 248, 0.18);
+  --red: #f43f5e;
+  --red-bg: rgba(244, 63, 94, 0.18);
+  --purple: #c084fc;
+  --purple-bg: rgba(192, 132, 252, 0.18);
+
+  --scoreboard-bg: #040b1c;
+  --scoreboard-text: #f8fafc;
+  --scoreboard-digit: #4ade80;
+  --scoreboard-glow: 0 0 10px rgba(74, 222, 128, 0.42);
+  --scoreboard-inset: #1d3569;
+  --vs-text: #facc15;
+
+  /* Tokens dedicados do acabamento ISS (edite aqui para recalibrar molduras) */
+  --iss-royal-top: #1d4ed8;
+  --iss-royal-mid: #163785;
+  --iss-royal-bot: #0d2154;
+  --iss-header-bg: linear-gradient(180deg, #214db8 0%, #16347d 52%, #10265e 100%);
+  --iss-header-text: #f8fafc;
+  --iss-header-accent: #facc15;
+  --iss-bevel-light: rgba(191, 219, 254, 0.28);
+  --iss-bevel-dark: rgba(3, 8, 22, 0.72);
+  --iss-frame-border: #4e78c4;
+  --iss-frame-outer: #030816;
+  --iss-bevel-box:
+    inset 2px 2px 0 var(--iss-bevel-light),
+    inset -2px -2px 0 var(--iss-bevel-dark),
+    0 0 0 1px var(--iss-frame-outer),
+    4px 4px 0 rgba(3, 8, 22, 0.88);
+  --iss-bevel-sm:
+    inset 1.5px 1.5px 0 var(--iss-bevel-light),
+    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
+    2px 2px 0 rgba(3, 8, 22, 0.78);
+  --iss-crest-halo: drop-shadow(0 0 1.5px rgba(226, 232, 240, 0.58)) drop-shadow(1px 2px 0 rgba(3, 8, 22, 0.65));
+  --iss-table-head-bg: linear-gradient(180deg, #1b3a7c 0%, #12285a 100%);
+  --iss-table-head-text: #dbeafe;
+}
+
+[data-theme="light"] {
+  /* Paleta Dia de Jogo (ISS Claro — Padrão de Estreia) */
+  --bg-app: #d5e2f5;
+  --bg-panel: #f8fbff;
+  --bg-card: #ebf2fc;
+  --bg-card-hover: #dde9fa;
+  --bg-elevated: #cdddf5;
+  --border: #93add1;
+  --border-strong: #2d4e85;
+  --inner-bevel: rgba(255, 255, 255, 0.92);
+  --text-main: #0f1b33;
+  --text-muted: #394e70;
+  --text-dim: #5d7294;
+
+  --pitch: #059669;
+  --pitch-dark: #047857;
+  --pitch-glow: rgba(5, 150, 105, 0.14);
+  --gold: #b45309;
+  --gold-dark: #92400e;
+  --gold-bg: rgba(217, 119, 6, 0.14);
+  --blue: #1d4ed8;
+  --blue-bg: rgba(29, 78, 216, 0.12);
+  --red: #dc2626;
+  --red-bg: rgba(220, 38, 38, 0.12);
+  --purple: #7e22ce;
+  --purple-bg: rgba(126, 34, 206, 0.12);
+
+  --scoreboard-bg: #e1ecfc;
+  --scoreboard-text: #0f1b33;
+  --scoreboard-digit: #0b3b8c;
+  --scoreboard-glow: none;
+  --scoreboard-inset: #ffffff;
+  --vs-text: #1e3a8a;
+
+  --iss-royal-top: #2563eb;
+  --iss-royal-mid: #1d4ed8;
+  --iss-royal-bot: #16378a;
+  --iss-header-bg: linear-gradient(180deg, #2563eb 0%, #1d4ed8 54%, #163a91 100%);
+  --iss-header-text: #ffffff;
+  --iss-header-accent: #fde047;
+  --iss-bevel-light: rgba(255, 255, 255, 0.92);
+  --iss-bevel-dark: rgba(23, 52, 125, 0.24);
+  --iss-frame-border: #2c5296;
+  --iss-frame-outer: rgba(15, 27, 51, 0.36);
+  --iss-bevel-box:
+    inset 2px 2px 0 var(--iss-bevel-light),
+    inset -2px -2px 0 var(--iss-bevel-dark),
+    0 0 0 1px rgba(22, 55, 133, 0.25),
+    4px 4px 0 rgba(15, 27, 51, 0.22);
+  --iss-bevel-sm:
+    inset 1.5px 1.5px 0 var(--iss-bevel-light),
+    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
+    2px 2px 0 rgba(15, 27, 51, 0.2);
+  --iss-crest-halo: drop-shadow(0 0 1.2px rgba(15, 27, 51, 0.36)) drop-shadow(1px 1px 0 rgba(15, 27, 51, 0.24));
+  --iss-table-head-bg: linear-gradient(180deg, #dce8fa 0%, #c8dbf5 100%);
+  --iss-table-head-text: #142c5c;
+}
+
+/* Fundo esportivo com faixa suave de estádio */
+html, body {
+  background-image:
+    radial-gradient(circle at 50% -120px, rgba(37, 99, 235, 0.22), transparent 55%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 52px,
+      rgba(29, 78, 216, 0.045) 52px,
+      rgba(29, 78, 216, 0.045) 104px
+    );
+}
+[data-theme="light"] html,
+[data-theme="light"] body {
+  background-image:
+    radial-gradient(circle at 50% -140px, rgba(37, 99, 235, 0.14), transparent 55%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 52px,
+      rgba(29, 78, 216, 0.038) 52px,
+      rgba(29, 78, 216, 0.038) 104px
+    );
+}
+
+/* ==========================================================================
+   PROTEÇÃO DE CONTRASTE PARA ESCUDOS (PROCEDURAIS & customSvg)
+   ========================================================================== */
+.gm-crest {
+  filter: var(--iss-crest-halo);
+}
+
+/* Preserva a quantização 16-bit nos tamanhos grandes quando Retrô estiver ativo */
+[data-crest-style="retro"] svg.gm-crest[width="36"],
+[data-crest-style="retro"] svg.gm-crest[width="42"],
+[data-crest-style="retro"] svg.gm-crest[width="44"],
+[data-crest-style="retro"] svg.gm-crest[width="46"],
+[data-crest-style="retro"] svg.gm-crest[width="52"],
+[data-crest-style="retro"] svg.gm-crest[width="58"],
+[data-crest-style="retro"] svg.gm-crest[width="64"],
+[data-crest-style="retro"] svg.gm-crest[width="82"] {
+  filter: url(#gmRetroCrestFilter);
+}
+
+[data-crest-style="retro"] svg.gm-crest[width="16"],
+[data-crest-style="retro"] svg.gm-crest[width="18"],
+[data-crest-style="retro"] svg.gm-crest[width="19"],
+[data-crest-style="retro"] svg.gm-crest[width="20"],
+[data-crest-style="retro"] svg.gm-crest[width="22"],
+[data-crest-style="retro"] svg.gm-crest[width="24"],
+[data-crest-style="retro"] svg.gm-crest[width="28"] {
+  filter: contrast(1.12) saturate(1.14) var(--iss-crest-halo);
+}
+
+/* Selo neutro sutil em painéis de destaque (mantém contraste em escudos escuros e claros) */
+.save-slot-hero,
+.dossier-hero,
+.supercup-team,
+.transfer-club-box {
+  background-image: radial-gradient(circle at 50% 42%, rgba(226, 232, 240, 0.14), transparent 62%);
+}
+[data-theme="light"] .save-slot-hero,
+[data-theme="light"] .dossier-hero,
+[data-theme="light"] .supercup-team,
+[data-theme="light"] .transfer-club-box {
+  background-image: radial-gradient(circle at 50% 42%, rgba(148, 163, 184, 0.18), transparent 62%);
+}
+
+/* ==========================================================================
+   TELA DE ABERTURA (SPLASH 16-BIT) — ADAPTADA A DIA DE JOGO & ESTÁDIO NOTURNO
+   ========================================================================== */
+.splash-screen {
+  background:
+    radial-gradient(circle at 50% 38%, #1e3a8a 0%, #0b183a 58%, #040917 100%);
+}
+[data-theme="light"] .splash-screen {
+  background:
+    radial-gradient(circle at 50% 36%, #ffffff 0%, #dbeafe 52%, #b8d2f7 100%);
+}
+[data-theme="light"] .splash-scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(29, 78, 216, 0.045) 0px,
+    rgba(29, 78, 216, 0.045) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.splash-box {
+  background: linear-gradient(180deg, #162e66 0%, #0d1c42 100%);
+  border: 3px solid #facc15;
+  box-shadow:
+    inset 2px 2px 0 rgba(191, 219, 254, 0.35),
+    inset -2px -2px 0 rgba(3, 8, 22, 0.8),
+    inset 0 0 0 5px #0b1633,
+    inset 0 0 0 7px #2563eb,
+    8px 8px 0 rgba(3, 8, 22, 0.85);
+  border-radius: 6px;
+}
+[data-theme="light"] .splash-box {
+  background: linear-gradient(180deg, #ffffff 0%, #edf4ff 100%);
+  border: 3px solid #1d4ed8;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 rgba(29, 78, 216, 0.22),
+    inset 0 0 0 5px #e1ecfc,
+    inset 0 0 0 7px #facc15,
+    8px 8px 0 rgba(15, 27, 51, 0.26);
+}
+
+.splash-emblem .start-menu-title {
+  color: #facc15 !important;
+  text-shadow: 3px 3px 0 #050b1c, 0 0 16px rgba(250, 204, 21, 0.28) !important;
+}
+[data-theme="light"] .splash-emblem .start-menu-title {
+  color: #163785 !important;
+  text-shadow: 2px 2px 0 #facc15, 4px 4px 0 rgba(15, 27, 51, 0.2) !important;
+}
+
+.splash-tagline {
+  color: #fde047;
+  background: rgba(4, 11, 28, 0.55);
+  border: 1.5px solid rgba(96, 165, 250, 0.45);
+  padding: 5px 12px;
+  border-radius: 3px;
+}
+[data-theme="light"] .splash-tagline {
+  color: #ffffff;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border: 1.5px solid #163785;
+  box-shadow: 2px 2px 0 rgba(15, 27, 51, 0.18);
+}
+
+.splash-bar {
+  background: #040b1c;
+  border: 2px solid #60a5fa;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.55);
+}
+[data-theme="light"] .splash-bar {
+  background: #dce8fa;
+  border: 2px solid #1d4ed8;
+  box-shadow: inset 2px 2px 0 rgba(29, 78, 216, 0.18);
+}
+
+.splash-bar-fill {
+  background: repeating-linear-gradient(
+    90deg,
+    #16a34a 0px,
+    #16a34a 10px,
+    #facc15 10px,
+    #facc15 15px
+  );
+}
+
+.splash-hint {
+  color: #dbeafe;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-theme="light"] .splash-hint {
+  color: #1e3a8a;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   MENU INICIAL ISS (SNES)
+   ========================================================================== */
+.start-menu-screen {
+  background:
+    radial-gradient(circle at 50% 10%, rgba(37, 99, 235, 0.26), transparent 52%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 56px,
+      rgba(29, 78, 216, 0.05) 56px,
+      rgba(29, 78, 216, 0.05) 112px
+    ),
+    var(--bg-app);
+}
+
+.start-menu-hero {
+  background: var(--iss-header-bg);
+  border: 2px solid var(--iss-header-accent);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.28),
+    inset -2px -2px 0 rgba(4, 11, 28, 0.65),
+    0 0 0 2px #0f2454,
+    6px 6px 0 rgba(4, 11, 28, 0.42);
+  color: #ffffff;
+}
+.start-menu-hero .start-menu-title,
+[data-theme="light"] .start-menu-hero .start-menu-title {
+  color: #fde047;
+  text-shadow: 3px 3px 0 #091533;
+}
+.start-menu-hero .start-menu-subtitle {
+  color: #dbeafe;
+}
+.start-menu-hero .snes-pill {
+  background: rgba(6, 16, 42, 0.62);
+  border-color: rgba(147, 197, 253, 0.55);
+  color: #ffffff;
+}
+.start-menu-hero .snes-pill.gold {
+  border-color: #fde047;
+  color: #fde047;
+}
+.start-menu-hero .snes-pill.pitch {
+  border-color: #4ade80;
+  color: #86efac;
+}
+
+.snes-menu-panel {
+  border-color: var(--iss-frame-border);
+  box-shadow: var(--iss-bevel-box);
+}
+.snes-panel-kicker {
+  background: var(--iss-header-bg);
+  color: var(--iss-header-accent);
+  margin: -16px -16px 14px -16px;
+  padding: 9px 14px;
+  border-bottom: 2px solid var(--iss-header-accent);
+  border-radius: 4px 4px 0 0;
+  text-shadow: 1px 1px 0 rgba(3, 8, 22, 0.65);
+}
+
+.snes-menu-btn {
+  border-color: var(--border-strong);
+  box-shadow: var(--iss-bevel-sm);
+}
+.snes-menu-btn.is-primary {
+  background: linear-gradient(180deg, #16a34a 0%, #059669 55%, #047857 100%);
+  border-color: #6ee7b7;
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.35),
+    inset -1.5px -1.5px 0 rgba(2, 44, 34, 0.55),
+    2px 2px 0 rgba(4, 11, 28, 0.45);
+}
+
+/* ==========================================================================
+   BARRA SUPERIOR & NAVEGAÇÃO ESPORTIVA ISS
+   ========================================================================== */
+.topbar {
+  background: var(--iss-header-bg);
+  border-bottom: 3px solid var(--iss-header-accent);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 0 rgba(4, 11, 28, 0.48),
+    0 4px 0 rgba(4, 11, 28, 0.28);
+  color: #ffffff;
+}
+
+.topbar .brand-title-text,
+[data-theme="light"] .topbar .brand-title-text {
+  color: #fde047;
+  text-shadow: 2px 2px 0 #091533;
+}
+.topbar .brand-sub {
+  color: #dbeafe;
+}
+
+.topbar .followed-pill {
+  background: rgba(7, 17, 40, 0.72);
+  border-color: rgba(147, 197, 253, 0.58);
+  color: #f8fafc;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.16),
+    2px 2px 0 rgba(4, 11, 28, 0.55);
+}
+[data-theme="light"] .topbar .followed-pill {
+  background: #f8fbff;
+  border-color: #fde047;
+  color: #0f1b33;
+  box-shadow:
+    inset 1px 1px 0 #ffffff,
+    2px 2px 0 rgba(9, 21, 51, 0.35);
+}
+.topbar .followed-pill:hover {
+  border-color: #fde047;
+}
+
+.topbar .btn:not(.btn-primary):not(.btn-live):not(.btn-gold):not(.btn-danger) {
+  background: linear-gradient(180deg, #1f4294 0%, #142c66 100%);
+  border-color: #60a5fa;
+  color: #f8fafc;
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset -1.5px -1.5px 0 rgba(4, 11, 28, 0.55),
+    2px 2px 0 rgba(4, 11, 28, 0.45);
+}
+[data-theme="light"] .topbar .btn:not(.btn-primary):not(.btn-live):not(.btn-gold):not(.btn-danger) {
+  background: linear-gradient(180deg, #ffffff 0%, #e1ecfc 100%);
+  border-color: #93c5fd;
+  color: #0f1b33;
+  box-shadow:
+    inset 1.5px 1.5px 0 #ffffff,
+    inset -1.5px -1.5px 0 rgba(22, 55, 133, 0.22),
+    2px 2px 0 rgba(9, 21, 51, 0.32);
+}
+.topbar .btn:not(.btn-primary):not(.btn-live):not(.btn-gold):not(.btn-danger):hover:not(:disabled) {
+  border-color: #fde047;
+  filter: brightness(1.06);
+}
+
+.nav-bar {
+  background: linear-gradient(180deg, #11244d 0%, #0b1836 100%);
+  border-bottom: 2px solid var(--iss-frame-border);
+  box-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.16);
+}
+[data-theme="light"] .nav-bar {
+  background: linear-gradient(180deg, #eff5ff 0%, #dbe7fa 100%);
+  border-bottom: 2px solid #2c5296;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+.nav-tab {
+  color: #b8cdf0;
+  border-bottom: 3px solid transparent;
+  border-right: 1px solid rgba(83, 124, 199, 0.22);
+}
+[data-theme="light"] .nav-tab {
+  color: #334e78;
+  border-right: 1px solid rgba(45, 78, 133, 0.14);
+}
+.nav-tab:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.22);
+  color: #ffffff;
+}
+[data-theme="light"] .nav-tab:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.1);
+  color: #0f1b33;
+}
+.nav-tab.active {
+  background: linear-gradient(180deg, #1d4ed8 0%, #14327a 100%);
+  color: #fde047;
+  border-bottom-color: #fde047;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.22);
+}
+[data-theme="light"] .nav-tab.active {
+  background: linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%);
+  color: #163785;
+  border-bottom-color: #1d4ed8;
+  box-shadow: inset 1px 1px 0 #ffffff;
+}
+
+/* ==========================================================================
+   MOLDURAS CHANFRADAS 3D (BEVEL 16-BIT) & CABEÇALHOS METÁLICOS
+   ========================================================================== */
+.card,
+.modal-box:not(.modal-gazette),
+.board-hero,
+.date-banner,
+.next-match-hero,
+.supercup-hero,
+.record-card {
+  border-color: var(--iss-frame-border);
+  box-shadow: var(--iss-bevel-box);
+}
+
+/* Cabeçalho esportivo chanfrado no topo de cards e modais */
+.card > .card-header:first-child {
+  margin: -15px -15px 14px -15px;
+  padding: 10px 15px;
+  background: var(--iss-header-bg);
+  border-bottom: 2px solid var(--iss-header-accent);
+  border-radius: 4px 4px 0 0;
+  color: var(--iss-header-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+.card > .card-header:first-child .card-title {
+  color: #ffffff;
+  text-shadow: 1.5px 1.5px 0 rgba(3, 8, 22, 0.65);
+}
+.card > .card-header:first-child .btn-manual-ctx,
+.card > .card-header:first-child .btn-sm:not(.btn-primary):not(.btn-gold):not(.btn-live) {
+  background: rgba(7, 17, 40, 0.55);
+  border-color: rgba(147, 197, 253, 0.6);
+  color: #f8fafc;
+}
+.card > .card-header:first-child .btn-manual-ctx:hover,
+.card > .card-header:first-child .btn-sm:not(.btn-primary):not(.btn-gold):not(.btn-live):hover:not(:disabled) {
+  border-color: #fde047;
+  color: #fde047;
+}
+.card > .card-header:first-child .stepper-nav {
+  background: rgba(7, 17, 40, 0.65);
+  border-color: rgba(147, 197, 253, 0.6);
+}
+.card > .card-header:first-child .stepper-label {
+  color: #ffffff;
+}
+.card > .card-header:first-child .stepper-btn {
+  background: rgba(30, 64, 175, 0.72);
+  border-color: rgba(147, 197, 253, 0.45);
+  color: #ffffff;
+}
+
+.modal-box:not(.modal-gazette) > .modal-header:first-child {
+  margin: -20px -20px 16px -20px;
+  padding: 12px 20px;
+  background: var(--iss-header-bg);
+  border-bottom: 2px solid var(--iss-header-accent);
+  border-radius: 4px 4px 0 0;
+  color: #ffffff;
+}
+.modal-box:not(.modal-gazette) > .modal-header:first-child h3 {
+  color: #fde047;
+  text-shadow: 1.5px 1.5px 0 rgba(3, 8, 22, 0.7);
+}
+.modal-box:not(.modal-gazette) > .modal-header:first-child .modal-close {
+  background: rgba(7, 17, 40, 0.68);
+  border-color: rgba(255, 255, 255, 0.48);
+  color: #ffffff;
+}
+.modal-box:not(.modal-gazette) > .modal-header:first-child .modal-close:hover {
+  background: #dc2626;
+  border-color: #fde047;
+  color: #ffffff;
+}
+@media (max-width: 480px) {
+  .modal-box:not(.modal-gazette) > .modal-header:first-child {
+    margin: -14px -14px 14px -14px;
+    padding: 11px 14px;
+  }
+}
+
+/* Botões, Subabas e Stepper com bisel tátil */
+.btn,
+.subtab,
+.tactic-btn,
+.stepper-nav,
+.club-crest-tile,
+.sponsor-card,
+.market-card,
+.upgrade-card,
+.career-card-tile,
+.career-option-btn,
+.fired-offer-card {
+  box-shadow: var(--iss-bevel-sm);
+}
+
+.subtab.active,
+.manual-tab.active {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: var(--iss-header-accent);
+  color: #ffffff;
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.28),
+    inset -1.5px -1.5px 0 rgba(9, 21, 51, 0.45),
+    2px 2px 0 rgba(4, 11, 28, 0.28);
+}
+
+/* Tabelas no padrão ISS */
+th {
+  background: var(--iss-table-head-bg);
+  color: var(--iss-table-head-text);
+  border-bottom: 2px solid var(--iss-frame-border);
+}
+
+/* ==========================================================================
+   PLACAR ESTILO TRANSMISSÃO ANOS 90 (TELA DE PARTIDA & CARDS)
+   ========================================================================== */
+.match-topbar,
+.live-bar {
+  background: linear-gradient(90deg, #0d2154 0%, #1d4ed8 55%, #065f46 100%);
+  border: 2px solid #facc15;
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.26),
+    inset -1.5px -1.5px 0 rgba(4, 11, 28, 0.65),
+    4px 4px 0 rgba(4, 11, 28, 0.45);
+}
+
+.match-scoreboard {
+  background:
+    linear-gradient(180deg, rgba(29, 78, 216, 0.14) 0%, transparent 48%),
+    linear-gradient(180deg, var(--bg-panel), var(--bg-card));
+  border: 2px solid var(--iss-frame-border);
+  border-top: 4px solid var(--iss-header-accent);
+  box-shadow: var(--iss-bevel-box);
+}
+
+.scoreboard-digits {
+  background: var(--scoreboard-bg);
+  border: 3px solid var(--gold);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.55),
+    3px 3px 0 rgba(4, 11, 28, 0.45);
+}
+[data-theme="light"] .scoreboard-digits {
+  border-color: #1d4ed8;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 rgba(29, 78, 216, 0.22),
+    3px 3px 0 rgba(15, 27, 51, 0.22);
+}
+
+.score-box {
+  border-color: var(--iss-frame-border);
+  box-shadow:
+    inset 1px 1px 0 var(--iss-bevel-light),
+    inset -1px -1px 0 var(--iss-bevel-dark);
+}
+.score-box.live {
+  border-color: var(--pitch);
+}
+
+.match-visor-stage,
+.title-celebration-stage {
+  border-color: var(--iss-frame-border);
+  box-shadow:
+    inset 0 0 0 2px #040b1c,
+    4px 4px 0 rgba(4, 11, 28, 0.35);
+}
+
+/* ==========================================================================
+   MODO CARREIRA (ABA DIRETORIA) — HARMONIZADO AO PADRÃO ISS
+   ========================================================================== */
+.board-hero {
+  border-top: 4px solid var(--iss-header-accent);
+}
+.board-kpi-card {
+  border-color: var(--border-strong);
+  box-shadow: var(--iss-bevel-sm);
+}
+.career-mini-strip {
+  border-color: var(--iss-frame-border);
+  box-shadow: inset 1px 1px 0 var(--iss-bevel-light);
+}

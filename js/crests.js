@@ -836,7 +836,7 @@ function buildStarsSvg(club, size) {
   const startX = 20 - ((count - 1) * 5.8) / 2;
   let html = '';
   for (let i = 0; i < count; i++) {
-    html += `<circle cx="${startX + i * 5.8}" cy="4.2" r="2.1" fill="#facc15" stroke="#78350f" stroke-width="0.6" />`;
+    html += `<circle data-crest-star="1" cx="${startX + i * 5.8}" cy="4.2" r="2.1" fill="#facc15" stroke="#78350f" stroke-width="0.6" />`;
   }
   return { html, hasStars: true };
 }
@@ -844,8 +844,10 @@ function buildStarsSvg(club, size) {
 /**
  * Renderiza o escudo SVG inline do clube em modo híbrido:
  * - Se club.crest.customSvg estiver definido e válido, renderiza o SVG próprio
- *   com IDs/estilos isolados por instância e margem segura para estrelas de título.
- * - Caso contrário (ou se o SVG próprio falhar), usa o motor procedural v3.
+ *   com IDs/estilos isolados por instância e SEM estrelas automáticas de título
+ *   (Sprint 10), aproveitando o box central completo.
+ * - Caso contrário (ou se o SVG próprio falhar), usa o motor procedural v3
+ *   mantendo as estrelas de título da Série A ativas.
  */
 export function renderCrest(club, size = 26) {
   if (!club) return '';
@@ -853,23 +855,21 @@ export function renderCrest(club, size = 26) {
   const uid = `cr_${club.id ?? 'x'}_${size}_${crestUidCounter}`;
   const cfg = getClubCrestConfig(club);
   const height = Math.round(size * 1.15);
-  const stars = buildStarsSvg(club, size);
 
-  // Modo SVG Próprio (híbrido v5)
+  // Modo SVG Próprio (híbrido v5 / Sprint 10: sem estrelas automáticas)
   if (cfg.customSvg) {
     const prepared = prepareCustomSvgForRender(cfg.customSvg, uid);
     if (prepared) {
-      const yOffset = stars.hasStars ? 8.5 : 3;
-      const innerH = stars.hasStars ? 35.5 : 40;
       return `
-        <svg width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
-          <svg x="2" y="${yOffset}" width="36" height="${innerH}" viewBox="${prepared.viewBox}" preserveAspectRatio="xMidYMid meet" class="${prepared.scopedClass}" ${prepared.inheritedAttrs}>
+        <svg class="gm-crest gm-crest--custom" width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
+          <svg x="2" y="3" width="36" height="40" viewBox="${prepared.viewBox}" preserveAspectRatio="xMidYMid meet" class="${prepared.scopedClass}" ${prepared.inheritedAttrs}>
             ${prepared.innerMarkup}
           </svg>
-          ${stars.html}
         </svg>`;
     }
   }
+
+  const stars = buildStarsSvg(club, size);
 
   // Modo Procedural (v3 — padrão e fallback automático)
   const shapeObj = SHAPE_MAP.get(cfg.shape) || SHAPE_MAP.get('shield') || CREST_SHAPES[0];
@@ -1002,7 +1002,7 @@ export function renderCrest(club, size = 26) {
   }
 
   return `
-    <svg width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
+    <svg class="gm-crest gm-crest--procedural" width="${size}" height="${height}" viewBox="0 0 40 46" style="flex-shrink:0; display:inline-block; vertical-align:middle;">
       <defs>
         <clipPath id="${uid}">
           <path d="${shapeObj.path}" />

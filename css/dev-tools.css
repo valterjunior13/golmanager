@@ -145,7 +145,7 @@
 /* Abas internas da gaveta */
 .dev-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 8px 10px;
   background: var(--bg-card);
@@ -392,6 +392,77 @@
   image-rendering: crisp-edges;
 }
 
+/* Bancada Visual Sprint 10 (Ícones 24x24 Hi-Bit & Comparador de Estrelas) */
+.dev-crest-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.dev-crest-card {
+  border: 2px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+.dev-crest-card strong {
+  font-size: 11px;
+  line-height: 1.25;
+}
+.dev-crest-card span {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.dev-icons-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.dev-icon-tile {
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  padding: 7px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  min-height: 62px;
+}
+.dev-icon-key {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  word-break: break-word;
+  opacity: 0.9;
+}
+
+.dev-surface-light {
+  background: #f8fbff;
+  color: #0f1b33;
+  border-color: #93add1;
+}
+.dev-surface-dark {
+  background: #0e1d40;
+  color: #f8fafc;
+  border-color: #4e78c4;
+}
+.dev-surface-royal {
+  background: linear-gradient(180deg, #214db8 0%, #10265e 100%);
+  color: #fde047;
+  border-color: #facc15;
+}
+.dev-surface-score {
+  background: #040b1c;
+  color: #4ade80;
+  border-color: #34d399;
+}
+
 @media (max-width: 560px) {
   .dev-drawer {
     top: 8px;
@@ -402,6 +473,9 @@
     max-width: none;
   }
   .dev-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dev-icons-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
