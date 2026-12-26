@@ -164,12 +164,24 @@
   filter: contrast(1.14) saturate(1.16) drop-shadow(1px 1px 0 rgba(5, 8, 17, 0.45));
 }
 
-/* Ícones pixel-art 16x16 protegidos do filtro dos escudos */
+/* Ícones vetoriais 100x100 protegidos do filtro dos escudos + halo automático */
 .gm-icon {
   display: inline-block;
   vertical-align: -0.18em;
   flex-shrink: 0;
-  image-rendering: pixelated;
+}
+
+.gm-icon-halo {
+  display: inline;
+}
+[data-theme="light"] .gm-icon-halo {
+  display: none;
+}
+[data-theme="light"] .btn-primary .gm-icon-halo,
+[data-theme="light"] .filter-pill.active .gm-icon-halo,
+[data-theme="light"] .mode-tab.active .gm-icon-halo,
+[data-theme="light"] .manual-tab.active .gm-icon-halo {
+  display: inline;
 }
 
 [data-crest-style="retro"] svg.gm-icon {

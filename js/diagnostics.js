@@ -151,29 +151,29 @@ function validateIconsCatalog(errors) {
     }
   }
 
-  if (ICON_GRID_SIZE !== 24) {
-    errors.push(`[Ícones] Resolução base esperada = 24x24 Hi-Bit (encontrado: ${ICON_GRID_SIZE}).`);
+  if (ICON_GRID_SIZE !== 100) {
+    errors.push(`[Ícones] Resolução base esperada = 100x100 vetorial (encontrado: ${ICON_GRID_SIZE}).`);
   }
 
   for (const key of ICON_KEYS) {
-    const svg = renderIcon(key, { size: 24 });
+    const svg = renderIcon(key, { size: 32 });
     if (
       !svg ||
       !svg.startsWith('<svg') ||
       !svg.endsWith('</svg>') ||
-      !svg.includes('viewBox="0 0 24 24"') ||
-      !svg.includes('crispEdges') ||
+      !svg.includes('viewBox="0 0 100 100"') ||
+      !svg.includes('gm-icon-halo') ||
       svg.includes('undefined') ||
       svg.includes('NaN')
     ) {
-      errors.push(`[Ícones] SVG 24x24 Hi-Bit inválido ou corrompido na chave "${key}".`);
+      errors.push(`[Ícones] SVG 100x100 inválido ou sem halo na chave "${key}".`);
     }
     if (/\bid\s*=/i.test(svg)) {
       errors.push(`[Ícones] Atributo id interno proibido encontrado na chave "${key}" (risco de colisão).`);
     }
   }
 
-  const trophySvgs = Object.values(TROPHY_ICON_MAP).map(k => renderIcon(k, { size: 24 }));
+  const trophySvgs = Object.values(TROPHY_ICON_MAP).map(k => renderIcon(k, { size: 32 }));
   if (new Set(trophySvgs).size !== trophySvgs.length) {
     errors.push('[Ícones] Os 6 troféus oficiais precisam ser visualmente distintos entre si.');
   }
@@ -1320,9 +1320,9 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Zero NaN / < 6 KB / anti-fuga'
     },
     {
-      Teste: 'Catálogo de Ícones Pixel-Art Hi-Bit (js/icons.js)',
-      Resultado: `${iconsChecked} ícones ${ICON_GRID_SIZE}x${ICON_GRID_SIZE} Hi-Bit válidos (crispEdges, 6 troféus distintos, 0 IDs)`,
-      Meta: '24x24 Hi-Bit 100% válidos'
+      Teste: 'Catálogo de Ícones Vetoriais 100x100 (js/icons.js)',
+      Resultado: `${iconsChecked} ícones ${ICON_GRID_SIZE}x${ICON_GRID_SIZE} válidos (com halo, 6 troféus distintos, 0 IDs)`,
+      Meta: '100x100 com halo 100% válidos'
     },
     {
       Teste: 'Catálogo, Escudos & Contraste (Dark/Light)',

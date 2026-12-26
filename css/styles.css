@@ -3878,16 +3878,43 @@ select.input-select.input-select-sm {
 }
 
 /* ==========================================================================
-   ÍCONES PIXEL-ART PRÓPRIOS 16x16 (js/icons.js — SPRINT 6.5 / v0.8.5)
+   ÍCONES VETORIAIS 100x100 COM HALO INTELIGENTE (js/icons.js — v1.2.4)
    ========================================================================== */
 .gm-icon {
   display: inline-block;
   vertical-align: -0.18em;
   flex-shrink: 0;
-  image-rendering: pixelated;
 }
 
-/* Protege os ícones 16x16 do filtro retro aplicado aos escudos de clube */
+/* Halo claro (#cbd5e1) ativo no Estádio Noturno e sobre fundos/botões escuros ou coloridos */
+.gm-icon-halo {
+  display: inline;
+}
+[data-theme="light"] .gm-icon-halo {
+  display: none;
+}
+[data-theme="light"] .btn-primary .gm-icon-halo,
+[data-theme="light"] .btn-live .gm-icon-halo,
+[data-theme="light"] .btn-danger .gm-icon-halo,
+[data-theme="light"] .subtab.active .gm-icon-halo,
+[data-theme="light"] .manual-tab.active .gm-icon-halo,
+[data-theme="light"] .snes-menu-btn.is-primary .gm-icon-halo,
+[data-theme="light"] .match-topbar .gm-icon-halo,
+[data-theme="light"] .live-bar .gm-icon-halo,
+[data-theme="light"] .splash-screen .gm-icon-halo,
+[data-theme="light"] .gazette-card .gazette-masthead .gm-icon-halo,
+[data-theme="light"] .jogada-banner .gm-icon-halo,
+[data-theme="light"] .dev-surface-dark .gm-icon-halo,
+[data-theme="light"] .dev-surface-royal .gm-icon-halo,
+[data-theme="light"] .dev-surface-score .gm-icon-halo,
+.gm-icon-halo-on .gm-icon-halo {
+  display: inline;
+}
+.gm-icon-halo-off .gm-icon-halo {
+  display: none !important;
+}
+
+/* Protege os ícones do filtro retro aplicado aos escudos de clube */
 [data-crest-style="retro"] svg.gm-icon {
   filter: none !important;
 }

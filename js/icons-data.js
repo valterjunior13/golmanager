@@ -1,12 +1,16 @@
 /* ==========================================================================
-   AGREGADOR DE SPRITES PIXEL-ART 24x24 HI-BIT SNES (75 ÍCONES — ZERO DOM)
-   Une js/icons-data-a.js (47 ícones) e js/icons-data-b.js (28 ícones).
+   AGREGADOR DE ÍCONES VETORIAIS 100x100 COM HALO (75 ÍCONES — ZERO DOM)
+   Une js/icons-data-core.js (10), js/icons-data-a1.js (18),
+   js/icons-data-a2.js (15), js/icons-data-b1.js (16) e js/icons-data-b2.js (16).
    ========================================================================== */
 
-import { ICON_SPRITES_A } from './icons-data-a.js';
-import { ICON_SPRITES_B } from './icons-data-b.js';
+import { ICON_SPRITES_CORE } from './icons-data-core.js';
+import { ICON_SPRITES_A1 } from './icons-data-a1.js';
+import { ICON_SPRITES_A2 } from './icons-data-a2.js';
+import { ICON_SPRITES_B1 } from './icons-data-b1.js';
+import { ICON_SPRITES_B2 } from './icons-data-b2.js';
 
-export const ICON_GRID_SIZE = 24;
+export const ICON_GRID_SIZE = 100;
 
 export const ICON_GROUPS = [
   {
@@ -51,6 +55,9 @@ export const ICON_GROUPS = [
 ];
 
 export const ICON_SPRITES = {
-  ...ICON_SPRITES_A,
-  ...ICON_SPRITES_B
+  ...ICON_SPRITES_CORE,
+  ...ICON_SPRITES_A1,
+  ...ICON_SPRITES_A2,
+  ...ICON_SPRITES_B1,
+  ...ICON_SPRITES_B2
 };

@@ -1,8 +1,8 @@
 /* ==========================================================================
-   MOTOR DE RENDERIZAÇÃO DE ÍCONES PIXEL-ART 24x24 HI-BIT SNES (ZERO DOM)
-   Sprint 10 (v1.2): Migração completa de 16x16 para 24x24 Hi-Bit SNES
-   com sombreamento em múltiplos tons, compilação por cor em <path> únicos
-   (DOM ultraleve), crispEdges, zero IDs internos e cache em memória.
+   MOTOR DE RENDERIZAÇÃO DE ÍCONES VETORIAIS 100x100 COM HALO (ZERO DOM)
+   Sprint 10 (v1.2.4): Catálogo completo de 75 ícones em viewBox 0 0 100 100
+   com cel-shading em camadas sólidas, zero IDs internos e camada opcional de
+   halo (.gm-icon-halo) ativada via CSS no tema escuro e em botões coloridos.
    ========================================================================== */
 
 import { ICON_GRID_SIZE, ICON_GROUPS, ICON_SPRITES } from './icons-data.js';
@@ -89,33 +89,15 @@ const LEGACY_EMOJI_MAP = [
 
 const compiledIconCache = new Map();
 
-function compileLayersToSvgBody(layers) {
-  let out = '';
-  for (let i = 0; i < layers.length; i++) {
-    const layer = layers[i];
-    const color = layer[0];
-    const rects = layer[1];
-    const opacity = layer[2];
-    if (!rects || rects.length === 0) continue;
-    let d = '';
-    for (let j = 0; j < rects.length; j++) {
-      const r = rects[j];
-      d += `M${r[0]} ${r[1]}h${r[2]}v${r[3]}h-${r[2]}z`;
-    }
-    const opAttr = opacity !== undefined ? ` fill-opacity="${opacity}"` : '';
-    out += `<path fill="${color}"${opAttr} d="${d}"/>`;
+function getCompiledIconMarkup(key) {
+  let markup = compiledIconCache.get(key);
+  if (markup === undefined) {
+    const entry = ICON_SPRITES[key] || ICON_SPRITES.info;
+    const halo = entry.halo ? `<g class="gm-icon-halo">${entry.halo}</g>` : '';
+    markup = `${halo}${entry.body || ''}`;
+    compiledIconCache.set(key, markup);
   }
-  return out;
-}
-
-function getCompiledIconBody(key) {
-  let body = compiledIconCache.get(key);
-  if (body === undefined) {
-    const layers = ICON_SPRITES[key] || ICON_SPRITES.info;
-    body = compileLayersToSvgBody(layers);
-    compiledIconCache.set(key, body);
-  }
-  return body;
+  return markup;
 }
 
 function escapeAttr(str) {
@@ -136,7 +118,7 @@ export function escapeHtml(str) {
 }
 
 /**
- * Renderiza um ícone pixel-art SVG 24x24 Hi-Bit sem IDs internos.
+ * Renderiza um ícone vetorial SVG 100x100 sem IDs internos.
  */
 export function renderIcon(name, options = {}) {
   const resolved = ICON_ALIASES[name] || name;
@@ -147,7 +129,7 @@ export function renderIcon(name, options = {}) {
     ? ` role="img" aria-label="${escapeAttr(options.title)}"`
     : ' aria-hidden="true"';
 
-  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 ${ICON_GRID_SIZE} ${ICON_GRID_SIZE}" shape-rendering="crispEdges" focusable="false"${titleAttr}>${getCompiledIconBody(key)}</svg>`;
+  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 ${ICON_GRID_SIZE} ${ICON_GRID_SIZE}" focusable="false"${titleAttr}>${getCompiledIconMarkup(key)}</svg>`;
 }
 
 export function renderTrophyIcon(trophyKey, size = 16, options = {}) {
@@ -179,7 +161,7 @@ export function renderStars(filled, total = 5, size = 14) {
 
 /**
  * Escapa texto puro e substitui emojis legados (ex.: manchetes antigas do motor/save)
- * por ícones pixel-art SVG seguros apenas na camada de renderização.
+ * por ícones vetoriais SVG seguros apenas na camada de renderização.
  */
 export function renderTextWithIcons(rawText, size = 14) {
   let html = escapeHtml(rawText);

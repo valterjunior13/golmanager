@@ -95,10 +95,11 @@ const devState = {
     channel: 'classico',
     titleKey: 'serieA'
   },
-  // Estado da Bancada Visual Sprint 10 (Ícones 24x24 & Estrelas customSvg)
+  // Estado da Bancada Visual Sprint 10 (Ícones 100x100 com Halo & Estrelas customSvg)
   visual: {
-    iconSize: 24,
+    iconSize: 36,
     bg: 'light',
+    halo: 'auto', // 'auto' | 'on' | 'off'
     group: 'all',
     crestSize: 46
   },
@@ -736,7 +737,7 @@ function renderVisualTabHtml(state) {
 
     <div class="dev-section">
       <div class="dev-section-title">
-        <span>Catálogo ${ICON_GRID_SIZE}×${ICON_GRID_SIZE} Hi-Bit (${activeKeys.length}/${ICON_KEYS.length})</span>
+        <span>Catálogo ${ICON_GRID_SIZE}×${ICON_GRID_SIZE} Vetorial (${activeKeys.length}/${ICON_KEYS.length})</span>
       </div>
       <div class="dev-form-grid">
         <div class="dev-field">
@@ -746,13 +747,23 @@ function renderVisualTabHtml(state) {
         <div class="dev-field">
           <label>Tamanho Render</label>
           <select class="dev-select" data-dev-visual="iconSize">
-            <option value="16" ${vis.iconSize === 16 ? 'selected' : ''}>16px (Compacto)</option>
-            <option value="24" ${vis.iconSize === 24 ? 'selected' : ''}>24px (Nativo 1:1)</option>
-            <option value="36" ${vis.iconSize === 36 ? 'selected' : ''}>36px (Menu SNES)</option>
+            <option value="20" ${vis.iconSize === 20 ? 'selected' : ''}>20px (Compacto)</option>
+            <option value="28" ${vis.iconSize === 28 ? 'selected' : ''}>28px (Abas)</option>
+            <option value="36" ${vis.iconSize === 36 ? 'selected' : ''}>36px (Menu)</option>
+            <option value="48" ${vis.iconSize === 48 ? 'selected' : ''}>48px (Grande)</option>
+            <option value="64" ${vis.iconSize === 64 ? 'selected' : ''}>64px (Destaque)</option>
+          </select>
+        </div>
+        <div class="dev-field span-2">
+          <label>Halo para Fundo Escuro</label>
+          <select class="dev-select" data-dev-visual="halo">
+            <option value="auto" ${vis.halo === 'auto' ? 'selected' : ''}>Automático (conforme fundo)</option>
+            <option value="on" ${vis.halo === 'on' ? 'selected' : ''}>Forçar Halo Ligado</option>
+            <option value="off" ${vis.halo === 'off' ? 'selected' : ''}>Forçar Halo Desligado</option>
           </select>
         </div>
       </div>
-      <div class="dev-icons-grid">
+      <div class="dev-icons-grid ${vis.halo === 'on' ? 'gm-icon-halo-on' : vis.halo === 'off' ? 'gm-icon-halo-off' : ''}">
         ${activeKeys.map(key => `
           <div class="dev-icon-tile ${surfCls}" title="${escapeHtml(key)}">
             ${renderIcon(key, { size: vis.iconSize })}
