@@ -6,14 +6,14 @@
    ========================================================================== */
 
 :root {
-  /* Paleta Estádio Noturno (ISS Deluxe — Azul-Marinho & Royal Esportivo) */
-  --bg-app: #071128;
-  --bg-panel: #0e1d40;
-  --bg-card: #142856;
-  --bg-card-hover: #1b3670;
-  --bg-elevated: #1f3c7a;
-  --border: #2c4f8f;
-  --border-strong: #537cc7;
+  /* Paleta Estádio Noturno (ISS Deluxe SNES — Cobalto + Marinho + Ciano) */
+  --bg-app: #142b82;
+  --bg-panel: #06104a;
+  --bg-card: #0c1b66;
+  --bg-card-hover: #142885;
+  --bg-elevated: #19329e;
+  --border: #2856b8;
+  --border-strong: #38d9ff;
   --inner-bevel: rgba(191, 219, 254, 0.16);
   --text-main: #f8fafc;
   --text-muted: #a9c1e8;
@@ -48,13 +48,12 @@
   --iss-header-accent: #facc15;
   --iss-bevel-light: rgba(191, 219, 254, 0.28);
   --iss-bevel-dark: rgba(3, 8, 22, 0.72);
-  --iss-frame-border: #4e78c4;
-  --iss-frame-outer: #030816;
+  --iss-frame-border: #38d9ff;
+  --iss-frame-outer: #030724;
   --iss-bevel-box:
-    inset 2px 2px 0 var(--iss-bevel-light),
-    inset -2px -2px 0 var(--iss-bevel-dark),
+    inset 0 0 0 1px rgba(56, 217, 255, 0.22),
     0 0 0 1px var(--iss-frame-outer),
-    4px 4px 0 rgba(3, 8, 22, 0.88);
+    3px 3px 0 rgba(3, 7, 36, 0.72);
   --iss-bevel-sm:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -2px 0 rgba(3, 8, 22, 0.45),
