@@ -51,6 +51,7 @@ import {
   renderTextWithIcons
 } from '../js/icons.js';
 import { renderManualModalHtml } from '../js/manuals.js';
+import { downloadTextFile } from '../js/download.js';
 
 const STUDIO_STORAGE_KEY = 'golmanager_crest_studio_draft_v1';
 
@@ -1420,13 +1421,7 @@ function setupEvents() {
 
   document.getElementById('btnDownloadExport')?.addEventListener('click', () => {
     const exp = studioState.lastExport;
-    const blob = new Blob([exp.content], { type: exp.mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = exp.filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(exp.filename, exp.content, exp.mime);
     playConfirmSound();
     showToast(`Arquivo ${exp.filename} baixado!`, 'download');
   });
@@ -1447,4 +1442,4 @@ studioState.clubs = loadDraft();
 studioState.selectedId = studioState.clubs[0]?.id ?? 0;
 setupEvents();
 renderAll(true);
-saveDraft();
+saveDraft();

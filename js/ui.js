@@ -6,6 +6,7 @@
 
 import {
   INITIAL_YEAR,
+  INITIAL_CLUBS_DATA,
   DIV_NAMES,
   DIV_SHORT
 } from './config.js';
@@ -2428,18 +2429,52 @@ export function openSettingsModal(state) {
   `, { wide: true });
 }
 
-function renderSlotOptionsHtml(state, divIdx) {
-  return state.clubs
+function renderSlotOptionsHtml(clubs, divIdx) {
+  return clubs
     .filter(c => c.div === Number(divIdx))
     .sort((a, b) => b.str - a.str || a.name.localeCompare(b.name, 'pt-BR'))
     .map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.abbr)} • Força ${c.str})</option>`)
     .join('');
 }
 
-export function updateImportClubSlotOptions(state, divIdx) {
-  const sel = document.getElementById('importClubSlotSelect');
+/**
+ * Bloco da janela de importação (target: 'new' ou 'replace'), com a própria lista de clubes:
+ * 'new' usa as divisões originais, porque é assim que um novo universo começa;
+ * 'replace' usa as divisões do save em andamento.
+ */
+function renderImportClubOptionHtml({ target, clubs, divIdx, icon, title, divLabel, slotLabel, buttonIcon, buttonText }) {
+  const isNew = target === 'new';
+  const divOptions = DIV_NAMES.map((n, i) =>
+    `<option value="${i}" ${i === divIdx ? 'selected' : ''}>${n}</option>`
+  ).join('');
+
+  return `
+    <div style="background:var(--bg-card); border:2px solid var(${isNew ? '--pitch' : '--border'}); border-radius:var(--radius-sm); padding:12px; margin-bottom:10px;">
+      <div style="display:flex; align-items:center; gap:6px; font-size:13.5px; font-weight:800; margin-bottom:8px;">${renderIcon(icon, { size: 18 })} ${title}</div>
+      <div class="import-club-form" style="margin-bottom:10px;">
+        <div class="import-club-field">
+          <label for="importClubDiv-${target}">${divLabel}</label>
+          <select id="importClubDiv-${target}" class="input-select" data-action="change-import-club-div" data-import-target="${target}">
+            ${divOptions}
+          </select>
+        </div>
+        <div class="import-club-field">
+          <label for="importClubSlot-${target}">${slotLabel}</label>
+          <select id="importClubSlot-${target}" class="input-select">
+            ${renderSlotOptionsHtml(clubs, divIdx)}
+          </select>
+        </div>
+      </div>
+      <button type="button" class="btn ${isNew ? 'btn-primary' : ''}" data-action="confirm-import-club-${target}">
+        ${renderIcon(buttonIcon, { size: 16 })} ${buttonText}
+      </button>
+    </div>`;
+}
+
+export function updateImportClubSlotOptions(state, target, divIdx) {
+  const sel = document.getElementById(`importClubSlot-${target}`);
   if (sel) {
-    sel.innerHTML = renderSlotOptionsHtml(state, divIdx);
+    sel.innerHTML = renderSlotOptionsHtml(target === 'new' ? INITIAL_CLUBS_DATA : state.clubs, divIdx);
   }
 }
 
@@ -2447,10 +2482,6 @@ export function openImportClubModal(state, clubData) {
   uiState.pendingClubImport = clubData;
   const targetDiv = Number.isInteger(clubData.div) && clubData.div >= 0 && clubData.div <= 3 ? clubData.div : 0;
   const hasCustomSvg = Boolean(clubData.crest && clubData.crest.customSvg);
-
-  const divOptions = DIV_NAMES.map((n, i) =>
-    `<option value="${i}" ${i === targetDiv ? 'selected' : ''}>${n}</option>`
-  ).join('');
 
   openModal(`
     <div class="modal-header">
@@ -2469,29 +2500,28 @@ export function openImportClubModal(state, clubData) {
       </div>
     </div>
 
-    <div class="import-club-form">
-      <div class="import-club-field">
-        <label for="importClubDivSelect">Divisão onde vai jogar</label>
-        <select id="importClubDivSelect" class="input-select" data-action="change-import-club-div">
-          ${divOptions}
-        </select>
-      </div>
-      <div class="import-club-field">
-        <label for="importClubSlotSelect">Substituir qual clube da divisão?</label>
-        <select id="importClubSlotSelect" class="input-select">
-          ${renderSlotOptionsHtml(state, targetDiv)}
-        </select>
-      </div>
-    </div>
-
-    <div style="display:flex; flex-direction:column; gap:8px;">
-      <button type="button" class="btn btn-primary" data-action="confirm-import-club-new">
-        ${renderIcon('play', { size: 16 })} Iniciar Novo Universo (${INITIAL_YEAR}) com este Clube
-      </button>
-      <button type="button" class="btn" data-action="confirm-import-club-replace">
-        ${renderIcon('swap', { size: 16 })} Apenas atualizar identidade desse slot no Save Atual (mantém tabela e histórico)
-      </button>
-    </div>
+    ${renderImportClubOptionHtml({
+      target: 'new',
+      clubs: INITIAL_CLUBS_DATA,
+      divIdx: targetDiv,
+      icon: 'spark',
+      title: `Iniciar Novo Universo (${INITIAL_YEAR}) com este Clube`,
+      divLabel: 'Divisão de estreia',
+      slotLabel: 'Substituir qual clube?',
+      buttonIcon: 'play',
+      buttonText: 'Criar Novo Universo'
+    })}
+    ${renderImportClubOptionHtml({
+      target: 'replace',
+      clubs: state.clubs,
+      divIdx: targetDiv,
+      icon: 'swap',
+      title: 'Atualizar Identidade no Save Atual (mantém força, tabela e histórico)',
+      divLabel: 'Divisão no save atual',
+      slotLabel: 'Clube a atualizar',
+      buttonIcon: 'swap',
+      buttonText: 'Atualizar no Save Atual'
+    })}
   `);
 }
 

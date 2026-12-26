@@ -1675,16 +1675,6 @@ export function advanceToNextSeason(state) {
   initSeasonCompetitions(state);
 }
 
-/**
- * Simula múltiplas temporadas completas em sequência (botão +5 Temporadas).
- */
-export function simulateMultipleSeasons(state, count = 5) {
-  for (let i = 0; i < count; i++) {
-    simulateRemainingSeason(state);
-    advanceToNextSeason(state);
-  }
-}
-
 /* ==========================================================================
    INSPEÇÃO ANALÍTICA DE PROBABILIDADES E INDICADORES (MODO DEV & CALIBRAÇÃO)
    Usa exatamente as mesmas fórmulas e constantes de computeMatchBaseLambdas,
@@ -1893,4 +1883,4 @@ export function inspectMatchProbabilities(homeClub, awayClub, options = {}) {
     },
     topScores: allScores.slice(0, 6)
   };
-}
+}

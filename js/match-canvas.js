@@ -7,7 +7,12 @@
 
 const LOGICAL_W = 256;
 const LOGICAL_H = 128;
-const FRAME_INTERVAL_MS = 1000 / 30;
+// O ritmo das animações é medido em "ticks" de tempo (30 por segundo). A tela é
+// desenhada em todos os quadros do monitor (60 em telas de 60 Hz) sem que a
+// velocidade dependa disso; acima de 90 Hz, os quadros excedentes são pulados.
+const TICK_MS = 1000 / 30;
+const MIN_FRAME_MS = 1000 / 90;
+const MAX_FRAME_GAP_MS = 100;
 
 const DEFAULT_SPONSORS = [
   { brand: 'Pneus Carecaço', short: 'PNEUS CARECACO', bg: '#1e293b', fg: '#facc15' },
@@ -17,6 +22,24 @@ const DEFAULT_SPONSORS = [
   { brand: 'Café Virado no Jiraya', short: 'CAFE JIRAYA', bg: '#451a03', fg: '#fde047' },
   { brand: 'Auto Peças Quebra-Galho', short: 'QUEBRA-GALHO', bg: '#0f172a', fg: '#38bdf8' }
 ];
+
+/**
+ * Marca o compasso do visor: devolve quantos ticks se passaram desde o último
+ * desenho, ou 0 quando ainda não é hora de desenhar (telas acima de 60 Hz).
+ */
+function createFrameClock() {
+  let lastTs = null;
+  return ts => {
+    if (lastTs === null) {
+      lastTs = ts;
+      return 1;
+    }
+    const elapsed = ts - lastTs;
+    if (elapsed < MIN_FRAME_MS - 0.5) return 0;
+    lastTs = ts;
+    return Math.min(elapsed, MAX_FRAME_GAP_MS) / TICK_MS;
+  };
+}
 
 /* ==========================================================================
    UTILITÁRIOS DE CORES & RESOLVEDOR DE CHOQUE DE UNIFORMES (PURO)
@@ -103,12 +126,12 @@ function getClubPaletteCandidates(club) {
   return out;
 }
 
-function pickKeeperColor(shirtA, shirtB) {
+function pickKeeperColor(...otherShirts) {
   const candidates = ['#facc15', '#38bdf8', '#f97316', '#a855f7', '#ec4899', '#e2e8f0'];
   let best = candidates[0];
   let bestScore = -1;
   for (const cand of candidates) {
-    const score = Math.min(colorDist(cand, shirtA), colorDist(cand, shirtB));
+    const score = Math.min(...otherShirts.map(shirt => colorDist(cand, shirt)));
     if (score > bestScore) {
       bestScore = score;
       best = cand;
@@ -152,7 +175,7 @@ export function resolveMatchKitColors(homeClub, awayClub) {
 
   const awayShorts = getLum(awayShirt) > 175 ? '#0f172a' : '#f8fafc';
   const homeKeeper = pickKeeperColor(homeShirt, awayShirt);
-  const awayKeeper = pickKeeperColor(awayShirt, homeKeeper);
+  const awayKeeper = pickKeeperColor(awayShirt, homeKeeper, homeShirt);
 
   return {
     home: {
@@ -811,7 +834,7 @@ function drawPostScene(ctx, progress, tick, kits, v, sponsors) {
   const atkKit = isHome ? kits.home : kits.away;
   const defKit = isHome ? kits.away : kits.home;
   const hitT = 0.48;
-  const shakeX = progress >= hitT && progress < 0.78 ? ((tick % 2 === 0) ? 2 : -2) : 0;
+  const shakeX = progress >= hitT && progress < 0.78 ? ((Math.floor(tick) % 2 === 0) ? 2 : -2) : 0;
 
   drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false });
   drawSideGoalPost(ctx, 'right', shakeX);
@@ -943,7 +966,7 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
 
   // Postes e travessão
   const postShake = penState.phase === 'result' && penState.lastKick?.outcome === 'post' && penState.progress < 0.7
-    ? ((tick % 2 === 0) ? 2 : -2)
+    ? ((Math.floor(tick) % 2 === 0) ? 2 : -2)
     : 0;
   pxRect(ctx, gx + postShake, gy, 4, gh, '#f8fafc');
   pxRect(ctx, gx + gw - 4 + postShake, gy, 4, gh, '#f8fafc');
@@ -1061,7 +1084,7 @@ export function createMatchVisorController(canvasEl) {
   if (ctx) ctx.imageSmoothingEnabled = false;
 
   let rafId = null;
-  let lastFrameTs = 0;
+  let nextTicks = createFrameClock();
   let tick = 0;
   let destroyed = false;
 
@@ -1149,17 +1172,17 @@ export function createMatchVisorController(canvasEl) {
   function loop(ts) {
     if (destroyed) return;
     rafId = window.requestAnimationFrame(loop);
-    if (ts - lastFrameTs < FRAME_INTERVAL_MS) return;
-    lastFrameTs = ts;
+    const ticks = nextTicks(ts);
+    if (ticks === 0) return;
     if (!matchState.paused || penaltyMode || activeVignette?.scene === 'prematch' || activeVignette?.scene === 'whistle') {
-      tick += 1;
+      tick += ticks;
     }
     renderFrame(ts);
   }
 
   function ensureRunning() {
     if (destroyed || rafId !== null || !canvas) return;
-    lastFrameTs = 0;
+    nextTicks = createFrameClock();
     rafId = window.requestAnimationFrame(loop);
   }
 
@@ -1381,11 +1404,11 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
   ];
 
   let rafId = null;
-  let lastTs = 0;
+  let nextTicks = createFrameClock();
   let tick = 0;
   let destroyed = false;
 
-  function draw() {
+  function draw(ticks) {
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
 
@@ -1411,8 +1434,8 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
     pxRect(ctx, 0, 56, LOGICAL_W, 18, '#1e293b');
     for (let x = 2; x < LOGICAL_W - 2; x += 6) {
       const jump = ((tick >> 2) + x) % 2 === 0 ? -1 : 0;
-      pxRect(ctx, x, 60 + jump, 4, 4, (x % 12 === 0) ? c1 : c2);
-      pxRect(ctx, x + 2, 67 - jump, 3, 4, (x % 18 === 0) ? '#facc15' : '#f8fafc');
+      pxRect(ctx, x, 60 + jump, 4, 4, (x % 12 === 2) ? c1 : c2);
+      pxRect(ctx, x + 2, 67 - jump, 3, 4, (x % 18 === 2) ? '#facc15' : '#f8fafc');
     }
 
     // Gramado
@@ -1445,8 +1468,8 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
 
     // Chuva contínua de confetes
     for (const cf of confetti) {
-      cf.y += cf.vy;
-      cf.x += cf.vx + Math.sin(tick * 0.08 + cf.y * 0.1) * 0.25;
+      cf.y += cf.vy * ticks;
+      cf.x += (cf.vx + Math.sin(tick * 0.08 + cf.y * 0.1) * 0.25) * ticks;
       if (cf.y > LOGICAL_H) {
         cf.y = -2;
         cf.x = Math.random() * LOGICAL_W;
@@ -1466,16 +1489,16 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
   function loop(ts) {
     if (destroyed) return;
     rafId = window.requestAnimationFrame(loop);
-    if (ts - lastTs < FRAME_INTERVAL_MS) return;
-    lastTs = ts;
-    tick += 1;
-    draw();
+    const ticks = nextTicks(ts);
+    if (ticks === 0) return;
+    tick += ticks;
+    draw(ticks);
   }
 
   return {
     start() {
       if (destroyed || !canvas || rafId !== null) return;
-      lastTs = 0;
+      nextTicks = createFrameClock();
       rafId = window.requestAnimationFrame(loop);
     },
     destroy() {

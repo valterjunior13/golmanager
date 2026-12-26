@@ -6,6 +6,7 @@
    ========================================================================== */
 
 import {
+  INITIAL_YEAR,
   DIV_NAMES,
   CAREER_CONFIG,
   TACTICS_CONFIG
@@ -592,7 +593,7 @@ export function renderFiredModalHtml(state) {
 
       <div class="season-summary-footer">
         <button type="button" class="btn btn-danger" data-action="reset-universe">
-          ${renderIcon('trash', { size: 15 })} Encerrar Carreira e Iniciar Novo Universo (2026)
+          ${renderIcon('trash', { size: 15 })} Encerrar Carreira e Iniciar Novo Universo (${INITIAL_YEAR})
         </button>
       </div>
     </div>`;

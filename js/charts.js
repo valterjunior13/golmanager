@@ -5,7 +5,7 @@
 
 import { DIV_NAMES } from './config.js';
 import { getAccessibleClubColor, renderCrest } from './crests.js';
-import { renderTrophyIcon, renderTrophyRepeat } from './icons.js';
+import { escapeHtml, renderTrophyIcon, renderTrophyRepeat } from './icons.js';
 import {
   getDivisionsConfig,
   getClubById,
@@ -13,8 +13,12 @@ import {
   getSortedStandings
 } from './engine.js';
 
-function escAttr(str) {
-  return String(str).replace(/"/g, '&quot;');
+/**
+ * Protege um trecho HTML para uso em data-tip. O navegador desfaz um nível de
+ * escape ao ler o atributo, então "&" também precisa ser escapado aqui.
+ */
+function escAttr(html) {
+  return String(html).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 }
 
 function getCurrentTheme() {
@@ -160,14 +164,14 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
     row.posHistory.forEach((pos, rIdx) => {
       const cx = xFor(rIdx).toFixed(1);
       const cy = yFor(pos).toFixed(1);
-      const tip = escAttr(`<strong>${club.name}</strong><br>Rodada ${rIdx + 1}: ${pos}º lugar`);
+      const tip = escAttr(`<strong>${escapeHtml(club.name)}</strong><br>Rodada ${rIdx + 1}: ${pos}º lugar`);
       linesSvg += `<circle cx="${cx}" cy="${cy}" r="${dotRadius}" fill="${lineColor}" stroke="var(--bg-panel)" stroke-width="${isCrowded ? 0.7 : 1.1}" opacity="${opacity}" class="svg-tip-target" data-tip="${tip}" />`;
     });
 
     const lastPos = row.posHistory[row.posHistory.length - 1];
     const lastX = xFor(row.posHistory.length - 1);
     const lastY = yFor(lastPos);
-    linesSvg += `<text x="${(lastX + 8).toFixed(1)}" y="${(lastY + 3.5).toFixed(1)}" fill="${isFollowed ? 'var(--gold)' : 'var(--text-main)'}" font-size="${isCrowded ? 10 : 11}" font-weight="${isFollowed ? '800' : '600'}">${club.abbr} (${lastPos}º)</text>`;
+    linesSvg += `<text x="${(lastX + 8).toFixed(1)}" y="${(lastY + 3.5).toFixed(1)}" fill="${isFollowed ? 'var(--gold)' : 'var(--text-main)'}" font-size="${isCrowded ? 10 : 11}" font-weight="${isFollowed ? '800' : '600'}">${escapeHtml(club.abbr)} (${lastPos}º)</text>`;
   });
 
   return `
@@ -199,10 +203,10 @@ export function renderRankingBarChart(state) {
     const barW = Math.max(4, (club.rankPoints / maxPts) * innerW);
     const barColor = getAccessibleClubColor(club, theme);
     const isFollowed = state.followedClubId === club.id;
-    const tip = escAttr(`<strong>${idx + 1}º ${club.name}</strong><br>${club.rankPoints} pts • ${DIV_NAMES[club.div]} (Força ${club.str})`);
+    const tip = escAttr(`<strong>${idx + 1}º ${escapeHtml(club.name)}</strong><br>${club.rankPoints} pts • ${DIV_NAMES[club.div]} (Força ${club.str})`);
 
     bars += `
-      <text x="${padL - 8}" y="${y + 15}" text-anchor="end" fill="${isFollowed ? 'var(--gold)' : 'var(--text-main)'}" font-size="11.5" font-weight="${isFollowed ? '800' : '600'}">${idx + 1}. ${club.name}</text>
+      <text x="${padL - 8}" y="${y + 15}" text-anchor="end" fill="${isFollowed ? 'var(--gold)' : 'var(--text-main)'}" font-size="11.5" font-weight="${isFollowed ? '800' : '600'}">${idx + 1}. ${escapeHtml(club.name)}</text>
       <rect x="${padL}" y="${y + 4}" width="${barW.toFixed(1)}" height="16" rx="4" fill="${barColor}" stroke="var(--border)" stroke-width="0.6" opacity="0.92" class="svg-tip-target" data-tip="${tip}" />
       <text x="${(padL + barW + 6).toFixed(1)}" y="${y + 16}" fill="var(--text-muted)" font-size="11" font-weight="700">${club.rankPoints}</text>`;
   });
@@ -245,7 +249,7 @@ export function renderTitlesStackedChart(state) {
     const c = item.club;
     const isFollowed = state.followedClubId === c.id;
     const tip = escAttr(
-      `<strong>${c.name}</strong><br>Série A: ${c.titles.serieA} | Copa: ${c.titles.cup} | Supercopa: ${c.titles.supercup}<br>Série B: ${c.titles.serieB} | Série C: ${c.titles.serieC} | Série D: ${c.titles.serieD}`
+      `<strong>${escapeHtml(c.name)}</strong><br>Série A: ${c.titles.serieA} | Copa: ${c.titles.cup} | Supercopa: ${c.titles.supercup}<br>Série B: ${c.titles.serieB} | Série C: ${c.titles.serieC} | Série D: ${c.titles.serieD}`
     );
 
     const groups = [];
@@ -282,7 +286,7 @@ export function renderTitlesStackedChart(state) {
         <div style="display:flex; align-items:center; gap:8px; min-width:155px; flex-shrink:0;">
           <span class="num" style="font-size:11px; font-weight:800; color:var(--text-dim); width:18px; text-align:right;">${idx + 1}.</span>
           ${renderCrest(c, 20)}
-          <span class="club-link clickable" data-action="open-club-modal" data-club-id="${c.id}" style="font-size:12.5px; font-weight:${isFollowed ? '800' : '600'}; color:${isFollowed ? 'var(--gold)' : 'var(--text-main)'}; white-space:nowrap;">${c.name}</span>
+          <span class="club-link clickable" data-action="open-club-modal" data-club-id="${c.id}" style="font-size:12.5px; font-weight:${isFollowed ? '800' : '600'}; color:${isFollowed ? 'var(--gold)' : 'var(--text-main)'}; white-space:nowrap;">${escapeHtml(c.name)}</span>
         </div>
         <div style="flex:1; display:flex; flex-wrap:wrap; align-items:center; gap:9px; line-height:1;">
           ${groups.join('')}
@@ -324,7 +328,7 @@ export function renderClubStrengthHistoryChart(state, clubId) {
   const hist = club.seasonHistory || [];
 
   if (hist.length === 0) {
-    return `<p style="color:var(--text-muted); padding:20px 0;">Conclua ao menos 1 temporada para acompanhar a curva histórica de força e divisões do <strong>${club.name}</strong>.</p>`;
+    return `<p style="color:var(--text-muted); padding:20px 0;">Conclua ao menos 1 temporada para acompanhar a curva histórica de força e divisões do <strong>${escapeHtml(club.name)}</strong>.</p>`;
   }
 
   const theme = getCurrentTheme();
@@ -359,7 +363,7 @@ export function renderClubStrengthHistoryChart(state, clubId) {
     const cx = xFor(i).toFixed(1);
     const cy = yFor(h.str).toFixed(1);
     const color = divColors[h.div] || '#94a3b8';
-    const tip = escAttr(`<strong>${club.name} (${h.year})</strong><br>${DIV_NAMES[h.div]} — ${h.pos}º lugar (${h.pts} pts)<br>Força: ${h.str} • Copa: ${h.cup}`);
+    const tip = escAttr(`<strong>${escapeHtml(club.name)} (${h.year})</strong><br>${DIV_NAMES[h.div]} — ${h.pos}º lugar (${h.pts} pts)<br>Força: ${h.str} • Copa: ${escapeHtml(h.cup)}`);
     dots += `<circle cx="${cx}" cy="${cy}" r="5" fill="${color}" stroke="#fff" stroke-width="1.3" class="svg-tip-target" data-tip="${tip}" />`;
     if (i % stepLabel === 0 || i === hist.length - 1) {
       dots += `<text x="${cx}" y="${H - 10}" text-anchor="middle" fill="var(--text-muted)" font-size="10">${h.year}</text>`;
@@ -378,4 +382,4 @@ export function renderClubStrengthHistoryChart(state, clubId) {
       <span class="legend-item"><span class="legend-swatch" style="background:#10b981"></span>Série C</span>
       <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8"></span>Série D</span>
     </div>`;
-}
+}

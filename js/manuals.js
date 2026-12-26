@@ -4,6 +4,7 @@
    Sprint 8 (v1.0): Nova 8ª aba — Carreira, Diretoria, Cartas & Mercado.
    ========================================================================== */
 
+import { INITIAL_YEAR } from './config.js';
 import { renderIcon, renderTrophyIcon } from './icons.js';
 
 export const MANUAL_TOPICS = [
@@ -193,7 +194,7 @@ function renderTopicBody(topicId) {
           <h4>${renderIcon('bracket', { size: 15 })} Formato Oficial — 80 Clubes em 7 Fases</h4>
           <p>Todos os 80 clubes das Séries A, B, C e D disputam a Copa Nacional em <strong>jogo único eliminatório</strong>. Em caso de empate no tempo normal, a vaga é decidida nos <strong>pênaltis</strong> (com animação cobrança a cobrança no visor quando você comanda ao vivo).</p>
           <ul class="manual-list">
-            <li><strong>1ª Fase (64 clubes → 32 jogos):</strong> disputada pelos 4 recém-promovidos à Série A + os 60 clubes das Séries B, C e D. (Na temporada inicial de 2026, os 4 clubes de menor força/ranking da Série A simulam os recém-promovidos.)</li>
+            <li><strong>1ª Fase (64 clubes → 32 jogos):</strong> disputada pelos 4 recém-promovidos à Série A + os 60 clubes das Séries B, C e D. (Na temporada inicial de ${INITIAL_YEAR}, os 4 clubes de menor força/ranking da Série A simulam os recém-promovidos.)</li>
             <li><strong>2ª Fase (32 clubes → 16 jogos):</strong> os 32 vencedores da 1ª Fase se enfrentam.</li>
             <li><strong>3ª Fase (32 clubes → 16 jogos):</strong> entram os <strong>16 remanescentes da Série A</strong> do ano anterior contra os 16 classificados da 2ª Fase, todos jogando em casa.</li>
             <li><strong>Fase Final (Oitavas, Quartas, Semifinais e Grande Final):</strong> chaveamento em árvore até o campeão.</li>
@@ -239,7 +240,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>Defina um <code>viewBox</code> quadrado ou levemente vertical</strong> (ex.: <code>viewBox="0 0 100 100"</code> ou <code>0 0 80 92</code>) sem sobras gigantes transparentes ao redor.</li>
             <li><strong>Pense nos 18px e 24px:</strong> linhas muito finas e textos minúsculos viram borrão nas tabelas e na Copa. Formas vetoriais limpas e cores de alto contraste ficam nítidas em qualquer tela.</li>
-            <li><strong>Ajuste as cores c1 / c2 / c3 do clube:</strong> mesmo usando SVG próprio, essas cores continuam definindo a cor do seu time nos <strong>Gráficos de Evolução</strong>, nos uniformes do <strong>Visor Pixel-Art</strong> e na barra de pressão.</li>
+            <li><strong>Ajuste as cores c1 / c2 / c3 do clube:</strong> mesmo usando SVG próprio, essas cores continuam definindo a cor do seu time nos <strong>Gráficos de Evolução</strong>. Já os uniformes do <strong>Visor Pixel-Art</strong> e a barra de pressão usam as cores principais do próprio SVG.</li>
             <li><strong>Evite PNG/JPG embutido dentro do SVG:</strong> tags <code>&lt;image&gt;</code> são removidas automaticamente para manter nitidez vetorial e não lotar a memória do navegador.</li>
           </ul>
         </div>
@@ -265,7 +266,7 @@ function renderTopicBody(topicId) {
             <li>Clique no botão verde <strong>Enviar Clube para o Jogo</strong> (disponível na barra superior ou no card de preview do clube).</li>
             <li>Escolha o modo de envio:
               <ul class="manual-sublist">
-                <li><strong>Iniciar Novo Universo com este Clube (Recomendado):</strong> escolha em qual divisão (Séries A–D) ele vai estrear e qual dos 20 clubes daquela série ele substituirá. O jogo abre direto na <strong>Tela Clássica de Seleção</strong> com o seu clube em destaque pronto para dar o pontapé inicial em 2026!</li>
+                <li><strong>Iniciar Novo Universo com este Clube (Recomendado):</strong> escolha em qual divisão (Séries A–D) ele vai estrear e qual dos 20 clubes daquela série ele substituirá. O jogo abre direto na <strong>Tela Clássica de Seleção</strong> com o seu clube em destaque pronto para dar o pontapé inicial em ${INITIAL_YEAR}!</li>
                 <li><strong>Atualizar Clube no Save Atual:</strong> substitui o nome, sigla, cidade e escudo de um time dentro do seu campeonato já em andamento, preservando toda a tabela, calendário e histórico.</li>
               </ul>
             </li>

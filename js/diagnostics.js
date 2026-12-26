@@ -1170,6 +1170,9 @@ function validateKnockouts(state, errors, seasonNum) {
   }
 }
 
+// Com 10.000 jogos o acaso sozinho passava de 2% em ~2 de cada 100 execuções (falso alarme)
+const NEUTRAL_SAMPLE_SIZE = 40000;
+
 function runStatisticalBenchmark(sampleSize = 10000) {
   const dummyA = { id: 1001, str: 75 };
   const dummyB = { id: 1002, str: 75 };
@@ -1189,7 +1192,7 @@ function runStatisticalBenchmark(sampleSize = 10000) {
   let neutralDraws = 0;
   let neutralRightWins = 0;
 
-  for (let i = 0; i < sampleSize; i++) {
+  for (let i = 0; i < NEUTRAL_SAMPLE_SIZE; i++) {
     const res = simulateMatchResult(dummyA, dummyB, true, false, null, null);
     if (res.hg > res.ag) neutralLeftWins++;
     else if (res.hg === res.ag) neutralDraws++;
@@ -1200,9 +1203,9 @@ function runStatisticalBenchmark(sampleSize = 10000) {
   const drawPct = (homeDraws / sampleSize) * 100;
   const awayWinPct = (awayWins / sampleSize) * 100;
 
-  const neutralLeftPct = (neutralLeftWins / sampleSize) * 100;
-  const neutralDrawPct = (neutralDraws / sampleSize) * 100;
-  const neutralRightPct = (neutralRightWins / sampleSize) * 100;
+  const neutralLeftPct = (neutralLeftWins / NEUTRAL_SAMPLE_SIZE) * 100;
+  const neutralDrawPct = (neutralDraws / NEUTRAL_SAMPLE_SIZE) * 100;
+  const neutralRightPct = (neutralRightWins / NEUTRAL_SAMPLE_SIZE) * 100;
   const neutralDiffPct = Math.abs(neutralLeftPct - neutralRightPct);
 
   return {
@@ -1375,7 +1378,7 @@ export function runDiagnostics(seasons = 50) {
       Meta: '45–49% / 24–28% / 25–29%'
     },
     {
-      Teste: 'Campo Neutro (10.000 jogos, força igual)',
+      Teste: 'Campo Neutro (40.000 jogos, força igual)',
       Resultado: `Esq ${stats.neutralLeftPct.toFixed(2)}% | Empate ${stats.neutralDrawPct.toFixed(2)}% | Dir ${stats.neutralRightPct.toFixed(2)}% (Δ ${stats.neutralDiffPct.toFixed(2)}%)`,
       Meta: 'Diferença < 2,00%'
     },

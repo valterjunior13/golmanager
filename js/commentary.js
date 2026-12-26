@@ -141,7 +141,7 @@ export function generatePreMatchIntro(session, styleId = 'classico') {
       tone: 'info',
       icon: 'tv',
       text: pick([
-        `Boa noite, torcedor ligado na Rede Blob! ${comp}: ${home} e ${away} entram em campo para um ${matchupFlavor}.`,
+        `Boa noite, torcedor ligado na Rede Blob! ${comp}: ${home} e ${away} entram em campo. Cenário de ${matchupFlavor}.`,
         `Atenção, amigos do futebol na Rede Blob! Tudo pronto no gramado para ${home} x ${away}, pela ${comp}. Expectativa de grande espetáculo!`,
         `Equipes perfiladas, estádio pulsante na tela da Rede Blob! ${home} recebe o ${away} (${comp}) — haja coração para acompanhar os próximos 90 minutos!`
       ])
@@ -297,6 +297,7 @@ export function evaluateMatchAnomaly(session) {
 
   const userWon = userGoals > oppGoals || (session.isKnockout && session.winnerId === (isHome ? session.homeId : session.awayId));
   const userDrew = userGoals === oppGoals;
+  const userEliminated = Boolean(session.isKnockout) && !userWon;
   const tm = session.tacticMinutes || {};
 
   if ((tm.tudo_ou_nada || 0) >= 28 && userWon) {
@@ -307,7 +308,7 @@ export function evaluateMatchAnomaly(session) {
     };
   }
 
-  if ((tm.retranca || 0) >= 32 && (userWon || (userDrew && oppStr >= userStr + 5)) && oppChances >= 3) {
+  if ((tm.retranca || 0) >= 32 && (userWon || (userDrew && !userEliminated && oppStr >= userStr + 5)) && oppChances >= 3) {
     return {
       code: 'bus_parked_heroics',
       label: 'Muralha Improvável',
@@ -614,6 +615,15 @@ function getCareerNewsMeta(news) {
   return map[news.type] || { tag: 'DIRETORIA', icon: 'briefcase', tone: 'default', promoteHeadline: false };
 }
 
+/**
+ * Publica a edição do Jogada! no state e consome a notícia de bastidores, para
+ * que ela saia em uma única edição em vez de se repetir a cada rodada.
+ */
+export function publishRoundGazette(state, dateResult, options = {}) {
+  state.gazette = buildRoundGazette(state, dateResult, options);
+  if (state.career) state.career.lastNews = null;
+}
+
 /* ==========================================================================
    JOGADA! — CAPA E EDIÇÃO COMPLETA DA RODADA (COMPACTA PARA O STATE)
    Mantém o campo interno state.gazette para 100% de compatibilidade (v7).
@@ -771,6 +781,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
     const gapA = standingsA[0].pts - standingsA[1].pts;
 
     let biggestWin = null;
+    let widestMargin = 0;
     let biggestUpset = null;
     let followedMatchInfo = null;
 
@@ -781,6 +792,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         const cA = getClubById(state, m.awayId);
         const diff = Math.abs(m.hg - m.ag);
         const totalGoals = m.hg + m.ag;
+        widestMargin = Math.max(widestMargin, diff);
 
         if (state.followedClubId !== null && (m.homeId === state.followedClubId || m.awayId === state.followedClubId)) {
           followedMatchInfo = { m, cH, cA, league };
@@ -808,7 +820,9 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         icon: 'trophy-a',
         badge: 'CAMPEÃO NACIONAL',
         title: `${leaderA.name.toUpperCase()} É CAMPEÃO DA SÉRIE A ${year}!`,
-        subtitle: `Fechou as ${totalRounds} rodadas com ${standingsA[0].pts} pontos, ${gapA} à frente do vice ${secondA.name}.`,
+        subtitle: gapA > 0
+          ? `Fechou as ${totalRounds} rodadas com ${standingsA[0].pts} pontos, ${gapA} à frente do vice ${secondA.name}.`
+          : `Fechou as ${totalRounds} rodadas com ${standingsA[0].pts} pontos e superou o vice ${secondA.name} nos critérios de desempate.`,
         tone: 'gold',
         homeId: leaderA.id,
         awayId: secondA.id,
@@ -882,7 +896,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       stories.push({
         tag: 'BOLA CHEIA',
         title: `${w.name} brilha na ${biggestWin.league.name}`,
-        text: `Vitória por ${Math.max(biggestWin.m.hg, biggestWin.m.ag)}x${Math.min(biggestWin.m.hg, biggestWin.m.ag)} sobre o ${l.name} foi o placar mais elástico da rodada.`
+        text: `Vitória por ${Math.max(biggestWin.m.hg, biggestWin.m.ag)}x${Math.min(biggestWin.m.hg, biggestWin.m.ag)} sobre o ${l.name} foi ${biggestWin.diff === widestMargin ? 'o placar mais elástico' : 'o grande destaque'} da rodada.`
       });
     }
 

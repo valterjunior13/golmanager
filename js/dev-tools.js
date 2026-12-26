@@ -36,7 +36,7 @@ import {
   COMMENTATOR_STYLES,
   getVisorSponsorBoards,
   getPreMatchVisorCaption,
-  buildRoundGazette
+  publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { runDiagnostics } from './diagnostics.js';
@@ -114,6 +114,7 @@ let fpsRafId = null;
 let fpsFrameCount = 0;
 let fpsWindowStart = 0;
 let previewVisorCtrl = null;
+let previewInPenalties = false;
 let listenersBound = false;
 
 /* ==========================================================================
@@ -243,6 +244,7 @@ function destroyPreviewVisor() {
     previewVisorCtrl.destroy();
     previewVisorCtrl = null;
   }
+  previewInPenalties = false;
 }
 
 function mountPreviewVisor() {
@@ -271,6 +273,12 @@ function mountPreviewVisor() {
     isHalftime: false,
     completed: false
   });
+}
+
+/** Prepara o visor para um lance de jogo (fora do modo pênaltis, que ignora lances). */
+function readyPreviewForMatchEvent() {
+  if (!previewVisorCtrl || previewInPenalties) mountPreviewVisor();
+  return Boolean(previewVisorCtrl);
 }
 
 /* ==========================================================================
@@ -305,7 +313,7 @@ function renderPerfTabHtml(state) {
         <div class="dev-diag-list num">
           <div><strong>Build / Save:</strong> ${escapeHtml(BUILD_INFO.version)} • saveVersion = ${state.saveVersion} • Pico ${r.peakJsonKB} KB</div>
           <div><strong>Casa/Fora (10k):</strong> ${r.stats.homeWinPct.toFixed(1)}% / ${r.stats.drawPct.toFixed(1)}% / ${r.stats.awayWinPct.toFixed(1)}%</div>
-          <div><strong>Neutro (10k):</strong> Δ ${r.stats.neutralDiffPct.toFixed(2)}% • <strong>Pênaltis (5k):</strong> ${r.visorStats.conversionPct.toFixed(1)}%</div>
+          <div><strong>Neutro (40k):</strong> Δ ${r.stats.neutralDiffPct.toFixed(2)}% • <strong>Pênaltis (5k):</strong> ${r.visorStats.conversionPct.toFixed(1)}%</div>
           <div><strong>Carreira:</strong> ${r.careerStats.ok ? `OK (~${r.careerStats.careerKB} KB)` : 'FALHOU'} • <strong>Ícones:</strong> ${r.iconsChecked}</div>
           <div><strong>Força A–D:</strong> [${r.initialAvgStr.join('/')}] → [${r.finalAvgStr.join('/')}]</div>
         </div>
@@ -490,6 +498,25 @@ function renderCalcTabHtml(state) {
           </div>
         </div>
       </div>` : ''}`;
+}
+
+/**
+ * Atualiza rótulos e resultados da calculadora sem recriar o controle deslizante:
+ * trocar o elemento no meio do arraste solta o mouse e trava a barra.
+ */
+function refreshCalcWhileDragging() {
+  const body = document.querySelector('#devToolsRoot .dev-body');
+  if (!body || !bridge) return;
+  const fresh = document.createElement('template');
+  fresh.innerHTML = renderCalcTabHtml(bridge.getState());
+  const freshLabels = fresh.content.querySelectorAll('.dev-field > label');
+  body.querySelectorAll('.dev-field > label').forEach((label, i) => {
+    if (freshLabels[i]) label.innerHTML = freshLabels[i].innerHTML;
+  });
+  const [, ...oldResults] = body.querySelectorAll('.dev-section');
+  const [, ...newResults] = fresh.content.querySelectorAll('.dev-section');
+  oldResults.forEach(section => section.remove());
+  body.append(...newResults);
 }
 
 function renderCareerTabHtml(state) {
@@ -908,7 +935,7 @@ function jumpCalendarTo(target) {
   recordDevPerfMetric('sim', performance.now() - t0);
 
   if (lastRes) {
-    st.gazette = buildRoundGazette(st, lastRes);
+    publishRoundGazette(st, lastRes);
   }
   bridge.syncTableRound();
   bridge.persistAndRender();
@@ -1161,8 +1188,7 @@ function bindDevListeners() {
       }
 
       case 'visor-goal': {
-        if (!previewVisorCtrl) mountPreviewVisor();
-        if (!previewVisorCtrl) break;
+        if (!readyPreviewForMatchEvent()) break;
         previewVisorCtrl.triggerEvent({
           type: 'goal',
           side: 'home',
@@ -1174,8 +1200,7 @@ function bindDevListeners() {
       }
 
       case 'visor-event': {
-        if (!previewVisorCtrl) mountPreviewVisor();
-        if (!previewVisorCtrl) break;
+        if (!readyPreviewForMatchEvent()) break;
         const kind = actBtn.dataset.ev;
         if (kind === 'woodwork') {
           previewVisorCtrl.triggerEvent({ type: 'chance', side: 'home', kind: 'woodwork', actor: 'Pedro', min: 44 });
@@ -1197,6 +1222,7 @@ function bindDevListeners() {
         if (!previewVisorCtrl) mountPreviewVisor();
         if (!previewVisorCtrl) break;
         const outcome = actBtn.dataset.outcome || 'goal';
+        previewInPenalties = true;
         previewVisorCtrl.startPenaltyShootout('TESTE DE PENALTI!');
         previewVisorCtrl.playPenaltyKick({
           index: 0,
@@ -1313,7 +1339,8 @@ function bindDevListeners() {
   document.addEventListener('change', handleFieldUpdate);
   document.addEventListener('input', evt => {
     if (evt.target && evt.target.type === 'range' && evt.target.dataset.devCalc) {
-      handleFieldUpdate(evt);
+      devState.calc[evt.target.dataset.devCalc] = Number(evt.target.value);
+      refreshCalcWhileDragging();
     }
   });
 }

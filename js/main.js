@@ -14,7 +14,8 @@ import {
   injectClubIntoExistingState,
   validateLeaguePack80,
   parseImportedSave,
-  parseClubOrPackJson
+  parseClubOrPackJson,
+  consumeUnreadableSaveFlag
 } from './state.js';
 import {
   executeCurrentDate,
@@ -50,9 +51,10 @@ import {
   narrateMatchEvent,
   narratePenaltyKick,
   evaluateMatchAnomaly,
-  buildRoundGazette
+  publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
+import { downloadTextFile } from './download.js';
 import { runDiagnostics } from './diagnostics.js';
 import {
   initDevTools,
@@ -463,8 +465,13 @@ function restoreActiveMatchSnapshot() {
 
 function persistAndRender() {
   const res = saveState(state);
-  if (res && !res.ok && res.quotaExceeded) {
-    showToast('Limite do localStorage atingido! Exporte um backup em Configurações.', 'warning');
+  if (res && !res.ok) {
+    showToast(
+      res.quotaExceeded
+        ? 'Limite do localStorage atingido! Exporte um backup em Configurações.'
+        : 'O navegador não deixou salvar o jogo! Exporte um backup em Configurações.',
+      'warning'
+    );
   }
   const tRender0 = performance.now();
   if (uiState.screen === 'menu') {
@@ -721,7 +728,7 @@ function finishLiveSimulation(options = {}) {
     const dateRes = executeCurrentDate(state, live.precomputed, careerMods);
     if (dateRes) {
       processCareerAfterDate(state, dateRes, { autoResolve: false });
-      state.gazette = buildRoundGazette(state, dateRes, {
+      publishRoundGazette(state, dateRes, {
         matchAnomaly: s.anomaly,
         liveSession: s
       });
@@ -773,7 +780,7 @@ function finishLiveSimulation(options = {}) {
   const dateRes = executeCurrentDate(state, precomputed, careerMods);
   if (dateRes) {
     processCareerAfterDate(state, dateRes, { autoResolve: false });
-    state.gazette = buildRoundGazette(state, dateRes);
+    publishRoundGazette(state, dateRes);
   }
   uiState.centralDateIndex = null;
   syncTableRoundToLatest(state);
@@ -980,7 +987,7 @@ function runQuickSimRound() {
   const dateRes = executeCurrentDate(state, null, careerMods);
   if (dateRes) {
     processCareerAfterDate(state, dateRes, { autoResolve: false });
-    state.gazette = buildRoundGazette(state, dateRes);
+    publishRoundGazette(state, dateRes);
   }
   recordDevPerfMetric('sim', performance.now() - tSim0);
   uiState.centralDateIndex = null;
@@ -1019,7 +1026,7 @@ function skipToNextFollowedClubMatch() {
   if (skipped === 0) return;
 
   if (lastRes) {
-    state.gazette = buildRoundGazette(state, lastRes);
+    publishRoundGazette(state, lastRes);
   }
 
   uiState.centralDateIndex = null;
@@ -1055,15 +1062,35 @@ function simulateSeasonWithCareerAuto() {
    EXPORTAÇÃO, IMPORTAÇÃO (SAVE, CLUBE ÚNICO & PACK DE LIGA)
    ========================================================================== */
 function exportSaveJson() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `golmanager_save_${state.year}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadTextFile(`golmanager_save_${state.year}.json`, JSON.stringify(state, null, 2));
   playConfirmSound();
   showToast('Save exportado com sucesso!', 'download');
+}
+
+/** Troca o jogo atual por um save importado e zera filtros que apontavam para o antigo. */
+function applyImportedSave(imported) {
+  stopLiveTimer();
+  destroyMatchVisor();
+  clearActiveMatchSnapshot();
+  uiState.live = null;
+  state = imported;
+  ensureCareerState(state);
+  uiState.centralDateIndex = null;
+  uiState.cupView = null;
+  uiState.cupPrelimStage = 0;
+  uiState.chartSelectedIds = [];
+  uiState.legacyBannerDismissed = false;
+  syncUiWithFollowedClub(state, true);
+  closeModal();
+  setActiveScreen('app');
+  persistAndRender();
+  playConfirmSound();
+  showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`, 'backup');
+  if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
+    openClubSelectorModal(state, { isInitialSetup: true });
+  } else {
+    openPendingCareerModalIfAny({ silent: true });
+  }
 }
 
 function handleImportFile(file) {
@@ -1071,33 +1098,13 @@ function handleImportFile(file) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const imported = parseImportedSave(reader.result);
-      stopLiveTimer();
-      destroyMatchVisor();
-      clearActiveMatchSnapshot();
-      uiState.live = null;
-      state = imported;
-      ensureCareerState(state);
-      uiState.centralDateIndex = null;
-      uiState.cupView = null;
-      uiState.cupPrelimStage = 0;
-      uiState.chartSelectedIds = [];
-      uiState.legacyBannerDismissed = false;
-      syncUiWithFollowedClub(state, true);
-      closeModal();
-      setActiveScreen('app');
-      persistAndRender();
-      playConfirmSound();
-      showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`, 'backup');
-      if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
-        openClubSelectorModal(state, { isInitialSetup: true });
-      } else {
-        openPendingCareerModalIfAny({ silent: true });
-      }
+      applyImportedSave(parseImportedSave(reader.result));
     } catch (err) {
+      console.warn('[GolManager] Importação de save recusada:', err);
       showToast('Erro ao importar arquivo JSON de save.', 'warning');
     }
   };
+  reader.onerror = () => showToast('Não foi possível ler o arquivo escolhido.', 'warning');
   reader.readAsText(file);
 }
 
@@ -1108,23 +1115,7 @@ function handleImportClubOrPackFile(file) {
     try {
       const res = parseClubOrPackJson(reader.result);
       if (res.kind === 'save') {
-        stopLiveTimer();
-        destroyMatchVisor();
-        clearActiveMatchSnapshot();
-        uiState.live = null;
-        state = res.state;
-        ensureCareerState(state);
-        syncUiWithFollowedClub(state, true);
-        closeModal();
-        setActiveScreen('app');
-        persistAndRender();
-        playConfirmSound();
-        showToast(`Save completo importado (Temporada ${state.year})!`, 'backup');
-        if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
-          openClubSelectorModal(state, { isInitialSetup: true });
-        } else {
-          openPendingCareerModalIfAny({ silent: true });
-        }
+        applyImportedSave(res.state);
         return;
       }
 
@@ -1149,9 +1140,11 @@ function handleImportClubOrPackFile(file) {
         showToast('Pack de 80 clubes carregado! Escolha seu clube.', 'check');
       }
     } catch (err) {
+      console.warn('[GolManager] Importação recusada:', err);
       showToast('Erro ao importar arquivo: formato JSON inválido.', 'warning');
     }
   };
+  reader.onerror = () => showToast('Não foi possível ler o arquivo escolhido.', 'warning');
   reader.readAsText(file);
 }
 
@@ -1204,6 +1197,18 @@ function requestClubSelection(rawClubId) {
   openClubTransferModal(state, club.id);
 }
 
+/**
+ * Fecha o modal por ação do jogador. Se a escolha inicial de clube ainda está
+ * pendente (ex.: abriu o Manual no meio dela), volta para a tela de seleção.
+ */
+function dismissModal() {
+  playCancelSound();
+  closeModal();
+  if (uiState.screen === 'app' && state.needsClubSelection) {
+    openClubSelectorModal(state, { isInitialSetup: true, highlightClubId: uiState.selectorSelectedId });
+  }
+}
+
 function stepCentralDate(delta) {
   if (uiState.live) return;
   const totalDates = state.calendar.length;
@@ -1240,10 +1245,7 @@ function setupEventListeners() {
 
   document.addEventListener('click', evt => {
     if (evt.target && evt.target.id === 'modalBackdrop') {
-      if (!uiState.selectorIsInitial && !uiState.modalLocked) {
-        playCancelSound();
-        closeModal();
-      }
+      if (!uiState.selectorIsInitial && !uiState.modalLocked) dismissModal();
       return;
     }
 
@@ -1691,7 +1693,7 @@ function setupEventListeners() {
         if (!uiState.live) {
           const lastRes = simulateSeasonWithCareerAuto();
           if (lastRes) {
-            state.gazette = buildRoundGazette(state, lastRes);
+            publishRoundGazette(state, lastRes);
           }
           uiState.centralDateIndex = null;
           syncTableRoundToLatest(state);
@@ -1956,9 +1958,7 @@ function setupEventListeners() {
 
       case 'close-modal':
         if (uiState.modalLocked || uiState.selectorIsInitial) break;
-        uiState.selectorIsInitial = false;
-        playCancelSound();
-        closeModal();
+        dismissModal();
         break;
 
       case 'follow-club':
@@ -1971,10 +1971,10 @@ function setupEventListeners() {
 
       case 'confirm-import-club-new': {
         const clubData = uiState.pendingClubImport;
-        const slotSel = document.getElementById('importClubSlotSelect');
+        const slotSel = document.getElementById('importClubSlot-new');
         if (!clubData || !slotSel) break;
         const slotId = Number(slotSel.value);
-        if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} com "${clubData.name}" substituindo o clube selecionado?`)) {
+        if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} com "${clubData.name}"? O save atual (Temporada ${state.year}) será substituído.`)) {
           break;
         }
         const created = createUniverseWithCustomClub(clubData, slotId);
@@ -1992,7 +1992,7 @@ function setupEventListeners() {
 
       case 'confirm-import-club-replace': {
         const clubData = uiState.pendingClubImport;
-        const slotSel = document.getElementById('importClubSlotSelect');
+        const slotSel = document.getElementById('importClubSlot-replace');
         if (!clubData || !slotSel) break;
         const slotId = Number(slotSel.value);
         const res = injectClubIntoExistingState(state, clubData, slotId, { updateStrength: false });
@@ -2068,10 +2068,7 @@ function setupEventListeners() {
 
     if (evt.key === 'Escape' && !uiState.selectorIsInitial && !uiState.modalLocked) {
       const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
-      if (modalOpen) {
-        playCancelSound();
-        closeModal();
-      }
+      if (modalOpen) dismissModal();
       return;
     }
 
@@ -2171,7 +2168,7 @@ function setupEventListeners() {
       playClickSound();
       renderApp(state);
     } else if (action === 'change-import-club-div') {
-      updateImportClubSlotOptions(state, Number(target.value) || 0);
+      updateImportClubSlotOptions(state, target.dataset.importTarget, Number(target.value) || 0);
     }
   });
 
@@ -2223,13 +2220,21 @@ if (restoredLive) {
 
   if (hasPickClub) {
     const cleanUrl = window.location.pathname + window.location.hash;
-    window.history.replaceState({}, document.title, cleanUrl);
+    try {
+      window.history.replaceState({}, document.title, cleanUrl);
+    } catch (e) {
+      // Alguns navegadores podem recusar a troca da URL; o jogo segue normalmente
+    }
     enterGameApp({ highlightClubId: Number(pickClubParam) });
   } else if (initialPrefs.skipIntro) {
     showStartMenu();
   } else {
     startSplashSequence();
   }
+}
+
+if (consumeUnreadableSaveFlag()) {
+  showToast('Seu save não pôde ser aberto. Uma cópia dele foi guardada no navegador.', 'warning');
 }
 
 // 3) Inicializa ponte do Painel Modo Desenvolvedor (inativo por padrão)
@@ -2256,4 +2261,4 @@ initDevTools({
   openBoardHearing: () => openBoardHearingModal(state),
   openFiredModal: () => openFiredModal(state),
   openTitleCelebration: cfg => openTitleCelebrationModal(state, cfg)
-});
+});

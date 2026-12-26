@@ -23,6 +23,9 @@ import {
   compactCareerForStorage
 } from './career.js';
 
+export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
+let unreadableSaveDetected = false;
+
 export function createEmptyStats() {
   return {
     seasons: 0,
@@ -330,6 +333,37 @@ export function buildLeaguePackExport(clubsList) {
   };
 }
 
+// Campos escapados em toda a interface ou que têm sanitização própria (customSvg)
+const MARKUP_SAFE_KEYS = new Set(['name', 'abbr', 'city', 'customSvg']);
+
+/**
+ * Remove marcação HTML dos textos de um save vindo de fora (rótulos do
+ * calendário, nomes de fases, manchetes), que a interface insere como HTML.
+ */
+function stripExternalMarkup(node) {
+  for (const key of Object.keys(node)) {
+    const value = node[key];
+    if (typeof value === 'string') {
+      if (!MARKUP_SAFE_KEYS.has(key) || (key === 'name' && !('abbr' in node))) {
+        node[key] = value.replace(/[<>]/g, '');
+      }
+    } else if (value && typeof value === 'object') {
+      stripExternalMarkup(value);
+    }
+  }
+}
+
+/** Valida, limpa e migra um save importado de arquivo. */
+function migrateExternalSave(parsed) {
+  if (parsed && typeof parsed === 'object') stripExternalMarkup(parsed);
+  const migrated = migrateState(parsed);
+  const idsOk = isValidStateShape(migrated) &&
+    Number.isInteger(migrated.year) &&
+    migrated.clubs.every(c => Number.isInteger(c.id) && Number.isFinite(c.str) && Number.isInteger(c.div));
+  if (!idsOk) throw new Error('Estrutura de save inválida.');
+  return migrated;
+}
+
 /**
  * Identifica automaticamente se um JSON importado é Clube Único, Pack de Liga ou Save Completo.
  */
@@ -340,9 +374,7 @@ export function parseClubOrPackJson(jsonText) {
   }
 
   if (Array.isArray(parsed.leagues) && parsed.cup && Array.isArray(parsed.calendar)) {
-    const migrated = migrateState(parsed);
-    if (!isValidStateShape(migrated)) throw new Error('Estrutura de save inválida.');
-    return { kind: 'save', state: migrated };
+    return { kind: 'save', state: migrateExternalSave(parsed) };
   }
 
   if (parsed.type === 'golmanager_club' && parsed.club) {
@@ -744,9 +776,30 @@ export function saveState(state) {
   }
 }
 
-export function loadState() {
+/**
+ * Guarda o texto original de um save que não pôde ser aberto, antes que o
+ * autosave do universo novo grave por cima dele.
+ */
+function backupUnreadableSave(raw) {
+  unreadableSaveDetected = true;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    localStorage.setItem(UNREADABLE_SAVE_KEY, raw);
+  } catch (e) {
+    console.warn('[GolManager] Sem espaço para guardar a cópia do save danificado.', e);
+  }
+}
+
+/** Informa (uma única vez) se o último loadState() encontrou um save ilegível. */
+export function consumeUnreadableSaveFlag() {
+  const detected = unreadableSaveDetected;
+  unreadableSaveDetected = false;
+  return detected;
+}
+
+export function loadState() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       const migrated = migrateState(parsed);
@@ -760,6 +813,7 @@ export function loadState() {
   } catch (e) {
     // Fallback para universo novo se o storage estiver corrompido
   }
+  if (raw) backupUnreadableSave(raw);
   return createNewUniverse();
 }
 
@@ -776,10 +830,5 @@ export function loadExistingStateOrNull() {
 }
 
 export function parseImportedSave(jsonText) {
-  const parsed = JSON.parse(jsonText);
-  const migrated = migrateState(parsed);
-  if (!isValidStateShape(migrated)) {
-    throw new Error('Estrutura de save inválida.');
-  }
-  return migrated;
+  return migrateExternalSave(JSON.parse(jsonText));
 }
