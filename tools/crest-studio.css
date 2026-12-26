@@ -1497,9 +1497,9 @@ button, select, input, textarea {
     0 0 0 1px #030816,
     4px 4px 0 rgba(3, 8, 22, 0.88);
   --iss-bevel-sm:
-    inset 1.5px 1.5px 0 var(--iss-bevel-light),
-    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
-    2px 2px 0 rgba(3, 8, 22, 0.78);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 0 rgba(3, 8, 22, 0.45),
+    2px 2px 0 rgba(3, 8, 22, 0.72);
   --iss-crest-halo: drop-shadow(0 0 1.5px rgba(226, 232, 240, 0.58)) drop-shadow(1px 2px 0 rgba(3, 8, 22, 0.65));
 }
 
@@ -1527,8 +1527,8 @@ button, select, input, textarea {
     0 0 0 1px rgba(22, 55, 133, 0.25),
     4px 4px 0 rgba(15, 27, 51, 0.22);
   --iss-bevel-sm:
-    inset 1.5px 1.5px 0 var(--iss-bevel-light),
-    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(15, 27, 51, 0.14),
     2px 2px 0 rgba(15, 27, 51, 0.2);
   --iss-crest-halo: drop-shadow(0 0 1.2px rgba(15, 27, 51, 0.36)) drop-shadow(1px 1px 0 rgba(15, 27, 51, 0.24));
 }
@@ -1578,8 +1578,18 @@ body {
 
 [data-theme="light"] .studio-topbar .btn:not(.btn-primary):not(.btn-gold):not(.btn-danger-ghost) {
   background: linear-gradient(180deg, #ffffff 0%, #e1ecfc 100%);
-  border-color: #93c5fd;
+  border-color: #1e3a8a;
   color: #0f1b33;
+}
+
+.studio-topbar .btn-danger-ghost {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border-color: #7f1d1d;
+  color: #ffffff;
+}
+.studio-topbar .btn-danger-ghost:hover:not(:disabled) {
+  filter: brightness(1.08);
+  border-color: #fde047;
 }
 
 .card,

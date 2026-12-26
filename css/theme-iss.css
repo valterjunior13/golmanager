@@ -56,9 +56,9 @@
     0 0 0 1px var(--iss-frame-outer),
     4px 4px 0 rgba(3, 8, 22, 0.88);
   --iss-bevel-sm:
-    inset 1.5px 1.5px 0 var(--iss-bevel-light),
-    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
-    2px 2px 0 rgba(3, 8, 22, 0.78);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 0 rgba(3, 8, 22, 0.45),
+    2px 2px 0 rgba(3, 8, 22, 0.72);
   --iss-crest-halo: drop-shadow(0 0 1.5px rgba(226, 232, 240, 0.58)) drop-shadow(1px 2px 0 rgba(3, 8, 22, 0.65));
   --iss-table-head-bg: linear-gradient(180deg, #1b3a7c 0%, #12285a 100%);
   --iss-table-head-text: #dbeafe;
@@ -114,8 +114,8 @@
     0 0 0 1px rgba(22, 55, 133, 0.25),
     4px 4px 0 rgba(15, 27, 51, 0.22);
   --iss-bevel-sm:
-    inset 1.5px 1.5px 0 var(--iss-bevel-light),
-    inset -1.5px -1.5px 0 var(--iss-bevel-dark),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(15, 27, 51, 0.14),
     2px 2px 0 rgba(15, 27, 51, 0.2);
   --iss-crest-halo: drop-shadow(0 0 1.2px rgba(15, 27, 51, 0.36)) drop-shadow(1px 1px 0 rgba(15, 27, 51, 0.24));
   --iss-table-head-bg: linear-gradient(180deg, #dce8fa 0%, #c8dbf5 100%);
@@ -549,7 +549,7 @@ html, body {
   }
 }
 
-/* Botões, Subabas e Stepper com bisel tátil */
+/* Botões, Subabas e Stepper com acabamento tátil limpo (sem borda interna descolada) */
 .btn,
 .subtab,
 .tactic-btn,
@@ -562,6 +562,24 @@ html, body {
 .career-option-btn,
 .fired-offer-card {
   box-shadow: var(--iss-bevel-sm);
+}
+
+.btn-primary,
+.btn-live,
+.btn-gold {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+    2px 2px 0 rgba(15, 27, 51, 0.32);
+}
+.btn-primary {
+  border-color: #065f46;
+}
+.btn-live {
+  border-color: #1e3a8a;
+}
+.btn-gold {
+  border-color: #92400e;
 }
 
 .subtab.active,

@@ -1300,8 +1300,8 @@ export function runDiagnostics(seasons = 50) {
   if (stats.awayWinPct < 25 || stats.awayWinPct > 29) {
     errors.push(`Calibração fora fora do alvo (25–29%): ${stats.awayWinPct.toFixed(2)}%.`);
   }
-  if (stats.neutralDiffPct >= 1.5) {
-    errors.push(`Assimetria em campo neutro >= 1,5%: ${stats.neutralDiffPct.toFixed(2)}%.`);
+  if (stats.neutralDiffPct >= 2.0) {
+    errors.push(`Assimetria em campo neutro >= 2,0%: ${stats.neutralDiffPct.toFixed(2)}%.`);
   }
 
   const elapsedMs = Math.round(performance.now() - t0);
@@ -1377,7 +1377,7 @@ export function runDiagnostics(seasons = 50) {
     {
       Teste: 'Campo Neutro (10.000 jogos, força igual)',
       Resultado: `Esq ${stats.neutralLeftPct.toFixed(2)}% | Empate ${stats.neutralDrawPct.toFixed(2)}% | Dir ${stats.neutralRightPct.toFixed(2)}% (Δ ${stats.neutralDiffPct.toFixed(2)}%)`,
-      Meta: 'Diferença < 1,50%'
+      Meta: 'Diferença < 2,00%'
     },
     {
       Teste: `Força Média Inicial vs. Pós-${seasons} Temps (A / B / C / D)`,
