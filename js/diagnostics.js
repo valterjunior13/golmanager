@@ -32,9 +32,7 @@ import {
   RETIRED_CREST_OPTIONS,
   normalizeCrestConfig,
   isValidHexColor,
-  getAccessibleClubColor,
   extractColorsFromCustomSvg,
-  colorDistanceRgb,
   getContrastRatio,
   renderCrest
 } from './crests.js';
@@ -63,6 +61,7 @@ import {
   renderShirtSvg,
   renderShortsSvg
 } from './kits.js';
+import { MIN_LINE_DIFFERENCE, assignClubLines, getAccessibleClubColor, getLineDifference } from './club-colors.js';
 import { renderPositionEvolutionChart, CHART_NEUTRAL_COLORS } from './charts.js';
 import { BRAZIL_STATES, getClubUf, getClubGeography, renderStateHighlightMap } from './brazil-map.js';
 import {
@@ -1121,9 +1120,19 @@ function validateEvolutionColors(errors) {
   const neutrals = Object.values(CHART_NEUTRAL_COLORS);
   const readLines = (divIdx, options) => {
     const svg = renderPositionEvolutionChart(st, divIdx, { filter: 'all', ...options });
-    return [...svg.matchAll(/<polyline data-club-id="(\d+)" fill="none" stroke="([^"]+)"/g)]
-      .map(([, id, color]) => ({ id: Number(id), color }));
+    return [...svg.matchAll(/<polyline data-club-id="(\d+)" fill="none" stroke="([^"]+)"[^>]*>(?:<polyline class="club-line-stripe" fill="none" stroke="([^"]+)")?/g)]
+      .map(([, id, color, stripe]) => ({ id: Number(id), color, stripe }));
   };
+
+  // Nas quatro séries e nos dois temas, nenhum par de linhas pode ficar igual aos olhos
+  st.leagues.forEach(league => ['light', 'dark'].forEach(theme => {
+    const lines = [...assignClubLines(league.clubIds.map(id => getClubById(st, id)), theme, CHART_NEUTRAL_COLORS[theme])];
+    lines.forEach(([idA, a], i) => lines.slice(0, i).forEach(([idB, b]) => {
+      if (getLineDifference(a, b) < MIN_LINE_DIFFERENCE * 0.8) {
+        errors.push(`[Evolução] Linhas iguais no tema ${theme}: ${getClubById(st, idA).name} e ${getClubById(st, idB).name}.`);
+      }
+    }));
+  }));
 
   const svgClub = st.clubs[0];
   svgClub.crest.customSvg = '<svg viewBox="0 0 10 10"><path fill="#7c3aed" d="M0,0H10V10H0Z"/><path fill="#ffffff" d="M2,2H8V8H2Z"/></svg>';
@@ -1145,7 +1154,7 @@ function validateEvolutionColors(errors) {
       errors.push(`[Evolução] Destaque incorreto com ${club.name} no comando.`);
     }
     const colored = readLines(club.div, { showAllColors: true });
-    const clash = colored.find(l => l.id !== club.id && colorDistanceRgb(l.color, mine.color) < 55);
+    const clash = colored.find(l => l.id !== club.id && getLineDifference(l, mine) < MIN_LINE_DIFFERENCE);
     if (clash) errors.push(`[Evolução] ${getClubById(st, clash.id).name} se confunde com ${club.name}.`);
   });
 

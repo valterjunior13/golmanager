@@ -4,7 +4,8 @@
    ========================================================================== */
 
 import { DIV_NAMES } from './config.js';
-import { getAccessibleClubColor, getDistinctClubColor, renderCrest } from './crests.js';
+import { assignClubLines, getAccessibleClubColor } from './club-colors.js';
+import { renderCrest } from './crests.js';
 import { escapeHtml, renderTrophyIcon, renderTrophyRepeat } from './icons.js';
 import {
   getDivisionsConfig,
@@ -96,16 +97,13 @@ export function canHighlightFollowedClub(state, divIdx, filter) {
 }
 
 /**
- * Cor de cada linha da Evolução. Em destaque, só o clube do jogador tem cor; com todas as
- * cores, quem se confunde com ele usa outra cor própria ou, sem opção, o cinza.
+ * Linha de cada clube da divisão, tirada das camisas. O clube do jogador escolhe primeiro; os
+ * demais seguem a ordem fixa do campeonato, para a cor não mudar com o filtro nem com a rodada.
  */
-function getEvolutionLineColor(club, followedClub, theme, highlightOnly) {
-  const neutral = CHART_NEUTRAL_COLORS[theme];
-  if (!followedClub) return getAccessibleClubColor(club, theme);
-  const followedColor = getDistinctClubColor(followedClub, theme, neutral) || getAccessibleClubColor(followedClub, theme);
-  if (club.id === followedClub.id) return followedColor;
-  if (highlightOnly) return neutral;
-  return getDistinctClubColor(club, theme, followedColor) || neutral;
+function getDivisionLines(state, league, followedClub, theme) {
+  const others = league.clubIds.filter(id => id !== followedClub?.id).map(id => getClubById(state, id));
+  const clubs = [followedClub, ...others].filter(Boolean);
+  return assignClubLines(clubs, theme, CHART_NEUTRAL_COLORS[theme]);
 }
 
 /**
@@ -132,6 +130,7 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
   const followedClub = league.table[state.followedClubId] ? getClubById(state, state.followedClubId) : null;
 
   const theme = getCurrentTheme();
+  const lines = getDivisionLines(state, league, followedClub, theme);
   const W = getLineChartWidth();
   const H = clubCount > 10 ? 410 : 300;
   const padL = 42;
@@ -186,13 +185,12 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
   drawOrder.forEach(row => {
     const club = getClubById(state, row.clubId);
     if (!club) return;
-    const lineColor = getEvolutionLineColor(club, followedClub, theme, highlightOnly);
     const isFollowed = state.followedClubId === club.id;
     const isBackground = highlightOnly && !isFollowed;
-    const strokeW = isFollowed ? 3.5 : (isCrowded ? 1.7 : 2.4);
-    let opacity = isCrowded && !isFollowed ? 0.8 : 0.95;
-    if (isBackground) opacity = isCrowded ? 0.5 : 0.7;
-    else if (followedClub && !isFollowed) opacity = isCrowded ? 0.6 : 0.75;
+    const { color: lineColor, stripe } = isBackground ? { color: CHART_NEUTRAL_COLORS[theme], stripe: null } : lines.get(club.id);
+    const strokeW = isFollowed ? 3.8 : isBackground && isCrowded ? 1.7 : 2.4;
+    // Transparência só nas linhas de fundo: nas demais, ela misturaria a cor do clube com o fundo
+    const opacity = isBackground ? (isCrowded ? 0.5 : 0.7) : 1;
     let dotRadius = isFollowed ? 4.2 : (isCrowded ? 2.3 : 3.4);
     if (isBackground) dotRadius = 1.6;
     // Bolinha de fundo é pequena: a borda invisível mantém fácil passar o mouse nela
@@ -204,6 +202,7 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
       .map((pos, rIdx) => `${xFor(rIdx).toFixed(1)},${yFor(pos).toFixed(1)}`)
       .join(' ');
     linesSvg += `<polyline data-club-id="${club.id}" fill="none" stroke="${lineColor}" stroke-width="${strokeW}" stroke-opacity="${opacity}" points="${pts}" />`;
+    if (stripe) linesSvg += `<polyline class="club-line-stripe" fill="none" stroke="${stripe}" stroke-width="${strokeW}" stroke-dasharray="6,6" points="${pts}" />`;
 
     row.posHistory.forEach((pos, rIdx) => {
       const cx = xFor(rIdx).toFixed(1);

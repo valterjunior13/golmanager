@@ -138,7 +138,7 @@ export function normalizeHex(hex, fallback = '#1e293b') {
   return clean;
 }
 
-function hexToRgb(hex) {
+export function hexToRgb(hex) {
   const full = normalizeHex(hex, '#000000');
   return {
     r: parseInt(full.slice(1, 3), 16),
@@ -180,7 +180,7 @@ export function getBestTextColor(bgHex) {
   return contrastWhite >= contrastDark ? '#ffffff' : '#0f172a';
 }
 
-function mixHex(hexA, hexB, factor) {
+export function mixHex(hexA, hexB, factor) {
   const a = hexToRgb(hexA);
   const b = hexToRgb(hexB);
   return rgbToHex(
@@ -231,45 +231,6 @@ export function extractColorsFromCustomSvg(svgStr) {
 
   scored.sort((a, b) => (b.tier !== a.tier ? b.tier - a.tier : b.count - a.count));
   return scored.map(item => item.hex);
-}
-
-/** Cores que representam o clube nos gráficos: as do SVG próprio ou, sem ele, c1, c2 e c3. */
-function getChartColorCandidates(club) {
-  const crest = getClubCrestConfig(club);
-  const svgColors = crest.customSvg ? extractColorsFromCustomSvg(crest.customSvg) : [];
-  return svgColors.length > 0 ? svgColors : [crest.c1, crest.c2, crest.c3];
-}
-
-const CHART_MIN_CONTRAST = 3.2;
-const getChartBackground = theme => (theme === 'light' ? '#ffffff' : '#111923');
-
-/**
- * Garante uma cor de alto contraste para linhas e barras nos gráficos SVG,
- * evitando clubes pretos invisíveis no modo escuro e brancos no modo claro.
- */
-export function getAccessibleClubColor(club, theme = 'dark') {
-  const bg = getChartBackground(theme);
-  const candidates = getChartColorCandidates(club);
-  const accessible = candidates.find(col => getContrastRatio(col, bg) >= CHART_MIN_CONTRAST);
-  if (accessible) return accessible;
-
-  const target = theme === 'light' ? '#0f172a' : '#f8fafc';
-  for (let step = 1; step <= 10; step++) {
-    const adjusted = mixHex(candidates[0], target, step * 0.09);
-    if (getContrastRatio(adjusted, bg) >= CHART_MIN_CONTRAST) {
-      return adjusted;
-    }
-  }
-
-  return theme === 'light' ? '#1e293b' : '#e2e8f0';
-}
-
-/** Cor do clube que não se confunde com `avoidHex`, ou null se nenhuma das suas serve. */
-export function getDistinctClubColor(club, theme, avoidHex) {
-  const bg = getChartBackground(theme);
-  return [getAccessibleClubColor(club, theme), ...getChartColorCandidates(club)].find(col =>
-    getContrastRatio(col, bg) >= CHART_MIN_CONTRAST && colorDistanceRgb(col, avoidHex) >= 55
-  ) || null;
 }
 
 /* ==========================================================================

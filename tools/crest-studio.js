@@ -14,7 +14,6 @@ import {
   isValidHexColor,
   normalizeHex,
   normalizeCrestConfig,
-  getAccessibleClubColor,
   renderCrest
 } from '../js/crests.js';
 import {
@@ -52,6 +51,7 @@ import {
 } from '../js/icons.js';
 import { renderManualModalHtml } from '../js/manuals.js';
 import { downloadTextFile } from '../js/download.js';
+import { getAccessibleClubColor } from '../js/club-colors.js';
 import { normalizeClubKits } from '../js/kits.js';
 import { initKitEditor, renderKitEditor } from './kit-editor.js';
 import {
