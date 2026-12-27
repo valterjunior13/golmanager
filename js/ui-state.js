@@ -41,6 +41,7 @@ export const uiState = {
   chartFilter: 'top',         // 'top' | 'bottom' | 'neighbors' | 'custom' | 'all'
   chartSelectedIds: [],
   chartClubId: 0,
+  profileGamesFilter: 'all',  // 'all' | 'league' | 'cup' | 'supercup' (Perfil do Clube)
   rankingMode: 'national',    // 'national' | 'allTime' | 'serieA' | 'cup'
   rankingDivFilter: 'all',    // 'all' | '0' | '1' | '2' | '3'
   rankingSearch: '',

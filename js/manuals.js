@@ -313,7 +313,7 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>${renderIcon('star-full', { size: 15 })} Escolher &amp; Comandar seu Clube (Modo Carreira v1.0)</h4>
           <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Durante o campeonato, gerencie finanças, patrocínios, upgrades, cartas e decisões na aba <strong>${renderIcon('briefcase', { size: 13 })} Diretoria</strong> — e, quando quiser buscar novos ares, negocie sua transferência para outro clube pelo topo ou pelo Perfil.</p>
-          <p><strong>Perfil do Clube:</strong> clique no nome de qualquer clube para ver títulos, temporadas anteriores, o estado dele no mapa e os selos de <em>Atual campeão</em>, <em>Primeira vez</em> ou <em>De volta</em> a uma série depois de um acesso.</p>
+          <p><strong>Perfil do Clube:</strong> clique no nome de qualquer clube para ver títulos, os jogos disputados e os próximos (com filtro por liga e Copa), temporadas anteriores, o estado dele no mapa e os selos de <em>Atual campeão</em>, <em>Primeira vez</em> ou <em>De volta</em> a uma série depois de um acesso.</p>
           <p style="font-size:11px; color:var(--text-muted);">Mapa do Brasil adaptado de <a href="https://mapsvg.com/maps/brazil" target="_blank" rel="noopener">MapSVG</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
         </div>
 

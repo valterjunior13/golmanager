@@ -73,6 +73,8 @@ import {
   getClubById,
   getCupCampaign,
   getClubBadges,
+  getClubSeasonGames,
+  summarizeClubGames,
   compareClubRanking,
   simulateMatchResult,
   simulatePenalties,
@@ -965,6 +967,48 @@ function validateClubBadges(state, errors, label) {
 }
 
 /**
+ * Jogos do Perfil, data a data numa temporada: a liga bate com a tabela oficial, a Copa com a
+ * campanha, e só quem está no chaveamento seguinte (ou ainda vai entrar) tem Copa pela frente.
+ */
+function validateClubSeasonGames(errors) {
+  const before = errors.length;
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  const check = () => {
+    const nextStage = st.cup.stages.find(stage => stage.matches.some(m => !m.played));
+    const alive = new Set((nextStage ? nextStage.matches : []).flatMap(m => [m.homeId, m.awayId]));
+    if (nextStage && st.cup.stages.indexOf(nextStage) < 2) st.cup.seededSerieAIds.forEach(id => alive.add(id));
+
+    st.clubs.forEach(club => {
+      const games = getClubSeasonGames(st, club.id);
+      const byKind = kind => games.filter(g => g.kind === kind);
+      const row = st.leagues[club.div].table[club.id];
+      const league = summarizeClubGames(byKind('league'), club.id);
+      const cup = summarizeClubGames(byKind('cup'), club.id);
+      const campaign = getCupCampaign(st, club.id);
+      const cupAhead = byKind('cup').filter(g => !g.match || !g.match.played);
+      const inSupercup = [st.supercup.homeId, st.supercup.awayId].includes(club.id);
+      const isFinal = nextStage === st.cup.stages[st.cup.stages.length - 1];
+      const waitsEntry = alive.has(club.id) && !byKind('cup').some(g => g.match);
+      const expectedAhead = !alive.has(club.id) ? 0 : isFinal || waitsEntry ? 1 : 2;
+
+      const ok = byKind('league').length === 38 &&
+        Object.keys(league).every(key => league[key] === row[key]) &&
+        Object.keys(cup).every(key => cup[key] === campaign[key]) &&
+        cupAhead.length === expectedAhead &&
+        byKind('supercup').length === (inSupercup ? 1 : 0);
+      if (!ok) errors.push(`[Jogos do Perfil] ${club.name}, data ${st.dateIndex}: lista não bate com a tabela ou com a Copa.`);
+    });
+  };
+
+  check();
+  while (st.dateIndex < st.calendar.length) {
+    executeCurrentDate(st);
+    check();
+  }
+  return errors.length === before;
+}
+
+/**
  * Placar ao vivo: a posição provisória, com todos os jogos no placar final, tem que
  * coincidir com a tabela oficial depois da rodada; e a campanha da Copa, com os jogos disputados.
  */
@@ -1513,6 +1557,7 @@ export function runDiagnostics(seasons = 50) {
   const preMatchOk = validatePreMatch(errors);
   const liveScoreboardOk = validateLiveScoreboard(errors);
   const brazilMapOk = validateBrazilMap(simState, errors);
+  const clubSeasonOk = validateClubSeasonGames(errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
 
@@ -1637,6 +1682,11 @@ export function runDiagnostics(seasons = 50) {
       Meta: '27 estados / selos = títulos e promovidos'
     },
     {
+      Teste: 'Perfil do Clube (Jogos & Resumo da Temporada)',
+      Resultado: clubSeasonOk ? 'OK (80 clubes em 47 momentos)' : 'FALHOU',
+      Meta: 'Resumo = tabela e campanha da Copa'
+    },
+    {
       Teste: 'Pré-jogo (Relógio Parado, Equilibrado & Cartas)',
       Resultado: preMatchOk ? 'OK' : 'FALHOU',
       Meta: 'Sempre Equilibrado / carta aplicada'
@@ -1701,6 +1751,7 @@ export function runDiagnostics(seasons = 50) {
     preMatchOk,
     liveScoreboardOk,
     brazilMapOk,
+    clubSeasonOk,
     visorStats,
     commentaryOk,
     peakJsonKB,

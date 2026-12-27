@@ -116,6 +116,7 @@ import {
   getOthersToggleLabel,
   stopLiveTimer,
   openClubModal,
+  setProfileGamesFilter,
   openClubSelectorModal,
   openManualModal,
   openGazetteModal,
@@ -1200,6 +1201,24 @@ function resetToFresh80Universe(confirmMessage) {
   showToast('Novo universo de 80 clubes iniciado! Escolha seu time.', 'spark');
 }
 
+function canSwitchTab() {
+  if (!isActiveLiveMatchRunning()) return true;
+  showToast('Finalize a partida em andamento antes de trocar de aba.', 'warning');
+  return false;
+}
+
+function switchToTab(tab) {
+  if (!canSwitchTab()) return;
+  if (uiState.live && uiState.live.completed) {
+    destroyMatchVisor();
+    uiState.live = null;
+  }
+  uiState.activeTab = tab;
+  if (tab === 'tables') syncTableRoundToLatest(state);
+  playClickSound();
+  renderApp(state);
+}
+
 function finalizeClubFocusUi(club) {
   uiState.centralTableDiv = club.div;
   if (uiState.centralDiv !== 'all') {
@@ -1828,22 +1847,35 @@ function setupEventListeners() {
         openManualModal(target.dataset.manualTab || 'overview');
         break;
 
-      case 'switch-tab': {
-        if (isActiveLiveMatchRunning()) {
-          showToast('Finalize a partida em andamento antes de trocar de aba.', 'warning');
-          break;
-        }
-        if (uiState.live && uiState.live.completed) {
-          destroyMatchVisor();
-          uiState.live = null;
-        }
-        const nextTab = target.dataset.tab || 'central';
-        uiState.activeTab = nextTab;
-        if (nextTab === 'tables') {
-          syncTableRoundToLatest(state);
-        }
+      case 'switch-tab':
+        switchToTab(target.dataset.tab || 'central');
+        break;
+
+      case 'set-profile-games-filter':
         playClickSound();
-        renderApp(state);
+        setProfileGamesFilter(state, Number(target.dataset.clubId), target.dataset.filter);
+        break;
+
+      case 'open-club-table': {
+        const club = getClubById(state, Number(target.dataset.clubId));
+        if (!club || !canSwitchTab()) break;
+        uiState.tableDiv = club.div;
+        closeModal();
+        switchToTab('tables');
+        break;
+      }
+
+      case 'open-club-cup': {
+        if (!canSwitchTab()) break;
+        const clubId = Number(target.dataset.clubId);
+        const lastStage = state.cup.stages.reduce(
+          (last, stage, idx) => (stage.matches.some(m => m.homeId === clubId || m.awayId === clubId) ? idx : last),
+          0
+        );
+        uiState.cupView = lastStage >= 3 ? 'final' : 'prelim';
+        uiState.cupPrelimStage = Math.min(2, lastStage);
+        closeModal();
+        switchToTab('cup');
         break;
       }
 

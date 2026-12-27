@@ -1250,6 +1250,58 @@ export function getCupCampaign(state, clubId) {
   return campaign;
 }
 
+/** Fase em que o clube foi eliminado da Copa desta temporada, ou null se não foi. */
+export function getCupEliminationStage(state, clubId) {
+  const lost = state.cup.stages.find(stage => stage.matches.some(m =>
+    m.played && m.winnerId !== clubId && (m.homeId === clubId || m.awayId === clubId)
+  ));
+  return lost ? lost.name : null;
+}
+
+/**
+ * Jogos do clube na temporada, na ordem do calendário:
+ * [{ kind: 'league' | 'cup' | 'supercup', label, match }].
+ * `match` é null só na próxima fase da Copa ainda sem sorteio, e apenas para quem segue vivo nela.
+ */
+export function getClubSeasonGames(state, clubId) {
+  const club = getClubById(state, clubId);
+  const findMatch = matches => matches.find(m => m.homeId === clubId || m.awayId === clubId);
+  const entryStage = state.cup.seededSerieAIds.includes(clubId) ? 2 : 0;
+  let cupPending = getCupEliminationStage(state, clubId) === null;
+  const games = [];
+
+  state.calendar.forEach(date => {
+    if (date.type === 'league') {
+      const match = findMatch(state.leagues[club.div].rounds[date.round]);
+      if (match) games.push({ kind: 'league', label: `R${date.round + 1}`, match });
+    } else if (date.type === 'cup') {
+      const stage = state.cup.stages[date.stage];
+      const match = findMatch(stage.matches);
+      if (match) {
+        games.push({ kind: 'cup', label: stage.name, match });
+      } else if (cupPending && stage.matches.length === 0 && date.stage >= entryStage) {
+        games.push({ kind: 'cup', label: stage.name, match: null });
+        cupPending = false;
+      }
+    } else if (date.type === 'supercup') {
+      const match = findMatch([state.supercup]);
+      if (match) games.push({ kind: 'supercup', label: 'Supercopa', match });
+    }
+  });
+  return games;
+}
+
+/** Soma os jogos disputados da lista (decisão por pênaltis conta como empate). */
+export function summarizeClubGames(games, clubId) {
+  const stats = { j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0 };
+  games.forEach(({ match }) => {
+    if (!match || !match.played) return;
+    if (match.homeId === clubId) addStats(stats, match.hg, match.ag);
+    else addStats(stats, match.ag, match.hg);
+  });
+  return stats;
+}
+
 /**
  * Clubes que são os atuais campeões de cada competição. Vale o título desta temporada
  * quando a competição já terminou; até lá, o da temporada anterior.

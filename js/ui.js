@@ -31,7 +31,10 @@ import {
   getClubById,
   getNationalRanking,
   getSortedStandings,
-  getClubBadges
+  getClubBadges,
+  getClubSeasonGames,
+  getCupEliminationStage,
+  summarizeClubGames
 } from './engine.js';
 import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
 import { isLegacyUniverse, getStateStorageStats } from './state.js';
@@ -1793,6 +1796,7 @@ export function openModal(html, options = {}) {
   box.classList.toggle('modal-gazette', Boolean(options.gazette));
   box.innerHTML = html;
   backdrop.classList.remove('hidden');
+  box.scrollTop = 0;
 }
 
 export function closeModal() {
@@ -1852,9 +1856,113 @@ function renderClubBadgesHtml(state, club) {
   return badges.length > 0 ? `<div class="club-profile-row">${badges.join('')}</div>` : '';
 }
 
+function renderClubGameRowHtml(state, clubId, { kind, label, match }) {
+  const rowClass = kind === 'league' ? 'season-game' : 'season-game season-game--cup';
+  const trophy = kind === 'league' ? '' : `${renderTrophyIcon(kind, 12)} `;
+  const labelHtml = `<span class="season-game-label">${trophy}${label.replace(' de Final', '')}</span>`;
+  if (!match) {
+    return `
+      <div class="${rowClass}">
+        ${labelHtml}<span class="season-game-venue">—</span>
+        <span class="season-game-tbd">Adversário a definir</span>
+        <span class="season-game-score">–</span><span></span>
+      </div>`;
+  }
+
+  const isHome = match.homeId === clubId;
+  const opponent = getClubById(state, isHome ? match.awayId : match.homeId);
+  const venue = match.isNeutral ? 'Neutro' : isHome ? 'Casa' : 'Fora';
+  let scoreHtml = '–';
+  let resultHtml = '<span></span>';
+  if (match.played) {
+    const [gf, ga] = isHome ? [match.hg, match.ag] : [match.ag, match.hg];
+    const [penFor, penAgainst] = isHome ? [match.ph, match.pa] : [match.pa, match.ph];
+    const result = gf > ga ? 'V' : gf < ga ? 'D' : 'E';
+    const penHtml = penFor != null
+      ? ` <small class="pen-tag" title="Pênaltis: ${penFor} x ${penAgainst}">(${penFor}-${penAgainst})</small>`
+      : '';
+    scoreHtml = `${gf} x ${ga}${penHtml}`;
+    resultHtml = `<span class="dot dot-${result}">${result}</span>`;
+  }
+  return `
+    <div class="${rowClass}">
+      ${labelHtml}<span class="season-game-venue">${venue}</span>
+      <span class="season-game-club clickable" data-action="open-club-modal" data-club-id="${opponent.id}" title="${escapeHtml(opponent.name)}">
+        ${renderCrest(opponent, 18)}<span class="club-link">${escapeHtml(opponent.name)}</span>
+      </span>
+      <span class="season-game-score num">${scoreHtml}</span>${resultHtml}
+    </div>`;
+}
+
+function renderClubGamesListHtml(state, clubId, title, games, emptyText) {
+  const drawnCount = games.filter(g => g.match).length;
+  return `
+    <div class="season-games">
+      <div class="season-games-head"><span>${title}</span><span class="num">${drawnCount}</span></div>
+      <div class="season-games-scroll" tabindex="0" role="region" aria-label="${title}">
+        ${games.map(g => renderClubGameRowHtml(state, clubId, g)).join('') || `<div class="season-games-empty">${escapeHtml(emptyText)}</div>`}
+      </div>
+    </div>`;
+}
+
+function renderClubSeasonHtml(state, club) {
+  const allGames = getClubSeasonGames(state, club.id);
+  const filters = [
+    { key: 'all', icon: renderIcon('table', { size: 14 }), label: 'Todas' },
+    { key: 'league', icon: renderTrophyIcon(getDivisionsConfig(state)[club.div].key, 14), label: DIV_NAMES[club.div] },
+    { key: 'cup', icon: renderTrophyIcon('cup', 14), label: 'Copa' },
+    { key: 'supercup', icon: renderTrophyIcon('supercup', 14), label: 'Supercopa' }
+  ].filter(f => f.key !== 'supercup' || allGames.some(g => g.kind === 'supercup'));
+  const active = filters.some(f => f.key === uiState.profileGamesFilter) ? uiState.profileGamesFilter : 'all';
+  const games = active === 'all' ? allGames : allGames.filter(g => g.kind === active);
+  const played = games.filter(g => g.match && g.match.played).reverse();
+  const upcoming = games.filter(g => !g.match || !g.match.played);
+
+  const s = summarizeClubGames(games, club.id);
+  const balance = s.gp - s.gc;
+  const pct = s.j > 0 ? `${Math.round(((s.v * 3 + s.e) / (s.j * 3)) * 100)}%` : '—';
+  const summary = [
+    ['Jogos', s.j], ['Vitórias', s.v], ['Empates', s.e], ['Derrotas', s.d],
+    ['Gols pró', s.gp], ['Gols contra', s.gc], ['Saldo', balance > 0 ? `+${balance}` : balance], ['Aproveit.', pct]
+  ];
+
+  const eliminated = getCupEliminationStage(state, club.id);
+  const noUpcomingText = active === 'cup' && eliminated ? `Eliminado na Copa: ${eliminated}` : 'Nenhum jogo pela frente';
+  const row = state.leagues[club.div].table[club.id];
+  const pos = getSortedStandings(state.leagues[club.div], state.clubs).findIndex(r => r.clubId === club.id) + 1;
+
+  return `
+    <div class="club-season-head">
+      <h3 class="card-title">Temporada ${state.year}</h3>
+      <div class="subtabs">
+        ${filters.map(f => `<button class="subtab ${f.key === active ? 'active' : ''}" data-action="set-profile-games-filter" data-filter="${f.key}" data-club-id="${club.id}">${f.icon} ${f.label}</button>`).join('')}
+      </div>
+    </div>
+    <div class="club-season-summary">
+      ${summary.map(([label, value]) => `<div><strong class="num">${value}</strong>${label}</div>`).join('')}
+    </div>
+    <div class="club-season-lists">
+      ${renderClubGamesListHtml(state, club.id, 'Jogos disputados', played, 'Nenhum jogo disputado ainda')}
+      ${renderClubGamesListHtml(state, club.id, 'Próximos jogos', upcoming, noUpcomingText)}
+    </div>
+    <div class="club-profile-row">
+      <button class="btn btn-sm" data-action="open-club-table" data-club-id="${club.id}">${renderIcon('table', { size: 15 })} Ver tabela da ${DIV_NAMES[club.div]}${row.j > 0 ? ` (${pos}º)` : ''}</button>
+      <button class="btn btn-sm" data-action="open-club-cup" data-club-id="${club.id}">${renderIcon('bracket', { size: 15 })} Ver chave da Copa</button>
+    </div>`;
+}
+
+/** Troca o filtro de jogos do Perfil sem redesenhar a janela, para não perder a rolagem. */
+export function setProfileGamesFilter(state, clubId, filter) {
+  uiState.profileGamesFilter = filter;
+  const section = document.getElementById('clubSeasonSection');
+  const club = getClubById(state, clubId);
+  if (section && club) section.innerHTML = renderClubSeasonHtml(state, club);
+}
+
 export function openClubModal(state, clubId) {
   const club = getClubById(state, clubId);
   if (!club) return;
+  uiState.profileGamesFilter = 'all';
 
   const ranking = getNationalRanking(state);
   const rankPos = ranking.findIndex(c => c.id === club.id) + 1;
@@ -1902,6 +2010,9 @@ export function openClubModal(state, clubId) {
       </div>
     </div>
 
+    <section class="club-season" id="clubSeasonSection">${renderClubSeasonHtml(state, club)}</section>
+
+    <h3 class="card-title club-history-title">Temporadas anteriores</h3>
     <div class="table-wrap">
       <table>
         <thead>
