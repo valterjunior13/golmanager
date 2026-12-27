@@ -48,7 +48,7 @@ import {
 } from './icons.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
 import { renderPositionEvolutionChart, CHART_NEUTRAL_COLORS } from './charts.js';
-import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
+import { BRAZIL_STATES, getClubUf, getClubGeography, renderStateHighlightMap } from './brazil-map.js';
 import {
   COMMENTATOR_STYLES,
   COMMENTATOR_ORDER,
@@ -945,6 +945,20 @@ function validateBrazilMap(state, errors) {
   samples.forEach(([city, expected]) => {
     if (getClubUf({ city }) !== expected) errors.push(`[Mapa] Leitura errada da UF em "${city}".`);
   });
+
+  const total = list => list.reduce((sum, item) => sum + item.clubs.length, 0);
+  ['all', 0, 1, 2, 3].forEach(div => {
+    const clubs = div === 'all' ? state.clubs : state.clubs.filter(c => c.div === div);
+    // Um clube sem UF entra no total, mas não em estado, região nem cidade
+    const geo = getClubGeography([...clubs, { name: 'Sem UF', city: 'Brasil/BR' }]);
+    const sizes = [geo.states, geo.regions, geo.cities].map(total);
+    if (clubs.length !== (div === 'all' ? 80 : 20) || sizes.some(n => n !== clubs.length) || geo.unknown.length !== 1) {
+      errors.push(`[Mapa dos Clubes] Totais errados no filtro ${div}: ${sizes.join('/')} de ${clubs.length}.`);
+    }
+    if (geo.states.some(st => st.clubs.length !== clubs.filter(c => c.city.endsWith(`/${st.uf}`)).length)) {
+      errors.push(`[Mapa dos Clubes] Contagem por estado errada no filtro ${div}.`);
+    }
+  });
   return errors.length === before;
 }
 
@@ -1727,9 +1741,9 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Provisória = oficial em 38 rodadas / campanha da Copa'
     },
     {
-      Teste: 'Perfil do Clube (Mapa dos 27 Estados & Selos)',
+      Teste: 'Mapa do Brasil (27 Estados, Totais por Filtro) & Selos do Perfil',
       Resultado: brazilMapOk && !errors.some(e => e.startsWith('[Selos')) ? `OK (${seasons} viradas conferidas)` : 'FALHOU',
-      Meta: '27 estados / selos = títulos e promovidos'
+      Meta: '80 no total, 20 por série / selos = títulos e promovidos'
     },
     {
       Teste: 'Perfil do Clube (Jogos & Resumo da Temporada)',

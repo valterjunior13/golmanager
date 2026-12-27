@@ -6,6 +6,7 @@
    ========================================================================== */
 
 import { INITIAL_YEAR, DIV_NAMES, TACTICS_ORDER } from './config.js';
+import { getLineChartWidth } from './charts.js';
 import {
   loadState,
   saveState,
@@ -1949,6 +1950,12 @@ function setupEventListeners() {
         renderApp(state);
         break;
 
+      case 'set-map-div':
+        uiState.mapDiv = target.dataset.div === 'all' ? 'all' : Number(target.dataset.div);
+        playClickSound();
+        renderApp(state);
+        break;
+
       case 'toggle-chart-colors':
         uiState.chartShowAllColors = !uiState.chartShowAllColors;
         playClickSound();
@@ -2251,6 +2258,18 @@ function setupEventListeners() {
     }
   });
 
+  // Os gráficos de linha são desenhados na largura da janela: redesenha quando ela muda
+  let drawnChartWidth = getLineChartWidth();
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (getLineChartWidth() === drawnChartWidth) return;
+      drawnChartWidth = getLineChartWidth();
+      if (uiState.screen === 'app' && uiState.activeTab === 'charts') renderApp(state);
+    }, 150);
+  });
+
   const tooltip = document.getElementById('svgTooltip');
   document.addEventListener('mousemove', evt => {
     if (!tooltip) return;
@@ -2259,7 +2278,7 @@ function setupEventListeners() {
       tooltip.innerHTML = tipEl.dataset.tip;
       tooltip.style.display = 'block';
       tooltip.style.left = `${Math.min(window.innerWidth - 270, evt.clientX + 14)}px`;
-      tooltip.style.top = `${Math.min(window.innerHeight - 90, evt.clientY + 14)}px`;
+      tooltip.style.top = `${Math.max(8, Math.min(window.innerHeight - tooltip.offsetHeight - 10, evt.clientY + 14))}px`;
     } else {
       tooltip.style.display = 'none';
     }

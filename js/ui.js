@@ -41,7 +41,7 @@ import { isLegacyUniverse, getStateStorageStats } from './state.js';
 import {
   renderPositionEvolutionChart,
   canHighlightFollowedClub,
-  renderRankingBarChart,
+  renderClubsMap,
   renderTitlesStackedChart,
   renderClubStrengthHistoryChart
 } from './charts.js';
@@ -1490,9 +1490,12 @@ function renderChartsTab(state) {
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title">${renderIcon('ranking', { size: 18 })} Top 12 — Ranking Nacional</div>
+          <div class="card-title">${renderIcon('stadium', { size: 18 })} Mapa dos Clubes</div>
+          <div class="subtabs" style="margin:0;">
+            ${['all', ...DIV_NAMES.keys()].map(div => `<button class="subtab ${uiState.mapDiv === div ? 'active' : ''}" data-action="set-map-div" data-div="${div}">${div === 'all' ? 'Todas' : DIV_NAMES[div]}</button>`).join('')}
+          </div>
         </div>
-        <div class="chart-box chart-box--narrow">${renderRankingBarChart(state)}</div>
+        ${renderClubsMap(state, uiState.mapDiv)}
       </div>
 
       <div class="card">

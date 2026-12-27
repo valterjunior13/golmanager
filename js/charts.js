@@ -9,9 +9,9 @@ import { escapeHtml, renderTrophyIcon, renderTrophyRepeat } from './icons.js';
 import {
   getDivisionsConfig,
   getClubById,
-  getNationalRanking,
   getSortedStandings
 } from './engine.js';
+import { HEAT_LEVELS, getClubGeography, renderClubHeatMap } from './brazil-map.js';
 
 /**
  * Protege um trecho HTML para uso em data-tip. O navegador desfaz um nível de
@@ -26,6 +26,17 @@ function getCurrentTheme() {
     return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
   }
   return 'dark';
+}
+
+const CHART_COMPACT_WIDTH = 820;
+
+/**
+ * Largura de desenho dos gráficos de linha. No computador, acompanha o cartão (a página vai até
+ * 1440px, com 66px de margens); em telas menores, mantém o desenho compacto, que encolhe junto.
+ */
+export function getLineChartWidth() {
+  const viewport = typeof window !== 'undefined' ? window.innerWidth : 0;
+  return viewport >= 1100 ? Math.min(viewport, 1440) - 66 : CHART_COMPACT_WIDTH;
 }
 
 /**
@@ -121,7 +132,7 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
   const followedClub = league.table[state.followedClubId] ? getClubById(state, state.followedClubId) : null;
 
   const theme = getCurrentTheme();
-  const W = 820;
+  const W = getLineChartWidth();
   const H = clubCount > 10 ? 410 : 300;
   const padL = 42;
   const padR = 112;
@@ -156,7 +167,7 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
     gridSvg += `<text x="${padL - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--text-muted)" font-size="${clubCount > 10 ? 10 : 11}" font-weight="700">${p}º</text>`;
   }
 
-  const xLabelStep = totalRounds > 16 ? Math.ceil(totalRounds / 13) : 1;
+  const xLabelStep = totalRounds > 16 ? Math.ceil(totalRounds / (W > CHART_COMPACT_WIDTH ? 19 : 13)) : 1;
   for (let r = 0; r < totalRounds; r++) {
     if (r === 0 || r === totalRounds - 1 || (r + 1) % xLabelStep === 0) {
       const x = xFor(r);
@@ -216,38 +227,73 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
 }
 
 /**
- * 2. Top 12 Ranking Nacional (Barras Horizontais com cor acessível ao tema)
+ * 2. Mapa dos Clubes: mapa de calor por estado e números por estado, região e cidade.
+ * `divFilter`: 'all' ou o índice da divisão.
  */
-export function renderRankingBarChart(state) {
-  const top = getNationalRanking(state).slice(0, 12);
-  const maxPts = Math.max(1, ...top.map(c => c.rankPoints));
-  const theme = getCurrentTheme();
-  const W = 680;
-  const rowH = 26;
-  const padL = 160;
-  const padR = 64;
-  const padT = 12;
-  const H = padT + top.length * rowH + 10;
-  const innerW = W - padL - padR;
+export function renderClubsMap(state, divFilter) {
+  const clubs = divFilter === 'all' ? state.clubs : state.clubs.filter(c => c.div === divFilter);
+  const geo = getClubGeography(clubs);
+  const statesWithClubs = geo.states.filter(st => st.clubs.length > 0);
+  const repeatedCities = geo.cities.filter(city => city.clubs.length > 1);
+  const maxOf = list => Math.max(1, ...list.map(item => item.clubs.length));
 
-  let bars = '';
-  top.forEach((club, idx) => {
-    const y = padT + idx * rowH;
-    const barW = Math.max(4, (club.rankPoints / maxPts) * innerW);
-    const barColor = getAccessibleClubColor(club, theme);
-    const isFollowed = state.followedClubId === club.id;
-    const tip = escAttr(`<strong>${idx + 1}º ${escapeHtml(club.name)}</strong><br>${club.rankPoints} pts • ${DIV_NAMES[club.div]} (Força ${club.str})`);
+  const countLabel = n => `${n} ${n === 1 ? 'clube' : 'clubes'}`;
+  const getTip = item => escAttr(
+    `<strong>${escapeHtml(item.name)}</strong> — ${countLabel(item.clubs.length)}` +
+    (item.clubs.length > 0 ? `<br>${item.clubs.map(c => escapeHtml(c.name)).join(', ')}` : '')
+  );
+  // Líder da lista; em caso de empate, diz quantos mais têm o mesmo número
+  const leaderLabel = (list, getName) => {
+    if (list.length === 0) return '—';
+    const top = list[0].clubs.length;
+    const tied = list.filter(item => item.clubs.length === top).length - 1;
+    return `${escapeHtml(getName(list[0]))}${tied > 0 ? ` e mais ${tied}` : ''} (${top})`;
+  };
+  const renderBars = (list, max) => list.map(item => `
+    <div class="geo-bar svg-tip-target" data-tip="${getTip(item)}">
+      <span class="geo-bar-name">${escapeHtml(item.name)}</span>
+      <span class="geo-bar-track"><i style="width:${((item.clubs.length / max) * 100).toFixed(1)}%"></i></span>
+      <span class="num">${item.clubs.length}</span>
+    </div>`).join('');
 
-    bars += `
-      <text x="${padL - 8}" y="${y + 15}" text-anchor="end" fill="${isFollowed ? 'var(--gold)' : 'var(--text-main)'}" font-size="11.5" font-weight="${isFollowed ? '800' : '600'}">${idx + 1}. ${escapeHtml(club.name)}</text>
-      <rect x="${padL}" y="${y + 4}" width="${barW.toFixed(1)}" height="16" rx="4" fill="${barColor}" stroke="var(--border)" stroke-width="0.6" opacity="0.92" class="svg-tip-target" data-tip="${tip}" />
-      <text x="${(padL + barW + 6).toFixed(1)}" y="${y + 16}" fill="var(--text-muted)" font-size="11" font-weight="700">${club.rankPoints}</text>`;
-  });
+  const kpis = [
+    [`${statesWithClubs.length} de ${geo.states.length}`, 'Estados com clube'],
+    [leaderLabel(statesWithClubs, st => st.name), 'Estado com mais clubes'],
+    [repeatedCities.length > 0 ? leaderLabel(repeatedCities, city => city.name.slice(0, -3)) : 'Nenhuma repetida', 'Cidade com mais clubes'],
+    [geo.cities.length, 'Cidades diferentes']
+  ];
+  const stateRows = geo.unknown.length > 0
+    ? [...statesWithClubs, { name: 'Sem estado', clubs: geo.unknown }]
+    : statesWithClubs;
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">
-      ${bars}
-    </svg>`;
+    <div class="geo-grid">
+      <div>
+        ${renderClubHeatMap(geo.states, getTip)}
+        <div class="legend-bar geo-legend">
+          ${[...HEAT_LEVELS].reverse().map(h => `<span class="legend-item"><span class="legend-swatch br-heat-swatch-${h.level}"></span>${h.label}</span>`).join('')}
+        </div>
+      </div>
+      <div>
+        <div class="geo-kpis">
+          ${kpis.map(([value, label]) => `<div><strong>${value}</strong>${label}</div>`).join('')}
+        </div>
+        <div class="geo-lists">
+          <section>
+            <h3 class="card-title">Clubes por estado</h3>
+            <div class="geo-scroll" tabindex="0" role="region" aria-label="Clubes por estado">${renderBars(stateRows, maxOf(stateRows))}</div>
+          </section>
+          <section>
+            <h3 class="card-title">Clubes por região</h3>
+            ${renderBars(geo.regions, maxOf(geo.regions))}
+            <h3 class="card-title">Cidades com mais clubes</h3>
+            ${repeatedCities.length > 0
+              ? renderBars(repeatedCities.slice(0, 4), maxOf(repeatedCities))
+              : '<p class="geo-empty">Nenhuma cidade tem mais de um clube.</p>'}
+          </section>
+        </div>
+      </div>
+    </div>`;
 }
 
 /**
@@ -365,7 +411,7 @@ export function renderClubStrengthHistoryChart(state, clubId) {
   }
 
   const theme = getCurrentTheme();
-  const W = 760;
+  const W = getLineChartWidth();
   const H = 240;
   const padL = 44;
   const padR = 24;
