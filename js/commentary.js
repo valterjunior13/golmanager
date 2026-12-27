@@ -8,7 +8,13 @@
    ========================================================================== */
 
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
-import { getClubById, getSortedStandings, getDivisionsConfig } from './engine.js';
+import {
+  getClubById,
+  getSortedStandings,
+  getDivisionsConfig,
+  getLastPlayedDateIndex,
+  isMatchDate
+} from './engine.js';
 
 export const COMMENTATOR_STYLES = {
   classico: {
@@ -620,6 +626,8 @@ function getCareerNewsMeta(news) {
  * que ela saia em uma única edição em vez de se repetir a cada rodada.
  */
 export function publishRoundGazette(state, dateResult, options = {}) {
+  // Semana sem jogo não tem edição nova: a última continua na banca
+  if (!dateResult || dateResult.type === 'special') return;
   state.gazette = buildRoundGazette(state, dateResult, options);
   if (state.career) state.career.lastNews = null;
 }
@@ -629,12 +637,13 @@ export function publishRoundGazette(state, dateResult, options = {}) {
    Mantém o campo interno state.gazette para 100% de compatibilidade (v7).
    ========================================================================== */
 export function buildRoundGazette(state, dateResult, options = {}) {
-  if (!state || !dateResult) return null;
+  if (!state || !dateResult || dateResult.type === 'special') return null;
 
   const year = state.year;
-  const dateIndex = Math.max(0, state.dateIndex - 1);
-  const dateObj = state.calendar[dateIndex] || { label: `Data ${dateIndex + 1}` };
-  const editionNumber = (state.history.length * 46) + dateIndex + 1;
+  const dateIndex = Math.max(0, getLastPlayedDateIndex(state));
+  const dateObj = state.calendar[dateIndex];
+  // Uma edição por semana com jogo: 46 por ano
+  const editionNumber = (state.history.length * 46) + state.calendar.slice(0, dateIndex + 1).filter(isMatchDate).length;
   const sponsor = getSponsor();
   const divisions = getDivisionsConfig(state);
   const stories = [];

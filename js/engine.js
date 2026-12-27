@@ -15,7 +15,8 @@ import {
   LEGACY_CUP_STAGE_NAMES,
   ENGINE_CONFIG,
   TACTICS_CONFIG,
-  SCORER_NAMES
+  SCORER_NAMES,
+  SPECIAL_WEEKS
 } from './config.js';
 
 // Cache O(1) para busca de clube por ID (sem mutar o objeto state)
@@ -120,8 +121,36 @@ export function resolveSerieACupGroups(state) {
   };
 }
 
+function createSpecialWeek(special) {
+  return { type: 'special', special, label: SPECIAL_WEEKS[special].label };
+}
+
+/** Falso só nas semanas sem jogo. Saves antigos, de 46 datas, têm jogo em todas. */
+export function isMatchDate(dateObj) {
+  return Boolean(dateObj) && dateObj.type !== 'special';
+}
+
+/** O calendário é contado em semanas? (saves antigos terminam a temporada contando em datas) */
+export function usesWeekCalendar(state) {
+  return state.calendar.some(date => !isMatchDate(date));
+}
+
+/** "Semana 25/52" ou, em temporadas começadas antes da v1.7.0, "Data 25/46". */
+export function getDateTag(state, dateIdx) {
+  return `${usesWeekCalendar(state) ? 'Semana' : 'Data'} ${dateIdx + 1}/${state.calendar.length}`;
+}
+
+/** Índice da última data com jogo já disputada, ou -1 se a bola ainda não rolou no ano. */
+export function getLastPlayedDateIndex(state) {
+  for (let i = Math.min(state.dateIndex, state.calendar.length) - 1; i >= 0; i--) {
+    if (isMatchDate(state.calendar[i])) return i;
+  }
+  return -1;
+}
+
 /**
  * Gera o calendário dinâmico da temporada conforme as competições ativas.
+ * Com 80 clubes: 52 semanas, sendo 46 com jogo e 6 sem (1, 2, 25, 26, 51 e 52).
  */
 export function buildSeasonCalendar(config) {
   const divisions = (config && Array.isArray(config.divisions) && config.divisions.length > 0)
@@ -146,7 +175,7 @@ export function buildSeasonCalendar(config) {
       [32, 5]
     ]);
 
-    const calendar = [];
+    const calendar = [createSpecialWeek('reapresentacao'), createSpecialWeek('janela_inicio')];
     for (let r = 0; r < 38; r++) {
       let suffix = '';
       if (r === 18) suffix = ' (Fim do 1º Turno)';
@@ -168,6 +197,10 @@ export function buildSeasonCalendar(config) {
           label: `Copa Nacional — ${cupStageNames[sIdx]}`
         });
       }
+
+      if (r === 18) {
+        calendar.push(createSpecialWeek('pausa'), createSpecialWeek('janela_meio'));
+      }
     }
 
     calendar.push({
@@ -183,6 +216,7 @@ export function buildSeasonCalendar(config) {
       });
     }
 
+    calendar.push(createSpecialWeek('gala'), createSpecialWeek('balanco'));
     return calendar;
   }
 
@@ -1426,12 +1460,17 @@ function prepareSupercup(state) {
 }
 
 /**
- * Executa a data atual do calendário (liga, copa ou supercopa).
+ * Executa a data atual do calendário (liga, copa, supercopa ou semana sem jogo).
  * Aceita resultados pré-simulados (Modo Ao Vivo) e `careerMods` opcional do clube comandado.
  */
 export function executeCurrentDate(state, precomputedResults = null, careerMods = null) {
   if (state.dateIndex >= state.calendar.length) return null;
   const dateObj = state.calendar[state.dateIndex];
+
+  if (!isMatchDate(dateObj)) {
+    state.dateIndex += 1;
+    return { type: 'special', special: dateObj.special };
+  }
 
   if (dateObj.type === 'league') {
     const r = dateObj.round;

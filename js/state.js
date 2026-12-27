@@ -755,6 +755,13 @@ export function migrateState(raw) {
   if (version < 8) {
     // Nada a converter: sem club.kits, as camisas saem do escudo
     version = 8;
+    migrated.saveVersion = 8;
+  }
+
+  // Migração v8 -> v9 (Sprint 14.1 — v1.7.0: calendário de 52 semanas, com semanas sem jogo)
+  if (version < 9) {
+    // A temporada em andamento termina com as 46 datas dela; a próxima já nasce com 52 semanas
+    version = 9;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

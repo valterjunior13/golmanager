@@ -7,7 +7,7 @@
 export { INITIAL_CLUBS_DATA, SCORER_NAMES } from './clubs-catalog.js';
 
 export const STORAGE_KEY = 'golmanager_save_v1';
-export const CURRENT_SAVE_VERSION = 8;
+export const CURRENT_SAVE_VERSION = 9;
 export const INITIAL_YEAR = 2027;
 
 // Divisões orientadas a dados — 4 Séries de 20 clubes, G4/Z4
@@ -71,6 +71,35 @@ export const CUP_STAGE_NAMES = [
   'Semifinais',
   'Grande Final'
 ];
+
+// As 6 semanas sem jogo do calendário de 52. Eventos da carreira não dependem delas:
+// podem acontecer em qualquer semana, com ou sem jogo.
+export const SPECIAL_WEEKS = {
+  reapresentacao: {
+    label: 'Reapresentação do Elenco',
+    summary: 'O elenco volta das férias e a Diretoria apresenta a meta do ano. Ninguém joga nesta semana.'
+  },
+  janela_inicio: {
+    label: 'Janela de Início de Ano',
+    summary: 'Última semana antes da estreia, para acertar patrocínio e mercado. Ninguém joga nesta semana.'
+  },
+  pausa: {
+    label: 'Pausa do Meio do Ano',
+    summary: 'Fim do 1º turno. Os clubes param para descansar e fazer as contas. Ninguém joga nesta semana.'
+  },
+  janela_meio: {
+    label: 'Janela do Meio do Ano',
+    summary: 'Última semana para negociar antes do returno. Ninguém joga nesta semana.'
+  },
+  gala: {
+    label: 'Gala dos Campeões',
+    summary: 'A noite em que o futebol brasileiro premia os campeões do ano.'
+  },
+  balanco: {
+    label: 'Balanço do Ano',
+    summary: 'A Diretoria compara a campanha com a meta antes de encerrar a temporada.'
+  }
+};
 
 // Mantido para compatibilidade retroativa com saves legados de 32 clubes (v1–v3)
 export const LEGACY_CUP_STAGE_NAMES = [

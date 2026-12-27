@@ -26,7 +26,9 @@ import {
   setLiveMatchTactic,
   stepLiveMatchMinute,
   resolveLiveMatchPenalties,
-  finalizeLiveMatch
+  finalizeLiveMatch,
+  isMatchDate,
+  usesWeekCalendar
 } from './engine.js';
 import {
   ensureCareerState,
@@ -915,6 +917,10 @@ function restartLiveInterval() {
 function startWatchLive() {
   if (state.dateIndex >= state.calendar.length) return;
   if (isActiveLiveMatchRunning()) return;
+  if (!isMatchDate(state.calendar[state.dateIndex])) {
+    showToast('Ninguém joga nesta semana. Avance para a próxima.', 'info');
+    return;
+  }
   if (guardPendingCareerDecision()) return;
   if (uiState.live && uiState.live.completed) {
     destroyMatchVisor();
@@ -1042,7 +1048,8 @@ function runQuickSimRound() {
   recordDevPerfMetric('sim', performance.now() - tSim0);
   uiState.centralDateIndex = null;
   syncTableRoundToLatest(state);
-  playWhistleSound();
+  if (dateRes && dateRes.type === 'special') playClickSound();
+  else playWhistleSound();
   persistAndRender();
   openPendingCareerModalIfAny();
 }
@@ -1057,7 +1064,7 @@ function skipToNextFollowedClubMatch() {
   if (guardPendingCareerDecision()) return;
 
   let skipped = 0;
-  let lastRes = null;
+  let lastPlayedRes = null;
 
   while (state.dateIndex < state.calendar.length) {
     const nextDate = state.calendar[state.dateIndex];
@@ -1065,8 +1072,9 @@ function skipToNextFollowedClubMatch() {
       break;
     }
     const careerMods = getCareerMatchModifiers(state, state.followedClubId);
-    lastRes = executeCurrentDate(state, null, careerMods);
-    processCareerAfterDate(state, lastRes, { autoResolve: false });
+    const dateRes = executeCurrentDate(state, null, careerMods);
+    processCareerAfterDate(state, dateRes, { autoResolve: false });
+    if (dateRes.type !== 'special') lastPlayedRes = dateRes;
     skipped += 1;
     if (state.career?.pendingEvent || state.career?.pendingHearing || state.career?.firedState) {
       break;
@@ -1075,18 +1083,19 @@ function skipToNextFollowedClubMatch() {
 
   if (skipped === 0) return;
 
-  if (lastRes) {
-    publishRoundGazette(state, lastRes);
+  if (lastPlayedRes) {
+    publishRoundGazette(state, lastPlayedRes);
   }
 
   uiState.centralDateIndex = null;
   syncTableRoundToLatest(state);
   playWhistleSound();
 
+  const skippedLabel = usesWeekCalendar(state) ? `${skipped} semana(s) avançada(s)` : `${skipped} data(s) simulada(s)`;
   if (state.dateIndex >= state.calendar.length) {
-    showToast(`${skipped} data(s) simulada(s) — Temporada ${state.year} encerrada!`, 'flag');
+    showToast(`${skippedLabel} — Temporada ${state.year} encerrada!`, 'flag');
   } else {
-    showToast(`${skipped} data(s) simulada(s) — Próximo jogo do seu clube pronto!`, 'fast-forward');
+    showToast(`${skippedLabel} — Próximo jogo do seu clube pronto!`, 'fast-forward');
   }
   persistAndRender();
   openPendingCareerModalIfAny();
@@ -1099,13 +1108,14 @@ function simulateSeasonWithCareerAuto() {
     if (neutral) resolveCareerEventChoice(state, neutral.id);
   }
 
-  let lastRes = null;
+  let lastPlayedRes = null;
   while (state.dateIndex < state.calendar.length) {
     const mods = getCareerMatchModifiers(state, state.followedClubId);
-    lastRes = executeCurrentDate(state, null, mods);
-    processCareerAfterDate(state, lastRes, { autoResolve: true });
+    const dateRes = executeCurrentDate(state, null, mods);
+    processCareerAfterDate(state, dateRes, { autoResolve: true });
+    if (dateRes.type !== 'special') lastPlayedRes = dateRes;
   }
-  return lastRes;
+  return lastPlayedRes;
 }
 
 /* ==========================================================================
@@ -1767,9 +1777,9 @@ function setupEventListeners() {
           break;
         }
         if (!uiState.live) {
-          const lastRes = simulateSeasonWithCareerAuto();
-          if (lastRes) {
-            publishRoundGazette(state, lastRes);
+          const lastPlayedRes = simulateSeasonWithCareerAuto();
+          if (lastPlayedRes) {
+            publishRoundGazette(state, lastPlayedRes);
           }
           uiState.centralDateIndex = null;
           syncTableRoundToLatest(state);

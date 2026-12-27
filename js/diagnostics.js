@@ -113,6 +113,7 @@ import {
   inspectMatchProbabilities,
   executeCurrentDate,
   advanceToNextSeason,
+  isMatchDate,
   getSortedStandings
 } from './engine.js';
 import {
@@ -792,13 +793,14 @@ function validateCareerSystem(errors) {
   }
 
   // 7. Ciclo completo de 1 temporada com Carreira (autoResolve) + virada + Jogada!
-  let lastRes = null;
+  let lastPlayedRes = null;
   while (st.dateIndex < st.calendar.length) {
     const mods = getCareerMatchModifiers(st, st.followedClubId);
-    lastRes = executeCurrentDate(st, null, mods);
-    processCareerAfterDate(st, lastRes, { autoResolve: true });
+    const dateRes = executeCurrentDate(st, null, mods);
+    processCareerAfterDate(st, dateRes, { autoResolve: true });
+    if (dateRes.type !== 'special') lastPlayedRes = dateRes;
   }
-  const gaz = buildRoundGazette(st, lastRes);
+  const gaz = buildRoundGazette(st, lastPlayedRes);
   if (!gaz || !gaz.headline?.title) {
     errors.push('[Carreira] Jornal Jogada! falhou ao integrar notícias de Carreira.');
   }
@@ -1036,11 +1038,17 @@ function validatePreMatchKits(state, live, errors) {
   if (inField() !== automatic) errors.push('[Pré-jogo] Automático não voltou à escolha do jogo.');
 }
 
+/** Passa pelas semanas sem jogo até a próxima com jogo. */
+function advanceToMatchWeek(st) {
+  while (!isMatchDate(st.calendar[st.dateIndex])) executeCurrentDate(st);
+}
+
 /** Pré-jogo: relógio parado, Equilibrado sempre, carta aplicada e veto respeitado. */
 function validatePreMatch(errors) {
   const st = createNewUniverse(null, { needsClubSelection: false });
   st.followedClubId = 0;
   resetCareerForClub(st, 0);
+  advanceToMatchWeek(st);
 
   const first = prepareLiveSimulation(st);
   if (!first?.isPreMatch || !first.paused || first.matchSession?.minute !== 0) {
@@ -1241,6 +1249,53 @@ function validateClubSeasonGames(errors) {
     check();
   }
   return errors.length === before;
+}
+
+/**
+ * Calendário de 52 semanas: 46 com jogo, na ordem de sempre, e 6 sem. Semana sem jogo só
+ * avança o tempo, e temporada começada com 46 datas termina assim e vira para 52.
+ */
+function validateSeasonWeeks(errors) {
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  resetCareerForClub(st, 0);
+  const weeksWithoutMatch = st.calendar.flatMap((d, i) => isMatchDate(d) ? [] : [i + 1]);
+  if (st.calendar.length !== 52 || weeksWithoutMatch.join() !== '1,2,25,26,51,52') {
+    errors.push(`[Calendário] Esperadas 52 semanas, sem jogo em 1, 2, 25, 26, 51 e 52; encontradas ${st.calendar.length}, sem jogo em ${weeksWithoutMatch}.`);
+  }
+  const rounds = st.calendar.filter(d => d.type === 'league').map(d => d.round);
+  const stages = st.calendar.filter(d => d.type === 'cup').map(d => d.stage);
+  if (rounds.length !== 38 || rounds.some((r, i) => r !== i) || stages.join() !== '0,1,2,3,4,5,6' || st.calendar[49].type !== 'supercup') {
+    errors.push('[Calendário] Rodadas, fases da Copa ou Supercopa fora de ordem.');
+  }
+
+  st.career.transferCooldown = 2;
+  st.career.hearingCooldown = 2;
+  while (st.dateIndex < st.calendar.length) {
+    const before = JSON.stringify({ ...st, dateIndex: 0 });
+    const week = st.dateIndex + 1;
+    const res = executeCurrentDate(st);
+    processCareerAfterDate(st, res, { autoResolve: true });
+    if (st.dateIndex !== week) {
+      errors.push(`[Calendário] A semana ${week} não avançou.`);
+      return;
+    }
+    if (res.type === 'special' && JSON.stringify({ ...st, dateIndex: 0 }) !== before) {
+      errors.push(`[Calendário] A semana ${week}, sem jogo, mudou o jogo além de avançar o tempo.`);
+    }
+  }
+
+  const old = createNewUniverse(null, { needsClubSelection: false });
+  old.calendar = old.calendar.filter(isMatchDate);
+  old.saveVersion = 8;
+  const migrated = migrateState(JSON.parse(JSON.stringify(old)));
+  if (migrated.saveVersion !== CURRENT_SAVE_VERSION || migrated.calendar.length !== 46) {
+    errors.push('[Calendário] Temporada em andamento com 46 datas não foi mantida na migração.');
+  }
+  advanceToNextSeason(migrated);
+  if (migrated.calendar.length !== 52) {
+    errors.push(`[Calendário] A temporada seguinte à migração tem ${migrated.calendar.length} semanas, e não 52.`);
+  }
 }
 
 /**
@@ -1495,6 +1550,7 @@ function validateCommentaryAndGazette(state, errors) {
   }
 
   const copyState = structuredClone(state);
+  advanceToMatchWeek(copyState);
   const resLeague = executeCurrentDate(copyState);
   const gazette = buildRoundGazette(copyState, resLeague, { matchAnomaly: sess.anomaly, liveSession: sess });
   if (!gazette || !gazette.headline?.title || !Array.isArray(gazette.stories) || gazette.stories.length === 0 || !gazette.corneta?.text || !gazette.sponsor?.brand) {
@@ -1801,9 +1857,7 @@ export function runDiagnostics(seasons = 50) {
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
 
-  if (simState.calendar.length !== 46) {
-    errors.push(`[Calendário] Esperadas 46 datas para universo de 80 clubes, encontradas ${simState.calendar.length}.`);
-  }
+  validateSeasonWeeks(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;
@@ -1811,11 +1865,12 @@ export function runDiagnostics(seasons = 50) {
   for (let s = 1; s <= seasons; s++) {
     validateDivisionsIntegrity(simState, errors, s);
 
-    let lastDateRes = null;
+    let lastPlayedRes = null;
     while (simState.dateIndex < simState.calendar.length) {
-      lastDateRes = executeCurrentDate(simState);
+      const dateRes = executeCurrentDate(simState);
+      if (dateRes.type !== 'special') lastPlayedRes = dateRes;
     }
-    simState.gazette = buildRoundGazette(simState, lastDateRes);
+    simState.gazette = buildRoundGazette(simState, lastPlayedRes);
 
     const streak = validateLeagueTables(simState, errors, s);
     if (streak > maxStreakAllSeasons) maxStreakAllSeasons = streak;
@@ -1923,7 +1978,7 @@ export function runDiagnostics(seasons = 50) {
     },
     {
       Teste: 'Perfil do Clube (Jogos & Resumo da Temporada)',
-      Resultado: clubSeasonOk ? 'OK (80 clubes em 47 momentos)' : 'FALHOU',
+      Resultado: clubSeasonOk ? 'OK (80 clubes em 53 momentos)' : 'FALHOU',
       Meta: 'Resumo = tabela e campanha da Copa'
     },
     {
@@ -1952,7 +2007,7 @@ export function runDiagnostics(seasons = 50) {
       Meta: '< 2500 KB'
     },
     {
-      Teste: `Migração de Save (v2/v3/v4/v5/v6/v7 → v${CURRENT_SAVE_VERSION})`,
+      Teste: `Migração de Save (v2 a v8 → v${CURRENT_SAVE_VERSION})`,
       Resultado: migrationOk ? `OK (legado 32 preservado, saveVersion = ${CURRENT_SAVE_VERSION})` : 'FALHOU',
       Meta: `saveVersion = ${CURRENT_SAVE_VERSION}`
     },

@@ -306,7 +306,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>4 Divisões (Séries A, B, C e D):</strong> 20 clubes em cada série jogando em turno e returno (<strong>38 rodadas</strong>) com revezamento equilibrado casa/fora (no máximo 2 jogos seguidos na mesma condição).</li>
             <li><strong>Acesso e Rebaixamento:</strong> o <strong>G4</strong> (1º ao 4º) das Séries B, C e D sobe; o <strong>Z4</strong> (17º ao 20º) das Séries A, B e C cai.</li>
-            <li><strong>Calendário Unificado:</strong> <strong>46 datas</strong> por ano intercalando as 38 rodadas de liga com as 7 fases da Copa Nacional e encerrando com a Supercopa Nacional.</li>
+            <li><strong>Calendário de 52 semanas:</strong> no máximo um jogo por semana. São <strong>46 semanas com jogo</strong> (38 rodadas de liga, 7 fases da Copa Nacional e a Supercopa) e <strong>6 sem jogo</strong>: 1 e 2, 25 e 26, 51 e 52. Nelas, a Central mostra um cartão com as decisões, o mercado e os números do clube. Temporadas começadas em versões anteriores terminam com 46 datas.</li>
           </ul>
         </div>
 

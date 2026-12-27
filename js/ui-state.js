@@ -3,7 +3,7 @@
    Extraído de js/ui.js na Sprint 9 (v1.1) para eliminar imports circulares.
    ========================================================================== */
 
-import { getClubById } from './engine.js';
+import { getClubById, getLastPlayedDateIndex, isMatchDate } from './engine.js';
 import { getPrefs } from './prefs.js';
 import { COMMENTATOR_STYLES } from './commentary.js';
 import {
@@ -117,7 +117,10 @@ export function getDefaultCentralDateIndex(state) {
   const total = Array.isArray(state.calendar) ? state.calendar.length : 0;
   if (total === 0) return 0;
   if (state.dateIndex <= 0) return 0;
-  return Math.min(state.dateIndex - 1, total - 1);
+  // Fim de temporada: mostra o último jogo do ano
+  if (state.dateIndex >= total) return getLastPlayedDateIndex(state);
+  // Depois de uma semana sem jogo não há resultado a mostrar: vai para a semana atual
+  return isMatchDate(state.calendar[state.dateIndex - 1]) ? state.dateIndex - 1 : state.dateIndex;
 }
 
 export function getCentralViewDateIndex(state) {

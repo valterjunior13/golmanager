@@ -13,7 +13,8 @@ import {
   getClubById,
   getSortedStandings,
   getNationalRanking,
-  getDivisionsConfig
+  getDivisionsConfig,
+  getLastPlayedDateIndex
 } from './engine.js';
 
 function clamp(val, min, max) {
@@ -1248,7 +1249,7 @@ export function evaluateClubTransferEligibility(state, targetClubId) {
   if ((career.transferCooldown || 0) > 0) {
     return {
       allowed: false,
-      reason: `Mercado cauteloso após o último vazamento na imprensa. Aguarde mais ${career.transferCooldown} data(s).`
+      reason: `Mercado cauteloso após o último vazamento na imprensa. Aguarde mais ${career.transferCooldown} semana(s) com jogo.`
     };
   }
 
@@ -1384,8 +1385,11 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
   const club = getClubById(state, career.clubId);
   if (!career || !club || career.firedState) return null;
 
-  if (career.transferCooldown > 0) career.transferCooldown -= 1;
-  if (career.hearingCooldown > 0) career.hearingCooldown -= 1;
+  // Os prazos contam só as semanas com jogo
+  if (dateResult?.type !== 'special') {
+    if (career.transferCooldown > 0) career.transferCooldown -= 1;
+    if (career.hearingCooldown > 0) career.hearingCooldown -= 1;
+  }
 
   const eco = getDivEconomy(club.div);
   const played = findFollowedResultInDate(state, dateResult, club.id);
@@ -1643,6 +1647,6 @@ export function getCareerPendingBadgeCount(state) {
   if (career.pendingHearing) count += 1;
   if (career.pendingEvent) count += 1;
   if (career.firedState) count += 1;
-  if (!career.sponsor && state.dateIndex === 0) count += 1;
+  if (!career.sponsor && getLastPlayedDateIndex(state) < 0) count += 1;
   return count;
 }

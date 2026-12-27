@@ -34,8 +34,16 @@ import {
   getClubBadges,
   getClubSeasonGames,
   getCupEliminationStage,
-  summarizeClubGames
+  summarizeClubGames,
+  getDateTag,
+  isMatchDate
 } from './engine.js';
+import {
+  renderSeasonStrip,
+  renderSpecialWeekCard,
+  renderUpcomingWeeks,
+  getSpecialWeekSummary
+} from './calendar-ui.js';
 import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
 import { isLegacyUniverse, getStateStorageStats } from './state.js';
 import {
@@ -214,7 +222,7 @@ export function renderStartMenu(state) {
   const seasonDone = state.dateIndex >= totalDates;
   const currentDateLabel = seasonDone
     ? `Temporada ${state.year} encerrada`
-    : (state.calendar[state.dateIndex]?.label || `Data ${state.dateIndex + 1}/${totalDates}`);
+    : (state.calendar[state.dateIndex]?.label || getDateTag(state, state.dateIndex));
 
   const hasProgress = Boolean(
     club ||
@@ -424,6 +432,7 @@ function renderFollowedClubNextMatchCard(state) {
   if (!club) return '';
 
   const nextDate = state.calendar[state.dateIndex];
+  if (!isMatchDate(nextDate)) return renderSpecialWeekCard(state, club, getCentralViewDateIndex(state) === state.dateIndex);
   const matchInfo = findFollowedMatchOnDate(state, nextDate);
 
   if (!matchInfo) {
@@ -890,6 +899,7 @@ function renderLeagueRoundMatches(state, roundIdx) {
 
 function getDateDescription(state, dateObj) {
   if (!dateObj) return '';
+  if (!isMatchDate(dateObj)) return getSpecialWeekSummary(state, dateObj);
   if (dateObj.type === 'league') {
     return 'Todos os jogos das Séries A, B, C e D acontecem nesta data.';
   }
@@ -906,11 +916,12 @@ function getDateDescription(state, dateObj) {
   return 'Decisão única em campo neutro entre o Campeão da Série A e o Campeão da Copa.';
 }
 
-function renderCentralDateNavigator(viewIdx, totalDates, isViewingDefault, compact = false) {
+function renderCentralDateNavigator(state, viewIdx, isViewingDefault, compact = false) {
+  const totalDates = state.calendar.length;
   const prevDisabled = viewIdx <= 0 ? 'disabled' : '';
   const nextDisabled = viewIdx >= totalDates - 1 ? 'disabled' : '';
   const labelCls = compact ? 'stepper-label--date-compact' : 'stepper-label--date';
-  const labelText = compact ? `${viewIdx + 1}/${totalDates}` : `Data ${viewIdx + 1}/${totalDates}`;
+  const labelText = compact ? `${viewIdx + 1}/${totalDates}` : getDateTag(state, viewIdx);
   const returnClass = isViewingDefault ? 'btn btn-return-current' : 'btn btn-primary btn-return-current';
   const returnDisabled = isViewingDefault ? 'disabled' : '';
 
@@ -963,14 +974,13 @@ function renderCentralTab(state) {
   const isViewedDateNext = !live && !seasonFinished && viewIdx === state.dateIndex;
   const isViewedDateFuture = !live && !seasonFinished && viewIdx > state.dateIndex;
 
-  const progressPct = Math.round((state.dateIndex / Math.max(1, totalDates)) * 100);
 
   let bannerTitle = '';
   let bannerSub = '';
   let bannerExtraClass = '';
 
   if (live) {
-    bannerTitle = `${renderIcon('live', { size: 19 })} Data ${state.dateIndex + 1}/${totalDates} — ${live.dateObj.label}`;
+    bannerTitle = `${renderIcon('live', { size: 19 })} ${getDateTag(state, state.dateIndex)} — ${live.dateObj.label}`;
     bannerSub = getDateDescription(state, live.dateObj);
   } else if (seasonFinished && isViewingDefault) {
     const standingsA = getSortedStandings(state.leagues[0], state.clubs);
@@ -980,23 +990,23 @@ function renderCentralTab(state) {
     bannerTitle = `${renderIcon('flag', { size: 19 })} Temporada ${state.year} Encerrada!`;
     bannerSub = `Série A: ${escapeHtml(champA.name)} • Copa: ${escapeHtml(champCup.name)} • Supercopa: ${escapeHtml(champSC.name)}`;
   } else if (isViewedDatePlayed) {
-    bannerTitle = `${renderIcon('check', { size: 18 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
+    bannerTitle = `${renderIcon('check', { size: 18 })} ${getDateTag(state, viewIdx)} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
     bannerSub = seasonFinished
       ? `Consultando resultados da temporada ${state.year}. Clique em Atual para retornar ao encerramento.`
-      : `Próxima data a simular: Data ${state.dateIndex + 1}/${totalDates} (${nextSimDate.label}).`;
+      : `A seguir: ${getDateTag(state, state.dateIndex)} (${nextSimDate.label}).`;
   } else if (isViewedDateNext) {
     bannerExtraClass = state.dateIndex > 0 ? 'preview-next' : '';
     const nextBadge = state.dateIndex > 0 ? ' <span class="date-status-badge next">Próxima</span>' : '';
-    bannerTitle = `${renderIcon('stadium', { size: 19 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label}${nextBadge}`;
+    bannerTitle = `${renderIcon('stadium', { size: 19 })} ${getDateTag(state, viewIdx)} — ${displayDate.label}${nextBadge}`;
     bannerSub = getDateDescription(state, displayDate);
   } else if (isViewedDateFuture) {
     bannerExtraClass = 'preview-future';
-    bannerTitle = `${renderIcon('clock', { size: 18 })} Data ${viewIdx + 1}/${totalDates} — ${displayDate.label} <span class="date-status-badge future">Futura</span>`;
-    bannerSub = `Consultando calendário futuro • Próxima data a simular: Data ${state.dateIndex + 1}/${totalDates} (${nextSimDate.label}).`;
+    bannerTitle = `${renderIcon('clock', { size: 18 })} ${getDateTag(state, viewIdx)} — ${displayDate.label} <span class="date-status-badge future">Futura</span>`;
+    bannerSub = `Consultando calendário futuro • A seguir: ${getDateTag(state, state.dateIndex)} (${nextSimDate.label}).`;
   }
 
-  const bannerDateNavHtml = live ? '' : renderCentralDateNavigator(viewIdx, totalDates, isViewingDefault, false);
-  const cardDateNavHtml = live ? '' : renderCentralDateNavigator(viewIdx, totalDates, isViewingDefault, true);
+  const bannerDateNavHtml = live ? '' : renderCentralDateNavigator(state, viewIdx, isViewingDefault, false);
+  const cardDateNavHtml = live ? '' : renderCentralDateNavigator(state, viewIdx, isViewingDefault, true);
 
   let liveBarHtml = '';
   if (live) {
@@ -1034,6 +1044,9 @@ function renderCentralTab(state) {
           ${renderLiveMatchesHtml(state)}
         </div>`;
     }
+  } else if (!isMatchDate(displayDate)) {
+    matchesCardTitle = `${renderIcon('clock', { size: 18 })} Próximas Semanas`;
+    matchesSectionHtml = renderUpcomingWeeks(state, viewIdx);
   } else if (displayDate.type === 'league') {
     matchesCardTitle = isViewedDatePlayed
       ? `${renderIcon('check', { size: 17 })} Resultados — ${displayDate.round + 1}ª Rodada`
@@ -1124,11 +1137,8 @@ function renderCentralTab(state) {
       </div>
       <div class="date-banner-right">
         ${bannerDateNavHtml}
-        <div class="date-progress-wrap">
-          <span style="font-size:11.5px; color:var(--text-muted); font-weight:700;" class="num">${progressPct}%</span>
-          <div class="progress-bar"><div class="progress-fill" style="width:${progressPct}%"></div></div>
-        </div>
       </div>
+      ${renderSeasonStrip(state, live ? state.dateIndex : viewIdx)}
     </div>
 
     ${live ? liveBarHtml : renderFollowedClubNextMatchCard(state)}
@@ -2739,7 +2749,7 @@ export function renderApp(state) {
     btnSimRound.classList.toggle('hidden', seasonFinished);
   }
   if (btnWatchLive) {
-    btnWatchLive.disabled = seasonFinished || isLiveRunning;
+    btnWatchLive.disabled = seasonFinished || isLiveRunning || !isMatchDate(state.calendar[state.dateIndex]);
     btnWatchLive.classList.toggle('hidden', seasonFinished);
   }
   if (btnSimSeason) {

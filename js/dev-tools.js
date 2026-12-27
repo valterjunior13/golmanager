@@ -19,7 +19,10 @@ import {
   getClubById,
   getClubBadges,
   inspectMatchProbabilities,
-  executeCurrentDate
+  executeCurrentDate,
+  getDateTag,
+  isMatchDate,
+  usesWeekCalendar
 } from './engine.js';
 import { getStateStorageStats } from './state.js';
 import {
@@ -589,7 +592,7 @@ function renderCareerTabHtml(state) {
     <div class="dev-section">
       <div class="dev-section-title">
         <span>Estado Atual — ${escapeHtml(club.name)}</span>
-        <span class="num">${state.year} • Data ${state.dateIndex}/${state.calendar.length}</span>
+        <span class="num">${state.year} • ${state.dateIndex < state.calendar.length ? getDateTag(state, state.dateIndex) : 'Encerrada'}</span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; font-size:11.5px;">
         ${renderCrest(club, 26)}
@@ -648,6 +651,7 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="open-prematch-clash" title="O próximo adversário passa a ter as mesmas camisas do seu clube neste save">Pré-Jogo com Camisas Iguais</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
+        <button type="button" class="btn" data-dev-action="jump-cal" data-target="special">Próx. Semana sem Jogo</button>
         <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="end_season">Encerrar Temporada</button>
       </div>
       <div style="font-size:10.5px; color:var(--text-muted);">Simula datas intermediárias com auto-resolve seguro para testar finais, resumos e viradas.</div>
@@ -980,6 +984,9 @@ function jumpCalendarTo(target) {
   } else if (target === 'supercup') {
     const idx = cal.findIndex(d => d.type === 'supercup');
     targetIndex = idx >= 0 ? idx : cal.length;
+  } else if (target === 'special') {
+    // Se já está numa, vai para a seguinte
+    targetIndex = cal.findIndex((d, i) => i > st.dateIndex && !isMatchDate(d));
   } else if (target === 'end_season') {
     targetIndex = cal.length;
   }
@@ -989,23 +996,24 @@ function jumpCalendarTo(target) {
     return;
   }
 
-  let lastRes = null;
+  let lastPlayedRes = null;
   let count = 0;
   const t0 = performance.now();
   while (st.dateIndex < targetIndex && st.dateIndex < cal.length) {
     const mods = getCareerMatchModifiers(st, st.followedClubId);
-    lastRes = executeCurrentDate(st, null, mods);
-    processCareerAfterDate(st, lastRes, { autoResolve: true });
+    const dateRes = executeCurrentDate(st, null, mods);
+    processCareerAfterDate(st, dateRes, { autoResolve: true });
+    if (dateRes.type !== 'special') lastPlayedRes = dateRes;
     count += 1;
   }
   recordDevPerfMetric('sim', performance.now() - t0);
 
-  if (lastRes) {
-    publishRoundGazette(st, lastRes);
+  if (lastPlayedRes) {
+    publishRoundGazette(st, lastPlayedRes);
   }
   bridge.syncTableRound();
   bridge.persistAndRender();
-  bridge.showToast(`Salto Dev: ${count} data(s) avançada(s)!`, 'fast-forward');
+  bridge.showToast(`Salto Dev: ${count} ${usesWeekCalendar(st) ? 'semana' : 'data'}(s) avançada(s)!`, 'fast-forward');
   renderDevTools();
 }
 
