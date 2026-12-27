@@ -94,7 +94,15 @@ import {
   renderLiveMatchesHtml,
   updateLiveView
 } from './match-ui.js';
-import { initStrengthChoice, refreshStrengthChoice, renderStrengthChoiceHtml } from './strength-choice.js';
+import {
+  findMatchingClub,
+  initStrengthChoice,
+  readSelectedClub,
+  refreshStrengthChoice,
+  renderNewUniverseOptionsHtml,
+  renderSaveClubOptionsHtml,
+  renderStrengthChoiceHtml
+} from './strength-choice.js';
 
 // Re-exportações para manter contrato estável com js/main.js e js/dev-tools.js
 export {
@@ -2594,20 +2602,12 @@ export function openSettingsModal(state) {
   `, { wide: true });
 }
 
-function renderSlotOptionsHtml(clubs, divIdx) {
-  return clubs
-    .filter(c => c.div === Number(divIdx))
-    .sort((a, b) => b.str - a.str || a.name.localeCompare(b.name, 'pt-BR'))
-    .map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.abbr)} • Força ${c.str})</option>`)
-    .join('');
-}
-
 /**
  * Bloco da janela de importação (target: 'new' ou 'replace'), com a própria lista de clubes:
  * 'new' usa as divisões originais, porque é assim que um novo universo começa;
  * 'replace' usa as divisões do save em andamento.
  */
-function renderImportClubOptionHtml({ target, clubs, divIdx, icon, title, divLabel, slotLabel, buttonIcon, buttonText, extraHtml = '' }) {
+function renderImportClubOptionHtml({ target, optionsHtml, divIdx, icon, title, divLabel, slotLabel, buttonIcon, buttonText, extraHtml = '' }) {
   const isNew = target === 'new';
   const divOptions = DIV_NAMES.map((n, i) =>
     `<option value="${i}" ${i === divIdx ? 'selected' : ''}>${n}</option>`
@@ -2626,7 +2626,7 @@ function renderImportClubOptionHtml({ target, clubs, divIdx, icon, title, divLab
         <div class="import-club-field">
           <label for="importClubSlot-${target}">${slotLabel}</label>
           <select id="importClubSlot-${target}" class="input-select">
-            ${renderSlotOptionsHtml(clubs, divIdx)}
+            ${optionsHtml}
           </select>
         </div>
       </div>
@@ -2640,7 +2640,9 @@ function renderImportClubOptionHtml({ target, clubs, divIdx, icon, title, divLab
 export function updateImportClubSlotOptions(state, target, divIdx) {
   const sel = document.getElementById(`importClubSlot-${target}`);
   if (sel) {
-    sel.innerHTML = renderSlotOptionsHtml(target === 'new' ? INITIAL_CLUBS_DATA : state.clubs, divIdx);
+    sel.innerHTML = target === 'new'
+      ? renderNewUniverseOptionsHtml(INITIAL_CLUBS_DATA, uiState.pendingClubImport, divIdx)
+      : renderSaveClubOptionsHtml(state, uiState.pendingClubImport, divIdx);
   }
   refreshStrengthChoice();
 }
@@ -2648,6 +2650,7 @@ export function updateImportClubSlotOptions(state, target, divIdx) {
 export function openImportClubModal(state, clubData) {
   uiState.pendingClubImport = clubData;
   const targetDiv = Number.isInteger(clubData.div) && clubData.div >= 0 && clubData.div <= 3 ? clubData.div : 0;
+  const replaceDiv = findMatchingClub(state, clubData)?.div ?? targetDiv;
   const hasCustomSvg = Boolean(clubData.crest && clubData.crest.customSvg);
 
   openModal(`
@@ -2669,7 +2672,7 @@ export function openImportClubModal(state, clubData) {
 
     ${renderImportClubOptionHtml({
       target: 'new',
-      clubs: INITIAL_CLUBS_DATA,
+      optionsHtml: renderNewUniverseOptionsHtml(INITIAL_CLUBS_DATA, clubData, targetDiv),
       divIdx: targetDiv,
       icon: 'spark',
       title: `Iniciar Novo Universo (${INITIAL_YEAR}) com este Clube`,
@@ -2680,8 +2683,8 @@ export function openImportClubModal(state, clubData) {
     })}
     ${renderImportClubOptionHtml({
       target: 'replace',
-      clubs: state.clubs,
-      divIdx: targetDiv,
+      optionsHtml: renderSaveClubOptionsHtml(state, clubData, replaceDiv),
+      divIdx: replaceDiv,
       icon: 'swap',
       title: 'Atualizar Clube no Save Atual (mantém tabela e histórico)',
       divLabel: 'Divisão no save atual',
@@ -2692,9 +2695,8 @@ export function openImportClubModal(state, clubData) {
     })}
   `);
 
-  const slotSel = document.getElementById('importClubSlot-replace');
-  slotSel?.addEventListener('change', refreshStrengthChoice);
-  initStrengthChoice(() => getClubById(state, Number(slotSel?.value)), clubData.str);
+  document.getElementById('importClubSlot-replace')?.addEventListener('change', refreshStrengthChoice);
+  initStrengthChoice(() => readSelectedClub(state, 'importClubSlot-replace'), clubData, state);
 }
 
 /* ==========================================================================

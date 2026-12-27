@@ -5,7 +5,8 @@
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    ========================================================================== */
 
-import { getClubKits, getKeeperKit, getKitPixelRuns, getSleeveColors, normalizeKit, resolveMatchKits } from './kits.js';
+import { hexToRgb, renderCrest } from './crests.js';
+import { getClubKits, getKeeperKit, getKitPixelRuns, getSleeveColors, normalizeKit, renderShirtSvg, resolveMatchKits } from './kits.js';
 
 // As cenas são posicionadas em 256 x 128 unidades; cada unidade tem 2 x 2 pixels do canvas.
 // Desenho em meia unidade (0,5) usa a resolução inteira, de 512 x 256.
@@ -75,6 +76,7 @@ export function resolveMatchKitColors(homeClub, awayClub) {
     ...buildSprite(kit),
     uniform,
     keeper: buildSprite(getKeeperKit(null, keeperHex)),
+    club,
     abbr: (club?.abbr || fallbackAbbr).toUpperCase()
   });
   return {
@@ -577,19 +579,71 @@ function drawSideGoalPost(ctx, side, shakeX = 0) {
 /* ==========================================================================
    CENAS INDIVIDUAIS DO VISOR DE PARTIDA
    ========================================================================== */
-/** Camisa ampliada no telão do pré-jogo: 1,5 unidade por pixel do uniforme. */
-function drawBigShirt(ctx, cx, top, { kit, runs, sleeves }) {
-  const u = 1.5;
-  const left = cx - 6 * u;
-  pxRect(ctx, left - 6, top + 0.5, 7, 13, INK);
-  pxRect(ctx, left + 12 * u - 1, top + 0.5, 7, 13, INK);
-  pxRect(ctx, left - 5, top + 1.5, 5, 11, sleeves[0]);
-  pxRect(ctx, left + 12 * u, top + 1.5, 5, 11, sleeves[1]);
-  pxRect(ctx, left - 1, top - 1, 12 * u + 2, 10 * u + 11, INK);
-  for (const run of runs) pxRect(ctx, left + run.x * u, top + run.y * u, run.w * u, u, run.hex);
-  // Os desenhos repetem até a barra da camisa
-  for (const run of runs.filter(r => r.y >= 5 && r.y < 10)) pxRect(ctx, left + run.x * u, top + (run.y + 5) * u, run.w * u, u, run.hex);
-  pxRect(ctx, left + 4 * u, top - 1, 4 * u, 2.5, kit.col || INK);
+const MAX_SVG_SPRITES = 24;
+const svgSprites = new Map();
+
+/**
+ * Desenho SVG do jogo convertido em sprite do visor, um pixel do canvas por ponto, com cache.
+ * A conversão é assíncrona: devolve null até ficar pronta (alguns quadros) ou se falhar.
+ * @param {string[]} [palette] cores permitidas; sem ela, valem as do próprio desenho
+ */
+function getSvgSprite(key, renderSvg, width, height, palette) {
+  if (svgSprites.has(key)) return svgSprites.get(key);
+  if (svgSprites.size >= MAX_SVG_SPRITES) svgSprites.clear();
+  svgSprites.set(key, null);
+
+  const image = new Image();
+  image.onload = () => {
+    const sprite = document.createElement('canvas');
+    sprite.width = width;
+    sprite.height = height;
+    const spriteCtx = sprite.getContext('2d', { willReadFrequently: true });
+    spriteCtx.drawImage(image, 0, 0, width, height);
+    hardenPixels(spriteCtx, width, height, palette);
+    svgSprites.set(key, sprite);
+  };
+  image.onerror = () => console.warn('[Visor] Desenho não pôde ser convertido:', key.slice(0, 40));
+  const markup = renderSvg().trim().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+  return null;
+}
+
+/** Tira a suavização das bordas: cada ponto fica cheio ou vazio e, com paleta, em uma das cores dela. */
+function hardenPixels(ctx, width, height, palette) {
+  const image = ctx.getImageData(0, 0, width, height);
+  const colors = palette?.map(hexToRgb);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const isSolid = image.data[i + 3] >= 128;
+    image.data[i + 3] = isSolid ? 255 : 0;
+    if (!isSolid || !colors) continue;
+    const distance = c => (c.r - image.data[i]) ** 2 + (c.g - image.data[i + 1]) ** 2 + (c.b - image.data[i + 2]) ** 2;
+    const nearest = colors.reduce((best, c) => (distance(c) < distance(best) ? c : best));
+    image.data.set([nearest.r, nearest.g, nearest.b], i);
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+const BIG_SHIRT = { w: 30, h: 26.5 };
+const BIG_CREST = { w: 30, h: 34.5 };
+
+function drawSprite(ctx, sprite, cx, top, size) {
+  if (sprite) ctx.drawImage(sprite, snap(cx - size.w / 2), snap(top), size.w, size.h);
+}
+
+/** Camisa no telão do pré-jogo: o mesmo desenho da Oficina. */
+function drawBigShirt(ctx, cx, top, { kit }) {
+  const width = BIG_SHIRT.w * PIXEL_SCALE;
+  const palette = [...new Set([...kit.c, kit.sl, kit.col, INK].filter(Boolean))];
+  const sprite = getSvgSprite(`camisa:${JSON.stringify(kit)}`, () => renderShirtSvg(kit, width), width, BIG_SHIRT.h * PIXEL_SCALE, palette);
+  drawSprite(ctx, sprite, cx, top, BIG_SHIRT);
+}
+
+/** Escudo no telão do pré-jogo, em pixel-art; SVG próprio aparece como é. */
+function drawBigCrest(ctx, cx, top, { club }) {
+  if (!club) return;
+  const width = BIG_CREST.w * PIXEL_SCALE;
+  const key = `escudo:${club.abbr}:${JSON.stringify(club.crest)}:${club.titles?.serieA || 0}`;
+  drawSprite(ctx, getSvgSprite(key, () => renderCrest(club, width, 'pixel'), width, BIG_CREST.h * PIXEL_SCALE), cx, top, BIG_CREST);
 }
 
 function drawPreMatchScene(ctx, tick, kits, caption) {
@@ -611,24 +665,29 @@ function drawPreMatchScene(ctx, tick, kits, caption) {
     // Parede gamer LED
     pxRect(ctx, 10, 26, 152, 62, '#1e1b4b');
     pxRect(ctx, 10, 26, 152, 2, '#38bdf8');
-    // Prateleira com troféu mini
-    pxRect(ctx, 20, 42, 34, 3, '#475569');
-    pxRect(ctx, 32, 33, 8, 9, '#facc15');
+    // Telão com o escudo dos dois clubes
+    pxRect(ctx, 14, 31, 88, 53, '#090f1d');
+    pxRect(ctx, 16, 33, 84, 49, '#2e1065');
+    drawBigCrest(ctx, 36, 35, kits.home);
+    drawBigCrest(ctx, 80, 35, kits.away);
+    pxText(ctx, 'X', 58, 53, '#facc15', 9, 'center');
+    pxText(ctx, kits.home.abbr, 36, 76, '#ffffff', 7.5, 'center', false);
+    pxText(ctx, kits.away.abbr, 80, 76, '#ffffff', 7.5, 'center', false);
     // Apresentador com headset e boné
     const mouth = (tick >> 2) % 2 === 0 ? 2 : 1;
-    pxRect(ctx, 64, 52, 34, 36, '#0f172a');
-    pxRect(ctx, 66, 54, 30, 34, '#3b82f6');
-    pxRect(ctx, 72, 34, 18, 18, '#f4c29f');
-    pxRect(ctx, 70, 30, 22, 6, '#dc2626'); // Boné
-    pxRect(ctx, 88, 34, 8, 2, '#dc2626');
-    pxRect(ctx, 70, 38, 3, 9, '#0f172a'); // Fone
-    pxRect(ctx, 89, 38, 3, 9, '#0f172a');
-    pxRect(ctx, 76, 40, 2, 2, '#0f172a');
-    pxRect(ctx, 84, 40, 2, 2, '#0f172a');
-    pxRect(ctx, 78, 46, 6, mouth, '#7f1d1d');
+    pxRect(ctx, 110, 52, 34, 36, '#0f172a');
+    pxRect(ctx, 112, 54, 30, 34, '#3b82f6');
+    pxRect(ctx, 118, 34, 18, 18, '#f4c29f');
+    pxRect(ctx, 116, 30, 22, 6, '#dc2626'); // Boné
+    pxRect(ctx, 134, 34, 8, 2, '#dc2626');
+    pxRect(ctx, 116, 38, 3, 9, '#0f172a'); // Fone
+    pxRect(ctx, 135, 38, 3, 9, '#0f172a');
+    pxRect(ctx, 122, 40, 2, 2, '#0f172a');
+    pxRect(ctx, 130, 40, 2, 2, '#0f172a');
+    pxRect(ctx, 124, 46, 6, mouth, '#7f1d1d');
     // Microfone condensador
-    pxRect(ctx, 102, 64, 6, 12, '#334155');
-    pxRect(ctx, 104, 76, 2, 12, '#94a3b8');
+    pxRect(ctx, 148, 64, 6, 12, '#334155');
+    pxRect(ctx, 150, 76, 2, 12, '#94a3b8');
 
     // Painel de Chat da Live à direita
     pxRect(ctx, 168, 26, 80, 62, '#090d1a');
@@ -691,8 +750,8 @@ function drawPreMatchScene(ctx, tick, kits, caption) {
     pxRect(ctx, 16, 28, 72, 42, '#090f1d');
     pxRect(ctx, 18, 30, 32, 38, '#1e3a5f');
     pxRect(ctx, 54, 30, 32, 38, '#1e3a5f');
-    drawBigShirt(ctx, 34, 32, kits.home);
-    drawBigShirt(ctx, 70, 32, kits.away);
+    drawBigShirt(ctx, 34, 31.5, kits.home);
+    drawBigShirt(ctx, 70, 31.5, kits.away);
     pxText(ctx, kits.home.abbr, 34, 62.5, '#ffffff', 7.5, 'center', false);
     pxText(ctx, kits.away.abbr, 70, 62.5, '#ffffff', 7.5, 'center', false);
 

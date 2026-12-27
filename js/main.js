@@ -56,7 +56,7 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { downloadTextFile } from './download.js';
-import { readStrengthChoice } from './strength-choice.js';
+import { readSelectedClub, readStrengthChoice } from './strength-choice.js';
 import { runDiagnostics } from './diagnostics.js';
 import {
   initDevTools,
@@ -2079,11 +2079,14 @@ function setupEventListeners() {
 
       case 'confirm-import-club-replace': {
         const clubData = uiState.pendingClubImport;
-        const slotSel = document.getElementById('importClubSlot-replace');
-        if (!clubData || !slotSel) break;
-        const slotId = Number(slotSel.value);
+        if (!clubData) break;
+        const replacedClub = readSelectedClub(state, 'importClubSlot-replace');
+        if (!replacedClub) {
+          showToast('Escolha o clube do save que vai mudar.', 'warning');
+          break;
+        }
         const newStrength = readStrengthChoice();
-        const res = injectClubIntoExistingState(state, clubData, slotId, { newStrength });
+        const res = injectClubIntoExistingState(state, clubData, replacedClub.id, { newStrength });
         if (!res.ok) {
           showToast(res.error || 'Erro ao atualizar clube.', 'warning');
           break;
@@ -2326,11 +2329,19 @@ if (restoredLive) {
       // Alguns navegadores podem recusar a troca da URL; o jogo segue normalmente
     }
     enterGameApp({ highlightClubId: Number(pickClubParam) });
-  } else if (initialPrefs.skipIntro) {
+  } else if (initialPrefs.skipIntro || urlParams.has('updatedClub')) {
     showStartMenu();
   } else {
     startSplashSequence();
   }
+}
+
+// Retorno da Oficina depois de atualizar um clube do save (?updatedClub=ID)
+const updatedClubParam = new URLSearchParams(window.location.search).get('updatedClub');
+if (updatedClubParam) {
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+  const updatedClub = state.clubs.find(c => c.id === Number(updatedClubParam));
+  if (updatedClub) showToast(`${updatedClub.name} atualizado no save, com força ${Math.round(updatedClub.str)}.`, 'swap');
 }
 
 if (consumeUnreadableSaveFlag()) {

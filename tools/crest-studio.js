@@ -55,9 +55,13 @@ import { getAccessibleClubColor } from '../js/club-colors.js';
 import { normalizeClubKits } from '../js/kits.js';
 import { initKitEditor, renderKitEditor } from './kit-editor.js';
 import {
+  findMatchingClub,
   initStrengthChoice,
+  readSelectedClub,
   readStrengthChoice,
   refreshStrengthChoice,
+  renderNewUniverseOptionsHtml,
+  renderSaveClubOptionsHtml,
   renderStrengthChoiceHtml
 } from '../js/strength-choice.js';
 
@@ -749,22 +753,19 @@ function renderAll(syncForm = true) {
 /* ==========================================================================
    FLUXO "ENVIAR CLUBE PARA O JOGO" (NOVO UNIVERSO / PACK 80 / SAVE ATUAL)
    ========================================================================== */
-function fillSlotOptions(selectId, clubsList, divIdx) {
-  const sel = document.getElementById(selectId);
-  if (!sel) return;
-  const list = clubsList
-    .filter(c => c.div === Number(divIdx))
-    .sort((a, b) => b.str - a.str || a.name.localeCompare(b.name, 'pt-BR'));
-  sel.innerHTML = list.map(c =>
-    `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.abbr)} • Força ${c.str})</option>`
-  ).join('');
+function fillNewUniverseOptions(divIdx) {
+  const sel = document.getElementById('sendNewSlotSelect');
+  if (sel) sel.innerHTML = renderNewUniverseOptionsHtml(INITIAL_CLUBS_DATA, getSelectedClub(), divIdx);
+}
+
+/** Lista do save atual, já no clube que está aberto na Oficina. */
+function fillReplaceOptions(divIdx) {
+  const sel = document.getElementById('sendReplaceSlotSelect');
+  if (sel) sel.innerHTML = renderSaveClubOptionsHtml(studioState.cachedGameSave, getSelectedClub(), divIdx);
 }
 
 /** Clube do save escolhido para dar lugar ao da Oficina. */
-function getClubToReplace() {
-  const slotId = Number(document.getElementById('sendReplaceSlotSelect')?.value);
-  return studioState.cachedGameSave?.clubs.find(c => c.id === slotId) || null;
-}
+const getClubToReplace = () => readSelectedClub(studioState.cachedGameSave, 'sendReplaceSlotSelect');
 
 function openSendToGameModal() {
   const club = getSelectedClub();
@@ -795,7 +796,7 @@ function openSendToGameModal() {
 
   // Opção 1: Novo universo (slots dos 80 clubes padrão)
   if (newDivSel) newDivSel.value = String(club.div);
-  fillSlotOptions('sendNewSlotSelect', INITIAL_CLUBS_DATA, club.div);
+  fillNewUniverseOptions(club.div);
 
   // Opção bônus: enviar catálogo completo se tiver 80 clubes válidos (20 por série)
   const packValid = validateLeaguePack80(studioState.clubs).ok;
@@ -810,11 +811,12 @@ function openSendToGameModal() {
       replaceStatus.textContent = `Save ativo encontrado (Temporada ${existingSave.year} • ${existingSave.clubs.length} clubes). Atualiza nome, sigla, cidade, escudo e camisas, preservando tabela e histórico.`;
     }
     if (replaceFields) replaceFields.classList.remove('hidden');
-    if (replaceDivSel) replaceDivSel.value = String(club.div);
-    fillSlotOptions('sendReplaceSlotSelect', existingSave.clubs, club.div);
+    const replaceDiv = (findMatchingClub(existingSave, club) || club).div;
+    if (replaceDivSel) replaceDivSel.value = String(replaceDiv);
+    fillReplaceOptions(replaceDiv);
     if (strengthBox) {
       strengthBox.innerHTML = renderStrengthChoiceHtml();
-      initStrengthChoice(getClubToReplace, club.str);
+      initStrengthChoice(getClubToReplace, club, existingSave);
     }
     if (replaceBtn) replaceBtn.disabled = false;
   } else {
@@ -1234,13 +1236,13 @@ function setupEvents() {
   });
 
   document.getElementById('sendNewDivSelect')?.addEventListener('change', e => {
-    fillSlotOptions('sendNewSlotSelect', INITIAL_CLUBS_DATA, Number(e.target.value) || 0);
+    fillNewUniverseOptions(Number(e.target.value) || 0);
   });
 
   document.getElementById('sendReplaceDivSelect')?.addEventListener('change', e => {
     const save = studioState.cachedGameSave;
     if (save && Array.isArray(save.clubs)) {
-      fillSlotOptions('sendReplaceSlotSelect', save.clubs, Number(e.target.value) || 0);
+      fillReplaceOptions(Number(e.target.value) || 0);
       refreshStrengthChoice();
     }
   });
@@ -1291,11 +1293,14 @@ function setupEvents() {
   document.getElementById('btnConfirmSendReplace')?.addEventListener('click', () => {
     const club = getSelectedClub();
     const save = studioState.cachedGameSave;
-    const slotSel = document.getElementById('sendReplaceSlotSelect');
-    if (!club || !save || !slotSel) return;
+    if (!club || !save) return;
+    const target = getClubToReplace();
+    if (!target) {
+      showToast('Escolha o clube do save que vai mudar.', 'warning');
+      return;
+    }
 
-    const slotId = Number(slotSel.value);
-    const res = injectClubIntoExistingState(save, club, slotId, { newStrength: readStrengthChoice() });
+    const res = injectClubIntoExistingState(save, club, target.id, { newStrength: readStrengthChoice() });
     if (!res.ok) {
       showToast(res.error || 'Não foi possível atualizar o clube.', 'warning');
       return;
@@ -1305,7 +1310,7 @@ function setupEvents() {
       showToast('Erro ao gravar no localStorage (espaço insuficiente).', 'warning');
       return;
     }
-    window.location.href = '../index.html';
+    window.location.href = `../index.html?updatedClub=${res.club.id}`;
   });
 
   // Ações de clube (Novo, Duplicar, Remover, Completar 80, Restaurar)
