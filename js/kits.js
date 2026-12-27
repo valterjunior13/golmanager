@@ -106,6 +106,9 @@ export function normalizeClubKits(raw) {
    SEMELHANÇA ENTRE CAMISAS
    ========================================================================== */
 export const SIMILAR_KIT_DISTANCE = 95;
+/** Parte da camisa em cor quase igual à da outra a partir da qual as duas confundem. */
+export const SIMILAR_KIT_OVERLAP = 0.45;
+const SAME_COLOR_DISTANCE = 60;
 
 const mod = (n, m) => ((n % m) + m) % m;
 
@@ -164,6 +167,16 @@ export function getKitDistance(kitA, kitB) {
   const toNearest = (from, to) =>
     from.reduce((sum, p) => sum + p.share * Math.min(...to.map(q => colorDistanceRgb(p.hex, q.hex))), 0);
   return (toNearest(a, b) + toNearest(b, a)) / 2;
+}
+
+/** Quanto das duas camisas tem cor quase igual à da outra: 0 = nada, 1 = tudo. Vale a menor das duas partes. */
+export function getKitOverlap(kitA, kitB) {
+  const a = getKitColorShares(kitA);
+  const b = getKitColorShares(kitB);
+  const sharedPart = (from, to) => from
+    .filter(p => to.some(q => colorDistanceRgb(p.hex, q.hex) < SAME_COLOR_DISTANCE))
+    .reduce((sum, p) => sum + p.share, 0);
+  return Math.min(sharedPart(a, b), sharedPart(b, a));
 }
 
 /** Cor de goleiro mais diferente das camisas informadas. */
@@ -243,8 +256,9 @@ function pickRefereeHex(taken, kits) {
 }
 
 /**
- * Os dois times jogam de Uniforme 1. Se as camisas forem parecidas, o visitante usa o 2;
- * se ainda se confundirem, tenta as outras combinações. Goleiros e juiz ficam com cores
+ * Os dois times jogam de Uniforme 1. Se as camisas forem parecidas (na média das cores ou na
+ * área em cor quase igual), o visitante usa o 2; se ainda se confundirem, tenta as outras
+ * combinações e, sem nenhuma livre, fica com a de menor área em comum. Goleiros e juiz ficam com cores
  * diferentes das camisas em campo.
  */
 export function resolveMatchKits(homeClub, awayClub) {
@@ -252,9 +266,13 @@ export function resolveMatchKits(homeClub, awayClub) {
   const away = getClubKits(awayClub);
   const pairs = [[1, 1], [1, 2], [2, 1], [2, 2]].map(([h, a]) => {
     const pair = { h, a, homeKit: home[`k${h}`], awayKit: away[`k${a}`] };
-    return { ...pair, distance: getKitDistance(pair.homeKit, pair.awayKit) };
+    return { ...pair, distance: getKitDistance(pair.homeKit, pair.awayKit), overlap: getKitOverlap(pair.homeKit, pair.awayKit) };
   });
-  const chosen = pairs.find(q => q.distance >= SIMILAR_KIT_DISTANCE) || pairs.reduce((best, q) => (q.distance > best.distance ? q : best));
+  const distinct = pairs.filter(q => q.distance >= SIMILAR_KIT_DISTANCE);
+  const chosen = distinct.find(q => q.overlap < SIMILAR_KIT_OVERLAP) ||
+    (distinct.length > 0
+      ? distinct.reduce((best, q) => (q.overlap < best.overlap ? q : best))
+      : pairs.reduce((best, q) => (q.distance > best.distance ? q : best)));
 
   const taken = [chosen.homeKit, chosen.awayKit].flatMap(getKitColorShares).filter(q => q.share >= MIN_VISIBLE_SHARE).map(q => q.hex);
   const keeperOptions = id => [KEEPER_COLORS.find(k => k.id === id), ...KEEPER_COLORS.filter(k => k.id !== id)];

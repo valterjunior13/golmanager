@@ -52,9 +52,11 @@ import {
   KIT_DESIGNS,
   REFEREE_COLORS,
   SIMILAR_KIT_DISTANCE,
+  SIMILAR_KIT_OVERLAP,
   getClubKits,
   getKitColorShares,
   getKitDistance,
+  getKitOverlap,
   normalizeClubKits,
   normalizeKit,
   resolveMatchKits,
@@ -325,6 +327,7 @@ function validateRetiredCrestOptions(errors) {
  * confundem, visitante trocando primeiro, e goleiros e juiz com cores só deles.
  */
 function validateMatchUniforms(errors) {
+  const isSimilar = (a, b) => getKitDistance(a, b) < SIMILAR_KIT_DISTANCE || getKitOverlap(a, b) >= SIMILAR_KIT_OVERLAP;
   const clubs = createNewUniverse(null, { needsClubSelection: false }).clubs;
   const refereeHexes = REFEREE_COLORS.map(r => r.hex);
   for (const home of clubs) {
@@ -332,9 +335,12 @@ function validateMatchUniforms(errors) {
       if (home.id === away.id) continue;
       const m = resolveMatchKits(home, away);
       const label = `${home.abbr} x ${away.abbr}`;
-      const areFirstKitsSimilar = getKitDistance(getClubKits(home).k1, getClubKits(away).k1) < SIMILAR_KIT_DISTANCE;
+      const [homeKits, awayKits] = [getClubKits(home), getClubKits(away)];
+      const areFirstKitsSimilar = isSimilar(homeKits.k1, awayKits.k1);
       if (areFirstKitsSimilar === (m.home.uniform === 1 && m.away.uniform === 1)) errors.push(`[Uniformes] ${label}: escolha errada entre Uniforme 1 e 2.`);
-      if (getKitDistance(m.home.kit, m.away.kit) < SIMILAR_KIT_DISTANCE) errors.push(`[Uniformes] ${label}: camisas parecidas em campo.`);
+      // Só fica parecido quem não tem saída: nenhuma das quatro combinações de uniforme separa os dois
+      const hasWayOut = [homeKits.k1, homeKits.k2].some(h => [awayKits.k1, awayKits.k2].some(a => !isSimilar(h, a)));
+      if (hasWayOut && isSimilar(m.home.kit, m.away.kit)) errors.push(`[Uniformes] ${label}: camisas parecidas em campo.`);
       const keepers = [m.home.keeperHex, m.away.keeperHex];
       const refereeKit = normalizeKit({ d: 's', c: [m.refereeHex] });
       const inField = [m.home.kit, m.away.kit].flatMap(k => getKitColorShares(k).filter(q => q.share >= 0.2).map(q => q.hex));
