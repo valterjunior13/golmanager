@@ -661,7 +661,7 @@ function renderVisorTabHtml(state) {
   return `
     <div class="dev-section">
       <div class="dev-section-title">
-        <span>Bancada do Visor Pixel-Art (256×128)</span>
+        <span>Bancada do Visor Pixel-Art (512×256)</span>
         <button type="button" class="btn btn-sm" data-dev-action="visor-clash-test">2 Rubros</button>
       </div>
       <div class="dev-form-grid">
@@ -680,7 +680,7 @@ function renderVisorTabHtml(state) {
       </div>
 
       <div class="dev-visor-stage">
-        <canvas id="devVisorCanvas" width="256" height="128"></canvas>
+        <canvas id="devVisorCanvas" width="512" height="256"></canvas>
       </div>
     </div>
 

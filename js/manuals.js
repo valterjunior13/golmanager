@@ -242,7 +242,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>Defina um <code>viewBox</code> quadrado ou levemente vertical</strong> (ex.: <code>viewBox="0 0 100 100"</code> ou <code>0 0 80 92</code>) sem sobras gigantes transparentes ao redor.</li>
             <li><strong>Pense nos 18px e 24px:</strong> linhas muito finas e textos minúsculos viram borrão nas tabelas e na Copa. Formas vetoriais limpas e cores de alto contraste ficam nítidas em qualquer tela.</li>
-            <li><strong>Cores do clube:</strong> com SVG próprio, os <strong>gráficos</strong>, os uniformes do <strong>Visor Pixel-Art</strong> e a barra de pressão usam as cores principais do próprio SVG. As cores c1 / c2 / c3 só valem se nenhuma cor for reconhecida nele (escreva as cores como <code>#rrggbb</code> ou <code>rgb()</code>).</li>
+            <li><strong>Cores do clube:</strong> com SVG próprio, os <strong>gráficos</strong>, os uniformes do <strong>Visor Pixel-Art</strong> (se você não editou as camisas) e a barra de pressão usam as cores principais do próprio SVG. As cores c1 / c2 / c3 só valem se nenhuma cor for reconhecida nele (escreva as cores como <code>#rrggbb</code> ou <code>rgb()</code>).</li>
             <li><strong>Evite PNG/JPG embutido dentro do SVG:</strong> tags <code>&lt;image&gt;</code> são removidas automaticamente para manter nitidez vetorial e não lotar a memória do navegador.</li>
           </ul>
         </div>

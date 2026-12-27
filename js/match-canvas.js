@@ -1,12 +1,17 @@
 /* ==========================================================================
-   VISOR RETRÔ EM CANVAS 2D PIXEL-ART (256x128 • ZERO GIFs / ZERO LIBS)
+   VISOR RETRÔ EM CANVAS 2D PIXEL-ART (512x256 • ZERO GIFs / ZERO LIBS)
    Sprint 7 (v0.9): Pré-jogo por emissora, animação idle com Pressão/Momento
    e placas paródia, melhores momentos (gols, trave, defesas, cartões),
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    ========================================================================== */
 
+import { getClubKits, getKeeperKit, getKitPixelRuns, getSleeveColors, normalizeKit, resolveMatchKits } from './kits.js';
+
+// As cenas são posicionadas em 256 x 128 unidades; cada unidade tem 2 x 2 pixels do canvas.
+// Desenho em meia unidade (0,5) usa a resolução inteira, de 512 x 256.
 const LOGICAL_W = 256;
 const LOGICAL_H = 128;
+const PIXEL_SCALE = 2;
 // O ritmo das animações é medido em "ticks" de tempo (30 por segundo). A tela é
 // desenhada em todos os quadros do monitor (60 em telas de 60 Hz) sem que a
 // velocidade dependa disso; acima de 90 Hz, os quadros excedentes são pulados.
@@ -42,157 +47,41 @@ function createFrameClock() {
 }
 
 /* ==========================================================================
-   UTILITÁRIOS DE CORES & RESOLVEDOR DE CHOQUE DE UNIFORMES (PURO)
+   CORES E UNIFORMES DA PARTIDA
    ========================================================================== */
-function normalizeHex6(raw) {
-  if (typeof raw !== 'string') return null;
-  const s = raw.trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(s)) return s;
-  if (/^#[0-9a-f]{3}$/.test(s)) {
-    return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
-  }
-  return null;
-}
-
-function hexToRgb(hex) {
-  const h = normalizeHex6(hex);
-  if (!h) return { r: 128, g: 128, b: 128 };
-  return {
-    r: parseInt(h.slice(1, 3), 16),
-    g: parseInt(h.slice(3, 5), 16),
-    b: parseInt(h.slice(5, 7), 16)
-  };
-}
-
-function rgbToHex(r, g, b) {
-  const clamp = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
-  return `#${clamp(r)}${clamp(g)}${clamp(b)}`;
-}
-
-function colorDist(hexA, hexB) {
-  const a = hexToRgb(hexA);
-  const b = hexToRgb(hexB);
-  const dr = a.r - b.r;
-  const dg = a.g - b.g;
-  const db = a.b - b.b;
-  return Math.sqrt(dr * dr + dg * dg + db * db);
-}
+const INK = '#0f172a';
 
 function getLum(hex) {
-  const { r, g, b } = hexToRgb(hex);
-  return 0.299 * r + 0.587 * g + 0.114 * b;
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
 }
 
-function extractSvgColors(svgStr) {
-  if (typeof svgStr !== 'string' || !svgStr) return [];
-  const counts = new Map();
-  const push = hex => {
-    const n = normalizeHex6(hex);
-    if (!n) return;
-    counts.set(n, (counts.get(n) || 0) + 1);
-  };
-  (svgStr.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/g) || []).forEach(push);
-  const rgbRe = /rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/gi;
-  let m;
-  while ((m = rgbRe.exec(svgStr)) !== null) {
-    push(rgbToHex(Number(m[1]), Number(m[2]), Number(m[3])));
-  }
-  return [...counts.entries()]
-    .map(([hex, count]) => {
-      const { r, g, b } = hexToRgb(hex);
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
-      const sat = max === 0 ? 0 : (max - min) / max;
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const tier = (sat >= 0.22 && lum > 22 && lum < 235) ? 3 : lum <= 232 ? 2 : 1;
-      return { hex, count, tier };
-    })
-    .sort((a, b) => (b.tier !== a.tier ? b.tier - a.tier : b.count - a.count))
-    .map(i => i.hex);
-}
-
-function getClubPaletteCandidates(club) {
-  const out = [];
-  const add = hex => {
-    const n = normalizeHex6(hex);
-    if (n && !out.includes(n)) out.push(n);
-  };
-  if (club?.crest?.customSvg) {
-    extractSvgColors(club.crest.customSvg).forEach(add);
-  }
-  add(club?.crest?.c1);
-  add(club?.crest?.c2);
-  add(club?.crest?.c3);
-  return out;
-}
-
-function pickKeeperColor(...otherShirts) {
-  const candidates = ['#facc15', '#38bdf8', '#f97316', '#a855f7', '#ec4899', '#e2e8f0'];
-  let best = candidates[0];
-  let bestScore = -1;
-  for (const cand of candidates) {
-    const score = Math.min(...otherShirts.map(shirt => colorDist(cand, shirt)));
-    if (score > bestScore) {
-      bestScore = score;
-      best = cand;
-    }
-  }
-  return best;
-}
-
-/**
- * Resolve cores de uniforme para mandante e visitante no gramado pixel-art.
- * Se houver choque de camisas (distância RGB < 95), troca o visitante para
- * cor alternativa (Uniforme 2) de alto contraste e marca `clashResolved: true`.
- */
-export function resolveMatchKitColors(homeClub, awayClub) {
-  const hCands = getClubPaletteCandidates(homeClub);
-  const aCands = getClubPaletteCandidates(awayClub);
-
-  const homeShirt = hCands[0] || '#dc2626';
-  const homeTrim = hCands[1] || (getLum(homeShirt) > 165 ? '#111827' : '#f8fafc');
-  const homeShorts = getLum(homeShirt) > 175 ? '#111827' : '#f8fafc';
-
-  const awayPrimary = aCands[0] || '#2563eb';
-  let awayShirt = awayPrimary;
-  let awayTrim = aCands[1] || (getLum(awayPrimary) > 165 ? '#111827' : '#f8fafc');
-  let clashResolved = false;
-
-  if (colorDist(homeShirt, awayShirt) < 95) {
-    clashResolved = true;
-    const altFromClub = aCands.slice(1).find(c => colorDist(homeShirt, c) >= 115);
-    if (altFromClub) {
-      awayShirt = altFromClub;
-      awayTrim = awayPrimary;
-    } else {
-      const awayFallbacks = ['#f8fafc', '#1e293b', '#facc15', '#0284c7', '#ef4444'];
-      awayShirt = awayFallbacks.reduce((best, cand) =>
-        colorDist(homeShirt, cand) > colorDist(homeShirt, best) ? cand : best
-      , awayFallbacks[0]);
-      awayTrim = awayPrimary;
-    }
-  }
-
-  const awayShorts = getLum(awayShirt) > 175 ? '#0f172a' : '#f8fafc';
-  const homeKeeper = pickKeeperColor(homeShirt, awayShirt);
-  const awayKeeper = pickKeeperColor(awayShirt, homeKeeper, homeShirt);
-
+/** Uniforme pronto para o visor: shirt e trim colorem torcida e faixas; o resto veste os jogadores. */
+function buildSprite(kit) {
   return {
-    home: {
-      shirt: homeShirt,
-      trim: homeTrim,
-      shorts: homeShorts,
-      keeper: homeKeeper,
-      abbr: (homeClub?.abbr || 'MAN').toUpperCase()
-    },
-    away: {
-      shirt: awayShirt,
-      trim: awayTrim,
-      shorts: awayShorts,
-      keeper: awayKeeper,
-      abbr: (awayClub?.abbr || 'VIS').toUpperCase()
-    },
-    clashResolved
+    kit,
+    shirt: kit.c[0],
+    trim: kit.c[1] || kit.col || kit.sh[0],
+    runs: getKitPixelRuns(kit),
+    sleeves: getSleeveColors(kit),
+    socks: kit.c[0]
+  };
+}
+
+/** Uniformes, goleiros e juiz da partida, no formato usado pelas cenas do visor. */
+export function resolveMatchKitColors(homeClub, awayClub) {
+  const match = resolveMatchKits(homeClub, awayClub);
+  const side = ({ uniform, kit, keeperHex }, club, fallbackAbbr) => ({
+    ...buildSprite(kit),
+    uniform,
+    keeper: buildSprite(getKeeperKit(null, keeperHex)),
+    abbr: (club?.abbr || fallbackAbbr).toUpperCase()
+  });
+  return {
+    home: side(match.home, homeClub, 'MAN'),
+    away: side(match.away, awayClub, 'VIS'),
+    referee: { ...buildSprite(normalizeKit({ d: 's', c: [match.refereeHex], sh: ['#111827'] })), socks: '#111827' },
+    clashResolved: match.home.uniform === 2 || match.away.uniform === 2
   };
 }
 
@@ -303,17 +192,49 @@ function cleanAscii(str) {
     .toUpperCase();
 }
 
+const snap = v => Math.round(v * PIXEL_SCALE) / PIXEL_SCALE;
+
 function pxRect(ctx, x, y, w, h, color) {
   ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  ctx.fillRect(snap(x), snap(y), snap(w), snap(h));
+}
+
+/** Prepara o canvas em resolução inteira, com as coordenadas em unidades da cena. */
+function prepareCanvas(canvas) {
+  const width = LOGICAL_W * PIXEL_SCALE;
+  const height = LOGICAL_H * PIXEL_SCALE;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  return ctx;
+}
+
+/** Contorno de elipse feito de pixels (círculo central e brilho dos refletores). */
+function pxEllipse(ctx, cx, cy, rx, ry, color) {
+  ctx.fillStyle = color;
+  const seen = new Set();
+  const steps = Math.ceil((rx + ry) * 7);
+  for (let i = 0; i < steps; i++) {
+    const ang = (i / steps) * Math.PI * 2;
+    const x = snap(cx + Math.cos(ang) * rx);
+    const y = snap(cy + Math.sin(ang) * ry);
+    const key = x * 1000 + y;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ctx.fillRect(x, y, 0.5, 0.5);
+  }
 }
 
 function pxText(ctx, text, x, y, color = '#ffffff', size = 8, align = 'center', shadow = true) {
   ctx.font = `bold ${size}px "Courier New", monospace`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
-  const rx = Math.round(x);
-  const ry = Math.round(y);
+  const rx = snap(x);
+  const ry = snap(y);
   if (shadow) {
     ctx.fillStyle = '#090f1d';
     ctx.fillText(text, rx + 1, ry + 1);
@@ -322,164 +243,305 @@ function pxText(ctx, text, x, y, color = '#ffffff', size = 8, align = 'center', 
   ctx.fillText(text, rx, ry);
 }
 
+const BALL_ROWS = ['..####..', '.#wwww#.', '#wwwwww#', '#wwwwww#', '#wwwwwg#', '#wwwwgg#', '.#gggg#.', '..####..'];
+const BALL_PATCHES = [[[3, 3], [1, 2], [6, 5]], [[4, 2], [2, 5], [6, 3]], [[4, 4], [2, 2], [5, 6]], [[3, 4], [5, 2], [1, 5]]];
+
 function drawBall(ctx, x, y, spin = 0, scale = 1) {
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  const s = Math.max(1, Math.round(scale));
-  // Sombra no chão quando perto do gramado
-  pxRect(ctx, rx - 2 * s, ry - 2 * s, 4 * s, 4 * s, '#0f172a');
-  pxRect(ctx, rx - 1 * s, ry - 2 * s, 2 * s, 4 * s, '#f8fafc');
-  pxRect(ctx, rx - 2 * s, ry - 1 * s, 4 * s, 2 * s, '#f8fafc');
-  const dotOff = (Math.floor(spin) % 2) === 0 ? 0 : -1 * s;
-  pxRect(ctx, rx + dotOff, ry - 1 * s, 1 * s, 1 * s, '#0f172a');
-  pxRect(ctx, rx - 1 * s - dotOff, ry, 1 * s, 1 * s, '#0f172a');
+  const s = Math.max(1, Math.round(scale)) / 2;
+  const left = snap(x) - 4 * s;
+  const top = snap(y) - 4 * s;
+  const inks = { '#': INK, w: '#f8fafc', g: '#cbd5e1' };
+  BALL_ROWS.forEach((row, j) => {
+    for (let i = 0; i < 8; i++) if (inks[row[i]]) pxRect(ctx, left + i * s, top + j * s, s, s, inks[row[i]]);
+  });
+  const frame = ((Math.floor(spin) % 4) + 4) % 4;
+  BALL_PATCHES[frame].forEach(([i, j], n) => pxRect(ctx, left + i * s, top + j * s, n === 0 ? 2 * s : s, n === 0 ? 2 * s : s, INK));
 }
 
-function drawPlayer(ctx, x, y, kit, options = {}) {
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  const step = Math.floor(options.step || 0) % 4;
-  const facing = options.facing || 1;
-  const armsUp = Boolean(options.armsUp);
-  const dive = options.dive || 0; // -1 esq, 1 dir
-  const skin = options.skin || '#f4c29f';
-  const hair = options.hair || '#291c14';
-  const shirt = options.isKeeper ? kit.keeper : kit.shirt;
-  const trim = options.isKeeper ? '#0f172a' : kit.trim;
-  const shorts = options.isKeeper ? '#0f172a' : kit.shorts;
+// Aparências de jogador e torcedor: pele, sombra da pele e cabelo
+const LOOKS = [
+  { skin: '#f4c29f', shade: '#d99a73', hair: '#291c14' },
+  { skin: '#8d5a3a', shade: '#6f4329', hair: '#120c08' },
+  { skin: '#d9a066', shade: '#b57d47', hair: '#1c1410' },
+  { skin: '#5f3b26', shade: '#472a1a', hair: '#0b0705' },
+  { skin: '#f0c8a8', shade: '#d19f7a', hair: '#a16207' }
+];
 
-  if (dive !== 0) {
-    // Goleiro em ponte horizontal
-    const dir = dive > 0 ? 1 : -1;
-    pxRect(ctx, rx - 8, ry + 5, 16, 2, 'rgba(0,0,0,0.28)');
-    pxRect(ctx, rx - 6, ry - 2, 12, 5, '#0f172a');
-    pxRect(ctx, rx - 5, ry - 1, 10, 3, shirt);
-    // Cabeça
-    pxRect(ctx, rx + dir * 5, ry - 3, 4, 4, skin);
-    pxRect(ctx, rx + dir * 5, ry - 4, 4, 2, hair);
-    // Luvas esticadas
-    pxRect(ctx, rx + dir * 9, ry - 4, 3, 3, '#f8fafc');
-    // Pernas
-    pxRect(ctx, rx - dir * 8, ry, 4, 2, shorts);
-    pxRect(ctx, rx - dir * 10, ry + 1, 3, 2, '#f8fafc');
+const LIGHT = 'rgba(255,255,255,0.22)';
+const SHADE = 'rgba(8,12,28,0.24)';
+
+/**
+ * Jogador ou juiz, com 2 pixels por unidade. (x, y) é o ponto entre os pés.
+ * options: facing (1 ou -1), step (fase da corrida), armsUp, dive (-1, 0 ou 1),
+ * isKeeper, look (índice de LOOKS), card (cor do cartão erguido).
+ */
+function drawPlayer(ctx, x, y, side, options = {}) {
+  const sprite = options.isKeeper ? side.keeper : side;
+  const { kit, runs, sleeves, socks } = sprite;
+  const look = LOOKS[(options.look || 0) % LOOKS.length];
+  const originX = snap(x);
+  const originY = snap(y);
+  // Medidas em pixels do canvas, a partir de (x, y)
+  const px = (dx, dy, w, h, color) => pxRect(ctx, originX + dx / 2, originY + dy / 2, w / 2, h / 2, color);
+
+  if (options.dive) {
+    drawDivingKeeper(px, options.dive > 0 ? 1 : -1, sprite, look);
     return;
   }
 
-  // Sombra
-  pxRect(ctx, rx - 4, ry + 1, 8, 2, 'rgba(0,0,0,0.32)');
+  const facing = options.facing === -1 ? -1 : 1;
+  const flip = (dx, dy, w, h, color) => px(facing > 0 ? dx : -dx - w, dy, w, h, color);
+  const phase = Math.floor(options.step || 0) % 4;
+  const stride = phase === 1 ? 1 : phase === 3 ? -1 : 0;
+  const bob = stride === 0 ? 0 : -1; // o corpo sobe 1 pixel na passada
 
-  // Pernas (ciclo de corrida 4 frames)
-  const legOffL = step === 1 ? -1 : step === 3 ? 1 : 0;
-  const legOffR = -legOffL;
-  pxRect(ctx, rx - 3, ry - 4 + legOffL, 2, 4, skin);
-  pxRect(ctx, rx + 1, ry - 4 + legOffR, 2, 4, skin);
-  pxRect(ctx, rx - 3, ry - 1 + legOffL, 2, 2, '#111827');
-  pxRect(ctx, rx + 1, ry - 1 + legOffR, 2, 2, '#111827');
+  // Sombra
+  px(-9, 1, 18, 3, 'rgba(0,0,0,0.30)');
+  px(-6, 0, 12, 5, 'rgba(0,0,0,0.18)');
+
+  // Pernas: a de trás primeiro
+  const leg = (dx, swing) => {
+    const lift = swing < 0 ? -2 : 0;
+    const foot = dx + swing * 3;
+    flip(dx - 1, -9, 5, 5, INK);
+    flip(foot - 1, -5 + lift, 5, 6, INK);
+    flip(dx, -9, 3, 4, look.skin);
+    flip(foot, -5 + lift, 3, 4, socks);
+    flip(foot, -1 + lift, 4, 2, '#0b0f1a');
+    flip(foot + 3, -1 + lift, 1, 1, '#64748b');
+  };
+  leg(-4, -stride);
+  leg(1, stride);
 
   // Calção
-  pxRect(ctx, rx - 4, ry - 7, 8, 3, '#0f172a');
-  pxRect(ctx, rx - 3, ry - 6, 6, 2, shorts);
-
-  // Camisa (com detalhe de listra/faixa)
-  pxRect(ctx, rx - 4, ry - 13, 8, 6, '#0f172a');
-  pxRect(ctx, rx - 3, ry - 12, 6, 5, shirt);
-  pxRect(ctx, rx - 3, ry - 10, 6, 1, trim);
+  const [shorts, stripe] = kit.sh;
+  px(-7, -16 + bob, 14, 9, INK);
+  px(-6, -15 + bob, 12, 7, shorts);
+  if (stripe) {
+    px(-6, -15 + bob, 2, 7, stripe);
+    px(4, -15 + bob, 2, 7, stripe);
+  }
+  px(-1, -10 + bob, 2, 3, INK);
+  px(-6, -9 + bob, 5, 1, SHADE);
+  px(1, -9 + bob, 5, 1, SHADE);
 
   // Braços
-  if (armsUp) {
-    pxRect(ctx, rx - 6, ry - 16, 2, 5, shirt);
-    pxRect(ctx, rx + 4, ry - 16, 2, 5, shirt);
-    pxRect(ctx, rx - 6, ry - 17, 2, 2, options.isKeeper ? '#f8fafc' : skin);
-    pxRect(ctx, rx + 4, ry - 17, 2, 2, options.isKeeper ? '#f8fafc' : skin);
-  } else {
-    pxRect(ctx, rx - 5, ry - 12, 1, 4, shirt);
-    pxRect(ctx, rx + 4, ry - 12, 1, 4, shirt);
-    if (options.isKeeper) {
-      pxRect(ctx, rx - 6, ry - 9, 2, 2, '#f8fafc');
-      pxRect(ctx, rx + 4, ry - 9, 2, 2, '#f8fafc');
-    }
+  const hand = options.isKeeper ? '#f8fafc' : look.skin;
+  const armDown = (dx, sleeve, swing) => {
+    px(dx - 1, -26 + bob, 5, 12 + swing, INK);
+    px(dx, -25 + bob, 3, 5, sleeve);
+    px(dx, -20 + bob, 3, 3 + swing, look.skin);
+    px(dx, -17 + bob + swing, 3, 2, hand);
+  };
+  const armUp = (dx, sleeve) => {
+    px(dx - 1, -37, 5, 15, INK);
+    px(dx, -28, 3, 5, sleeve);
+    px(dx, -34, 3, 6, look.skin);
+    px(dx, -36, 3, 3, hand);
+  };
+  if (options.armsUp) armUp(-10, sleeves[0]);
+  else armDown(-10, sleeves[0], stride > 0 ? 1 : 0);
+  if (options.armsUp || options.card) armUp(7, sleeves[1]);
+  else armDown(7, sleeves[1], stride < 0 ? 1 : 0);
+
+  // Camisa
+  px(-7, -27 + bob, 14, 12, INK);
+  for (const run of runs) px(-6 + run.x, -26 + bob + run.y, run.w, 1, run.hex);
+  px(-6, -26 + bob, 1, 10, LIGHT);
+  if (getLum(kit.c[0]) < 45 && kit.c.length === 1) {
+    // Camisa preta lisa: um pouco de luz nos ombros e no peito, para não virar um borrão
+    px(-6, -26 + bob, 12, 2, LIGHT);
+    px(-5, -24 + bob, 4, 5, 'rgba(255,255,255,0.12)');
+  }
+  px(4, -26 + bob, 2, 10, SHADE);
+  px(-6, -17 + bob, 12, 1, SHADE);
+  if (kit.col) {
+    px(-3, -26 + bob, 6, 1, kit.col);
+    if (kit.neck === 'v') px(-1, -25 + bob, 2, 1, kit.col);
   }
 
   // Cabeça
-  pxRect(ctx, rx - 3, ry - 18, 6, 5, '#0f172a');
-  pxRect(ctx, rx - 2, ry - 17, 4, 4, skin);
-  pxRect(ctx, rx - 2, ry - 18, 4, 2, hair);
-  // Olho indicando direção
-  pxRect(ctx, rx + (facing > 0 ? 1 : -2), ry - 15, 1, 1, '#0f172a');
+  px(-3, -28 + bob, 6, 2, look.shade);
+  px(-6, -38 + bob, 12, 11, INK);
+  px(-5, -36 + bob, 10, 8, look.skin);
+  flip(-5, -36 + bob, 2, 7, look.shade);
+  px(-5, -37 + bob, 10, 3, look.hair);
+  flip(-5, -35 + bob, 3, 4, look.hair);
+  flip(-3, -32 + bob, 1, 2, look.shade);
+  flip(0, -33 + bob, 1, 2, INK);
+  flip(3, -33 + bob, 1, 2, INK);
+  flip(1, -29 + bob, 3, 1, look.shade);
+
+  if (options.card) {
+    px(5, -49, 8, 12, INK);
+    px(6, -48, 6, 10, options.card);
+    px(7, -47, 1, 6, 'rgba(255,255,255,0.5)');
+  }
 }
 
-function drawReferee(ctx, x, y, cardType = 'yellow', raised = false) {
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  pxRect(ctx, rx - 4, ry + 1, 8, 2, 'rgba(0,0,0,0.34)');
-  pxRect(ctx, rx - 3, ry - 4, 2, 5, '#111827');
-  pxRect(ctx, rx + 1, ry - 4, 2, 5, '#111827');
-  pxRect(ctx, rx - 4, ry - 7, 8, 3, '#0f172a');
-  pxRect(ctx, rx - 4, ry - 13, 8, 6, '#0f172a');
-  pxRect(ctx, rx - 3, ry - 12, 6, 5, '#1e293b');
-  pxRect(ctx, rx - 1, ry - 12, 2, 5, '#facc15');
-  pxRect(ctx, rx - 3, ry - 18, 6, 5, '#0f172a');
-  pxRect(ctx, rx - 2, ry - 17, 4, 4, '#f4c29f');
-  pxRect(ctx, rx - 2, ry - 18, 4, 2, '#334155');
+/** Goleiro na horizontal, esticado para o lado do salto. */
+function drawDivingKeeper(px, dir, { kit, sleeves, socks, shirt }, look) {
+  const to = (dx, dy, w, h, color) => px(dir > 0 ? dx : -dx - w, dy, w, h, color);
+  px(-17, 11, 34, 3, 'rgba(0,0,0,0.26)');
+  // Pernas, a de cima dobrada
+  to(-22, -4, 12, 5, INK);
+  to(-21, -3, 4, 3, '#0b0f1a');
+  to(-18, -3, 5, 3, socks);
+  to(-13, -3, 4, 3, look.skin);
+  to(-20, 1, 11, 5, INK);
+  to(-19, 2, 3, 3, '#0b0f1a');
+  to(-16, 2, 4, 3, socks);
+  to(-12, 2, 3, 3, look.skin);
+  // Calção e camisa
+  to(-11, -6, 8, 13, INK);
+  to(-10, -5, 7, 11, kit.sh[0]);
+  to(-4, -7, 14, 14, INK);
+  to(-3, -6, 12, 12, shirt);
+  to(-3, -6, 12, 1, LIGHT);
+  to(-3, 4, 12, 2, SHADE);
+  // Braços e luvas
+  to(8, -10, 13, 5, INK);
+  to(8, -9, 5, 3, sleeves[0]);
+  to(13, -9, 4, 3, look.skin);
+  to(17, -10, 5, 5, INK);
+  to(18, -9, 3, 3, '#f8fafc');
+  to(8, 2, 11, 5, INK);
+  to(8, 3, 4, 3, sleeves[1]);
+  to(12, 3, 3, 3, look.skin);
+  to(15, 2, 5, 5, INK);
+  to(16, 3, 3, 3, '#f8fafc');
+  // Cabeça
+  to(8, -6, 11, 10, INK);
+  to(9, -5, 9, 8, look.skin);
+  to(9, -5, 9, 2, look.hair);
+  to(9, -5, 2, 6, look.hair);
+  to(13, -1, 1, 2, INK);
+  to(16, -1, 1, 2, INK);
+}
 
-  if (raised) {
-    pxRect(ctx, rx + 4, ry - 18, 2, 7, '#1e293b');
-    const cardColor = cardType === 'red' ? '#ef4444' : '#facc15';
-    pxRect(ctx, rx + 3, ry - 25, 6, 8, '#0f172a');
-    pxRect(ctx, rx + 4, ry - 24, 4, 6, cardColor);
-  }
+function drawReferee(ctx, x, y, referee, card = null) {
+  drawPlayer(ctx, x, y, referee, { look: 2, facing: 1, card });
 }
 
 /* ==========================================================================
    CENÁRIO DE ESTÁDIO 16-BIT + ARQUIBANCADA + PLACAS PARÓDIA ROTATIVAS
    ========================================================================== */
-function drawStadiumBackdrop(ctx, tick, kits, sponsors, options = {}) {
-  const scrollBoards = options.scrollBoards !== false;
-  const cheer = Boolean(options.cheer);
+const GRASS = [
+  { base: '#15803d', dark: '#127036', light: '#1f9449' },
+  { base: '#166534', dark: '#12562b', light: '#1c7a40' }
+];
 
-  // Céu noturno/entardecer SNES
-  pxRect(ctx, 0, 0, LOGICAL_W, 18, '#0b1530');
-  pxRect(ctx, 0, 14, LOGICAL_W, 6, '#13244a');
+/** Número fixo entre 0 e 1 para cada posição: a textura não muda entre quadros. */
+const noise = (x, y) => {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+};
 
-  // Refletores
-  [28, 128, 228].forEach(lx => {
-    pxRect(ctx, lx - 6, 2, 12, 4, '#475569');
-    pxRect(ctx, lx - 5, 3, 10, 2, '#fef9c3');
-    pxRect(ctx, lx - 1, 6, 2, 8, '#334155');
-  });
-
-  // Arquibancada com torcedores pixelados nas cores dos dois clubes
-  pxRect(ctx, 0, 18, LOGICAL_W, 20, '#1e293b');
-  pxRect(ctx, 0, 24, LOGICAL_W, 1, '#334155');
-  pxRect(ctx, 0, 31, LOGICAL_W, 1, '#334155');
-
-  const crowdColors = [
-    kits.home.shirt,
-    kits.home.trim,
-    kits.away.shirt,
-    kits.away.trim,
-    '#facc15',
-    '#e2e8f0',
-    '#94a3b8'
-  ];
-  for (let row = 0; row < 3; row++) {
-    const baseY = 20 + row * 6;
-    for (let x = 2; x < LOGICAL_W - 2; x += 5) {
-      const seed = (x * 7 + row * 19) % crowdColors.length;
-      const jump = cheer
-        ? (((tick >> 2) + x + row) % 2 === 0 ? -1 : 0)
-        : (((tick >> 4) + x + row) % 5 === 0 ? -1 : 0);
-      pxRect(ctx, x, baseY + jump, 3, 3, crowdColors[seed]);
-      pxRect(ctx, x + 1, baseY - 1 + jump, 1, 1, '#f4c29f');
+function drawGrass(ctx, top) {
+  const stripeW = 24;
+  for (let x = 0; x < LOGICAL_W; x += stripeW) {
+    const tone = GRASS[(x / stripeW) % 2];
+    pxRect(ctx, x, top, stripeW, LOGICAL_H - top, tone.base);
+  }
+  for (let y = top; y < LOGICAL_H; y += 1) {
+    for (let x = 0; x < LOGICAL_W; x += 1) {
+      const n = noise(x, y);
+      if (n > 0.16) continue;
+      const tone = GRASS[Math.floor(x / stripeW) % 2];
+      pxRect(ctx, x, y, 0.5, n < 0.08 ? 1 : 0.5, n < 0.1 ? tone.dark : tone.light);
     }
   }
+  // Transição pontilhada entre as faixas do corte
+  for (let x = stripeW; x < LOGICAL_W; x += stripeW) {
+    const tone = GRASS[(x / stripeW) % 2];
+    for (let y = top; y < LOGICAL_H; y += 1) pxRect(ctx, x - 0.5, y + (y % 2) * 0.5, 0.5, 0.5, tone.base);
+  }
+}
+
+/** Parte fixa do estádio (céu, refletores, arquibancada vazia, gramado e linhas laterais). */
+function drawStaticStadium(ctx) {
+  const sky = ['#070d20', '#0a1228', '#0d1832', '#10203f', '#13284d', '#17305b'];
+  sky.forEach((color, i) => {
+    pxRect(ctx, 0, i * 3, LOGICAL_W, 3, color);
+    if (i > 0) for (let x = 0; x < LOGICAL_W; x += 1) pxRect(ctx, x, i * 3 - 0.5, 0.5, 0.5, color);
+  });
+  for (let i = 0; i < 26; i++) pxRect(ctx, noise(i, 1) * LOGICAL_W, noise(i, 2) * 12, 0.5, 0.5, '#94a3b8');
+
+  [28, 128, 228].forEach(lx => {
+    for (let r = 9; r >= 5; r -= 2) pxRect(ctx, lx - r * 1.4, 4 - r * 0.5, r * 2.8, r, 'rgba(254,249,195,0.06)');
+    pxRect(ctx, lx - 1, 6, 2, 12, '#334155');
+    pxRect(ctx, lx - 1, 6, 0.5, 12, '#64748b');
+    pxRect(ctx, lx - 8, 1.5, 16, 5, INK);
+    pxRect(ctx, lx - 7.5, 2, 15, 4, '#475569');
+    for (let i = 0; i < 5; i++) {
+      pxRect(ctx, lx - 7 + i * 3, 2.5, 2, 1.5, '#fef9c3');
+      pxRect(ctx, lx - 7 + i * 3, 4.5, 2, 1, '#fde68a');
+    }
+  });
+
+  // Degraus da arquibancada
+  pxRect(ctx, 0, 18, LOGICAL_W, 20, '#1e293b');
+  [18, 24, 30, 36].forEach(y => {
+    pxRect(ctx, 0, y, LOGICAL_W, 0.5, '#475569');
+    pxRect(ctx, 0, y + 0.5, LOGICAL_W, 1, '#263449');
+  });
+  for (let x = 42; x < LOGICAL_W; x += 86) pxRect(ctx, x, 18, 3, 20, '#334155');
+
+  drawGrass(ctx, 50);
+  pxRect(ctx, 0, 50, LOGICAL_W, 1.5, 'rgba(0,0,0,0.22)');
+  pxRect(ctx, 0, 52, LOGICAL_W, 1, 'rgba(255,255,255,0.72)');
+  pxRect(ctx, 0, 124, LOGICAL_W, 1, 'rgba(255,255,255,0.55)');
+}
+
+let staticStadium = null;
+
+function getStaticStadium() {
+  if (!staticStadium) {
+    staticStadium = document.createElement('canvas');
+    drawStaticStadium(prepareCanvas(staticStadium));
+  }
+  return staticStadium;
+}
+
+/** Torcida: a do mandante à esquerda, a do visitante à direita, com um pouco de mistura. */
+function drawCrowd(ctx, tick, home, away, cheer, top = 19.5) {
+  const others = ['#facc15', '#e2e8f0', '#94a3b8'];
+  for (let row = 0; row < 3; row++) {
+    const baseY = top + row * 6;
+    for (let x = 2; x < LOGICAL_W - 3; x += 5) {
+      if ((x - 42) % 86 >= 0 && (x - 42) % 86 < 3) continue; // corredor
+      const n = noise(x, row);
+      const pick = noise(x + 0.5, row + 7);
+      const team = (x < LOGICAL_W / 2) === (n > 0.12) ? home : away;
+      const color = pick < 0.55 ? team.shirt : pick < 0.85 ? team.trim : others[Math.floor(n * 30) % others.length];
+      const look = LOOKS[Math.floor(n * 50) % LOOKS.length];
+      const beat = cheer ? (tick >> 2) + x + row : (tick >> 4) + x + row;
+      const isUp = cheer ? beat % 2 === 0 : beat % 5 === 0;
+      const y = baseY - (isUp ? 1 : 0);
+      const left = x + (n > 0.5 ? 0.5 : 0);
+      pxRect(ctx, left, y + 1.5, 3.5, 3.5, color);
+      pxRect(ctx, left, y + 4, 3.5, 1, SHADE);
+      if (cheer && isUp) {
+        pxRect(ctx, left - 0.5, y - 0.5, 0.5, 2.5, look.skin);
+        pxRect(ctx, left + 3.5, y - 0.5, 0.5, 2.5, look.skin);
+      }
+      pxRect(ctx, left + 1, y, 1.5, 1.5, look.skin);
+      pxRect(ctx, left + 1, y - 0.5, 1.5, 0.5, look.hair);
+    }
+  }
+}
+
+function drawStadiumBackdrop(ctx, tick, kits, sponsors, options = {}) {
+  const scrollBoards = options.scrollBoards !== false;
+  ctx.drawImage(getStaticStadium(), 0, 0, LOGICAL_W, LOGICAL_H);
+  drawCrowd(ctx, tick, kits.home, kits.away, Boolean(options.cheer));
 
   // Faixa de placas publicitárias paródia à beira do gramado (y = 38..49)
   pxRect(ctx, 0, 38, LOGICAL_W, 12, '#090f1d');
   const list = sponsors && sponsors.length > 0 ? sponsors : DEFAULT_SPONSORS;
   const boardW = 86;
   const totalW = list.length * boardW;
-  const offset = scrollBoards ? Math.floor((tick * 0.65) % totalW) : 0;
+  const offset = scrollBoards ? (tick * 0.65) % totalW : 0;
 
   for (let i = -1; i <= Math.ceil(LOGICAL_W / boardW) + 1; i++) {
     const idx = ((i % list.length) + list.length) % list.length;
@@ -487,49 +549,49 @@ function drawStadiumBackdrop(ctx, tick, kits, sponsors, options = {}) {
     const sp = list[(idx + Math.floor(offset / boardW)) % list.length];
     if (bx + boardW < 0 || bx > LOGICAL_W) continue;
     pxRect(ctx, bx + 1, 39, boardW - 2, 10, sp.bg || '#1e293b');
-    pxRect(ctx, bx + 1, 39, boardW - 2, 1, '#64748b');
+    pxRect(ctx, bx + 1, 39, boardW - 2, 0.5, 'rgba(255,255,255,0.45)');
+    pxRect(ctx, bx + 1, 48, boardW - 2, 1, 'rgba(0,0,0,0.3)');
     pxText(ctx, cleanAscii(sp.short || sp.brand).slice(0, 14), bx + boardW / 2, 44.5, sp.fg || '#facc15', 6.5, 'center', false);
   }
   pxRect(ctx, 0, 49, LOGICAL_W, 1, '#e2e8f0');
-
-  // Gramado listrado em 2 tons de verde SNES (y = 50..128)
-  const stripeW = 24;
-  for (let x = 0; x < LOGICAL_W; x += stripeW) {
-    const isLight = ((x / stripeW) | 0) % 2 === 0;
-    pxRect(ctx, x, 50, stripeW, LOGICAL_H - 50, isLight ? '#15803d' : '#166534');
-  }
-
-  // Linha lateral superior e marcação central
-  pxRect(ctx, 0, 52, LOGICAL_W, 1, 'rgba(255,255,255,0.65)');
-  pxRect(ctx, 0, 124, LOGICAL_W, 1, 'rgba(255,255,255,0.45)');
 }
 
+/** Gol visto de lado: side 'right' (à direita) ou 'left' (à esquerda). */
 function drawSideGoalPost(ctx, side, shakeX = 0) {
-  // side === 'right' (gol na direita) ou 'left' (gol na esquerda)
-  if (side === 'right') {
-    const gx = 232 + shakeX;
-    // Rede
-    pxRect(ctx, gx + 2, 62, 18, 42, 'rgba(241, 245, 249, 0.22)');
-    for (let y = 65; y < 104; y += 5) pxRect(ctx, gx + 2, y, 18, 1, 'rgba(255,255,255,0.35)');
-    for (let x = gx + 5; x < gx + 20; x += 5) pxRect(ctx, x, 62, 1, 42, 'rgba(255,255,255,0.35)');
-    // Traves brancas com contorno
-    pxRect(ctx, gx, 60, 3, 45, '#f8fafc');
-    pxRect(ctx, gx, 60, 20, 3, '#f8fafc');
-    pxRect(ctx, gx + 18, 60, 2, 45, '#cbd5e1');
-  } else {
-    const gx = 6 + shakeX;
-    pxRect(ctx, gx, 62, 18, 42, 'rgba(241, 245, 249, 0.22)');
-    for (let y = 65; y < 104; y += 5) pxRect(ctx, gx, y, 18, 1, 'rgba(255,255,255,0.35)');
-    for (let x = gx + 3; x < gx + 18; x += 5) pxRect(ctx, x, 62, 1, 42, 'rgba(255,255,255,0.35)');
-    pxRect(ctx, gx + 17, 60, 3, 45, '#f8fafc');
-    pxRect(ctx, gx, 60, 20, 3, '#f8fafc');
-    pxRect(ctx, gx, 60, 2, 45, '#cbd5e1');
-  }
+  const isRight = side === 'right';
+  const gx = (isRight ? 232 : 4) + shakeX;
+  const mirror = (dx, w) => (isRight ? gx + dx : gx + 20 - dx - w);
+  // Rede
+  pxRect(ctx, mirror(2, 18), 62, 18, 42, 'rgba(241,245,249,0.14)');
+  for (let y = 63.5; y < 104; y += 2.5) pxRect(ctx, mirror(2, 18), y, 18, 0.5, 'rgba(255,255,255,0.34)');
+  for (let dx = 4; dx < 20; dx += 2.5) pxRect(ctx, mirror(dx, 0.5), 62, 0.5, 42, 'rgba(255,255,255,0.34)');
+  // Traves: luz em cima, sombra embaixo e atrás
+  pxRect(ctx, mirror(18.5, 1.5), 60, 1.5, 45, '#94a3b8');
+  pxRect(ctx, gx, 60, 20, 2.5, '#f8fafc');
+  pxRect(ctx, gx, 62, 20, 0.5, '#94a3b8');
+  pxRect(ctx, mirror(0, 3), 60, 3, 45, '#f8fafc');
+  pxRect(ctx, mirror(2.5, 0.5), 62.5, 0.5, 42.5, '#94a3b8');
+  pxRect(ctx, mirror(-1, 5), 104.5, 5, 1, 'rgba(0,0,0,0.3)');
 }
 
 /* ==========================================================================
    CENAS INDIVIDUAIS DO VISOR DE PARTIDA
    ========================================================================== */
+/** Camisa ampliada no telão do pré-jogo: 1,5 unidade por pixel do uniforme. */
+function drawBigShirt(ctx, cx, top, { kit, runs, sleeves }) {
+  const u = 1.5;
+  const left = cx - 6 * u;
+  pxRect(ctx, left - 6, top + 0.5, 7, 13, INK);
+  pxRect(ctx, left + 12 * u - 1, top + 0.5, 7, 13, INK);
+  pxRect(ctx, left - 5, top + 1.5, 5, 11, sleeves[0]);
+  pxRect(ctx, left + 12 * u, top + 1.5, 5, 11, sleeves[1]);
+  pxRect(ctx, left - 1, top - 1, 12 * u + 2, 10 * u + 11, INK);
+  for (const run of runs) pxRect(ctx, left + run.x * u, top + run.y * u, run.w * u, u, run.hex);
+  // Os desenhos repetem até a barra da camisa
+  for (const run of runs.filter(r => r.y >= 5 && r.y < 10)) pxRect(ctx, left + run.x * u, top + (run.y + 5) * u, run.w * u, u, run.hex);
+  pxRect(ctx, left + 4 * u, top - 1, 4 * u, 2.5, kit.col || INK);
+}
+
 function drawPreMatchScene(ctx, tick, kits, caption) {
   const style = caption?.style || 'classico';
 
@@ -627,10 +689,12 @@ function drawPreMatchScene(ctx, tick, kits, caption) {
 
     // Telão atrás com cores dos dois clubes
     pxRect(ctx, 16, 28, 72, 42, '#090f1d');
-    pxRect(ctx, 18, 30, 32, 38, kits.home.shirt);
-    pxRect(ctx, 54, 30, 32, 38, kits.away.shirt);
-    pxText(ctx, kits.home.abbr, 34, 49, getLum(kits.home.shirt) > 165 ? '#0f172a' : '#ffffff', 8, 'center', false);
-    pxText(ctx, kits.away.abbr, 70, 49, getLum(kits.away.shirt) > 165 ? '#0f172a' : '#ffffff', 8, 'center', false);
+    pxRect(ctx, 18, 30, 32, 38, '#1e3a5f');
+    pxRect(ctx, 54, 30, 32, 38, '#1e3a5f');
+    drawBigShirt(ctx, 34, 32, kits.home);
+    drawBigShirt(ctx, 70, 32, kits.away);
+    pxText(ctx, kits.home.abbr, 34, 62.5, '#ffffff', 7.5, 'center', false);
+    pxText(ctx, kits.away.abbr, 70, 62.5, '#ffffff', 7.5, 'center', false);
 
     // Narrador de terno na bancada
     const mouth = (tick >> 2) % 2 === 0 ? 2 : 1;
@@ -659,10 +723,16 @@ function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors) {
 
   // Linhas de meio-campo e áreas
   pxRect(ctx, 128, 52, 1, 73, 'rgba(255,255,255,0.6)');
-  pxRect(ctx, 116, 76, 25, 1, 'rgba(255,255,255,0.45)');
-  pxRect(ctx, 116, 100, 25, 1, 'rgba(255,255,255,0.45)');
-  pxRect(ctx, 116, 76, 1, 25, 'rgba(255,255,255,0.45)');
-  pxRect(ctx, 140, 76, 1, 25, 'rgba(255,255,255,0.45)');
+  pxEllipse(ctx, 128.5, 88, 24, 17, 'rgba(255,255,255,0.6)');
+  pxEllipse(ctx, 128.5, 88, 23.5, 16.5, 'rgba(255,255,255,0.6)');
+  pxRect(ctx, 127.5, 87, 2, 2, 'rgba(255,255,255,0.8)');
+  // Grandes áreas
+  [[26, 48], [230, 208]].forEach(([goalX, edgeX]) => {
+    const left = Math.min(goalX, edgeX);
+    pxRect(ctx, left, 58, Math.abs(goalX - edgeX), 1, 'rgba(255,255,255,0.45)');
+    pxRect(ctx, left, 112, Math.abs(goalX - edgeX), 1, 'rgba(255,255,255,0.45)');
+    pxRect(ctx, edgeX, 58, 1, 55, 'rgba(255,255,255,0.45)');
+  });
 
   drawSideGoalPost(ctx, 'left');
   drawSideGoalPost(ctx, 'right');
@@ -674,8 +744,8 @@ function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors) {
   const ballY = 88 + Math.cos(tick * 0.19) * 17;
 
   // Goleiros nas duas pontas
-  drawPlayer(ctx, 26, 86 + Math.sin(tick * 0.08) * 5, kits.home, { isKeeper: true, facing: 1 });
-  drawPlayer(ctx, 230, 86 + Math.cos(tick * 0.08) * 5, kits.away, { isKeeper: true, facing: -1 });
+  drawPlayer(ctx, 26, 86 + Math.sin(tick * 0.08) * 5, kits.home, { isKeeper: true, facing: 1, look: 4 });
+  drawPlayer(ctx, 230, 86 + Math.cos(tick * 0.08) * 5, kits.away, { isKeeper: true, facing: -1, look: 2 });
 
   // 3 jogadores de linha de cada lado acompanhando a bola
   const step = tick * 0.25;
@@ -691,12 +761,12 @@ function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors) {
   ];
 
   const allPlayers = [
-    ...homePositions.map((p, i) => ({ ...p, kit: kits.home, facing: 1, step: step + i })),
-    ...awayPositions.map((p, i) => ({ ...p, kit: kits.away, facing: -1, step: step + i + 1 }))
+    ...homePositions.map((p, i) => ({ ...p, kit: kits.home, facing: 1, step: step + i, look: i })),
+    ...awayPositions.map((p, i) => ({ ...p, kit: kits.away, facing: -1, step: step + i + 1, look: i + 2 }))
   ].sort((a, b) => a.y - b.y);
 
   for (const p of allPlayers) {
-    drawPlayer(ctx, p.x, p.y, p.kit, { facing: p.facing, step: p.step });
+    drawPlayer(ctx, p.x, p.y, p.kit, { facing: p.facing, step: p.step, look: p.look });
   }
 
   drawBall(ctx, ballX, ballY - 2, tick * 0.4, 1);
@@ -753,7 +823,7 @@ function drawGoalScene(ctx, progress, tick, kits, v, sponsors) {
     const jumpOff = progress > 0.25 && progress < 0.58 ? -12 : 0;
     strikerX = 188;
     strikerY = 88 + jumpOff;
-    drawPlayer(ctx, 128, 114, atkKit, { facing: 1, step: tick * 0.2 });
+    drawPlayer(ctx, 128, 114, atkKit, { facing: 1, step: tick * 0.2, look: 3 });
     if (progress < 0.34) {
       ballX = 132 + crossT * 58;
       ballY = 110 - Math.sin(crossT * Math.PI) * 44 - crossT * 34;
@@ -766,7 +836,7 @@ function drawGoalScene(ctx, progress, tick, kits, v, sponsors) {
   } else if (sub === 'counter') {
     strikerX = 42 + pMove * 140;
     strikerY = 88;
-    drawPlayer(ctx, Math.max(20, strikerX - 28), 94, defKit, { facing: 1, step: tick * 0.45 });
+    drawPlayer(ctx, Math.max(20, strikerX - 28), 94, defKit, { facing: 1, step: tick * 0.45, look: 3 });
     const sT = Math.max(0, (progress - 0.36) / (hitT - 0.36));
     ballX = progress < 0.36 ? strikerX + 7 : 152 + Math.min(1, sT) * 90;
     ballY = 88 - Math.min(1, sT) * 12;
@@ -797,7 +867,7 @@ function drawGoalScene(ctx, progress, tick, kits, v, sponsors) {
 
   // Zagueiro + Goleiro + Atacante
   if (sub !== 'penalty') {
-    drawPlayer(ctx, 166, 102, defKit, { facing: -1, step: tick * 0.2 });
+    drawPlayer(ctx, 166, 102, defKit, { facing: -1, step: tick * 0.2, look: 1 });
   }
   drawPlayer(ctx, 224, keeperDive !== 0 ? 92 : 86, defKit, { isKeeper: true, facing: -1, dive: keeperDive });
   drawPlayer(ctx, strikerX, strikerY, atkKit, { facing: 1, step: tick * 0.35, armsUp: scored });
@@ -916,7 +986,7 @@ function drawCardScene(ctx, progress, tick, kits, v, sponsors) {
   // Câmera fechada no gramado: árbitro avança e ergue o cartão
   const refX = 86 + Math.min(1, progress * 2.1) * 32;
   const raised = progress >= 0.36;
-  drawReferee(ctx, refX, 94, isRed ? 'red' : 'yellow', raised);
+  drawReferee(ctx, refX, 94, kits.referee, raised ? (isRed ? '#ef4444' : '#facc15') : null);
   drawPlayer(ctx, 154, 94, targetKit, { facing: -1, step: 0 });
 
   if (raised) {
@@ -937,7 +1007,7 @@ function drawCardScene(ctx, progress, tick, kits, v, sponsors) {
 function drawWhistleScene(ctx, tick, kits, v, matchState, sponsors) {
   const isFull = v.subtype === 'fulltime';
   drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer: isFull });
-  drawReferee(ctx, 128, 98, 'yellow', false);
+  drawReferee(ctx, 128, 104, kits.referee);
 
   pxRect(ctx, 32, 22, 192, 42, '#090f1d');
   pxRect(ctx, 34, 24, 188, 38, isFull ? '#065f46' : '#1e3a8a');
@@ -961,8 +1031,8 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
 
   // Rede frontal
   pxRect(ctx, gx + 2, gy + 2, gw - 4, gh - 2, 'rgba(15, 23, 42, 0.38)');
-  for (let x = gx + 8; x < gx + gw - 4; x += 8) pxRect(ctx, x, gy + 2, 1, gh - 2, 'rgba(255,255,255,0.28)');
-  for (let y = gy + 6; y < gy + gh; y += 6) pxRect(ctx, gx + 2, y, gw - 4, 1, 'rgba(255,255,255,0.28)');
+  for (let x = gx + 6; x < gx + gw - 4; x += 4) pxRect(ctx, x, gy + 2, 0.5, gh - 2, 'rgba(255,255,255,0.34)');
+  for (let y = gy + 6; y < gy + gh; y += 3) pxRect(ctx, gx + 2, y, gw - 4, 0.5, 'rgba(255,255,255,0.34)');
 
   // Postes e travessão
   const postShake = penState.phase === 'result' && penState.lastKick?.outcome === 'post' && penState.progress < 0.7
@@ -971,6 +1041,9 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
   pxRect(ctx, gx + postShake, gy, 4, gh, '#f8fafc');
   pxRect(ctx, gx + gw - 4 + postShake, gy, 4, gh, '#f8fafc');
   pxRect(ctx, gx + postShake, gy, gw, 4, '#f8fafc');
+  pxRect(ctx, gx + 4 + postShake, gy + 3.5, gw - 8, 0.5, '#94a3b8');
+  pxRect(ctx, gx + 3.5 + postShake, gy + 4, 0.5, gh - 4, '#94a3b8');
+  pxRect(ctx, gx + gw - 0.5 + postShake, gy, 0.5, gh, '#94a3b8');
 
   // Linha de gol e marca da cal
   pxRect(ctx, 20, 78, 216, 1, 'rgba(255,255,255,0.75)');
@@ -1010,7 +1083,7 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
     else if (kick.keeperDive === 'right') keeperDive = 1;
     keeperY = 74;
   }
-  drawPlayer(ctx, keeperX, keeperY, keeperKit, { isKeeper: true, dive: keeperDive });
+  drawPlayer(ctx, keeperX, keeperY, keeperKit, { isKeeper: true, dive: keeperDive, look: isHomeKick ? 2 : 4 });
 
   // Batedor correndo até a marca da cal
   const runT = Math.min(1, p / kickT);
@@ -1018,6 +1091,7 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
   const kickerY = 126 - runT * 14;
   drawPlayer(ctx, kickerX, kickerY, kickerKit, {
     facing: 1,
+    look: kick.round + (isHomeKick ? 0 : 2),
     step: p < kickT ? tick * 0.45 : 0,
     armsUp: p >= impactT && kick.scored
   });
@@ -1080,8 +1154,7 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
    ========================================================================== */
 export function createMatchVisorController(canvasEl) {
   let canvas = canvasEl || null;
-  let ctx = canvas ? canvas.getContext('2d') : null;
-  if (ctx) ctx.imageSmoothingEnabled = false;
+  let ctx = null;
 
   let rafId = null;
   let nextTicks = createFrameClock();
@@ -1119,10 +1192,7 @@ export function createMatchVisorController(canvasEl) {
       ctx = null;
       return;
     }
-    if (canvas.width !== LOGICAL_W) canvas.width = LOGICAL_W;
-    if (canvas.height !== LOGICAL_H) canvas.height = LOGICAL_H;
-    ctx = canvas.getContext('2d');
-    if (ctx) ctx.imageSmoothingEnabled = false;
+    ctx = prepareCanvas(canvas);
   }
 
   function renderFrame(now) {
@@ -1369,19 +1439,13 @@ function drawPixelTrophy(ctx, cx, bottomY, titleKey) {
 
 export function createTitleCelebrationController(canvasEl, config = {}) {
   const canvas = canvasEl;
-  const ctx = canvas ? canvas.getContext('2d') : null;
-  if (canvas) {
-    canvas.width = LOGICAL_W;
-    canvas.height = LOGICAL_H;
-  }
-  if (ctx) ctx.imageSmoothingEnabled = false;
+  const ctx = canvas ? prepareCanvas(canvas) : null;
 
   const club = config.club || { name: 'Campeão', abbr: 'CMP', crest: { c1: '#10b981', c2: '#facc15', c3: '#ffffff' } };
-  const cands = getClubPaletteCandidates(club);
-  const c1 = cands[0] || '#10b981';
-  const c2 = cands[1] || '#facc15';
-  const c3 = cands[2] || '#f8fafc';
-  const kit = { shirt: c1, trim: c2, shorts: getLum(c1) > 175 ? '#111827' : '#f8fafc', keeper: '#facc15' };
+  const kit = buildSprite(getClubKits(club).k1);
+  const c1 = kit.shirt;
+  const c2 = kit.trim;
+  const c3 = kit.kit.c[2] || '#f8fafc';
   const titleKey = config.titleKey || 'serieA';
   const compLabel = cleanAscii(config.competitionName || 'CAMPEAO NACIONAL');
   const clubLabel = cleanAscii(club.name || 'CAMPEAO').slice(0, 22);
@@ -1432,16 +1496,11 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
 
     // Arquibancada vibrando
     pxRect(ctx, 0, 56, LOGICAL_W, 18, '#1e293b');
-    for (let x = 2; x < LOGICAL_W - 2; x += 6) {
-      const jump = ((tick >> 2) + x) % 2 === 0 ? -1 : 0;
-      pxRect(ctx, x, 60 + jump, 4, 4, (x % 12 === 2) ? c1 : c2);
-      pxRect(ctx, x + 2, 67 - jump, 3, 4, (x % 18 === 2) ? '#facc15' : '#f8fafc');
-    }
+    drawCrowd(ctx, tick, kit, kit, true, 57.5);
 
     // Gramado
-    for (let x = 0; x < LOGICAL_W; x += 24) {
-      pxRect(ctx, x, 74, 24, 54, ((x / 24) | 0) % 2 === 0 ? '#15803d' : '#166534');
-    }
+    const grassTop = 74;
+    ctx.drawImage(getStaticStadium(), 0, grassTop * PIXEL_SCALE, LOGICAL_W * PIXEL_SCALE, (LOGICAL_H - grassTop) * PIXEL_SCALE, 0, grassTop, LOGICAL_W, LOGICAL_H - grassTop);
 
     // Palco / Pódio retrô central
     pxRect(ctx, 52, 82, 152, 20, '#090f1d');
@@ -1453,10 +1512,10 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
     // Jogadores comemorando em cima do palco
     const jumpA = (tick >> 2) % 2 === 0 ? -3 : 0;
     const jumpB = ((tick >> 2) + 1) % 2 === 0 ? -3 : 0;
-    drawPlayer(ctx, 76, 84 + jumpA, kit, { armsUp: true, facing: 1 });
-    drawPlayer(ctx, 98, 84 + jumpB, kit, { armsUp: true, facing: 1 });
-    drawPlayer(ctx, 158, 84 + jumpB, kit, { armsUp: true, facing: -1 });
-    drawPlayer(ctx, 180, 84 + jumpA, kit, { armsUp: true, facing: -1 });
+    drawPlayer(ctx, 76, 84 + jumpA, kit, { armsUp: true, look: 0, facing: 1 });
+    drawPlayer(ctx, 98, 84 + jumpB, kit, { armsUp: true, look: 1, facing: 1 });
+    drawPlayer(ctx, 158, 84 + jumpB, kit, { armsUp: true, look: 2, facing: -1 });
+    drawPlayer(ctx, 180, 84 + jumpA, kit, { armsUp: true, look: 3, facing: -1 });
 
     // Taça pixel-art oficial no centro do palco com brilho pulsando
     const trophyLift = (tick >> 3) % 2 === 0 ? -1 : 0;

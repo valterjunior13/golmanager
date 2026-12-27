@@ -732,14 +732,14 @@ export function renderInteractiveMatchScreen(state, live) {
           </div>
           <div class="match-visor-meta">
             <span class="visor-kit-pill" title="Uniformes em campo">
-              <span class="visor-kit-swatch" style="background:${kits.home.shirt};"></span>${escapeHtml(kits.home.abbr)}
+              <span class="visor-kit-swatch" style="background:${kits.home.shirt};"></span>${escapeHtml(kits.home.abbr)}${kits.home.uniform === 2 ? ' (Unif. 2)' : ''}
               <span style="opacity:0.5;">×</span>
-              <span class="visor-kit-swatch" style="background:${kits.away.shirt};"></span>${escapeHtml(kits.away.abbr)}${kits.clashResolved ? ' (Unif. 2)' : ''}
+              <span class="visor-kit-swatch" style="background:${kits.away.shirt};"></span>${escapeHtml(kits.away.abbr)}${kits.away.uniform === 2 ? ' (Unif. 2)' : ''}
             </span>
           </div>
         </div>
         <div class="match-visor-stage">
-          <canvas id="matchVisorCanvas" width="256" height="128" data-action="visor-click"${isPreMatch ? ' title="Clique para trocar a cabine pelo gramado"' : ''}></canvas>
+          <canvas id="matchVisorCanvas" width="512" height="256" data-action="visor-click"${isPreMatch ? ' title="Clique para trocar a cabine pelo gramado"' : ''}></canvas>
         </div>
         ${isPreMatch ? renderChannelPickerHtml(activeChannel.id) : ''}
       </div>`;

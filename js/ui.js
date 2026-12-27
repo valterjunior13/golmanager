@@ -529,7 +529,7 @@ export function openTitleCelebrationModal(state, config = {}) {
       </div>
 
       <div class="title-celebration-stage">
-        <canvas id="titleCelebrationCanvas" width="256" height="128"></canvas>
+        <canvas id="titleCelebrationCanvas" width="512" height="256"></canvas>
       </div>
 
       <div class="title-celebration-hero">

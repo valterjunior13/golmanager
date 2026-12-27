@@ -212,7 +212,115 @@ export function getClubKits(club) {
 export const getKeeperHex = id => (KEEPER_COLORS.find(k => k.id === id) || KEEPER_COLORS[0]).hex;
 
 /** A camisa do goleiro tem cor única, e o calção é preto. */
-export const getKeeperKit = id => normalizeKit({ d: 's', c: [getKeeperHex(id)], sh: [BLACK] });
+export const getKeeperKit = (id, hex = getKeeperHex(id)) => normalizeKit({ d: 's', c: [hex], sh: [BLACK] });
+
+/* ==========================================================================
+   UNIFORMES DE UMA PARTIDA (times, goleiros e juiz)
+   ========================================================================== */
+export const REFEREE_COLORS = [
+  { hex: BLACK,     label: 'Preto' },
+  { hex: '#facc15', label: 'Amarelo' },
+  { hex: '#dc2626', label: 'Vermelho' }
+];
+
+const MIN_VISIBLE_SHARE = 0.2; // cor que ocupa menos que isso da camisa não confunde ninguém
+
+/** Primeira cor que não se confunde com as já usadas; se todas confundirem, a mais diferente. */
+function pickDistinctColor(options, taken) {
+  const gap = o => Math.min(...taken.map(hex => colorDistanceRgb(o.hex, hex)));
+  return options.find(o => gap(o) >= SIMILAR_KIT_DISTANCE) || options.reduce((best, o) => (gap(o) > gap(best) ? o : best));
+}
+
+/**
+ * Preto, amarelo ou vermelho. Quando as três cores se confundem com alguma das camisas (rubro-negro
+ * contra aurinegro, por exemplo), fica a que mais se diferencia das camisas inteiras.
+ */
+function pickRefereeHex(taken, kits) {
+  const free = REFEREE_COLORS.find(o => taken.every(hex => colorDistanceRgb(o.hex, hex) >= SIMILAR_KIT_DISTANCE));
+  if (free) return free.hex;
+  const gap = o => Math.min(...kits.map(k => getKitDistance(k, normalizeKit({ d: 's', c: [o.hex] }))));
+  return REFEREE_COLORS.reduce((best, o) => (gap(o) > gap(best) ? o : best)).hex;
+}
+
+/**
+ * Os dois times jogam de Uniforme 1. Se as camisas forem parecidas, o visitante usa o 2;
+ * se ainda se confundirem, tenta as outras combinações. Goleiros e juiz ficam com cores
+ * diferentes das camisas em campo.
+ */
+export function resolveMatchKits(homeClub, awayClub) {
+  const home = getClubKits(homeClub);
+  const away = getClubKits(awayClub);
+  const pairs = [[1, 1], [1, 2], [2, 1], [2, 2]].map(([h, a]) => {
+    const pair = { h, a, homeKit: home[`k${h}`], awayKit: away[`k${a}`] };
+    return { ...pair, distance: getKitDistance(pair.homeKit, pair.awayKit) };
+  });
+  const chosen = pairs.find(q => q.distance >= SIMILAR_KIT_DISTANCE) || pairs.reduce((best, q) => (q.distance > best.distance ? q : best));
+
+  const taken = [chosen.homeKit, chosen.awayKit].flatMap(getKitColorShares).filter(q => q.share >= MIN_VISIBLE_SHARE).map(q => q.hex);
+  const keeperOptions = id => [KEEPER_COLORS.find(k => k.id === id), ...KEEPER_COLORS.filter(k => k.id !== id)];
+  const homeKeeper = pickDistinctColor(keeperOptions(home.gk), taken);
+  const awayKeeper = pickDistinctColor(keeperOptions(away.gk), [...taken, homeKeeper.hex]);
+  const refereeHex = pickRefereeHex([...taken, homeKeeper.hex, awayKeeper.hex], [chosen.homeKit, chosen.awayKit]);
+  return {
+    home: { uniform: chosen.h, kit: chosen.homeKit, keeperHex: homeKeeper.hex },
+    away: { uniform: chosen.a, kit: chosen.awayKit, keeperHex: awayKeeper.hex },
+    refereeHex
+  };
+}
+
+/* ==========================================================================
+   CAMISA EM PIXELS (visor)
+   ========================================================================== */
+export const KIT_PIXEL_W = 12;
+export const KIT_PIXEL_H = 10;
+
+const FILLET = [0, 0, 2, 1, 1, 2];
+const WIDE_STRIPES = [0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0];
+const WIDE_HOOPS = [0, 0, 0, 1, 1, 1, 1, 0, 0, 0];
+
+/** Índice da cor em cada pixel do tronco. Versão reduzida e simétrica do desenho da Oficina. */
+function pixelColorIndex(kit, x, y) {
+  switch (kit.d) {
+    case 'v':
+    case 'h': {
+      const pos = kit.d === 'v' ? x : y;
+      if (kit.fil) return FILLET[pos % 6];
+      if (kit.c.length === 3) return (pos >> 1) % 3;
+      if (kit.w === 'f') return pos % 2;
+      if (kit.w === 'l') return (kit.d === 'v' ? WIDE_STRIPES : WIDE_HOOPS)[pos];
+      return ((pos + 1) >> 1) % 2;
+    }
+    case 'hb': return y === 3 || y === 4 ? 1 : y === 6 || y === 7 ? kit.c.length - 1 : 0;
+    case 'vb': return x >= 4 && x < 8 ? 1 : 0;
+    case 'db':
+    case 'd2': {
+      const offset = (kit.dir === 'r' ? x : KIT_PIXEL_W - 1 - x) - y;
+      if (kit.d === 'db') return offset >= 0 && offset < 3 ? 1 : 0;
+      return offset === 0 || offset === 1 ? 1 : offset === 2 || offset === 3 ? 2 : 0;
+    }
+    case 'sp': return x < 6 ? 0 : 1;
+    case 'hh': return y < 5 ? 0 : 1;
+    case 'ck': return ((x >> 1) + (y >> 1)) % 2;
+    default: return 0;
+  }
+}
+
+/** Tronco da camisa como faixas horizontais de uma cor: [{ x, y, w, hex }]. */
+export function getKitPixelRuns(kit) {
+  const runs = [];
+  for (let y = 0; y < KIT_PIXEL_H; y++) {
+    for (let x = 0; x < KIT_PIXEL_W; x++) {
+      const hex = kit.c[pixelColorIndex(kit, x, y)];
+      const last = runs[runs.length - 1];
+      if (x > 0 && last.hex === hex) last.w += 1;
+      else runs.push({ x, y, w: 1, hex });
+    }
+  }
+  return runs;
+}
+
+/** Cores das mangas esquerda e direita no visor. */
+export const getSleeveColors = kit => [kit.sl || kit.c[0], kit.sl || (kit.d === 'sp' ? kit.c[1] : kit.c[0])];
 
 /* ==========================================================================
    SVG DA OFICINA

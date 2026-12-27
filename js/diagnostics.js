@@ -52,11 +52,14 @@ import { sanitizeCustomSvg } from './svg-utils.js';
 import {
   KEEPER_COLORS,
   KIT_DESIGNS,
+  REFEREE_COLORS,
   SIMILAR_KIT_DISTANCE,
   getClubKits,
+  getKitColorShares,
   getKitDistance,
   normalizeClubKits,
   normalizeKit,
+  resolveMatchKits,
   renderShirtSvg,
   renderShortsSvg
 } from './kits.js';
@@ -315,6 +318,33 @@ function validateRetiredCrestOptions(errors) {
         errors.push(`[Escudos] Valor desconhecido em ${field} ("${value}") não voltou ao padrão.`);
       }
     });
+  }
+}
+
+/**
+ * Todos os confrontos possíveis dos 80 clubes: Uniforme 1 dos dois sempre que as camisas não se
+ * confundem, visitante trocando primeiro, e goleiros e juiz com cores só deles.
+ */
+function validateMatchUniforms(errors) {
+  const clubs = createNewUniverse(null, { needsClubSelection: false }).clubs;
+  const refereeHexes = REFEREE_COLORS.map(r => r.hex);
+  for (const home of clubs) {
+    for (const away of clubs) {
+      if (home.id === away.id) continue;
+      const m = resolveMatchKits(home, away);
+      const label = `${home.abbr} x ${away.abbr}`;
+      const areFirstKitsSimilar = getKitDistance(getClubKits(home).k1, getClubKits(away).k1) < SIMILAR_KIT_DISTANCE;
+      if (areFirstKitsSimilar === (m.home.uniform === 1 && m.away.uniform === 1)) errors.push(`[Uniformes] ${label}: escolha errada entre Uniforme 1 e 2.`);
+      if (getKitDistance(m.home.kit, m.away.kit) < SIMILAR_KIT_DISTANCE) errors.push(`[Uniformes] ${label}: camisas parecidas em campo.`);
+      const keepers = [m.home.keeperHex, m.away.keeperHex];
+      const refereeKit = normalizeKit({ d: 's', c: [m.refereeHex] });
+      const inField = [m.home.kit, m.away.kit].flatMap(k => getKitColorShares(k).filter(q => q.share >= 0.2).map(q => q.hex));
+      if (keepers[0] === keepers[1] || keepers.some(hex => inField.includes(hex))) errors.push(`[Uniformes] ${label}: goleiro com a cor de outra camisa.`);
+      // Com as três cores do juiz em campo, basta que a camisa inteira não seja parecida
+      const isRefereeOk = refereeHexes.includes(m.refereeHex) && !keepers.includes(m.refereeHex) &&
+        [m.home.kit, m.away.kit].every(k => getKitDistance(k, refereeKit) >= 45);
+      if (!isRefereeOk) errors.push(`[Uniformes] ${label}: juiz com camisa parecida (${m.refereeHex}).`);
+    }
   }
 }
 
@@ -1329,9 +1359,10 @@ function validateVisorAndPenalties(state, errors) {
   const redClub1 = { id: 991, name: 'Rubro Um', abbr: 'RB1', crest: { c1: '#dc2626', c2: '#111827', c3: '#facc15' } };
   const redClub2 = { id: 992, name: 'Rubro Dois', abbr: 'RB2', crest: { c1: '#d90429', c2: '#0f172a', c3: '#ffffff' } };
   const kits = resolveMatchKitColors(redClub1, redClub2);
-  if (!kits || !kits.home || !kits.away || kits.home.shirt === kits.away.shirt || !kits.clashResolved) {
-    errors.push('[Visor] Resolvedor de choque de uniformes não diferenciou dois clubes vermelhos.');
+  if (!kits || !kits.home || !kits.away || kits.home.shirt === kits.away.shirt || kits.home.uniform !== 1 || kits.away.uniform !== 2) {
+    errors.push('[Visor] Dois clubes vermelhos deveriam jogar com o visitante de Uniforme 2.');
   }
+  validateMatchUniforms(errors);
 
   // Teste de mapeamento de eventos para vinhetas do visor
   const mappedSamples = [
