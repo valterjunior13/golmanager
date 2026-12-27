@@ -264,7 +264,7 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>${renderIcon('upload', { size: 15 })} Como colocar o clube criado na Oficina dentro do campeonato</h4>
           <ol class="manual-list">
-            <li>Na <strong>${renderIcon('studio', { size: 13 })} Oficina de Escudos</strong>, crie ou edite seu clube (Nome, Sigla única de 3–4 letras, Cidade/UF, Divisão, Força e Escudo procedural ou SVG próprio).</li>
+            <li>Na <strong>${renderIcon('studio', { size: 13 })} Oficina de Escudos</strong>, crie ou edite seu clube (Nome, Sigla única de 3–4 letras, Cidade/UF, Divisão, Força e Escudo procedural ou SVG próprio). No escudo procedural, clique nas miniaturas de formato, padrão, símbolo e sigla; para um desenho diferente, use o SVG próprio.</li>
             <li>Clique no botão verde <strong>Enviar Clube para o Jogo</strong> (disponível na barra superior ou no card de preview do clube).</li>
             <li>Escolha o modo de envio:
               <ul class="manual-sublist">

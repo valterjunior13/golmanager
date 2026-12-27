@@ -454,10 +454,7 @@ function initStaticControls() {
   fillSelect('fieldDiv', divList, x => x.id, x => x.name);
   fillSelect('sendNewDivSelect', divList, x => x.id, x => x.name);
   fillSelect('sendReplaceDivSelect', divList, x => x.id, x => x.name);
-  fillSelect('fieldShape', CREST_SHAPES, x => x.id, x => x.label);
-  fillSelect('fieldPat', CREST_PATTERNS, x => x.id, x => x.label);
-  fillSelect('fieldTextMode', CREST_TEXT_MODES, x => x.id, x => x.label);
-  fillSelect('fieldSymbol', CREST_SYMBOLS, x => x.id, x => x.label);
+  renderCrestPickerButtons();
 
   const palWrap = document.getElementById('palettePresets');
   if (palWrap) {
@@ -472,6 +469,52 @@ function initStaticControls() {
       </button>
     `).join('');
   }
+}
+
+/* ==========================================================================
+   MINIATURAS DO ESCUDO (FORMATO, PADRÃO, SÍMBOLO E SIGLA)
+   ========================================================================== */
+// `base` simplifica as outras camadas, para a miniatura destacar só o que está sendo escolhido
+const CREST_PICKERS = [
+  { prop: 'shape', label: 'Formato', options: CREST_SHAPES, base: { symbol: 'none', textMode: 'clean' } },
+  { prop: 'pat', label: 'Padrão', options: CREST_PATTERNS, base: { symbol: 'none', textMode: 'clean' } },
+  { prop: 'symbol', label: 'Símbolo', options: CREST_SYMBOLS, base: { pat: 'solid', textMode: 'clean' } },
+  { prop: 'textMode', label: 'Sigla', options: CREST_TEXT_MODES, base: {} }
+];
+const CREST_THUMB_SIZE = 40;
+let lastCrestThumbsKey = '';
+
+function renderCrestPickerButtons() {
+  const wrap = document.getElementById('crestPickers');
+  if (!wrap) return;
+  wrap.innerHTML = CREST_PICKERS.map(({ prop, label, options }) => `
+    <div class="crest-picker">
+      <div class="crest-picker-label" id="crestPickerLabel-${prop}">${label}: <strong id="crestPickerValue-${prop}"></strong></div>
+      <div class="crest-tiles" role="group" aria-labelledby="crestPickerLabel-${prop}">
+        ${options.map(o => `<button type="button" class="crest-tile" data-crest-prop="${prop}" data-crest-value="${o.id}" aria-label="${escapeHtml(o.label)}" title="${escapeHtml(o.label)}"></button>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+/** Redesenha as miniaturas com o escudo do clube; sem mudança nele, não faz nada. */
+function syncCrestPickers(club) {
+  const { customSvg, ...crest } = club.crest;
+  const key = JSON.stringify([club.abbr, crest]);
+  if (key === lastCrestThumbsKey) return;
+  lastCrestThumbsKey = key;
+
+  CREST_PICKERS.forEach(({ prop, options }) => {
+    const valueEl = document.getElementById(`crestPickerValue-${prop}`);
+    if (valueEl) valueEl.textContent = options.find(o => o.id === crest[prop])?.label || '';
+  });
+  document.querySelectorAll('#crestPickers .crest-tile').forEach(btn => {
+    const { crestProp: prop, crestValue: value } = btn.dataset;
+    const { base } = CREST_PICKERS.find(p => p.prop === prop);
+    const isSelected = crest[prop] === value;
+    btn.classList.toggle('selected', isSelected);
+    btn.setAttribute('aria-pressed', String(isSelected));
+    btn.innerHTML = renderCrest({ id: club.id, abbr: club.abbr, crest: { ...crest, ...base, [prop]: value } }, CREST_THUMB_SIZE);
+  });
 }
 
 /* ==========================================================================
@@ -493,11 +536,6 @@ function syncFormFromSelectedClub() {
   setVal('fieldStr', String(club.str));
   const strLbl = document.getElementById('fieldStrVal');
   if (strLbl) strLbl.textContent = String(club.str);
-
-  setVal('fieldShape', club.crest.shape);
-  setVal('fieldPat', club.crest.pat);
-  setVal('fieldTextMode', club.crest.textMode);
-  setVal('fieldSymbol', club.crest.symbol);
 
   const syncColor = (pickerId, hexId, hex) => {
     const norm = normalizeHex(hex, '#1e293b');
@@ -536,6 +574,7 @@ function renderPreview() {
   const starsRange = document.getElementById('previewStarsRange');
   const starsLabel = document.getElementById('previewStarsLabel');
 
+  syncCrestPickers(club);
   if (titleEl) titleEl.textContent = `${club.name} (${club.abbr})`;
   if (metaEl) metaEl.textContent = `${club.city} • ${DIV_NAMES[club.div]} • Força ${club.str}`;
   if (svgBadge) svgBadge.classList.toggle('hidden', !hasCustomSvg);
@@ -1092,20 +1131,16 @@ function setupEvents() {
     renderAll(false);
   });
 
-  // Selects do escudo procedural
-  const bindCrestSelect = (id, prop) => {
-    document.getElementById(id)?.addEventListener('change', e => {
-      const club = getSelectedClub();
-      if (!club) return;
-      club.crest[prop] = e.target.value;
-      saveDraft();
-      renderAll(false);
-    });
-  };
-  bindCrestSelect('fieldShape', 'shape');
-  bindCrestSelect('fieldPat', 'pat');
-  bindCrestSelect('fieldTextMode', 'textMode');
-  bindCrestSelect('fieldSymbol', 'symbol');
+  // Miniaturas do escudo procedural
+  document.getElementById('crestPickers')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-crest-value]');
+    const club = getSelectedClub();
+    if (!btn || !club) return;
+    club.crest[btn.dataset.crestProp] = btn.dataset.crestValue;
+    saveDraft();
+    playClickSound();
+    renderAll(false);
+  });
 
   // Cores do escudo
   bindColorPair('fieldC1', 'fieldC1Hex', 'c1');

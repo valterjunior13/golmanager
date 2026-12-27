@@ -29,6 +29,8 @@ import {
   CREST_PATTERNS,
   CREST_SYMBOLS,
   CREST_TEXT_MODES,
+  RETIRED_CREST_OPTIONS,
+  normalizeCrestConfig,
   isValidHexColor,
   getAccessibleClubColor,
   extractColorsFromCustomSvg,
@@ -280,6 +282,26 @@ function validateCrestsAndCatalogIntegrity(state, errors) {
   }
 
   return checkedCount;
+}
+
+/** Opção de escudo apagada vira a substituta, que precisa existir; valor desconhecido vira o padrão. */
+function validateRetiredCrestOptions(errors) {
+  const current = { shape: CREST_SHAPES, pat: CREST_PATTERNS, symbol: CREST_SYMBOLS, textMode: CREST_TEXT_MODES };
+  const defaults = normalizeCrestConfig({});
+  for (const [field, list] of Object.entries(current)) {
+    const ids = new Set(list.map(o => o.id));
+    for (const [oldId, newId] of Object.entries(RETIRED_CREST_OPTIONS[field])) {
+      const got = normalizeCrestConfig({ [field]: oldId })[field];
+      if (ids.has(oldId) || !ids.has(newId) || got !== newId) {
+        errors.push(`[Escudos] Opção apagada ${field}="${oldId}" deveria virar "${newId}", mas virou "${got}".`);
+      }
+    }
+    ['toString', 'opcao-inexistente'].forEach(value => {
+      if (normalizeCrestConfig({ [field]: value })[field] !== defaults[field]) {
+        errors.push(`[Escudos] Valor desconhecido em ${field} ("${value}") não voltou ao padrão.`);
+      }
+    });
+  }
 }
 
 function validateCustomSvgAndLeagueUpload(errors) {
@@ -1612,6 +1634,7 @@ export function runDiagnostics(seasons = 50) {
   const buildCalcStats = validateBuildAndProbabilityCalc(simState, errors);
   const iconsChecked = validateIconsCatalog(errors);
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
+  validateRetiredCrestOptions(errors);
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
   const careerStats = validateCareerSystem(errors);

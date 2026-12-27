@@ -51,39 +51,19 @@ const FONT_5X7 = {
   X: '10001100010101000100010101000110001', Y: '10001100010101000100001000010000100', Z: '11111000010001000100010001000011111'
 };
 
-// Símbolos 7x7: '#' cor do símbolo, 'o' detalhe escuro, 'a' cor de apoio
+// Símbolos 7x7: '#' cor do símbolo, 'o' detalhe escuro
 const SPRITES = {
   'star': '...#......#...#######.#####...###...##.##..#...#.',
-  'star8': '#..#..#.#####..#####.#######.#####..#####.#..#..#',
-  'southern-cross': '...#...............#..#.........#............#...',
-  'anchor-oars': '#.###.#.##.##...###.....#...#.###.###.#.##.#####.',
-  'palmeiral-ring': '.#.#.#.#.....#..###..#.###.#...#...#.....#.#.#.#.',
   'wings': '#.....###...#####.##########.#####...###.....#...',
-  'flag-banner': '#ooo####ooo####aaaaaa#aaaaaa#......#......#......',
   'ball': '..###...#####.##ooo###ooooo###ooo##.#o#o#...###..',
-  'caravel': '...##....####..#####....#...#######.#####...###..',
   'flame': '...#......##....####..#####..##o##..#ooo#...###..',
   'crown': '#..#..##..#..###.#.################ooooooo#######',
-  'maltese': '..###..#..#..###.#.###########.#.###..#..#..###..',
-  'diamond-gem': '.#####.#######ooooooo.#o#o#...#o#....###.....#...',
-  'twin-bulls': '..aaa....aaa..#.aaa.###...#####.######.####.#.#.#',
-  'hurricane': '..####..#....##..##..#.#..#...##..##....#..####..',
-  'rooster': '..##....####....###.#..#####.#####...###....#.#..',
-  'globe': '..###...#.#.#.#..#..#########..#..#.#.#.#...###..',
-  'lion': '.#####.########o###o##########ooo##.##o##...###..',
   'shield-mini': '############################.#####...###.....#...',
   'mountain': '.........#.....###....###.#.#####################',
   'wave': '........##..###..##..........##..###..##.........',
-  'whale': '........###..######.##o##########.#.###..#.......',
   'tree': '.#####.#######.#####....#......#......#.....###..',
   'bolt': '....##....##....##....#####....##....##....##....',
-  'laurel': '.#...#.#.....###.#.###.###.###.#.##.#...#...###..',
-  'oars': '##...#####.###.##.##...###....###...##.##.#.....#',
   'sun': '#..#..#..###...#####.#######.#####...###..#..#..#',
-  'torch': '...#.....##.....###..........#####...###.....#...',
-  'fortress': '#.#.#.########.#####..#####..##o##..#ooo#..#ooo#.',
-  'bull': '#.....##.....########.#####..#o#o#...###....###..',
-  'eagle': '#.....###.#.#########.#####...###.....#.....#.#..',
   'anchor': '...#.....#.#.....#....#####.#..#..###.#.##..###..'
 };
 
@@ -312,7 +292,6 @@ function paintCells(surf, spec, cols, rows) {
   const { cfg, shape, abbr, stars, patternSvg, symbolMarkup, kit } = spec;
   const k = cols / VIEW.w;
   const cellY = u => (u - VIEW.y) * k;
-  const cellX = u => (u - VIEW.x) * k;
   const at = (x, y) => y * cols + x;
   const tone = (c, amount = 0) => shade(c, amount, kit);
   const micro = cols < 21;
@@ -346,10 +325,7 @@ function paintCells(surf, spec, cols, rows) {
   const body = masks.body.slice(); // a fita da sigla altera esta cópia
 
   // 2) Campo: padrão do clube em três tons, com luz vindo de cima à esquerda
-  const ring = shape.innerRing
-    ? `<circle cx="${shape.innerRing.cx}" cy="${shape.innerRing.cy}" r="${shape.innerRing.r}" fill="none" stroke="${cfg.borderColor}" stroke-width="${Math.max(1.35, 1.1 / k)}" />`
-    : '';
-  const pattern = sampleLayer(surf, cols, rows, 0, () => drawMarkup(surf, patternSvg + ring), field);
+  const pattern = sampleLayer(surf, cols, rows, 0, () => drawMarkup(surf, patternSvg), field);
   const midX = (cols - 1) / 2;
   const midY = cellY(26);
   for (let y = 0; y < rows; y++) {
@@ -386,13 +362,12 @@ function paintCells(surf, spec, cols, rows) {
   };
   const textWidth = font => abbr.length * (font.w + 1) - 1;
   const pickFont = room => FONTS.find(f => textWidth(f) <= room) || FONTS[2];
-  const letterCells = (font, x0, y0, slope = 0) => {
+  const letterCells = (font, x0, y0) => {
     const list = [];
     for (let n = 0; n < abbr.length; n++) {
       const glyph = font.glyphs[abbr[n]] || '';
-      const dy = Math.round((n - (abbr.length - 1) / 2) * (font.w + 1) * slope);
       for (let q = 0; q < glyph.length; q++) {
-        if (glyph[q] === '1') list.push([x0 + n * (font.w + 1) + (q % font.w), y0 + dy + ((q / font.w) | 0)]);
+        if (glyph[q] === '1') list.push([x0 + n * (font.w + 1) + (q % font.w), y0 + ((q / font.w) | 0)]);
       }
     }
     return list;
@@ -442,7 +417,7 @@ function paintCells(surf, spec, cols, rows) {
       layer = new Array(cols * rows).fill(null);
       const x0 = Math.round(centerX - 3.5 - 0.01);
       const y0 = Math.round(centerY - 3.5);
-      const inks = { '#': color, a: cfg.c3, o: STROKE_MARK };
+      const inks = { '#': color, o: STROKE_MARK };
       [...SPRITES[cfg.symbol]].forEach((c, q) => {
         const x = x0 + (q % 7);
         const y = y0 + ((q / 7) | 0);
@@ -471,7 +446,6 @@ function paintCells(surf, spec, cols, rows) {
   };
 
   // 3) Sigla e símbolo, por layout
-  const isNarrowTop = ['diamond', 'hexagon', 'oval'].includes(cfg.shape);
   const minText = abbr.length * 4 - 1;
   const firstTextRow = () => {
     for (let y = 0; y < rows * 0.45; y++) {
@@ -479,7 +453,7 @@ function paintCells(surf, spec, cols, rows) {
     }
     return -1;
   };
-  const isHeader = cfg.textMode === 'top' || cfg.textMode === 'top-clean';
+  const isHeader = cfg.textMode === 'top';
   let headerRow = isHeader && !(cfg.shape === 'diamond' && cols < 26) ? firstTextRow() : -1;
   if (headerRow >= 0 && cfg.shape === 'diamond') headerRow += 1;
   const bottomY = cellY(43);
@@ -493,58 +467,22 @@ function paintCells(surf, spec, cols, rows) {
 
   if (isHeader && headerRow < 0) {
     // Forma estreita demais para o cabeçalho neste tamanho: sigla em fita central
-    const bg = cfg.textMode === 'top' ? tone(cfg.c3) : PLATE;
+    const bg = tone(cfg.c3);
     drawCenterPlate(false, bg, kit.getBestTextColor(bg));
   } else if (isHeader) {
     const font = pickFont(rowWidth(field, headerRow + 2) - (cols > 24 ? 2 : 0));
     const lineY = headerRow + font.h + 2;
-    let color;
-    if (cfg.textMode === 'top') {
-      for (let y = 0; y < lineY; y++) {
-        for (let x = 0; x < cols; x++) put(x, y, tone(cfg.c3, y === headerRow && cols > 24 ? 0.6 : 0));
-      }
-      for (let x = 0; x < cols; x++) put(x, lineY, tone(cfg.borderColor, -1));
-      color = kit.getBestTextColor(cfg.c3);
-      drawText(letterCells(font, textLeft(font), headerRow + 1), color);
-    } else {
-      const bg = cfg.pat === 'angled-four' ? cfg.c3 : cfg.c1;
-      color = kit.getContrastRatio(cfg.symbolColor, bg) >= 3 ? cfg.symbolColor : kit.getBestTextColor(bg);
-      const ringColor = kit.getContrastRatio(color, INK) >= 3.2 ? INK : LIGHT_RING;
-      drawText(letterCells(font, textLeft(font), headerRow + 1), color, ringColor);
+    for (let y = 0; y < lineY; y++) {
+      for (let x = 0; x < cols; x++) put(x, y, tone(cfg.c3, y === headerRow && cols > 24 ? 0.6 : 0));
     }
-    drawSymbol(cols / 2, (lineY + 1 + cellY(isNarrowTop ? 42 : 41.5)) / 2, micro ? 0.86 : 0.98);
-  } else if (cfg.textMode === 'bottom') {
-    const font = pickFont(rowWidth(field, Math.round(cellY(34))) - 1);
-    const y0 = Math.min(Math.round(cellY(cfg.shape === 'diamond' ? 27 : 30)), rows - font.h - 4);
-    drawPlate(y0, font, PLATE, '#ffffff');
-    drawSymbol(cols / 2, (cellY(cfg.shape === 'diamond' ? 12 : 10) + y0) / 2, 0.86);
-  } else if (cfg.textMode === 'canton') {
-    const bg = cfg.pat === 'angled-four' ? cfg.c3 : cfg.c1;
-    const color = kit.getContrastRatio(cfg.symbolColor, bg) >= 3 ? cfg.symbolColor : kit.getBestTextColor(bg);
+    for (let x = 0; x < cols; x++) put(x, lineY, tone(cfg.borderColor, -1));
+    drawText(letterCells(font, textLeft(font), headerRow + 1), kit.getBestTextColor(cfg.c3));
+    drawSymbol(cols / 2, (lineY + 1 + cellY(cfg.shape === 'diamond' ? 42 : 41.5)) / 2, micro ? 0.86 : 0.98);
+  } else if (cfg.textMode === 'clean' && cfg.symbol === 'none') {
+    const color = kit.getBestTextColor(cfg.c1);
     const ringColor = kit.getContrastRatio(color, INK) >= 3.2 ? INK : LIGHT_RING;
-    const font = pickFont(cols * 0.46);
-    if (!micro) drawSymbol(cellX(26.5), cellY(31.5), 0.7);
-    const row = Math.round(cellY(isNarrowTop ? 20 : 12.4));
-    let left = 0;
-    while (left < cols && !(has(field, left, row) && has(field, left, row + font.h - 1))) left++;
-    drawText(letterCells(font, Math.max(0, Math.min(left + (micro ? 0 : 1), cols - textWidth(font) - 1)), row), color, ringColor);
-  } else if (cfg.textMode === 'diagonal') {
-    const isOverStripes = cfg.pat === 'sash-over-stripes';
-    const isRev = cfg.pat === 'sash-rev' || cfg.pat === 'sash-rev-multi';
-    const bandBg = isOverStripes ? cfg.c3 : cfg.c2;
-    const color = kit.getContrastRatio(cfg.symbolColor, bandBg) >= 3 ? cfg.symbolColor : kit.getBestTextColor(bandBg);
-    const ringColor = kit.getContrastRatio(color, INK) >= 3.2 ? INK : LIGHT_RING;
-    const font = pickFont(cols * 0.62);
-    if (!micro) drawSymbol(cellX(isRev ? 27.8 : 12.2), cellY(16.5), 0.54);
-    const slope = isOverStripes ? -0.55 : isRev ? 0.75 : -0.75;
-    drawText(letterCells(font, textLeft(font), Math.round(cellY(isOverStripes ? 24.4 : 25.5) - font.h / 2), slope), color, ringColor);
-  } else if (cfg.textMode === 'monogram' || (cfg.textMode === 'clean' && cfg.symbol === 'none')) {
-    const color = cfg.textMode === 'monogram' ? cfg.symbolColor : kit.getBestTextColor(cfg.c1);
-    const ringColor = kit.getContrastRatio(color, INK) >= 3.2 ? INK : LIGHT_RING;
-    const withSymbol = cfg.symbol !== 'none' && !micro;
-    const mid = cellY(withSymbol ? 30 : 25.5);
+    const mid = cellY(25.5);
     const font = pickFont(rowWidth(field, Math.round(mid)) - 1);
-    if (withSymbol) drawSymbol(cols / 2, cellY(16.5), 0.55);
     drawText(letterCells(font, textLeft(font), Math.round(mid - font.h / 2)), color, ringColor);
   } else if (cfg.textMode === 'clean') {
     drawSymbol(cols / 2, cellY(26.2), 1.25);
