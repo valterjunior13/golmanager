@@ -1250,6 +1250,39 @@ export function getCupCampaign(state, clubId) {
   return campaign;
 }
 
+/**
+ * Clubes que são os atuais campeões de cada competição. Vale o título desta temporada
+ * quando a competição já terminou; até lá, o da temporada anterior.
+ */
+export function getReigningChampions(state) {
+  const last = state.history[0] || {};
+  const champions = {};
+  getDivisionsConfig(state).forEach((divCfg, divIdx) => {
+    const league = state.leagues[divIdx];
+    const isOver = league.rounds.length > 0 &&
+      Object.values(league.table).every(row => row.j === league.rounds.length);
+    champions[divCfg.key] = isOver ? getSortedStandings(league, state.clubs)[0].clubId : last[divCfg.key] ?? null;
+  });
+  champions.cup = state.cup.championId ?? last.cup ?? null;
+  champions.supercup = state.supercup.winnerId ?? last.supercup ?? null;
+  return champions;
+}
+
+/**
+ * Selos do Perfil do Clube: títulos em vigor e acesso recente.
+ * `climb`: 'first' (inédito na série), 'back' (já jogou nela) ou null (não subiu).
+ */
+export function getClubBadges(state, club) {
+  const champions = getReigningChampions(state);
+  const titleKeys = Object.keys(champions).filter(key => champions[key] === club.id);
+  const lastSeason = club.seasonHistory[club.seasonHistory.length - 1];
+  let climb = null;
+  if (lastSeason && club.div < lastSeason.div) {
+    climb = club.seasonHistory.some(h => h.div === club.div) ? 'back' : 'first';
+  }
+  return { titleKeys, climb };
+}
+
 function checkBiggestWinRecord(state, winnerId, loserId, gf, ga, compLabel) {
   const diff = gf - ga;
   if (diff < 3) return;

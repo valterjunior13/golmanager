@@ -17,6 +17,7 @@ import {
 import { BUILD_INFO } from './build-info.js';
 import {
   getClubById,
+  getClubBadges,
   inspectMatchProbabilities,
   executeCurrentDate
 } from './engine.js';
@@ -72,6 +73,7 @@ const devState = {
   enabled: false,
   collapsed: false,
   activeTab: 'perf', // 'perf' | 'calc' | 'career' | 'visor' | 'visual'
+  badgeIdx: -1,       // último clube aberto em "Perfil c/ Selo"
   fpsMonitorOn: false,
   fpsCurrent: null,
   fpsMin: null,
@@ -640,6 +642,7 @@ function renderCareerTabHtml(state) {
       <div class="dev-section-title"><span>Saltos Rápidos no Calendário</span></div>
       <div class="dev-btn-grid">
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="r38">Ir p/ 38ª Rodada</button>
+        <button type="button" class="btn" data-dev-action="next-club-badge">Perfil c/ Selo (próximo)</button>
         <button type="button" class="btn" data-dev-action="open-prematch">Abrir Pré-Jogo</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
@@ -1240,6 +1243,20 @@ function bindDevListeners() {
         bridge.openPreMatch();
         renderDevTools();
         break;
+
+      case 'next-club-badge': {
+        const withBadge = st.clubs.filter(c => {
+          const { titleKeys, climb } = getClubBadges(st, c);
+          return titleKeys.length > 0 || climb;
+        });
+        if (withBadge.length === 0) {
+          bridge.showToast('Nenhum clube com selo. Encerre uma temporada e avance para a próxima.', 'info');
+          break;
+        }
+        devState.badgeIdx = (devState.badgeIdx + 1) % withBadge.length;
+        bridge.openClubProfile(withBadge[devState.badgeIdx].id);
+        break;
+      }
 
       case 'jump-cal':
         jumpCalendarTo(actBtn.dataset.target);

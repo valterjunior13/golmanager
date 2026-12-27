@@ -45,6 +45,7 @@ import {
   renderIcon
 } from './icons.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
+import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
 import {
   COMMENTATOR_STYLES,
   COMMENTATOR_ORDER,
@@ -71,6 +72,7 @@ import {
   getCupFormat,
   getClubById,
   getCupCampaign,
+  getClubBadges,
   compareClubRanking,
   simulateMatchResult,
   simulatePenalties,
@@ -915,6 +917,53 @@ function validatePreMatch(errors) {
   return true;
 }
 
+/** Mapa do Perfil: 27 estados desenhados, leitura da UF e todos os clubes do catálogo localizados. */
+function validateBrazilMap(state, errors) {
+  const before = errors.length;
+  const ufs = Object.keys(BRAZIL_STATES);
+  const validPath = /^(M\d+ \d+h\d+v1h-\d+z)+$/;
+  if (ufs.length !== 27 || !ufs.every(uf => validPath.test(BRAZIL_STATES[uf].path))) {
+    errors.push(`[Mapa] Esperados 27 estados com desenho válido (encontrados: ${ufs.length}).`);
+  }
+  ufs.forEach(uf => {
+    if ((renderStateHighlightMap(uf).match(/is-active/g) || []).length !== 1) {
+      errors.push(`[Mapa] O estado ${uf} não ficou destacado no mapa.`);
+    }
+  });
+  if (renderStateHighlightMap(null).includes('is-active')) {
+    errors.push('[Mapa] Mapa sem UF não deveria destacar nenhum estado.');
+  }
+  state.clubs.forEach(club => {
+    if (!getClubUf(club)) errors.push(`[Mapa] Clube sem UF reconhecida: ${club.name} (${club.city}).`);
+  });
+  const samples = [['Santos/SP', 'SP'], ['Santos - sp', 'SP'], ['Santos (SP)', 'SP'], ['Brasil/BR', null], ['Santos', null], ['', null]];
+  samples.forEach(([city, expected]) => {
+    if (getClubUf({ city }) !== expected) errors.push(`[Mapa] Leitura errada da UF em "${city}".`);
+  });
+  return errors.length === before;
+}
+
+/**
+ * Selos do Perfil logo após a virada, conferidos contra os anos de título e a lista de
+ * promovidos, que são gravados por outro caminho.
+ */
+function validateClubBadges(state, errors, label) {
+  const lastYear = state.year - 1;
+  state.clubs.forEach(club => {
+    const { titleKeys, climb } = getClubBadges(state, club);
+    const expectedTitles = Object.keys(club.titleYears).filter(key => club.titleYears[key].includes(lastYear));
+    if ([...titleKeys].sort().join() !== expectedTitles.sort().join()) {
+      errors.push(`[Selos ${label}] ${club.name}: campeão de [${titleKeys}], esperado [${expectedTitles}].`);
+    }
+    const promoted = state.history[0].promoted.includes(club.id);
+    const playedBefore = club.seasonHistory.filter(h => h.div === club.div).length > 0;
+    const expectedClimb = promoted ? (playedBefore ? 'back' : 'first') : null;
+    if (climb !== expectedClimb) {
+      errors.push(`[Selos ${label}] ${club.name}: acesso "${climb}", esperado "${expectedClimb}".`);
+    }
+  });
+}
+
 /**
  * Placar ao vivo: a posição provisória, com todos os jogos no placar final, tem que
  * coincidir com a tabela oficial depois da rodada; e a campanha da Copa, com os jogos disputados.
@@ -1463,6 +1512,7 @@ export function runDiagnostics(seasons = 50) {
   const tacticsBenchmark = validateTacticsBalance(errors);
   const preMatchOk = validatePreMatch(errors);
   const liveScoreboardOk = validateLiveScoreboard(errors);
+  const brazilMapOk = validateBrazilMap(simState, errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
 
@@ -1492,6 +1542,7 @@ export function runDiagnostics(seasons = 50) {
 
     advanceToNextSeason(simState);
     validateDivisionsIntegrity(simState, errors, `${s}->${s + 1}`);
+    validateClubBadges(simState, errors, `${s}->${s + 1}`);
   }
 
   const finalAvgStr = getAverageStrengthsByDiv(simState);
@@ -1581,6 +1632,11 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Provisória = oficial em 38 rodadas / campanha da Copa'
     },
     {
+      Teste: 'Perfil do Clube (Mapa dos 27 Estados & Selos)',
+      Resultado: brazilMapOk && !errors.some(e => e.startsWith('[Selos')) ? `OK (${seasons} viradas conferidas)` : 'FALHOU',
+      Meta: '27 estados / selos = títulos e promovidos'
+    },
+    {
       Teste: 'Pré-jogo (Relógio Parado, Equilibrado & Cartas)',
       Resultado: preMatchOk ? 'OK' : 'FALHOU',
       Meta: 'Sempre Equilibrado / carta aplicada'
@@ -1644,6 +1700,7 @@ export function runDiagnostics(seasons = 50) {
     tacticsBenchmark,
     preMatchOk,
     liveScoreboardOk,
+    brazilMapOk,
     visorStats,
     commentaryOk,
     peakJsonKB,

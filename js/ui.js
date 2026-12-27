@@ -30,8 +30,10 @@ import {
   getCupFormat,
   getClubById,
   getNationalRanking,
-  getSortedStandings
+  getSortedStandings,
+  getClubBadges
 } from './engine.js';
+import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
 import { isLegacyUniverse, getStateStorageStats } from './state.js';
 import {
   renderPositionEvolutionChart,
@@ -1829,6 +1831,27 @@ export function openClubTransferModal(state, targetClubId) {
   if (html) openModal(html);
 }
 
+const COMPETITIONS = [
+  { key: 'serieA', shortName: 'Série A', fullName: 'Série A' },
+  { key: 'cup', shortName: 'Copa', fullName: 'Copa Nacional' },
+  { key: 'supercup', shortName: 'Supercopa', fullName: 'Supercopa' },
+  { key: 'serieB', shortName: 'Série B', fullName: 'Série B' },
+  { key: 'serieC', shortName: 'Série C', fullName: 'Série C' },
+  { key: 'serieD', shortName: 'Série D', fullName: 'Série D' }
+];
+
+function renderClubBadgesHtml(state, club) {
+  const { titleKeys, climb } = getClubBadges(state, club);
+  const badges = COMPETITIONS
+    .filter(c => titleKeys.includes(c.key))
+    .map(c => `<span class="club-badge club-badge--champion">${renderTrophyIcon(c.key, 17)} Atual campeão da ${c.fullName}</span>`);
+  if (climb) {
+    const text = climb === 'first' ? 'Primeira vez na' : 'De volta à';
+    badges.push(`<span class="club-badge club-badge--climb">${renderIcon('spark', { size: 16 })} ${text} ${DIV_NAMES[club.div]}</span>`);
+  }
+  return badges.length > 0 ? `<div class="club-profile-row">${badges.join('')}</div>` : '';
+}
+
 export function openClubModal(state, clubId) {
   const club = getClubById(state, clubId);
   if (!club) return;
@@ -1836,6 +1859,7 @@ export function openClubModal(state, clubId) {
   const ranking = getNationalRanking(state);
   const rankPos = ranking.findIndex(c => c.id === club.id) + 1;
   const isFollowed = state.followedClubId === club.id;
+  const uf = getClubUf(club);
   const histRows = [...club.seasonHistory].reverse().slice(0, 12).map(h => `
     <tr>
       <td class="num"><strong>${h.year}</strong></td>
@@ -1860,18 +1884,22 @@ export function openClubModal(state, clubId) {
       <button class="modal-close" data-action="close-modal">✕</button>
     </div>
 
-    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; align-items:center; justify-content:space-between;">
-      <div style="display:flex; flex-wrap:wrap; gap:6px;">
-        <span class="trophy-pill">${renderTrophyIcon('serieA', 16)} Série A: ${club.titles.serieA}</span>
-        <span class="trophy-pill">${renderTrophyIcon('cup', 16)} Copa: ${club.titles.cup}</span>
-        <span class="trophy-pill">${renderTrophyIcon('supercup', 16)} Supercopa: ${club.titles.supercup}</span>
-        <span class="trophy-pill">${renderTrophyIcon('serieB', 16)} Série B: ${club.titles.serieB}</span>
-        <span class="trophy-pill">${renderTrophyIcon('serieC', 16)} Série C: ${club.titles.serieC}</span>
-        <span class="trophy-pill">${renderTrophyIcon('serieD', 16)} Série D: ${club.titles.serieD}</span>
+    <div class="club-profile-top">
+      <div class="club-profile-info">
+        ${renderClubBadgesHtml(state, club)}
+        <div class="club-profile-row">
+          ${COMPETITIONS.map(c => `<span class="trophy-pill">${renderTrophyIcon(c.key, 16)} ${c.shortName}: ${club.titles[c.key]}</span>`).join('')}
+        </div>
+        <div class="club-profile-row">
+          ${isFollowed
+            ? `<button class="btn" data-action="open-club-selector">${renderIcon('swap', { size: 16 })} Trocar de Clube</button>`
+            : `<button class="btn btn-primary" data-action="follow-club" data-club-id="${club.id}">${renderIcon('star-full', { size: 16 })} Comandar Clube</button>`}
+        </div>
       </div>
-      ${isFollowed
-        ? `<button class="btn" data-action="open-club-selector">${renderIcon('swap', { size: 16 })} Trocar de Clube</button>`
-        : `<button class="btn btn-primary" data-action="follow-club" data-club-id="${club.id}">${renderIcon('star-full', { size: 16 })} Comandar Clube</button>`}
+      <div class="club-profile-map">
+        ${renderStateHighlightMap(uf)}
+        <span>${uf ? BRAZIL_STATES[uf].name : 'Sem estado'}</span>
+      </div>
     </div>
 
     <div class="table-wrap">

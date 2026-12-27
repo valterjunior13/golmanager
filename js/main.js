@@ -2303,6 +2303,7 @@ initDevTools({
     if (findFollowedMatchOnDate(state, state.calendar[state.dateIndex])) startWatchLive();
     else showToast('Nenhum jogo do seu clube disponível nesta data.', 'info');
   },
+  openClubProfile: clubId => openClubModal(state, clubId),
   openCareerEvent: () => openCareerEventModal(state),
   openBoardHearing: () => openBoardHearingModal(state),
   openFiredModal: () => openFiredModal(state),
