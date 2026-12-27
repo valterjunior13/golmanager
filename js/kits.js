@@ -271,8 +271,9 @@ function pickRefereeHex(taken, kits) {
  * combinações e, sem nenhuma livre, fica com a de tons mais diferentes de longe (na prática,
  * uma listrada contra uma de fundo liso). Goleiros e juiz ficam com cores
  * diferentes das camisas em campo.
+ * `choice` ({ home: 1 ou 2, away: 1 ou 2 }) é a escolha do jogador no pré-jogo e vale mais que tudo isso.
  */
-export function resolveMatchKits(homeClub, awayClub) {
+export function resolveMatchKits(homeClub, awayClub, choice = null) {
   const home = getClubKits(homeClub);
   const away = getClubKits(awayClub);
   const pairs = [[1, 1], [1, 2], [2, 1], [2, 2]].map(([h, a]) => {
@@ -280,7 +281,9 @@ export function resolveMatchKits(homeClub, awayClub) {
     return { ...pair, distance: getKitDistance(pair.homeKit, pair.awayKit), overlap: getKitOverlap(pair.homeKit, pair.awayKit) };
   });
   const toneGap = q => getKitToneDistance(q.homeKit, q.awayKit);
-  const chosen = pairs.find(q => q.distance >= SIMILAR_KIT_DISTANCE && q.overlap < SIMILAR_KIT_OVERLAP) ||
+  const isDistinct = q => q.distance >= SIMILAR_KIT_DISTANCE && q.overlap < SIMILAR_KIT_OVERLAP;
+  const chosen = pairs.find(q => q.h === choice?.home && q.a === choice?.away) ||
+    pairs.find(isDistinct) ||
     pairs.reduce((best, q) => (toneGap(q) > toneGap(best) ? q : best));
 
   const taken = [chosen.homeKit, chosen.awayKit].flatMap(getKitColorShares).filter(q => q.share >= MIN_VISIBLE_SHARE).map(q => q.hex);
@@ -291,7 +294,8 @@ export function resolveMatchKits(homeClub, awayClub) {
   return {
     home: { uniform: chosen.h, kit: chosen.homeKit, keeperHex: homeKeeper.hex },
     away: { uniform: chosen.a, kit: chosen.awayKit, keeperHex: awayKeeper.hex },
-    refereeHex
+    refereeHex,
+    isSimilar: !isDistinct(chosen)
   };
 }
 

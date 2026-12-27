@@ -114,6 +114,7 @@ import {
   prepareLiveSimulation,
   refreshPreMatchSession,
   refreshPreMatchIntro,
+  setMatchKitChoice,
   getFeedToggleLabel,
   getOthersToggleLabel,
   stopLiveTimer,
@@ -277,6 +278,7 @@ function mountMatchVisor(live) {
   matchVisorCtrl.configure({
     homeClub: clubH,
     awayClub: clubA,
+    kitChoice: live.kitChoice,
     sponsorBoards: getVisorSponsorBoards()
   });
   syncVisorMatchState(live);
@@ -432,6 +434,7 @@ function saveActiveMatchSnapshot() {
         speed: live.speed,
         precomputed: live.precomputed,
         matchSession: live.matchSession,
+        kitChoice: live.kitChoice,
         feed: live.feed,
         showOthers: Boolean(live.showOthers),
         matches: live.matches
@@ -1718,6 +1721,17 @@ function setupEventListeners() {
         renderApp(state);
         openGazetteModal(state);
         break;
+
+      case 'set-match-kit': {
+        const side = target.dataset.kitSide || null;
+        if (!setMatchKitChoice(state, uiState.live, side, Number(target.dataset.kitUniform))) break;
+        playClickSound();
+        renderApp(state);
+        mountMatchVisor(uiState.live);
+        const again = side ? `[data-kit-side="${side}"][data-kit-uniform="${target.dataset.kitUniform}"]` : '[data-kit-side]';
+        document.querySelector(`[data-action="set-match-kit"]${again}`)?.focus({ preventScroll: true });
+        break;
+      }
 
       case 'set-live-tactic':
         applyLiveTacticChange(target.dataset.tactic);

@@ -1625,6 +1625,52 @@ button, select, input {
 .prematch-channels {
   margin-top: 12px;
 }
+.prematch-kits {
+  margin-top: 12px;
+}
+.prematch-kits-auto {
+  margin-left: auto;
+}
+.prematch-kits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.prematch-kits-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prematch-kits-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.tactic-btn.prematch-kit-btn,
+.prematch-kits-options .tactic-btn.prematch-kit-btn:last-child {
+  grid-column: auto;
+  align-items: center;
+  gap: 0;
+  padding: 6px 2px;
+}
+.prematch-kit-label {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.prematch-kits-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.prematch-kits-note.is-warning {
+  color: var(--text-main);
+  font-weight: 700;
+}
 .prematch-channels-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

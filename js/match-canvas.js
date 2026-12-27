@@ -70,8 +70,8 @@ function buildSprite(kit) {
 }
 
 /** Uniformes, goleiros e juiz da partida, no formato usado pelas cenas do visor. */
-export function resolveMatchKitColors(homeClub, awayClub) {
-  const match = resolveMatchKits(homeClub, awayClub);
+export function resolveMatchKitColors(homeClub, awayClub, kitChoice = null) {
+  const match = resolveMatchKits(homeClub, awayClub, kitChoice);
   const side = ({ uniform, kit, keeperHex }, club, fallbackAbbr) => ({
     ...buildSprite(kit),
     uniform,
@@ -83,6 +83,7 @@ export function resolveMatchKitColors(homeClub, awayClub) {
     home: side(match.home, homeClub, 'MAN'),
     away: side(match.away, awayClub, 'VIS'),
     referee: { ...buildSprite(normalizeKit({ d: 's', c: [match.refereeHex], sh: ['#111827'] })), socks: '#111827' },
+    isSimilar: match.isSimilar,
     clashResolved: match.home.uniform === 2 || match.away.uniform === 2
   };
 }
@@ -1324,7 +1325,7 @@ export function createMatchVisorController(canvasEl) {
     },
 
     configure(cfg = {}) {
-      kits = resolveMatchKitColors(cfg.homeClub, cfg.awayClub);
+      kits = resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice);
       if (Array.isArray(cfg.sponsorBoards) && cfg.sponsorBoards.length > 0) {
         sponsors = cfg.sponsorBoards;
       }

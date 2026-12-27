@@ -53,6 +53,7 @@ import {
   renderIcon
 } from './icons.js';
 import { renderCrest } from './crests.js';
+import { getClubKits } from './kits.js';
 import {
   loadPrefs,
   updatePref,
@@ -644,6 +645,7 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="r38">Ir p/ 38ª Rodada</button>
         <button type="button" class="btn" data-dev-action="next-club-badge">Perfil c/ Selo (próximo)</button>
         <button type="button" class="btn" data-dev-action="open-prematch">Abrir Pré-Jogo</button>
+        <button type="button" class="btn" data-dev-action="open-prematch-clash" title="O próximo adversário passa a ter as mesmas camisas do seu clube neste save">Pré-Jogo com Camisas Iguais</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
         <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="end_season">Encerrar Temporada</button>
@@ -1231,6 +1233,20 @@ function bindDevListeners() {
         };
         bridge.persistAndRender();
         bridge.openFiredModal();
+        renderDevTools();
+        break;
+      }
+
+      case 'open-prematch-clash': {
+        const mine = st.followedClubId != null ? getClubById(st, st.followedClubId) : null;
+        const next = st.calendar.slice(st.dateIndex).map(d => bridge.findFollowedMatch(d)).find(Boolean);
+        if (!mine || !next || bridge.isLiveRunning()) {
+          bridge.showToast('Siga um clube com jogo pela frente e sem partida ao vivo em andamento.', 'warning');
+          break;
+        }
+        const rival = getClubById(st, next.homeId === mine.id ? next.awayId : next.homeId);
+        rival.kits = structuredClone(getClubKits(mine));
+        bridge.openPreMatch();
         renderDevTools();
         break;
       }

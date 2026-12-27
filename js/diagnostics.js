@@ -21,6 +21,7 @@ import {
   prepareLiveSimulation,
   refreshPreMatchSession,
   refreshPreMatchIntro,
+  setMatchKitChoice,
   getFatigueDisplay,
   splitOtherGames,
   getClubStanding
@@ -1015,6 +1016,26 @@ function validateTacticsBalance(errors) {
   return rows;
 }
 
+/** Uniformes do pré-jogo: as quatro combinações valem para os dois times e o automático volta. */
+function validatePreMatchKits(state, live, errors) {
+  const [home, away] = [live.matchSession.homeId, live.matchSession.awayId].map(id => getClubById(state, id));
+  const inField = () => {
+    const kits = resolveMatchKitColors(home, away, live.kitChoice);
+    return `${kits.home.uniform}x${kits.away.uniform}`;
+  };
+  const automatic = inField();
+  for (const h of [1, 2]) for (const a of [1, 2]) {
+    if (!setMatchKitChoice(state, live, 'home', h) || !setMatchKitChoice(state, live, 'away', a) || inField() !== `${h}x${a}`) {
+      errors.push(`[Pré-jogo] A escolha de uniformes ${h}x${a} não foi respeitada.`);
+    }
+  }
+  if (setMatchKitChoice(state, live, 'juiz', 1) || setMatchKitChoice(state, live, 'home', 3)) {
+    errors.push('[Pré-jogo] Escolha de uniforme inválida foi aceita.');
+  }
+  setMatchKitChoice(state, live, null);
+  if (inField() !== automatic) errors.push('[Pré-jogo] Automático não voltou à escolha do jogo.');
+}
+
 /** Pré-jogo: relógio parado, Equilibrado sempre, carta aplicada e veto respeitado. */
 function validatePreMatch(errors) {
   const st = createNewUniverse(null, { needsClubSelection: false });
@@ -1040,7 +1061,11 @@ function validatePreMatch(errors) {
   if (!refreshPreMatchIntro(first) || first.feed.length === 0) {
     errors.push('[Pré-jogo] Trocar a emissora não refez a abertura.');
   }
+  validatePreMatchKits(st, first, errors);
   first.isPreMatch = false;
+  if (setMatchKitChoice(st, first, 'home', 2)) {
+    errors.push('[Pré-jogo] O uniforme pôde ser trocado depois do início da partida.');
+  }
   if (refreshPreMatchIntro(first)) {
     errors.push('[Pré-jogo] A abertura pôde ser refeita depois do início da partida.');
   }

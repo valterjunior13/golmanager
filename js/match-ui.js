@@ -28,6 +28,7 @@ import {
   generatePreMatchIntro
 } from './commentary.js';
 import { resolveMatchKitColors } from './match-canvas.js';
+import { getClubKits, renderShirtSvg, renderShortsSvg } from './kits.js';
 import {
   getClubById,
   simulateMatchResult,
@@ -335,6 +336,7 @@ export function prepareLiveSimulation(state) {
     showOthers: false,
     goalFlash: false,
     decidedTitle: null,
+    kitChoice: null, // { home, away } se o jogador escolher os uniformes no pré-jogo
     matches: liveMatches
   };
 }
@@ -634,6 +636,56 @@ export function getFeedToggleLabel() {
   return uiState.feedCollapsed ? '▼ Mostrar' : '▲ Recolher';
 }
 
+/** Troca o uniforme de um dos times no pré-jogo; side null volta à escolha automática. */
+export function setMatchKitChoice(state, live, side, uniform) {
+  if (!live || !live.isPreMatch || !live.matchSession) return false;
+  if (side === null) {
+    live.kitChoice = null;
+    return true;
+  }
+  if (!['home', 'away'].includes(side) || ![1, 2].includes(uniform)) return false;
+  const { homeId, awayId } = live.matchSession;
+  const { home, away } = resolveMatchKitColors(getClubById(state, homeId), getClubById(state, awayId), live.kitChoice);
+  live.kitChoice = { home: home.uniform, away: away.uniform, [side]: uniform };
+  return true;
+}
+
+function getKitPickerNote(isSimilar, isManual) {
+  if (isSimilar) return isManual ? 'Estas camisas são parecidas.' : 'As camisas destes clubes são parecidas. Se quiser, troque aqui.';
+  return isManual ? 'Escolha sua, só para este jogo.' : 'Escolha automática. Toque em um uniforme para trocar.';
+}
+
+/** Uniformes dos dois times no pré-jogo, em miniatura. Vale só para esta partida. */
+function renderKitPickerHtml(clubH, clubA, kits, isManual) {
+  const teamHtml = (side, club) => {
+    const clubKits = getClubKits(club);
+    return `
+      <div class="prematch-kits-team" role="group" aria-label="Uniforme do ${escapeHtml(club.name)}">
+        <span class="prematch-kits-name">${escapeHtml(club.name)}</span>
+        <div class="prematch-kits-options">
+          ${[1, 2].map(n => `
+            <button
+              type="button"
+              class="tactic-btn prematch-kit-btn ${kits[side].uniform === n ? 'active' : ''}"
+              data-action="set-match-kit"
+              data-kit-side="${side}"
+              data-kit-uniform="${n}"
+              aria-label="Uniforme ${n} do ${escapeHtml(club.name)}"
+              aria-pressed="${kits[side].uniform === n}"
+            >${renderShirtSvg(clubKits[`k${n}`], 46)}${renderShortsSvg(clubKits[`k${n}`], 46)}<span class="prematch-kit-label">Unif. ${n}</span></button>`).join('')}
+        </div>
+      </div>`;
+  };
+  return `
+    <div class="prematch-kits">
+      <div class="prematch-section-title">${renderIcon('shield', { size: 16 })} Uniformes deste jogo
+        <button type="button" class="btn btn-xs prematch-kits-auto" data-action="set-match-kit" ${isManual ? '' : 'disabled'}>Automático</button>
+      </div>
+      <div class="prematch-kits-grid">${teamHtml('home', clubH)}${teamHtml('away', clubA)}</div>
+      <div class="prematch-kits-note ${kits.isSimilar ? 'is-warning' : ''}">${kits.isSimilar ? `${renderIcon('warning', { size: 14 })} ` : ''}${getKitPickerNote(kits.isSimilar, isManual)}</div>
+    </div>`;
+}
+
 /** Escolha da emissora no pré-jogo. Usa a mesma preferência de Configurações. */
 function renderChannelPickerHtml(activeId) {
   return `
@@ -672,7 +724,7 @@ export function renderInteractiveMatchScreen(state, live) {
   const activeChannel = COMMENTATOR_STYLES[uiState.commentatorStyle] || COMMENTATOR_STYLES.classico;
   const channelIcon = getChannelIconKey(activeChannel.id);
   const barColors = resolveMomentumBarColors(clubH, clubA);
-  const kits = resolveMatchKitColors(clubH, clubA);
+  const kits = resolveMatchKitColors(clubH, clubA, live.kitChoice);
   const momH = Math.max(0, Math.min(100, s.momentum));
   const momA = 100 - momH;
   const isPreMatch = Boolean(live.isPreMatch);
@@ -741,7 +793,7 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="match-visor-stage">
           <canvas id="matchVisorCanvas" width="512" height="256" data-action="visor-click"${isPreMatch ? ' title="Clique para trocar a cabine pelo gramado"' : ''}></canvas>
         </div>
-        ${isPreMatch ? renderChannelPickerHtml(activeChannel.id) : ''}
+        ${isPreMatch ? renderKitPickerHtml(clubH, clubA, kits, Boolean(live.kitChoice)) + renderChannelPickerHtml(activeChannel.id) : ''}
       </div>`;
 
   const roundStripHtml = renderRoundStripHtml(state, live);
