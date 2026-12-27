@@ -149,7 +149,8 @@ function cloneDefaultClubs() {
     city: c.city,
     div: c.div,
     str: c.str,
-    crest: normalizeCrestConfig(c.crest)
+    crest: normalizeCrestConfig(c.crest),
+    ...(c.kits ? { kits: normalizeClubKits(c.kits) } : {})
   }));
 }
 

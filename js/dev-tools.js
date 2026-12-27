@@ -732,8 +732,8 @@ function renderVisualTabHtml(state) {
 
   const sampleClub = state.clubs[0] || {
     id: 0,
-    name: 'Atlético Paulista',
-    abbr: 'ATP',
+    name: 'Gávea FC',
+    abbr: 'GAV',
     crest: { shape: 'shield', c1: '#dc2626', c2: '#111827', c3: '#f8fafc', pat: 'stripes', symbol: 'star', symbolColor: '#facc15', textMode: 'band', borderColor: '#f8fafc' }
   };
 
@@ -1263,11 +1263,11 @@ function bindDevListeners() {
         break;
 
       case 'visor-clash-test': {
-        // Atlético Paulista (vermelho) vs Colorado dos Pampas (vermelho)
+        // Gávea FC x Triunfo Baiano: os dois de vermelho e preto
         devState.visor.homeId = 0;
-        devState.visor.awayId = 8;
+        devState.visor.awayId = 13;
         renderDevTools();
-        bridge.showToast('Choque de uniformes carregado (ATP × COL — Uniforme 2 ativo)!', 'tv');
+        bridge.showToast('Choque de uniformes carregado (GAV × TRI — Uniforme 2 ativo)!', 'tv');
         break;
       }
 

@@ -12,7 +12,7 @@
    }
    ========================================================================== */
 
-import { colorDistanceRgb, extractColorsFromCustomSvg, getClubCrestConfig, isValidHexColor, normalizeHex } from './crests.js';
+import { colorDistanceRgb, extractColorsFromCustomSvg, getClubCrestConfig, hexToRgb, isValidHexColor, normalizeHex } from './crests.js';
 
 const INK = '#0f172a';
 const WHITE = '#f8fafc';
@@ -179,6 +179,16 @@ export function getKitOverlap(kitA, kitB) {
   return Math.min(sharedPart(a, b), sharedPart(b, a));
 }
 
+/** Distância entre as cores médias de duas camisas, como elas parecem de longe: 0 = mesmo tom. */
+export function getKitToneDistance(kitA, kitB) {
+  const tone = kit => getKitColorShares(kit).reduce((sum, { hex, share }) => {
+    const { r, g, b } = hexToRgb(hex);
+    return [sum[0] + r * share, sum[1] + g * share, sum[2] + b * share];
+  }, [0, 0, 0]);
+  const [a, b] = [tone(kitA), tone(kitB)];
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
 /** Cor de goleiro mais diferente das camisas informadas. */
 export function pickKeeperColorId(kits, otherHexes = []) {
   const taken = [...kits.flatMap(k => k.c), ...otherHexes];
@@ -258,7 +268,8 @@ function pickRefereeHex(taken, kits) {
 /**
  * Os dois times jogam de Uniforme 1. Se as camisas forem parecidas (na média das cores ou na
  * área em cor quase igual), o visitante usa o 2; se ainda se confundirem, tenta as outras
- * combinações e, sem nenhuma livre, fica com a de menor área em comum. Goleiros e juiz ficam com cores
+ * combinações e, sem nenhuma livre, fica com a de tons mais diferentes de longe (na prática,
+ * uma listrada contra uma de fundo liso). Goleiros e juiz ficam com cores
  * diferentes das camisas em campo.
  */
 export function resolveMatchKits(homeClub, awayClub) {
@@ -268,11 +279,9 @@ export function resolveMatchKits(homeClub, awayClub) {
     const pair = { h, a, homeKit: home[`k${h}`], awayKit: away[`k${a}`] };
     return { ...pair, distance: getKitDistance(pair.homeKit, pair.awayKit), overlap: getKitOverlap(pair.homeKit, pair.awayKit) };
   });
-  const distinct = pairs.filter(q => q.distance >= SIMILAR_KIT_DISTANCE);
-  const chosen = distinct.find(q => q.overlap < SIMILAR_KIT_OVERLAP) ||
-    (distinct.length > 0
-      ? distinct.reduce((best, q) => (q.overlap < best.overlap ? q : best))
-      : pairs.reduce((best, q) => (q.distance > best.distance ? q : best)));
+  const toneGap = q => getKitToneDistance(q.homeKit, q.awayKit);
+  const chosen = pairs.find(q => q.distance >= SIMILAR_KIT_DISTANCE && q.overlap < SIMILAR_KIT_OVERLAP) ||
+    pairs.reduce((best, q) => (toneGap(q) > toneGap(best) ? q : best));
 
   const taken = [chosen.homeKit, chosen.awayKit].flatMap(getKitColorShares).filter(q => q.share >= MIN_VISIBLE_SHARE).map(q => q.hex);
   const keeperOptions = id => [KEEPER_COLORS.find(k => k.id === id), ...KEEPER_COLORS.filter(k => k.id !== id)];

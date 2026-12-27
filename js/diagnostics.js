@@ -6,6 +6,7 @@
    ========================================================================== */
 
 import {
+  INITIAL_CLUBS_DATA,
   INITIAL_YEAR,
   CUP_STAGE_NAMES,
   LEGACY_CUP_STAGE_NAMES,
@@ -59,6 +60,7 @@ import {
   getKitOverlap,
   normalizeClubKits,
   normalizeKit,
+  getKitToneDistance,
   resolveMatchKits,
   renderShirtSvg,
   renderShortsSvg
@@ -322,6 +324,8 @@ function validateRetiredCrestOptions(errors) {
   }
 }
 
+const MIN_TONE_DISTANCE = 60; // abaixo disso, duas camisas parecem a mesma de longe
+
 /**
  * Todos os confrontos possíveis dos 80 clubes: Uniforme 1 dos dois sempre que as camisas não se
  * confundem, visitante trocando primeiro, e goleiros e juiz com cores só deles.
@@ -337,10 +341,11 @@ function validateMatchUniforms(errors) {
       const label = `${home.abbr} x ${away.abbr}`;
       const [homeKits, awayKits] = [getClubKits(home), getClubKits(away)];
       const areFirstKitsSimilar = isSimilar(homeKits.k1, awayKits.k1);
-      if (areFirstKitsSimilar === (m.home.uniform === 1 && m.away.uniform === 1)) errors.push(`[Uniformes] ${label}: escolha errada entre Uniforme 1 e 2.`);
       // Só fica parecido quem não tem saída: nenhuma das quatro combinações de uniforme separa os dois
       const hasWayOut = [homeKits.k1, homeKits.k2].some(h => [awayKits.k1, awayKits.k2].some(a => !isSimilar(h, a)));
+      if (hasWayOut && areFirstKitsSimilar === (m.home.uniform === 1 && m.away.uniform === 1)) errors.push(`[Uniformes] ${label}: escolha errada entre Uniforme 1 e 2.`);
       if (hasWayOut && isSimilar(m.home.kit, m.away.kit)) errors.push(`[Uniformes] ${label}: camisas parecidas em campo.`);
+      if (!hasWayOut && getKitToneDistance(m.home.kit, m.away.kit) < MIN_TONE_DISTANCE) errors.push(`[Uniformes] ${label}: camisas do mesmo tom em campo.`);
       const keepers = [m.home.keeperHex, m.away.keeperHex];
       const refereeKit = normalizeKit({ d: 's', c: [m.refereeHex] });
       const inField = [m.home.kit, m.away.kit].flatMap(k => getKitColorShares(k).filter(q => q.share >= 0.2).map(q => q.hex));
@@ -354,7 +359,7 @@ function validateMatchUniforms(errors) {
 }
 
 /**
- * Camisas: as dos 80 clubes saem do escudo e não se confundem entre si, dados externos são
+ * Camisas: as dos 80 clubes (próprias ou tiradas do escudo) não se confundem entre si, dados externos são
  * validados e as editadas passam por universo novo, exportação, importação e migração.
  */
 function validateClubKits(state, errors) {
@@ -365,7 +370,7 @@ function validateClubKits(state, errors) {
       if (!isSvgOk(renderShirtSvg(kit)) || !isSvgOk(renderShortsSvg(kit))) errors.push(`[Camisas] Desenho corrompido em ${name}.`);
     });
     if (!KEEPER_COLORS.some(k => k.id === kits.gk)) errors.push(`[Camisas] Goleiro de ${name} sem cor válida.`);
-    if (getKitDistance(kits.k1, kits.k2) < SIMILAR_KIT_DISTANCE) errors.push(`[Camisas] Uniformes 1 e 2 de ${name} se confundem.`);
+    if (getKitToneDistance(kits.k1, kits.k2) < MIN_TONE_DISTANCE) errors.push(`[Camisas] Uniformes 1 e 2 de ${name} se confundem.`);
   };
   state.clubs.forEach(c => checkKits(c.name, getClubKits(c)));
 
@@ -394,7 +399,7 @@ function validateClubKits(state, errors) {
   if ([universe.clubs[5], reopened.clubs[5], imported].some(c => JSON.stringify(c.kits) !== wanted)) {
     errors.push('[Camisas] Camisas editadas se perdem ao criar, reabrir ou exportar.');
   }
-  if (universe.clubs.some(c => c.id !== 5 && 'kits' in c)) errors.push('[Camisas] Clube sem edição não deveria gravar camisas.');
+  if (universe.clubs.some(c => c.id !== 5 && 'kits' in c !== 'kits' in INITIAL_CLUBS_DATA[c.id])) errors.push('[Camisas] Só clube com camisas próprias deveria gravá-las.');
   const oldSave = migrateState({ ...JSON.parse(JSON.stringify(universe)), saveVersion: 7 });
   if (oldSave.saveVersion !== CURRENT_SAVE_VERSION) errors.push('[Migração] v7 -> v8 falhou na versão.');
 }
@@ -1140,7 +1145,7 @@ function validateEvolutionColors(errors) {
     }));
   }));
 
-  const svgClub = st.clubs[0];
+  const svgClub = st.clubs.find(c => !c.kits); // com camisas próprias, elas valem mais que o SVG
   svgClub.crest.customSvg = '<svg viewBox="0 0 10 10"><path fill="#7c3aed" d="M0,0H10V10H0Z"/><path fill="#ffffff" d="M2,2H8V8H2Z"/></svg>';
   ['light', 'dark'].forEach(theme => {
     if (getAccessibleClubColor(svgClub, theme) !== (theme === 'light' ? '#7c3aed' : '#ffffff')) {

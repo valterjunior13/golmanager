@@ -232,7 +232,7 @@ function renderActions(club) {
       <select id="kitCopySelect" data-kit-key="copy"><option value="">escolha o time</option>${others.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}</select>
     </label>
     <button type="button" class="btn btn-xs" data-kit-reset data-kit-key="reset" ${club.kits ? '' : 'disabled'}>${renderIcon('reset', { size: 13 })} Refazer pelo escudo</button>
-    <span class="kit-origin">${club.kits ? 'Camisas editadas' : 'Camisas tiradas do escudo'}</span>`;
+    <span class="kit-origin">${club.kits ? 'Camisas próprias' : 'Camisas tiradas do escudo'}</span>`;
 }
 
 /** Redesenha o editor; sem mudança no clube nem na seleção, não faz nada. */

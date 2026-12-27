@@ -2,10 +2,10 @@
    CORES DOS CLUBES NOS GRÁFICOS (zero DOM)
    A cor de cada linha sai das camisas (js/kits.js): cor 1, cor 2, cor 3... Quando
    as cores próprias já estão em uso por outro clube, a linha fica listrada em duas
-   cores da camisa. Cor que some no fundo do tema é pulada.
+   cores da camisa e, depois, usa as cores do escudo. Cor que some no fundo do tema é pulada.
    ========================================================================== */
 
-import { getContrastRatio, hexToRgb, mixHex } from './crests.js';
+import { extractColorsFromCustomSvg, getClubCrestConfig, getContrastRatio, hexToRgb, mixHex } from './crests.js';
 import { getClubKits } from './kits.js';
 
 const MIN_CONTRAST = 3.2;
@@ -50,6 +50,14 @@ export function getClubPalette(club) {
   return [...new Set([k1, k2].flatMap(k => [...k.c, k.sl, k.col, ...k.sh]).filter(Boolean))];
 }
 
+/** Cores do escudo, que servem quando as das camisas já estão em uso (alvinegros, por exemplo). */
+function getCrestPalette(club) {
+  const crest = getClubCrestConfig(club);
+  return crest.customSvg
+    ? extractColorsFromCustomSvg(crest.customSvg)
+    : [...new Set([crest.symbolColor, crest.borderColor, crest.c1, crest.c2, crest.c3])];
+}
+
 /** Cor principal do clube que aparece no fundo do tema; sem nenhuma, a cor 1 clareada ou escurecida. */
 export function getAccessibleClubColor(club, theme = 'dark') {
   const palette = getClubPalette(club);
@@ -71,20 +79,26 @@ export function getLineDifference(a, b) {
   return Math.min(pair(x, y), pair(y, x));
 }
 
-/** Linhas possíveis do clube, em ordem de preferência: lisas, listradas e, por fim, em outro tom. */
+/** Linhas possíveis do clube, em ordem de preferência: lisas, listradas, com as cores do escudo e em outro tom. */
 function getLineOptions(club, theme) {
   const palette = getClubPalette(club);
   const readable = palette.filter(hex => isReadable(hex, theme));
   if (readable.length === 0) readable.push(getAccessibleClubColor(club, theme));
-  const striped = readable.flatMap(color => palette
-    .filter(stripe => getColorDifference(color, stripe) >= MIN_STRIPE_DIFFERENCE)
-    .map(stripe => ({ color, stripe })));
+  const stripe = (colors, stripes) => colors.flatMap(color => stripes
+    .filter(hex => getColorDifference(color, hex) >= MIN_STRIPE_DIFFERENCE)
+    .map(hex => ({ color, stripe: hex })));
+  const crestColors = getCrestPalette(club).filter(hex => !palette.includes(hex));
+  const readableCrest = crestColors.filter(hex => isReadable(hex, theme));
   // Clubes com as mesmas cores: um tom mais claro ou mais escuro da própria cor
   const tones = readable
     .flatMap(color => TONE_STEPS.flatMap(step => [mixHex(color, '#ffffff', step), mixHex(color, '#0f172a', step)]))
     .filter(hex => isReadable(hex, theme));
   const solid = color => ({ color, stripe: null });
-  return [...readable.map(solid), ...striped, ...tones.map(solid)];
+  return [
+    ...readable.map(solid), ...stripe(readable, palette),
+    ...readableCrest.map(solid), ...stripe(readable, crestColors),
+    ...tones.map(solid), ...stripe(tones, palette)
+  ];
 }
 
 /**
