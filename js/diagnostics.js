@@ -2,7 +2,7 @@
    SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, CARREIRA, TÁTICAS, ÍCONES & VISOR
    Executa em universo isolado sem alterar o save ativo do jogador.
    Sprint 8 (v1.0 / saveVersion = 7): Auditoria completa de js/career.js,
-   migração v2..v6 -> v7, tetos de força, veto tático, audiência e economia.
+   migração v2..v7 -> v8, tetos de força, veto tático, audiência e economia.
    ========================================================================== */
 
 import {
@@ -49,6 +49,17 @@ import {
   renderIcon
 } from './icons.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
+import {
+  KEEPER_COLORS,
+  KIT_DESIGNS,
+  SIMILAR_KIT_DISTANCE,
+  getClubKits,
+  getKitDistance,
+  normalizeClubKits,
+  normalizeKit,
+  renderShirtSvg,
+  renderShortsSvg
+} from './kits.js';
 import { renderPositionEvolutionChart, CHART_NEUTRAL_COLORS } from './charts.js';
 import { BRAZIL_STATES, getClubUf, getClubGeography, renderStateHighlightMap } from './brazil-map.js';
 import {
@@ -71,6 +82,8 @@ import {
   injectClubIntoExistingState,
   createUniverseWithCustomClub,
   migrateState,
+  buildSingleClubExport,
+  parseClubOrPackJson,
   validateLeaguePack80
 } from './state.js';
 import {
@@ -303,6 +316,52 @@ function validateRetiredCrestOptions(errors) {
       }
     });
   }
+}
+
+/**
+ * Camisas: as dos 80 clubes saem do escudo e não se confundem entre si, dados externos são
+ * validados e as editadas passam por universo novo, exportação, importação e migração.
+ */
+function validateClubKits(state, errors) {
+  const isSvgOk = svg => svg.startsWith('<svg') && svg.endsWith('</svg>') && !/undefined|NaN|null/.test(svg);
+  const checkKits = (name, kits) => {
+    [kits.k1, kits.k2].forEach(kit => {
+      if (JSON.stringify(normalizeKit(kit)) !== JSON.stringify(kit)) errors.push(`[Camisas] Uniforme de ${name} muda ao ser validado de novo.`);
+      if (!isSvgOk(renderShirtSvg(kit)) || !isSvgOk(renderShortsSvg(kit))) errors.push(`[Camisas] Desenho corrompido em ${name}.`);
+    });
+    if (!KEEPER_COLORS.some(k => k.id === kits.gk)) errors.push(`[Camisas] Goleiro de ${name} sem cor válida.`);
+    if (getKitDistance(kits.k1, kits.k2) < SIMILAR_KIT_DISTANCE) errors.push(`[Camisas] Uniformes 1 e 2 de ${name} se confundem.`);
+  };
+  state.clubs.forEach(c => checkKits(c.name, getClubKits(c)));
+
+  const palette = ['#d90429', '#111827', '#f8fafc'];
+  for (const d of KIT_DESIGNS) {
+    for (const w of ['f', 'm', 'l']) for (const dir of ['l', 'r']) for (const neck of ['r', 'v']) for (let n = 0; n <= 3; n++) {
+      const kit = normalizeKit({ d: d.id, c: palette.slice(0, n), w, dir, neck, fil: n === 3, sl: n % 2 ? '#22c55e' : null, col: '#fff', sh: palette.slice(0, n) });
+      if (!kit || kit.c.length < d.min || kit.c.length > d.max || !isSvgOk(renderShirtSvg(kit)) || !isSvgOk(renderShortsSvg(kit))) {
+        errors.push(`[Camisas] Desenho ${d.id} inválido com ${n} cor(es).`);
+      }
+    }
+  }
+
+  const hostile = normalizeClubKits({ k1: { d: 'v', c: ['"/><script>', 7], sh: ['x'] }, k2: { d: 's', c: ['#fff'] }, gk: '<b>' });
+  if (!hostile || /[<>]/.test(JSON.stringify(hostile))) errors.push('[Camisas] Dados externos inválidos não foram limpos.');
+  if ([null, {}, { k1: { d: 'zz' } }, { k1: { d: 's', c: ['#fff'] } }].some(raw => normalizeClubKits(raw) !== null)) {
+    errors.push('[Camisas] Camisas incompletas deveriam ser ignoradas.');
+  }
+
+  const kits = normalizeClubKits({ k1: { d: 'v', c: palette, fil: true, sh: ['#fff', '#d90429'] }, k2: { d: 's', c: ['#111827'], sh: ['#fff'] }, gk: 'roxo' });
+  const wanted = JSON.stringify(kits);
+  const pack = createNewUniverse(null, { needsClubSelection: false }).clubs.map(c => (c.id === 5 ? { ...c, kits } : c));
+  const universe = createNewUniverse(pack, { needsClubSelection: false });
+  const reopened = migrateState(JSON.parse(JSON.stringify(universe)));
+  const imported = parseClubOrPackJson(JSON.stringify(buildSingleClubExport(universe.clubs[5]))).club;
+  if ([universe.clubs[5], reopened.clubs[5], imported].some(c => JSON.stringify(c.kits) !== wanted)) {
+    errors.push('[Camisas] Camisas editadas se perdem ao criar, reabrir ou exportar.');
+  }
+  if (universe.clubs.some(c => c.id !== 5 && 'kits' in c)) errors.push('[Camisas] Clube sem edição não deveria gravar camisas.');
+  const oldSave = migrateState({ ...JSON.parse(JSON.stringify(universe)), saveVersion: 7 });
+  if (oldSave.saveVersion !== CURRENT_SAVE_VERSION) errors.push('[Migração] v7 -> v8 falhou na versão.');
 }
 
 /** Trocar um clube no save mantém a força, a menos que uma nova seja escolhida; o resto do save não muda. */
@@ -1651,6 +1710,7 @@ export function runDiagnostics(seasons = 50) {
   const iconsChecked = validateIconsCatalog(errors);
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
   validateRetiredCrestOptions(errors);
+  validateClubKits(simState, errors);
   validateClubReplacementStrength(errors);
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
@@ -1816,7 +1876,7 @@ export function runDiagnostics(seasons = 50) {
       Meta: '< 2500 KB'
     },
     {
-      Teste: `Migração de Save (v2/v3/v4/v5/v6 → v${CURRENT_SAVE_VERSION})`,
+      Teste: `Migração de Save (v2/v3/v4/v5/v6/v7 → v${CURRENT_SAVE_VERSION})`,
       Resultado: migrationOk ? `OK (legado 32 preservado, saveVersion = ${CURRENT_SAVE_VERSION})` : 'FALHOU',
       Meta: `saveVersion = ${CURRENT_SAVE_VERSION}`
     },

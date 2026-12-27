@@ -1509,6 +1509,207 @@ button, select, input, textarea {
 }
 
 /* ==========================================================================
+   EDITOR DE CAMISAS (tools/kit-editor.js)
+   ========================================================================== */
+.kit-previews {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kit-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 6px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+}
+
+button.kit-card { cursor: pointer; }
+button.kit-card:hover { border-color: var(--gold); }
+
+.kit-card svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.kit-card-hint {
+  margin-top: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.kit-keeper {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.kit-keeper span {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.kit-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--border-strong);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.kit-swatch.selected {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.kit-swatch-dot {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+
+.kit-label {
+  margin: 12px 0 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.kit-label strong { color: var(--text-main); }
+
+.kit-designs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.kit-design {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+}
+
+.kit-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
+.kit-segments,
+.kit-parts,
+.kit-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kit-palette { gap: 8px; align-items: center; }
+.kit-parts + .kit-palette { margin-top: 10px; }
+
+.kit-design,
+.kit-segments button,
+.kit-part {
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kit-segments button { padding: 6px 9px; }
+.kit-part { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; }
+
+.kit-design:hover,
+.kit-segments button:hover,
+.kit-part:hover { border-color: var(--gold); }
+
+.kit-card.selected,
+.kit-design.selected,
+.kit-segments button.selected,
+.kit-part.selected {
+  border-color: var(--gold);
+  background: var(--pitch-glow);
+}
+
+#kitEditor button:focus-visible,
+#kitEditor label:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.kit-other-color {
+  position: relative;
+  cursor: pointer;
+}
+
+.kit-other-color input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.kit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 2px solid var(--border);
+}
+
+.kit-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kit-copy select {
+  max-width: 190px;
+  padding: 5px 6px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 12px;
+}
+
+.kit-origin {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
    RESPONSIVIDADE (CELULAR E TABLET)
    ========================================================================== */
 @media (max-width: 980px) {
@@ -1541,6 +1742,15 @@ button, select, input, textarea {
 
   .form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .kit-card {
+    font-size: 12px;
+  }
+
+  .kit-swatch {
+    width: 26px;
+    height: 26px;
   }
 
   .field.span-2 {

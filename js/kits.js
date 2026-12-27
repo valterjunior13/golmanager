@@ -1,0 +1,280 @@
+/* ==========================================================================
+   CAMISAS E CALÇÕES DOS CLUBES (zero DOM)
+   Guarda só a configuração; o SVG da Oficina e os pixels do visor saem dela.
+   club.kits = { k1, k2, gk } só existe se alguém editou as camisas. Sem ele,
+   getClubKits tira os uniformes do escudo.
+
+   Uniforme: {
+     d: desenho (KIT_DESIGNS), c: [cores, na ordem], w: espessura (f, m, l),
+     fil: 3ª cor como filete, dir: direção da diagonal (l, r), neck: gola (r, v),
+     sl: cor das mangas ou null (igual ao corpo), col: cor da gola ou null,
+     sh: [cor do calção, faixa lateral opcional]
+   }
+   ========================================================================== */
+
+import { colorDistanceRgb, extractColorsFromCustomSvg, getClubCrestConfig, isValidHexColor, normalizeHex } from './crests.js';
+
+const INK = '#0f172a';
+const WHITE = '#f8fafc';
+const BLACK = '#111827';
+
+// min e max: quantas cores o desenho aceita
+export const KIT_DESIGNS = [
+  { id: 's',  label: 'Lisa',            min: 1, max: 1 },
+  { id: 'v',  label: 'Vertical',        min: 2, max: 3 },
+  { id: 'h',  label: 'Horizontal',      min: 2, max: 3 },
+  { id: 'hb', label: 'Faixas no peito', min: 2, max: 3 },
+  { id: 'vb', label: 'Faixa central',   min: 2, max: 2 },
+  { id: 'db', label: 'Diagonal',        min: 2, max: 2 },
+  { id: 'd2', label: 'Diagonal dupla',  min: 3, max: 3 },
+  { id: 'sp', label: 'Dividida',        min: 2, max: 2 },
+  { id: 'hh', label: 'Metades',         min: 2, max: 2 },
+  { id: 'ck', label: 'Xadrez',          min: 2, max: 2 }
+];
+
+export const KIT_COLORS = [
+  { hex: WHITE,     label: 'Branco' },
+  { hex: BLACK,     label: 'Preto' },
+  { hex: '#dc2626', label: 'Vermelho' },
+  { hex: '#881337', label: 'Grená' },
+  { hex: '#15803d', label: 'Verde' },
+  { hex: '#14532d', label: 'Verde-escuro' },
+  { hex: '#2563eb', label: 'Azul' },
+  { hex: '#1e3a8a', label: 'Azul-marinho' },
+  { hex: '#38bdf8', label: 'Celeste' },
+  { hex: '#facc15', label: 'Amarelo' },
+  { hex: '#ca8a04', label: 'Dourado' },
+  { hex: '#ea580c', label: 'Laranja' },
+  { hex: '#7c3aed', label: 'Roxo' },
+  { hex: '#94a3b8', label: 'Cinza' },
+  { hex: '#ec4899', label: 'Rosa' }
+];
+
+export const KEEPER_COLORS = [
+  { id: 'rosa',    hex: '#f472b6', label: 'Rosa' },
+  { id: 'azul',    hex: '#7dd3fc', label: 'Azul-bebê' },
+  { id: 'laranja', hex: '#f97316', label: 'Laranja' },
+  { id: 'roxo',    hex: '#8b5cf6', label: 'Roxo' },
+  { id: 'verde',   hex: '#39ff14', label: 'Verde fluorescente' }
+];
+
+const DESIGN_MAP = new Map(KIT_DESIGNS.map(d => [d.id, d]));
+const STRIPE_COUNT = { f: 11, m: 7, l: 5 };
+
+/** Desenhos com listras repetidas: aceitam espessura e filete. */
+export const isStripedDesign = id => id === 'v' || id === 'h';
+export const isDiagonalDesign = id => id === 'db' || id === 'd2';
+export const getKitDesign = id => DESIGN_MAP.get(id) || DESIGN_MAP.get('s');
+
+/* ==========================================================================
+   VALIDAÇÃO
+   ========================================================================== */
+const optionalColor = value => (isValidHexColor(value) ? normalizeHex(value) : null);
+
+/** Valida um uniforme e completa o que faltar. Devolve null se não houver o que aproveitar. */
+export function normalizeKit(raw) {
+  if (!raw || typeof raw !== 'object' || !DESIGN_MAP.has(raw.d)) return null;
+  const { min, max } = DESIGN_MAP.get(raw.d);
+  const c = (Array.isArray(raw.c) ? raw.c : []).slice(0, max).map(hex => normalizeHex(hex, WHITE));
+  const spare = [WHITE, BLACK, '#94a3b8'];
+  while (c.length < min) c.push(spare.find(hex => !c.includes(hex)));
+  const shorts = Array.isArray(raw.sh) ? raw.sh : [];
+  const sh = [normalizeHex(shorts[0], WHITE)];
+  if (isValidHexColor(shorts[1])) sh.push(normalizeHex(shorts[1]));
+  return {
+    d: raw.d,
+    c,
+    w: STRIPE_COUNT[raw.w] ? raw.w : 'm',
+    fil: Boolean(raw.fil) && isStripedDesign(raw.d) && c.length === 3,
+    dir: raw.dir === 'r' ? 'r' : 'l',
+    neck: raw.neck === 'v' ? 'v' : 'r',
+    sl: optionalColor(raw.sl),
+    col: optionalColor(raw.col),
+    sh
+  };
+}
+
+/** Camisas editadas de um clube, ou null se ele usa as tiradas do escudo. */
+export function normalizeClubKits(raw) {
+  const k1 = normalizeKit(raw?.k1);
+  const k2 = normalizeKit(raw?.k2);
+  if (!k1 || !k2) return null;
+  return { k1, k2, gk: KEEPER_COLORS.some(k => k.id === raw.gk) ? raw.gk : pickKeeperColorId([k1, k2]) };
+}
+
+/* ==========================================================================
+   SEMELHANÇA ENTRE CAMISAS
+   ========================================================================== */
+export const SIMILAR_KIT_DISTANCE = 95;
+
+const mod = (n, m) => ((n % m) + m) % m;
+
+/** Cor do corpo em um ponto da camisa, nas coordenadas do SVG (tronco: x de 26 a 74, y de 14 a 93). */
+function colorAt(kit, x, y) {
+  const [a, b, c] = kit.c;
+  switch (kit.d) {
+    case 'v':
+    case 'h': {
+      const { start, size } = getStripeGrid(kit);
+      const pos = ((kit.d === 'v' ? x : y) - start) / size;
+      const fromEdge = Math.abs(pos - Math.round(pos));
+      if (kit.fil && fromEdge < 0.13) return c;
+      const i = Math.floor(pos);
+      return kit.c.length === 3 && !kit.fil ? kit.c[mod(i, 3)] : mod(i, 2) ? b : a;
+    }
+    case 'hb': return y >= 36 && y < 45 ? b : y >= 49 && y < 58 ? c || b : a;
+    case 'vb': return x >= 40 && x < 60 ? b : a;
+    case 'db':
+    case 'd2': {
+      const sx = kit.dir === 'r' ? x : 100 - x;
+      const offset = sx - (13 + (y - 4) * 0.66);
+      if (kit.d === 'db') return offset >= 0 && offset < 18 ? b : a;
+      return offset >= 0 && offset < 11 ? b : offset >= 11 && offset < 22 ? c : a;
+    }
+    case 'sp': return x < 50 ? a : b;
+    case 'hh': return y < 52 ? a : b;
+    case 'ck': return mod(Math.floor((x + 4) / 12) + Math.floor(y / 12), 2) ? b : a;
+    default: return a;
+  }
+}
+
+function getStripeGrid(kit) {
+  const count = STRIPE_COUNT[kit.w];
+  return kit.d === 'v' ? { start: 26, size: 48 / count } : { start: 14, size: 79 / count };
+}
+
+/** Quanto cada cor ocupa do tronco: [{ hex, share }], da maior para a menor. */
+export function getKitColorShares(kit) {
+  const counts = new Map();
+  let total = 0;
+  for (let x = 27; x < 74; x += 2) {
+    for (let y = 16; y < 92; y += 3) {
+      const hex = colorAt(kit, x, y);
+      counts.set(hex, (counts.get(hex) || 0) + 1);
+      total += 1;
+    }
+  }
+  return [...counts].map(([hex, n]) => ({ hex, share: n / total })).sort((p, q) => q.share - p.share);
+}
+
+/** Distância média entre duas camisas: 0 = mesmas cores; abaixo de SIMILAR_KIT_DISTANCE, confundem. */
+export function getKitDistance(kitA, kitB) {
+  const a = getKitColorShares(kitA);
+  const b = getKitColorShares(kitB);
+  const toNearest = (from, to) =>
+    from.reduce((sum, p) => sum + p.share * Math.min(...to.map(q => colorDistanceRgb(p.hex, q.hex))), 0);
+  return (toNearest(a, b) + toNearest(b, a)) / 2;
+}
+
+/** Cor de goleiro mais diferente das camisas informadas. */
+export function pickKeeperColorId(kits, otherHexes = []) {
+  const taken = [...kits.flatMap(k => k.c), ...otherHexes];
+  const gap = hex => Math.min(...taken.map(t => colorDistanceRgb(hex, t)));
+  return KEEPER_COLORS.reduce((best, k) => (gap(k.hex) > gap(best.hex) ? k : best)).id;
+}
+
+/* ==========================================================================
+   UNIFORMES TIRADOS DO ESCUDO
+   ========================================================================== */
+// Padrão do escudo -> desenho da camisa. Cores: 1 = c1, 2 = c2, 3 = c3 do escudo
+const PATTERN_TO_KIT = {
+  solid: { d: 's' }, border: { d: 's' },
+  stripes: { d: 'v', n: 2 }, pinstripes: { d: 'v', n: 2, w: 'f' }, 'tricolor-v': { d: 'v', n: 3, fil: true },
+  hoops: { d: 'h', n: 2, w: 'l' }, 'tricolor-h': { d: 'hb', n: 3 }, chevron: { d: 'hb', n: 3 },
+  halves: { d: 'sp', n: 2 }, 'halves-h': { d: 'hh', n: 2 }, quarters: { d: 'ck', n: 2 },
+  sash: { d: 'db', n: 2 }, 'sash-rev': { d: 'db', n: 2, dir: 'r' }, saltire: { d: 'd2', n: 3 },
+  cross: { d: 'vb', n: 2 }
+};
+
+export function deriveKitsFromCrest(club) {
+  const crest = getClubCrestConfig(club);
+  // Com SVG próprio, o padrão do escudo de reserva não representa o clube: camisa lisa nas cores do SVG
+  const svgColors = crest.customSvg ? extractColorsFromCustomSvg(crest.customSvg) : [];
+  const usesSvg = svgColors.length > 0;
+  const colors = usesSvg ? svgColors.slice(0, 3) : [crest.c1, crest.c2, crest.c3];
+  if (colors.length < 2) colors.push(colorDistanceRgb(colors[0], WHITE) > 150 ? WHITE : BLACK);
+
+  const { n = 1, ...shape } = usesSvg ? { d: 's' } : PATTERN_TO_KIT[crest.pat] || { d: 's' };
+  const k1 = normalizeKit({ ...shape, c: colors.slice(0, n), col: n === 1 ? colors[1] : null, sh: [colors[1]] });
+
+  const plain = hex => normalizeKit({ d: 's', c: [hex], col: colors[0], sh: [colors[0]] });
+  const options = [...colors.slice(1), WHITE, BLACK].map(plain);
+  const k2 = options.find(k => getKitDistance(k, k1) >= SIMILAR_KIT_DISTANCE) ||
+    options.reduce((best, k) => (getKitDistance(k, k1) > getKitDistance(best, k1) ? k : best));
+  return { k1, k2, gk: pickKeeperColorId([k1, k2]) };
+}
+
+/** Uniformes que o clube usa: os editados ou, sem edição, os tirados do escudo. */
+export function getClubKits(club) {
+  return normalizeClubKits(club?.kits) || deriveKitsFromCrest(club);
+}
+
+export const getKeeperHex = id => (KEEPER_COLORS.find(k => k.id === id) || KEEPER_COLORS[0]).hex;
+
+/** A camisa do goleiro tem cor única, e o calção é preto. */
+export const getKeeperKit = id => normalizeKit({ d: 's', c: [getKeeperHex(id)], sh: [BLACK] });
+
+/* ==========================================================================
+   SVG DA OFICINA
+   ========================================================================== */
+const rect = (x, y, w, h, fill) => `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="${fill}"/>`;
+
+function buildKitBody(kit) {
+  const [a, b, c] = kit.c;
+  let html = rect(0, 0, 100, 100, a);
+  switch (kit.d) {
+    case 'v':
+    case 'h': {
+      const { start, size } = getStripeGrid(kit);
+      const band = (pos, width, fill) => (kit.d === 'v' ? rect(pos, 0, width, 100, fill) : rect(0, pos, 100, width, fill));
+      const first = -Math.ceil(start / size);
+      const last = Math.ceil((100 - start) / size);
+      const isTriple = kit.c.length === 3 && !kit.fil;
+      for (let i = first; i < last; i++) {
+        const fill = isTriple ? kit.c[mod(i, 3)] : mod(i, 2) ? b : a;
+        if (fill !== a) html += band(start + i * size, size, fill);
+      }
+      if (kit.fil) for (let i = first; i <= last; i++) html += band(start + (i - 0.13) * size, size * 0.26, c);
+      return html;
+    }
+    case 'hb': return html + rect(0, 36, 100, 9, b) + rect(0, 49, 100, 9, c || b);
+    case 'vb': return html + rect(40, 0, 20, 100, b);
+    case 'db':
+    case 'd2': {
+      const sash = (x, width, fill) => {
+        const pts = [[x, 4], [x + width, 4], [x + width + 59.4, 94], [x + 59.4, 94]];
+        return `<polygon points="${pts.map(([px, py]) => `${(kit.dir === 'r' ? px : 100 - px).toFixed(1)},${py}`).join(' ')}" fill="${fill}"/>`;
+      };
+      return html + (kit.d === 'db' ? sash(13, 18, b) : sash(13, 11, b) + sash(24, 11, c));
+    }
+    case 'sp': return html + rect(50, 0, 50, 100, b);
+    case 'hh': return html + rect(0, 52, 100, 48, b);
+    case 'ck':
+      for (let col = 0; col < 9; col++) {
+        for (let row = 0; row < 9; row++) if ((col + row) % 2) html += rect(col * 12 - 4, row * 12, 12, 12, b);
+      }
+      return html;
+    default: return html;
+  }
+}
+
+let kitUidCounter = 0;
+
+export function renderShirtSvg(kit, width = 100) {
+  kitUidCounter += 1;
+  const uid = `kit_${kitUidCounter}`;
+  const neck = kit.neck === 'v' ? 'L50,31 L34,12' : 'Q50,31 34,12';
+  const outline = `M34,12 L15,19 L2,44 L18,53 L26,43 L26,93 L74,93 L74,43 L82,53 L98,44 L85,19 L66,12 ${neck} Z`;
+  const sleeves = kit.sl ? `<path d="M34,8 L26,43 L26,60 L0,60 L0,8 Z M66,8 L74,43 L74,60 L100,60 L100,8 Z" fill="${kit.sl}"/>` : '';
+  const collar = kit.col ? `<path d="M66,12 ${neck}" fill="none" stroke="${kit.col}" stroke-width="9"/>` : '';
+  return `<svg class="kit-shirt" viewBox="0 8 100 88" width="${width}" height="${Math.round(width * 0.88)}" aria-hidden="true"><defs><clipPath id="${uid}"><path d="${outline}"/></clipPath></defs><g clip-path="url(#${uid})">${buildKitBody(kit)}${sleeves}${collar}<path d="M33,14 L26,44 M67,14 L74,44" fill="none" stroke="${INK}" stroke-opacity="0.35" stroke-width="1.2"/></g><path d="${outline}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+}
+
+export function renderShortsSvg(kit, width = 64) {
+  kitUidCounter += 1;
+  const uid = `kit_${kitUidCounter}`;
+  const [base, side] = kit.sh;
+  const outline = 'M20,3 L80,3 L89,42 L55,44 L50,20 L45,44 L11,42 Z';
+  const sides = side ? `<path d="M18,0 L29,0 L21,50 L8,50 Z M82,0 L71,0 L79,50 L92,50 Z" fill="${side}"/>` : '';
+  return `<svg class="kit-shorts" viewBox="0 0 100 47" width="${width}" height="${Math.round(width * 0.47)}" aria-hidden="true"><defs><clipPath id="${uid}"><path d="${outline}"/></clipPath></defs><g clip-path="url(#${uid})">${rect(0, 0, 100, 50, base)}${sides}<path d="M18,8 H82" stroke="${INK}" stroke-opacity="0.35" stroke-width="1.2"/></g><path d="${outline}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+}

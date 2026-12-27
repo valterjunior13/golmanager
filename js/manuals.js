@@ -264,12 +264,12 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>${renderIcon('upload', { size: 15 })} Como colocar o clube criado na Oficina dentro do campeonato</h4>
           <ol class="manual-list">
-            <li>Na <strong>${renderIcon('studio', { size: 13 })} Oficina de Escudos</strong>, crie ou edite seu clube (Nome, Sigla única de 3–4 letras, Cidade/UF, Divisão, Força e Escudo procedural ou SVG próprio). No escudo procedural, clique nas miniaturas de formato, padrão, símbolo e sigla; para um desenho diferente, use o SVG próprio.</li>
+            <li>Na <strong>${renderIcon('studio', { size: 13 })} Oficina de Escudos</strong>, crie ou edite seu clube (Nome, Sigla única de 3–4 letras, Cidade/UF, Divisão, Força e Escudo procedural ou SVG próprio). No escudo procedural, clique nas miniaturas de formato, padrão, símbolo e sigla; para um desenho diferente, use o SVG próprio. Em <strong>Camisas do Clube</strong>, edite os Uniformes 1 e 2 e a cor do goleiro; sem edição, as camisas saem do escudo.</li>
             <li>Clique no botão verde <strong>Enviar Clube para o Jogo</strong> (disponível na barra superior ou no card de preview do clube).</li>
             <li>Escolha o modo de envio:
               <ul class="manual-sublist">
                 <li><strong>Iniciar Novo Universo com este Clube (Recomendado):</strong> escolha em qual divisão (Séries A–D) ele vai estrear e qual dos 20 clubes daquela série ele substituirá. O jogo abre direto na <strong>Tela Clássica de Seleção</strong> com o seu clube em destaque pronto para dar o pontapé inicial em ${INITIAL_YEAR}!</li>
-                <li><strong>Atualizar Clube no Save Atual:</strong> substitui o nome, sigla, cidade e escudo de um time dentro do seu campeonato já em andamento, preservando toda a tabela, calendário e histórico. A força do clube fica como está no save, a menos que você marque <strong>Mudar a força</strong> e escolha outra.</li>
+                <li><strong>Atualizar Clube no Save Atual:</strong> substitui o nome, sigla, cidade, escudo e camisas de um time dentro do seu campeonato já em andamento, preservando toda a tabela, calendário e histórico. A força do clube fica como está no save, a menos que você marque <strong>Mudar a força</strong> e escolha outra.</li>
               </ul>
             </li>
           </ol>

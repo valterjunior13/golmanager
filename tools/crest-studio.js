@@ -52,6 +52,8 @@ import {
 } from '../js/icons.js';
 import { renderManualModalHtml } from '../js/manuals.js';
 import { downloadTextFile } from '../js/download.js';
+import { normalizeClubKits } from '../js/kits.js';
+import { initKitEditor, renderKitEditor } from './kit-editor.js';
 import {
   initStrengthChoice,
   readStrengthChoice,
@@ -154,6 +156,7 @@ function sanitizeDraftClub(raw, fallbackId) {
   const str = Number.isFinite(Number(raw?.str))
     ? Math.max(44, Math.min(92, Math.round(Number(raw.str))))
     : 60;
+  const kits = normalizeClubKits(raw?.kits);
   return {
     id: Number.isInteger(raw?.id) ? raw.id : fallbackId,
     name: String(raw?.name || `Clube ${fallbackId + 1}`).slice(0, 36),
@@ -161,7 +164,8 @@ function sanitizeDraftClub(raw, fallbackId) {
     city: String(raw?.city || 'Brasil/BR').slice(0, 32),
     div,
     str,
-    crest: normalizeCrestConfig(raw?.crest || raw)
+    crest: normalizeCrestConfig(raw?.crest || raw),
+    ...(kits ? { kits } : {})
   };
 }
 
@@ -737,6 +741,7 @@ function renderAll(syncForm = true) {
   const analysis = analyzeCatalog();
   if (syncForm) syncFormFromSelectedClub();
   renderPreview();
+  renderKitEditor();
   renderStatusBar(analysis);
   renderCatalog(analysis);
 }
@@ -802,7 +807,7 @@ function openSendToGameModal() {
 
   if (existingSave && Array.isArray(existingSave.clubs) && existingSave.clubs.length > 0) {
     if (replaceStatus) {
-      replaceStatus.textContent = `Save ativo encontrado (Temporada ${existingSave.year} • ${existingSave.clubs.length} clubes). Atualiza nome, sigla, cidade e escudo preservando tabela e histórico.`;
+      replaceStatus.textContent = `Save ativo encontrado (Temporada ${existingSave.year} • ${existingSave.clubs.length} clubes). Atualiza nome, sigla, cidade, escudo e camisas, preservando tabela e histórico.`;
     }
     if (replaceFields) replaceFields.classList.remove('hidden');
     if (replaceDivSel) replaceDivSel.value = String(club.div);
@@ -857,7 +862,7 @@ function getNormalizedExportList() {
 
 function buildJsExportCode(clubs) {
   const lines = [];
-  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v6)`);
+  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v8)`);
   lines.push('export const INITIAL_CLUBS_DATA = [');
 
   let currentDiv = -1;
@@ -871,9 +876,10 @@ function buildJsExportCode(clubs) {
     const comma = idx < clubs.length - 1 ? ',' : '';
     const cr = c.crest;
     const svgPart = cr.customSvg ? `, customSvg: ${JSON.stringify(cr.customSvg)}` : '';
+    const kitsPart = c.kits ? `, kits: ${JSON.stringify(c.kits)}` : '';
     lines.push(
       `  { id: ${c.id}, name: ${JSON.stringify(c.name)}, abbr: ${JSON.stringify(c.abbr)}, city: ${JSON.stringify(c.city)}, div: ${c.div}, str: ${c.str}, ` +
-      `crest: { shape: ${JSON.stringify(cr.shape)}, c1: ${JSON.stringify(cr.c1)}, c2: ${JSON.stringify(cr.c2)}, c3: ${JSON.stringify(cr.c3)}, pat: ${JSON.stringify(cr.pat)}, symbol: ${JSON.stringify(cr.symbol)}, symbolColor: ${JSON.stringify(cr.symbolColor)}, textMode: ${JSON.stringify(cr.textMode)}, borderColor: ${JSON.stringify(cr.borderColor)}${svgPart} } }${comma}`
+      `crest: { shape: ${JSON.stringify(cr.shape)}, c1: ${JSON.stringify(cr.c1)}, c2: ${JSON.stringify(cr.c2)}, c3: ${JSON.stringify(cr.c3)}, pat: ${JSON.stringify(cr.pat)}, symbol: ${JSON.stringify(cr.symbol)}, symbolColor: ${JSON.stringify(cr.symbolColor)}, textMode: ${JSON.stringify(cr.textMode)}, borderColor: ${JSON.stringify(cr.borderColor)}${svgPart} }${kitsPart} }${comma}`
     );
   });
 
@@ -1338,7 +1344,8 @@ function setupEvents() {
       id: getNextClubId(),
       name: `${src.name} II`.slice(0, 36),
       abbr: generateUniqueAbbr(usedAbbrs, src.div, studioState.clubs.length + 1),
-      crest: { ...src.crest }
+      crest: { ...src.crest },
+      ...(src.kits ? { kits: structuredClone(src.kits) } : {})
     };
     studioState.clubs.push(clone);
     studioState.selectedId = clone.id;
@@ -1496,5 +1503,14 @@ initStaticControls();
 studioState.clubs = loadDraft();
 studioState.selectedId = studioState.clubs[0]?.id ?? 0;
 setupEvents();
+initKitEditor({
+  getClub: getSelectedClub,
+  getClubs: () => studioState.clubs,
+  onClick: playClickSound,
+  onChange: () => {
+    saveDraft();
+    renderKitEditor();
+  }
+});
 renderAll(true);
 saveDraft();

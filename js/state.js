@@ -1,5 +1,5 @@
 /* ==========================================================================
-   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v7, CARREIRA & PACKS)
+   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v8, CARREIRA & PACKS)
    ========================================================================== */
 
 import {
@@ -11,6 +11,7 @@ import {
   INITIAL_CLUBS_DATA
 } from './config.js';
 import { normalizeCrestConfig } from './crests.js';
+import { normalizeClubKits } from './kits.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
 import {
   buildSeasonCalendar,
@@ -73,6 +74,12 @@ export function sanitizeCrestObject(rawCrest) {
   return norm;
 }
 
+/** { kits } com as camisas editadas e validadas, ou {} se o clube usa as tiradas do escudo. */
+function pickClubKits(raw) {
+  const kits = normalizeClubKits(raw?.kits);
+  return kits ? { kits } : {};
+}
+
 /**
  * Normaliza e sanitiza os dados de entrada de um clube (Oficina ou JSON externo).
  */
@@ -96,7 +103,8 @@ export function sanitizeClubPayload(raw, fallbackId = 0) {
     city: String(raw?.city || 'Brasil/BR').trim().slice(0, 32) || 'Brasil/BR',
     div,
     str,
-    crest: sanitizeCrestObject(raw?.crest || raw)
+    crest: sanitizeCrestObject(raw?.crest || raw),
+    ...pickClubKits(raw)
   };
 }
 
@@ -122,7 +130,7 @@ function ensureUniqueAbbrInList(desiredAbbr, existingClubs, ignoreId = -1) {
 }
 
 /**
- * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v7).
+ * Cria um universo limpo de 80 clubes seguindo o contrato de estado em camadas (v8).
  * Aceita opcionalmente um catálogo customizado de 80 clubes (20 por divisão).
  */
 export function createNewUniverse(customClubsData = null, options = {}) {
@@ -140,6 +148,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
       abbr: c.abbr,
       city: c.city,
       crest: c.crest,
+      ...pickClubKits(c),
 
       // Camada 2: Desempenho e Ranking
       div: c.div,
@@ -219,7 +228,7 @@ export function createUniverseWithCustomClub(clubPayload, targetSlotId, baseCata
 }
 
 /**
- * Atualiza a identidade (nome, sigla, cidade e escudo) de um clube dentro de um save já
+ * Atualiza a identidade (nome, sigla, cidade, escudo e camisas) de um clube dentro de um save já
  * existente, preservando o ID interno, tabelas, calendário e histórico. A força só muda
  * se options.newStrength for um número.
  */
@@ -240,6 +249,8 @@ export function injectClubIntoExistingState(state, clubPayload, targetClubId, op
   target.abbr = uniqueAbbr;
   target.city = clean.city;
   target.crest = clean.crest;
+  if (clean.kits) target.kits = clean.kits;
+  else delete target.kits;
 
   if (hasNewStrength) {
     target.str = clean.str;
@@ -319,7 +330,8 @@ export function buildSingleClubExport(club) {
       city: clean.city,
       div: clean.div,
       str: clean.str,
-      crest: clean.crest
+      crest: clean.crest,
+      ...pickClubKits(clean)
     }
   };
 }
@@ -464,7 +476,7 @@ export function getStateStorageStats(state) {
 }
 
 /**
- * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7) sem corromper histórico.
+ * Migra saves antigos em cadeia (v0.1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8) sem corromper histórico.
  */
 export function migrateState(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -736,14 +748,22 @@ export function migrateState(raw) {
       migrated.career = null;
     }
     version = 7;
+    migrated.saveVersion = 7;
+  }
+
+  // Migração v7 -> v8 (Sprint 13.3 — v1.6.2: camisas editadas em club.kits, opcional)
+  if (version < 8) {
+    // Nada a converter: sem club.kits, as camisas saem do escudo
+    version = 8;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
-  // Defesa em profundidade: re-sanitiza customSvg e normaliza state.career em qualquer importação
+  // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza state.career em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
-    migrated.clubs = migrated.clubs.map(c => ({
+    migrated.clubs = migrated.clubs.map(({ kits, ...c }) => ({
       ...c,
-      crest: sanitizeCrestObject(c.crest)
+      crest: sanitizeCrestObject(c.crest),
+      ...pickClubKits({ kits })
     }));
     migrated.career = normalizeCareerState(migrated, migrated.career);
   }
