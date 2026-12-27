@@ -7,7 +7,7 @@
 export { INITIAL_CLUBS_DATA, SCORER_NAMES } from './clubs-catalog.js';
 
 export const STORAGE_KEY = 'golmanager_save_v1';
-export const CURRENT_SAVE_VERSION = 9;
+export const CURRENT_SAVE_VERSION = 10;
 export const INITIAL_YEAR = 2027;
 
 // Divisões orientadas a dados — 4 Séries de 20 clubes, G4/Z4
@@ -81,7 +81,8 @@ export const SPECIAL_WEEKS = {
   },
   janela_inicio: {
     label: 'Janela de Início de Ano',
-    summary: 'Última semana antes da estreia, para acertar patrocínio e mercado. Ninguém joga nesta semana.'
+    summary: 'Última semana antes da estreia, para acertar patrocínio, mercado e cartas. Ninguém joga nesta semana.',
+    offersCards: true
   },
   pausa: {
     label: 'Pausa do Meio do Ano',
@@ -89,7 +90,8 @@ export const SPECIAL_WEEKS = {
   },
   janela_meio: {
     label: 'Janela do Meio do Ano',
-    summary: 'Última semana para negociar antes do returno. Ninguém joga nesta semana.'
+    summary: 'Última semana para negociar e escolher uma carta antes do returno. Ninguém joga nesta semana.',
+    offersCards: true
   },
   gala: {
     label: 'Gala dos Campeões',
@@ -262,6 +264,7 @@ export const CAREER_CONFIG = {
   minMorale: -10,
   maxMorale: 10,
   maxCardsInHand: 4,
+  cardChoiceSize: 3,
   maxLedgerEntries: 10,
 
   // Limiares de crise e blindagem contra fuga de demissão
@@ -465,9 +468,51 @@ export const CAREER_CONFIG = {
       id: 'blindagem_politica',
       name: 'Blindagem Política',
       kind: 'instant',
+      needsFiring: true,
       iconKey: 'contract',
       badge: 'USO / AUDIÊNCIA',
       summary: '+10 Confiança agora — ou guarde para turbinar sua defesa numa Audiência de Demissão.'
+    },
+    espirito_copa: {
+      id: 'espirito_copa',
+      name: 'Espírito de Copa',
+      kind: 'match',
+      onlyIn: 'cup',
+      iconKey: 'trophy-cup',
+      badge: 'PRÓX. JOGO DE COPA',
+      summary: '+1,5 de força, só em jogo da Copa ou da Supercopa.',
+      strBonus: 1.5
+    },
+    casa_cheia: {
+      id: 'casa_cheia',
+      name: 'Casa Cheia',
+      kind: 'match',
+      onlyIn: 'home',
+      iconKey: 'stadium',
+      badge: 'PRÓX. JOGO EM CASA',
+      summary: 'Dobra a bilheteria do próximo jogo em casa.',
+      gateMult: 2
+    },
+    ingresso_barato: {
+      id: 'ingresso_barato',
+      name: 'Ingresso a Preço de Pão',
+      kind: 'match',
+      onlyIn: 'home',
+      iconKey: 'coin',
+      badge: 'PRÓX. JOGO EM CASA',
+      summary: '+1,2 de força no próximo jogo em casa, com metade da bilheteria.',
+      strBonus: 1.2,
+      gateMult: 0.5
+    },
+    adiar_reuniao: {
+      id: 'adiar_reuniao',
+      name: 'Adiar a Reunião',
+      kind: 'instant',
+      needsFiring: true,
+      iconKey: 'clock',
+      badge: 'USO IMEDIATO',
+      summary: 'Nenhuma audiência de demissão nas próximas 4 semanas com jogo.',
+      protectedWeeks: 4
     }
   }
 };

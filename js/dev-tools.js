@@ -637,6 +637,7 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="preseason">Evento Pré-Temp.</button>
         <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="midseason">Evento Virada</button>
         <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="final_stretch">Evento Reta Final</button>
+        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="gala">Discurso da Gala</button>
         <button type="button" class="btn btn-gold" data-dev-action="trigger-hearing">Forçar Audiência</button>
         <button type="button" class="btn btn-danger" data-dev-action="trigger-fired">Forçar Demissão (3 Propostas)</button>
       </div>
@@ -1002,7 +1003,8 @@ function jumpCalendarTo(target) {
   while (st.dateIndex < targetIndex && st.dateIndex < cal.length) {
     const mods = getCareerMatchModifiers(st, st.followedClubId);
     const dateRes = executeCurrentDate(st, null, mods);
-    processCareerAfterDate(st, dateRes, { autoResolve: true });
+    // Na chegada, a decisão ou a oferta de cartas fica para o jogador
+    processCareerAfterDate(st, dateRes, { autoResolve: st.dateIndex < targetIndex });
     if (dateRes.type !== 'special') lastPlayedRes = dateRes;
     count += 1;
   }

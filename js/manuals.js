@@ -82,10 +82,11 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
-          <h4>${renderIcon('card', { size: 15 })} Eventos de Temporada (3 Marcos) &amp; Sistema de Cartas</h4>
+          <h4>${renderIcon('card', { size: 15 })} Eventos de Temporada &amp; Sistema de Cartas</h4>
           <ul class="manual-list">
-            <li><strong>3 Marcos Decisivos:</strong> na <em>Pré-Temporada</em>, na <em>Virada de Turno</em> e na <em>Reta Final</em>, surgem situações inesperadas com <strong>3 escolhas de trade-offs reais</strong> — como lesão do destaque, polêmica no <em>Jogada!</em> ou veto temporário a uma postura tática em troca de bônus.</li>
-            <li><strong>Mão de até 4 Cartas:</strong> cartas de <strong>Próximo Jogo</strong> (<em>Bicho de Vestiário</em>, <em>Treino Fechado</em> e <em>Pressão de Bastidores</em>) podem ser armadas para 1 partida específica; cartas de <strong>Uso Imediato</strong> (<em>Palestra</em>, <em>DM Relâmpago</em> e <em>Blindagem Política</em>) resolvem crises na hora (e <em>Blindagem Política</em> também turbina sua defesa em uma Audiência).</li>
+            <li><strong>3 Marcos Decisivos:</strong> na <em>Pré-Temporada</em>, na <em>Virada de Turno</em> e na <em>Reta Final</em>, surgem situações inesperadas com <strong>3 escolhas de trade-offs reais</strong> — como lesão do destaque, polêmica no <em>Jogada!</em> ou veto temporário a uma postura tática em troca de bônus. Na <em>Gala dos Campeões</em> (semana 51), o discurso rende uma carta para o ano seguinte.</li>
+            <li><strong>Escolha de Carta:</strong> nas semanas 2 e 26, a Central oferece 3 cartas, e você fica com uma. Com a mão cheia, use uma carta antes ou dispense a oferta.</li>
+            <li><strong>Mão de até 4 Cartas:</strong> cartas de <strong>Próximo Jogo</strong> (<em>Bicho de Vestiário</em>, <em>Treino Fechado</em> e <em>Pressão de Bastidores</em>) podem ser armadas para 1 partida específica; <em>Espírito de Copa</em> só vale antes de jogo da Copa ou da Supercopa, e <em>Casa Cheia</em> e <em>Ingresso a Preço de Pão</em>, antes de jogo em casa; cartas de <strong>Uso Imediato</strong> (<em>Palestra</em>, <em>DM Relâmpago</em>, <em>Blindagem Política</em> e <em>Adiar a Reunião</em>) resolvem crises na hora (e <em>Blindagem Política</em> também turbina sua defesa em uma Audiência).</li>
             <li><strong>Simulações Rápidas:</strong> ao usar <em>Simular Temporada</em> ou <em>+5 Temporadas</em>, eventos pendentes são resolvidos de forma neutra automática para não travar o fluxo com pop-ups.</li>
           </ul>
         </div>

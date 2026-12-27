@@ -7,6 +7,7 @@ import {
   INITIAL_YEAR,
   CAREER_CONFIG,
   DIVISIONS_CONFIG,
+  SPECIAL_WEEKS,
   TACTICS_CONFIG
 } from './config.js';
 import {
@@ -14,8 +15,10 @@ import {
   getSortedStandings,
   getNationalRanking,
   getDivisionsConfig,
+  getClubSeasonGames,
   getLastPlayedDateIndex
 } from './engine.js';
+import { buildMilestoneEventCatalog, buildGalaEvent } from './career-events.js';
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -212,6 +215,7 @@ export function createInitialCareerState(state, clubId = null, prevManagerStats 
     upgrades,
     cards: ['palestra_fogo'],
     activeMatchCard: null,
+    cardChoice: null,
     activeEffects: [],
     pendingEvent: null,
     pendingHearing: null,
@@ -282,6 +286,9 @@ export function normalizeCareerState(state, rawCareer) {
       : base.cards,
     activeMatchCard: rawCareer.activeMatchCard && CAREER_CONFIG.cardsCatalog[rawCareer.activeMatchCard]
       ? rawCareer.activeMatchCard
+      : null,
+    cardChoice: Array.isArray(rawCareer.cardChoice) && rawCareer.cardChoice.every(id => Boolean(CAREER_CONFIG.cardsCatalog[id]))
+      ? rawCareer.cardChoice
       : null,
     activeEffects: Array.isArray(rawCareer.activeEffects) ? rawCareer.activeEffects.slice(0, 6) : [],
     triggeredMilestones: Array.isArray(rawCareer.triggeredMilestones) ? rawCareer.triggeredMilestones.slice(0, 6) : [],
@@ -425,6 +432,71 @@ export function drawRandomCardId(preferMatch = false) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+/** Cartas ligadas à demissão não servem para nada no Modo Livre. */
+function isCardUseful(career, card) {
+  return career.firingEnabled || !card.needsFiring;
+}
+
+/**
+ * Por que a carta não pode ser usada agora: { text, short }, ou null se pode.
+ * `onlyIn` limita a carta ao próximo jogo de Copa ou Supercopa ('cup') ou em casa ('home').
+ */
+export function getCardBlockReason(state, card) {
+  const career = ensureCareerState(state);
+  if (card.kind === 'match' && career.activeMatchCard) {
+    return { text: 'Já existe uma carta armada para a próxima partida.', short: 'Já há carta armada' };
+  }
+  if (card.onlyIn) {
+    const next = getClubSeasonGames(state, career.clubId).find(g => g.match && !g.match.played);
+    if (card.onlyIn === 'cup' && (!next || next.kind === 'league')) {
+      return { text: `"${card.name}" só pode ser usada quando o próximo jogo for da Copa ou da Supercopa.`, short: 'Só em jogo de Copa' };
+    }
+    if (card.onlyIn === 'home' && (!next || next.match.isNeutral || next.match.homeId !== career.clubId)) {
+      return { text: `"${card.name}" só pode ser usada quando o próximo jogo for em casa.`, short: 'Só em jogo em casa' };
+    }
+  }
+  if (card.id === 'adiar_reuniao') {
+    if (!isCardUseful(career, card)) return { text: 'No Modo Livre não há audiência para adiar.', short: 'Sem efeito no Modo Livre' };
+    if (career.pendingHearing || career.ultimatum) {
+      return { text: 'Tarde demais: a Diretoria já marcou posição, e a reunião não pode mais ser adiada.', short: 'Tarde demais' };
+    }
+  }
+  return null;
+}
+
+/** Oferece 3 cartas diferentes para o jogador ficar com uma. */
+function offerCardChoice(state, options) {
+  const { career } = state;
+  const pool = Object.values(CAREER_CONFIG.cardsCatalog).filter(card => isCardUseful(career, card)).map(card => card.id);
+  career.cardChoice = [];
+  while (career.cardChoice.length < CAREER_CONFIG.cardChoiceSize) {
+    career.cardChoice.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+  if (options.autoResolve) autoResolveCardChoice(state);
+}
+
+/** Fica com uma das cartas oferecidas; com `cardId` nulo, dispensa todas. */
+export function resolveCardChoice(state, cardId) {
+  const career = ensureCareerState(state);
+  if (!career?.cardChoice) return { ok: false, error: 'Nenhuma escolha de carta pendente.' };
+  if (cardId === null) {
+    career.cardChoice = null;
+    return { ok: true, card: null };
+  }
+  if (!career.cardChoice.includes(cardId)) return { ok: false, error: 'Esta carta não foi oferecida.' };
+  const res = addCardToHand(career, cardId);
+  if (!res.ok) return { ok: false, error: `${res.reason} Use uma carta na Diretoria ou dispense a oferta.` };
+  career.cardChoice = null;
+  return { ok: true, card: res.card };
+}
+
+/** Nas simulações em lote: fica com a primeira carta, se houver lugar na mão. */
+export function autoResolveCardChoice(state) {
+  const { career } = state;
+  if (!career?.cardChoice) return;
+  if (!resolveCardChoice(state, career.cardChoice[0]).ok) resolveCardChoice(state, null);
+}
+
 export function useOrArmCard(state, handIndex) {
   const career = ensureCareerState(state);
   if (!career || !Array.isArray(career.cards)) return { ok: false, error: 'Sem cartas disponíveis.' };
@@ -435,10 +507,10 @@ export function useOrArmCard(state, handIndex) {
   const card = CAREER_CONFIG.cardsCatalog[cardId];
   if (!card) return { ok: false, error: 'Carta inválida.' };
 
+  const blocked = getCardBlockReason(state, card);
+  if (blocked) return { ok: false, error: blocked.text };
+
   if (card.kind === 'match') {
-    if (career.activeMatchCard) {
-      return { ok: false, error: 'Já existe uma carta armada para a próxima partida.' };
-    }
     career.cards.splice(idx, 1);
     career.activeMatchCard = cardId;
     return { ok: true, mode: 'armed', message: `Carta "${card.name}" armada para o próximo jogo!` };
@@ -462,6 +534,11 @@ export function useOrArmCard(state, handIndex) {
   if (cardId === 'blindagem_politica') {
     career.boardTrust = clamp(career.boardTrust + 10, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
     return { ok: true, mode: 'instant', message: 'Blindagem Política aplicada! Confiança da Diretoria +10.' };
+  }
+  if (cardId === 'adiar_reuniao') {
+    // O prazo cai antes de cada checagem: +1 para proteger as semanas inteiras
+    career.hearingCooldown = Math.max(career.hearingCooldown, card.protectedWeeks + 1);
+    return { ok: true, mode: 'instant', message: `Reunião adiada! Nenhuma audiência nas próximas ${card.protectedWeeks} semanas com jogo.` };
   }
 
   return { ok: false, error: 'Ação de carta desconhecida.' };
@@ -563,345 +640,17 @@ export function executeMarketOffer(state, offerId) {
 }
 
 /* ==========================================================================
-   CATÁLOGO DE EVENTOS ALEATÓRIOS (3 MARCOS × 3 DECISÕES COM TRADE-OFFS)
+   DISPARO E RESOLUÇÃO DE EVENTOS (HISTÓRIAS EM js/career-events.js)
    ========================================================================== */
-function buildMilestoneEventCatalog(club, div) {
-  const eco = getDivEconomy(div);
-  const smallCost = Math.max(70, Math.round((420 * eco.marketScale) / 10) * 10);
-  const medCost = Math.max(120, Math.round((780 * eco.marketScale) / 10) * 10);
-  const bigBonus = Math.max(160, Math.round((1150 * eco.marketScale) / 10) * 10);
-  const cName = club ? club.name : 'seu clube';
-
-  return {
-    preseason: [
-      {
-        id: 'pre_camp',
-        milestone: 'preseason',
-        tag: 'PRÉ-TEMPORADA',
-        title: 'Planejamento da Pré-Temporada',
-        summary: `A diretoria do ${cName} pergunta qual será o foco da preparação antes da bola rolar oficialmente.`,
-        options: [
-          {
-            id: 'a',
-            label: `Retiro fechado de alta intensidade (-${formatCash(medCost)})`,
-            hint: '+1,2 força por 5 jogos e +2 Moral, mas pesa no caixa.',
-            cashDelta: -medCost,
-            moraleDelta: 2,
-            trustDelta: 3,
-            effect: { id: 'pre_boost', label: 'Pré-temporada Forte', kind: 'boost', strDelta: 1.2, roundsLeft: 5 }
-          },
-          {
-            id: 'b',
-            label: `Excursão de amistosos comerciais (+${formatCash(smallCost)})`,
-            hint: 'Reforça o caixa inicial, mas time larga um pouco pesado (-0,8 força por 4 jogos).',
-            cashDelta: smallCost,
-            moraleDelta: 0,
-            trustDelta: 2,
-            effect: { id: 'pre_tired', label: 'Viagem Desgastante', kind: 'fatigue', strDelta: -0.8, roundsLeft: 4 }
-          },
-          {
-            id: 'c',
-            label: 'Treinos táticos internos no clube',
-            hint: 'Custo zero e rende a carta "Treino Fechado" para usar quando quiser.',
-            cashDelta: 0,
-            moraleDelta: 1,
-            trustDelta: 0,
-            grantCard: 'treino_fechado'
-          }
-        ]
-      },
-      {
-        id: 'pre_fans_demand',
-        milestone: 'preseason',
-        tag: 'PRÉ-TEMPORADA',
-        title: 'Pressão da Torcida por Futebol Ofensivo',
-        summary: `Faixas no muro do CT do ${cName} cobram um time corajoso nesta temporada e rejeitam retranca.`,
-        options: [
-          {
-            id: 'a',
-            label: 'Assumir o compromisso ofensivo',
-            hint: 'Postura "Retranca" vetada por 8 jogos, mas +3 Moral, +4 Confiança e +0,8 força por 6 jogos.',
-            cashDelta: 0,
-            moraleDelta: 3,
-            trustDelta: 4,
-            effect: { id: 'veto_retranca', label: 'Pacto Ofensivo (Sem Retranca)', kind: 'veto', strDelta: 0.8, vetoedTactic: 'retranca', roundsLeft: 8 }
-          },
-          {
-            id: 'b',
-            label: 'Reunião diplomática com lideranças',
-            hint: 'Acalma o ambiente e garante a carta "Blindagem Política".',
-            cashDelta: 0,
-            moraleDelta: 1,
-            trustDelta: 2,
-            grantCard: 'blindagem_politica'
-          },
-          {
-            id: 'c',
-            label: 'Fechar os portões e blindar a comissão',
-            hint: 'Confiança cai -3, mas garante foco absoluto (+1,0 força por 4 jogos).',
-            cashDelta: 0,
-            moraleDelta: 0,
-            trustDelta: -3,
-            effect: { id: 'closed_gates', label: 'Vestiário Blindado', kind: 'boost', strDelta: 1.0, roundsLeft: 4 }
-          }
-        ]
-      },
-      {
-        id: 'pre_youth_gem',
-        milestone: 'preseason',
-        tag: 'PRÉ-TEMPORADA',
-        title: 'Joia da Base Chama Atenção nos Treinos',
-        summary: `Um garoto do sub-20 destruiu nos coletivos do ${cName} e já despertou sondagens imediatas.`,
-        options: [
-          {
-            id: 'a',
-            label: 'Integrar direto ao time titular',
-            hint: 'Dá gás novo ao elenco (+2 Moral e +0,9 força por 5 jogos).',
-            cashDelta: 0,
-            moraleDelta: 2,
-            trustDelta: 3,
-            effect: { id: 'youth_spark', label: 'Fôlego da Base', kind: 'boost', strDelta: 0.9, roundsLeft: 5 }
-          },
-          {
-            id: 'b',
-            label: `Negociar porcentagem antecipada (+${formatCash(medCost)})`,
-            hint: 'Engorda o caixa logo no início, mas torcida chia um pouco (-1 Moral).',
-            cashDelta: medCost,
-            moraleDelta: -1,
-            trustDelta: 2
-          },
-          {
-            id: 'c',
-            label: 'Fazer trabalho especial de lapidação',
-            hint: 'Sem custo e rende a carta "Bicho de Vestiário" para um jogo decisivo.',
-            cashDelta: 0,
-            moraleDelta: 1,
-            trustDelta: 1,
-            grantCard: 'bicho_vestiario'
-          }
-        ]
-      }
-    ],
-
-    midseason: [
-      {
-        id: 'mid_star_injury',
-        milestone: 'midseason',
-        tag: 'VIRADA DE TURNO',
-        title: 'Craque do Time Sente Lesão Muscular!',
-        summary: `O principal jogador do ${cName} saiu mancado do treino na virada do turno. O DM aguarda sua decisão.`,
-        options: [
-          {
-            id: 'a',
-            label: `Tratamento de ponta em clínica externa (-${formatCash(medCost)})`,
-            hint: 'Reduz a baixa para apenas 2 jogos (-0,7 força) e preserva a Moral.',
-            cashDelta: -medCost,
-            moraleDelta: 1,
-            trustDelta: 1,
-            effect: { id: 'star_injury', label: 'Craque no DM (Curto)', kind: 'injury', strDelta: -0.7, roundsLeft: 2 }
-          },
-          {
-            id: 'b',
-            label: 'Recuperação convencional e improviso tático',
-            hint: 'Custo zero: desfalque por 5 jogos (-1,5 força), mas rende a carta "DM Relâmpago".',
-            cashDelta: 0,
-            moraleDelta: -1,
-            trustDelta: 0,
-            grantCard: 'dm_relampago',
-            effect: { id: 'star_injury', label: 'Craque Lesionado', kind: 'injury', strDelta: -1.5, roundsLeft: 5 }
-          },
-          {
-            id: 'c',
-            label: 'Forçar infiltração e jogar no sacrifício',
-            hint: 'Sem queda de força imediata, mas elenco se irrita (-3 Moral) e diretoria cobra (-3 Confiança).',
-            cashDelta: 0,
-            moraleDelta: -3,
-            trustDelta: -3
-          }
-        ]
-      },
-      {
-        id: 'mid_tactic_read',
-        milestone: 'midseason',
-        tag: 'VIRADA DE TURNO',
-        title: 'Rivais Decifraram Seu Esquema Preferido',
-        summary: `Analistas do Jogada! publicaram um dossiê expondo o padrão tático do ${cName}. Os adversários já marcam a jogada.`,
-        options: [
-          {
-            id: 'a',
-            label: 'Reinventar o time sem o esquema manjado',
-            hint: 'Postura "Ofensivo" bloqueada por 7 jogos, mas surpresa tática dá +1,1 força por 6 jogos e carta "Pressão de Bastidores".',
-            cashDelta: 0,
-            moraleDelta: 1,
-            trustDelta: 2,
-            grantCard: 'bastidores',
-            effect: { id: 'veto_ofensivo', label: 'Reinventando o Esquema (Sem Ofensivo)', kind: 'veto', strDelta: 1.1, vetoedTactic: 'ofensivo', roundsLeft: 7 }
-          },
-          {
-            id: 'b',
-            label: `Contratar consultoria de análise de desempenho (-${formatCash(smallCost)})`,
-            hint: 'Mantém todas as táticas livres e ainda soma +0,8 força por 5 jogos.',
-            cashDelta: -smallCost,
-            moraleDelta: 1,
-            trustDelta: 2,
-            effect: { id: 'analyst_boost', label: 'Ajuste de Análise', kind: 'boost', strDelta: 0.8, roundsLeft: 5 }
-          },
-          {
-            id: 'c',
-            label: 'Bancada de confiança: "Ninguém para nosso estilo"',
-            hint: 'Economiza caixa, mas rivais exploram o padrão (-1,0 força por 4 jogos).',
-            cashDelta: 0,
-            moraleDelta: 1,
-            trustDelta: -2,
-            effect: { id: 'predictable', label: 'Esquema Manjado', kind: 'debuff', strDelta: -1.0, roundsLeft: 4 }
-          }
-        ]
-      },
-      {
-        id: 'mid_dressing_room',
-        milestone: 'midseason',
-        tag: 'VIRADA DE TURNO',
-        title: 'Clima Quente no Vestiário',
-        summary: `Uma discussão entre titulares após o último treino vazou para a rádio Transatlântica 100,3.`,
-        options: [
-          {
-            id: 'a',
-            label: 'Churrasco de integração e conversa franca',
-            hint: `Pequeno custo (-${formatCash(smallCost)}), recupera +3 Moral e acalma a diretoria.`,
-            cashDelta: -smallCost,
-            moraleDelta: 3,
-            trustDelta: 2
-          },
-          {
-            id: 'b',
-            label: 'Aplicar multa disciplinar exemplar',
-            hint: `Gera receita (+${formatCash(smallCost)}) e agrada a diretoria (+3 Confiança), mas esfria o grupo (-2 Moral).`,
-            cashDelta: smallCost,
-            moraleDelta: -2,
-            trustDelta: 3
-          },
-          {
-            id: 'c',
-            label: 'Usar a cobrança como combustível',
-            hint: 'Sem mexer no caixa; rende a carta "Palestra de Vestiário".',
-            cashDelta: 0,
-            moraleDelta: 0,
-            trustDelta: 0,
-            grantCard: 'palestra_fogo'
-          }
-        ]
-      }
-    ],
-
-    final_stretch: [
-      {
-        id: 'end_bicho_sprint',
-        milestone: 'final_stretch',
-        tag: 'RETA FINAL',
-        title: 'Últimas Rodadas: Bicho Extra na Mesa!',
-        summary: `A reta decisiva da temporada chegou para o ${cName}. O capitão sondou a diretoria sobre premiação por desempenho.`,
-        options: [
-          {
-            id: 'a',
-            label: `Liberar bicho gordo pela reta final (-${formatCash(medCost)})`,
-            hint: 'Elenco voa nos jogos decisivos (+1,5 força por 4 jogos e +2 Moral).',
-            cashDelta: -medCost,
-            moraleDelta: 2,
-            trustDelta: 2,
-            effect: { id: 'bicho_final', label: 'Bicho da Reta Final', kind: 'boost', strDelta: 1.5, roundsLeft: 4 }
-          },
-          {
-            id: 'b',
-            label: 'Apelar à história e à camisa do clube',
-            hint: 'Custo zero e garante a carta "Bicho de Vestiário" para o jogo mais quente.',
-            cashDelta: 0,
-            moraleDelta: 1,
-            trustDelta: 1,
-            grantCard: 'bicho_vestiario'
-          },
-          {
-            id: 'c',
-            label: 'Recusar bicho: "Salário em dia já é obrigação"',
-            hint: 'Protege o caixa e agrada conselheiros (+3 Confiança), mas derruba o humor (-2 Moral).',
-            cashDelta: 0,
-            moraleDelta: -2,
-            trustDelta: 3
-          }
-        ]
-      },
-      {
-        id: 'end_jogada_cover',
-        milestone: 'final_stretch',
-        tag: 'RETA FINAL',
-        title: 'Polêmica na Capa do Jornal Jogada!',
-        summary: `A coluna "Bico na Canela" provocou o ${cName} chamando o time de "cavalo paraguaio" antes das rodadas finais.`,
-        options: [
-          {
-            id: 'a',
-            label: 'Colar a capa no vestiário e partir pra cima!',
-            hint: 'Postura "Contra-ataque" vetada por 4 jogos, mas +3 Moral e +1,3 força pela garra.',
-            cashDelta: 0,
-            moraleDelta: 3,
-            trustDelta: 2,
-            effect: { id: 'jogada_fury', label: 'Mordidos com o Jogada! (Sem Contra-atq)', kind: 'veto', strDelta: 1.3, vetoedTactic: 'contra_ataque', roundsLeft: 4 }
-          },
-          {
-            id: 'b',
-            label: 'Lei do silêncio e foco nos bastidores',
-            hint: 'Ganha a carta "Pressão de Bastidores" sem expor o elenco.',
-            cashDelta: 0,
-            moraleDelta: 0,
-            trustDelta: 2,
-            grantCard: 'bastidores'
-          },
-          {
-            id: 'c',
-            label: `Ação de marketing em resposta ao jornal (+${formatCash(smallCost)})`,
-            hint: 'Transforma a zoeira em venda de camisas e engorda o caixa.',
-            cashDelta: smallCost,
-            moraleDelta: 1,
-            trustDelta: 3
-          }
-        ]
-      },
-      {
-        id: 'end_big_offer',
-        milestone: 'final_stretch',
-        tag: 'RETA FINAL',
-        title: 'Proposta Irrecusável por Titular na Reta Final',
-        summary: `Um clube estrangeiro oferece ${formatCash(bigBonus)} à vista por um titular do ${cName} antes das últimas rodadas.`,
-        options: [
-          {
-            id: 'a',
-            label: `Vender agora e encher o cofre (+${formatCash(bigBonus)})`,
-            hint: 'Alivia qualquer dívida (+5 Confiança), mas time perde força na reta final (-1,6 força por 4 jogos).',
-            cashDelta: bigBonus,
-            moraleDelta: -2,
-            trustDelta: 5,
-            effect: { id: 'late_sale', label: 'Desmanche na Reta Final', kind: 'market', strDelta: -1.6, roundsLeft: 4 }
-          },
-          {
-            id: 'b',
-            label: 'Bater o pé e segurar até o fim do ano',
-            hint: 'Elenco fecha com você (+2 Moral) e garante a carta "Blindagem Política".',
-            cashDelta: 0,
-            moraleDelta: 2,
-            trustDelta: 1,
-            grantCard: 'blindagem_politica'
-          },
-          {
-            id: 'c',
-            label: `Cobrir a oferta com bônus de permanência (-${formatCash(smallCost)})`,
-            hint: 'Titular fica voando (+1,1 força por 4 jogos e +2 Moral).',
-            cashDelta: -smallCost,
-            moraleDelta: 2,
-            trustDelta: 0,
-            effect: { id: 'kept_star', label: 'Elenco Fechado até o Fim', kind: 'boost', strDelta: 1.1, roundsLeft: 4 }
-          }
-        ]
-      }
-    ]
-  };
+/** Como o clube terminou o ano: champion, promoted, relegated ou ordinary. */
+function getSeasonSituation(state, club) {
+  const { promoteCount, relegateCount } = getDivisionsConfig(state)[club.div];
+  const sorted = getSortedStandings(state.leagues[club.div], state.clubs);
+  const pos = sorted.findIndex(r => r.clubId === club.id) + 1;
+  if (pos === 1 || state.cup.championId === club.id || state.supercup.winnerId === club.id) return 'champion';
+  if (pos <= promoteCount) return 'promoted';
+  if (pos > sorted.length - relegateCount) return 'relegated';
+  return 'ordinary';
 }
 
 export function triggerMilestoneEvent(state, milestoneKey, options = {}) {
@@ -911,8 +660,9 @@ export function triggerMilestoneEvent(state, milestoneKey, options = {}) {
   if (career.pendingEvent || career.pendingHearing || career.firedState) return null;
   if ((career.triggeredMilestones || []).includes(milestoneKey)) return null;
 
-  const catalog = buildMilestoneEventCatalog(club, club.div);
-  const pool = catalog[milestoneKey];
+  const pool = milestoneKey === 'gala'
+    ? [buildGalaEvent(club, getSeasonSituation(state, club))]
+    : buildMilestoneEventCatalog(club, getDivEconomy(club.div), formatCash)[milestoneKey];
   if (!Array.isArray(pool) || pool.length === 0) return null;
 
   const picked = pool[Math.floor(Math.random() * pool.length)];
@@ -961,6 +711,8 @@ function applyEventOptionToCareer(state, eventObj, opt) {
     } else if (career.upgrades?.scout >= 3) {
       career.morale = clamp(career.morale + 1, CAREER_CONFIG.minMorale, CAREER_CONFIG.maxMorale);
       cardNote = ' (mão cheia → +1 Moral)';
+    } else {
+      cardNote = ' (mão cheia: a carta ficou para trás)';
     }
   } else if ((career.upgrades?.scout || 1) >= 3 && Math.random() < 0.30 && career.cards.length < CAREER_CONFIG.maxCardsInHand) {
     const bonusCardId = drawRandomCardId(true);
@@ -1379,11 +1131,22 @@ function findFollowedResultInDate(state, dateResult, clubId) {
   return null;
 }
 
+/** O que a próxima semana traz, se não tiver jogo: oferta de cartas ou discurso da Gala. */
+function prepareUpcomingWeek(state, options) {
+  const { special } = state.calendar[state.dateIndex] || {};
+  if (!special) return;
+  if (SPECIAL_WEEKS[special].offersCards) offerCardChoice(state, options);
+  if (special === 'gala') triggerMilestoneEvent(state, 'gala', options);
+}
+
 export function processCareerAfterDate(state, dateResult, options = {}) {
   if (!state || state.followedClubId === null) return null;
   const career = ensureCareerState(state);
   const club = getClubById(state, career.clubId);
   if (!career || !club || career.firedState) return null;
+
+  // A oferta de carta vale só para a semana em que apareceu
+  career.cardChoice = null;
 
   // Os prazos contam só as semanas com jogo
   if (dateResult?.type !== 'special') {
@@ -1430,13 +1193,14 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
 
     // Bilheteria em casa (ou cota de 50% em final neutra)
     const stadiumMult = 1 + Math.max(0, (career.upgrades.stadium || 1) - 1) * CAREER_CONFIG.stadiumGateBonusPerLevel;
+    const gateMult = CAREER_CONFIG.cardsCatalog[career.activeMatchCard]?.gateMult ?? 1;
     const moraleFactor = 1 + (career.morale || 0) * 0.015;
     if (isHome || m.isNeutral) {
       let gate = eco.baseGateReceipt;
       if (played.comp === 'cup') gate += eco.cupGateBonus;
       else if (played.comp === 'supercup') gate += eco.cupGateBonus * 2;
       if (m.isNeutral) gate = Math.round(gate * 0.75);
-      const finalGate = Math.max(25, Math.round((gate * stadiumMult * moraleFactor) / 5) * 5);
+      const finalGate = Math.max(25, Math.round((gate * stadiumMult * moraleFactor * gateMult) / 5) * 5);
       career.cash += finalGate;
       addLedgerEntry(career, `Bilheteria vs. ${opp?.abbr || 'Rival'}`, finalGate, state.year);
     }
@@ -1560,6 +1324,7 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
     }
   }
 
+  prepareUpcomingWeek(state, options);
   return { matchOutcome };
 }
 
@@ -1631,6 +1396,7 @@ export function prepareCareerForNewSeason(state) {
   career.marketOffers = buildMarketOffers(club, career.upgrades, 0);
   career.activeEffects = [];
   career.activeMatchCard = null;
+  career.cardChoice = null;
   career.pendingEvent = null;
   career.triggeredMilestones = [];
   career.ultimatum = null;
@@ -1646,6 +1412,7 @@ export function getCareerPendingBadgeCount(state) {
   let count = 0;
   if (career.pendingHearing) count += 1;
   if (career.pendingEvent) count += 1;
+  if (career.cardChoice) count += 1;
   if (career.firedState) count += 1;
   if (!career.sponsor && getLastPlayedDateIndex(state) < 0) count += 1;
   return count;

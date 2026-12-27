@@ -35,6 +35,8 @@ import {
   resetCareerForClub,
   getCareerMatchModifiers,
   useOrArmCard,
+  resolveCardChoice,
+  autoResolveCardChoice,
   chooseSponsor,
   buyCareerUpgrade,
   executeMarketOffer,
@@ -185,6 +187,15 @@ function openPendingCareerModalIfAny(options = {}) {
   return false;
 }
 
+/** Leva à Central, onde está a oferta de cartas da semana. */
+function showCardChoice() {
+  uiState.activeTab = 'central';
+  uiState.centralDateIndex = null;
+  renderApp(state);
+  document.querySelector('.card-choice')?.scrollIntoView({ block: 'center' });
+  showToast('Escolha uma carta ou dispense as três antes de avançar.', 'card');
+}
+
 function guardPendingCareerDecision() {
   const career = ensureCareerState(state);
   if (!career) return false;
@@ -201,6 +212,10 @@ function guardPendingCareerDecision() {
   if (career.pendingEvent) {
     openCareerEventModal(state);
     showToast('Tome sua decisão no evento da Diretoria antes de avançar.', 'briefcase');
+    return true;
+  }
+  if (career.cardChoice) {
+    showCardChoice();
     return true;
   }
   return false;
@@ -1076,7 +1091,7 @@ function skipToNextFollowedClubMatch() {
     processCareerAfterDate(state, dateRes, { autoResolve: false });
     if (dateRes.type !== 'special') lastPlayedRes = dateRes;
     skipped += 1;
-    if (state.career?.pendingEvent || state.career?.pendingHearing || state.career?.firedState) {
+    if (state.career?.pendingEvent || state.career?.pendingHearing || state.career?.firedState || state.career?.cardChoice) {
       break;
     }
   }
@@ -1099,10 +1114,12 @@ function skipToNextFollowedClubMatch() {
   }
   persistAndRender();
   openPendingCareerModalIfAny();
+  if (state.career.cardChoice) showCardChoice();
 }
 
 function simulateSeasonWithCareerAuto() {
   const career = ensureCareerState(state);
+  autoResolveCardChoice(state);
   if (career && career.pendingEvent) {
     const neutral = career.pendingEvent.options.find(o => (o.cashDelta || 0) >= 0) || career.pendingEvent.options[0];
     if (neutral) resolveCareerEventChoice(state, neutral.id);
@@ -1434,6 +1451,18 @@ function setupEventListeners() {
         refreshPreMatchSession(state, uiState.live);
         persistAndRender();
         if (uiState.live?.isPreMatch) mountMatchVisor(uiState.live);
+        break;
+      }
+
+      case 'pick-week-card': {
+        const res = resolveCardChoice(state, target.dataset.cardId || null);
+        if (!res.ok) {
+          showToast(res.error, 'warning');
+          break;
+        }
+        playConfirmSound();
+        showToast(res.card ? `"${res.card.name}" foi para a sua mão.` : 'Cartas dispensadas.', 'card');
+        persistAndRender();
         break;
       }
 

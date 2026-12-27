@@ -1397,6 +1397,28 @@ button, select, input {
   align-items: center;
   gap: 6px;
 }
+.card-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--gold-bg);
+  border: 2px solid var(--gold);
+  border-radius: var(--radius-sm);
+  padding: 13px;
+}
+.card-choice-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.card-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.card-choice-skip { align-self: flex-end; }
 .upcoming-weeks {
   display: flex;
   flex-direction: column;
@@ -4336,7 +4358,8 @@ select.input-select.input-select-sm {
   .season-strip-weeks { gap: 1px; }
   .season-strip-week { border-width: 1px; }
   .special-week-card { padding: 13px; }
-  .special-week-panels { grid-template-columns: 1fr; }
+  .special-week-panels,
+  .card-choice-grid { grid-template-columns: 1fr; }
   .upcoming-week { grid-template-columns: 80px minmax(0, 1fr) auto; gap: 8px; }
   .search-input { width: 100%; min-width: 0; }
   .next-match-body {

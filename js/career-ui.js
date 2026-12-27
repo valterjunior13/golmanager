@@ -23,6 +23,7 @@ import {
 import {
   ensureCareerState,
   formatCash,
+  getCardBlockReason,
   getUpgradeCost,
   getOperatingCostPerDate,
   getCareerMatchModifiers,
@@ -131,11 +132,12 @@ export function renderPreMatchCardsHtml(state) {
     .filter(({ card }) => card && card.kind === 'match');
   if (matchCards.length === 0) return '';
 
-  const hasArmedCard = Boolean(career.activeMatchCard);
   return `
     <div class="prematch-cards">
       <div class="prematch-section-title">${renderIcon('card', { size: 16 })} Cartas para este jogo</div>
-      ${matchCards.map(({ card, index }) => `
+      ${matchCards.map(({ card, index }) => {
+        const blocked = getCardBlockReason(state, card);
+        return `
         <div class="prematch-card-row">
           <span><strong>${escapeHtml(card.name)}:</strong> ${escapeHtml(card.summary)}</span>
           <button
@@ -143,9 +145,10 @@ export function renderPreMatchCardsHtml(state) {
             class="btn btn-sm"
             data-action="use-career-card"
             data-card-index="${index}"
-            ${hasArmedCard ? 'disabled title="Só uma carta por jogo"' : ''}
+            ${blocked ? `disabled title="${escapeHtml(blocked.text)}"` : ''}
           >Usar</button>
-        </div>`).join('')}
+        </div>`;
+      }).join('')}
     </div>`;
 }
 
@@ -301,14 +304,14 @@ export function renderBoardTabHtml(state) {
     </div>` : '';
 
   const cardsHtml = (career.cards || []).length === 0
-    ? '<div style="color:var(--text-muted); font-size:12.5px; padding:12px 4px;">Nenhuma carta na mão no momento. Ganhe novas cartas nos Eventos de Temporada (Pré-temporada, Virada de Turno e Reta Final) e evoluindo a Base &amp; Scout!</div>'
+    ? '<div style="color:var(--text-muted); font-size:12.5px; padding:12px 4px;">Nenhuma carta na mão no momento. Escolha uma nas semanas 2 e 26 e ganhe outras nos eventos, no discurso da Gala e evoluindo a Base &amp; Scout!</div>'
     : `
       <div class="cards-hand-grid">
         ${career.cards.map((cid, idx) => {
           const card = CAREER_CONFIG.cardsCatalog[cid];
           if (!card) return '';
           const isMatch = card.kind === 'match';
-          const disabledArm = isMatch && Boolean(career.activeMatchCard);
+          const blocked = getCardBlockReason(state, card);
           return `
             <div class="career-card-tile ${isMatch ? 'is-match' : 'is-instant'}">
               <div style="display:flex; flex-direction:column; gap:5px;">
@@ -321,9 +324,9 @@ export function renderBoardTabHtml(state) {
                 class="btn btn-sm ${isMatch ? 'btn-live' : 'btn-primary'}"
                 data-action="use-career-card"
                 data-card-index="${idx}"
-                ${disabledArm ? 'disabled' : ''}
+                ${blocked ? `disabled title="${escapeHtml(blocked.text)}"` : ''}
               >
-                ${renderIcon('card', { size: 14 })} ${isMatch ? (disabledArm ? 'Já há carta armada' : 'Armar p/ Próx. Jogo') : 'Usar Agora'}
+                ${renderIcon('card', { size: 14 })} ${blocked ? blocked.short : isMatch ? 'Armar p/ Próx. Jogo' : 'Usar Agora'}
               </button>
             </div>`;
         }).join('')}

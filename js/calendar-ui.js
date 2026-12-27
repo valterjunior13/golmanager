@@ -4,7 +4,7 @@
    Só devolve HTML: quem muda o estado é js/engine.js e js/career.js.
    ========================================================================== */
 
-import { DIV_NAMES, SPECIAL_WEEKS } from './config.js';
+import { CAREER_CONFIG, DIV_NAMES, SPECIAL_WEEKS } from './config.js';
 import {
   getClubById,
   getDateTag,
@@ -85,6 +85,34 @@ function getClubPosition(state, club) {
   return getSortedStandings(state.leagues[club.div], state.clubs).findIndex(r => r.clubId === club.id) + 1;
 }
 
+/** Oferta das semanas 2 e 26: ficar com 1 de 3 cartas. Com a mão cheia, só dá para dispensar ou abrir espaço. */
+function renderCardChoice(career) {
+  if (!career.cardChoice) return '';
+  const { cardsCatalog, maxCardsInHand } = CAREER_CONFIG;
+  const isHandFull = career.cards.length >= maxCardsInHand;
+  const tiles = career.cardChoice.map(id => {
+    const card = cardsCatalog[id];
+    return `
+      <div class="career-card-tile ${card.kind === 'match' ? 'is-match' : 'is-instant'}">
+        <div class="week-panel-main">
+          <span class="career-card-tag">${renderIcon(card.iconKey, { size: 13 })} ${escapeHtml(card.badge)}</span>
+          <div class="career-card-name">${escapeHtml(card.name)}</div>
+          <div class="career-card-desc">${escapeHtml(card.summary)}</div>
+        </div>
+        <button type="button" class="btn btn-primary" data-action="pick-week-card" data-card-id="${id}" ${isHandFull ? 'disabled' : ''}>Ficar com esta</button>
+      </div>`;
+  }).join('');
+  return `
+    <div class="card-choice">
+      <div class="card-choice-head">
+        <strong class="week-panel-title">Escolha uma carta</strong>
+        <span class="week-panel-text">${isHandFull ? 'Mão cheia: use uma carta na Diretoria ou dispense a oferta.' : `Sua mão: ${career.cards.length} de ${maxCardsInHand}`}</span>
+      </div>
+      <div class="card-choice-grid">${tiles}</div>
+      <button type="button" class="btn btn-sm card-choice-skip" data-action="pick-week-card">Dispensar as três</button>
+    </div>`;
+}
+
 function renderDecisionPanel(career) {
   if (career.pendingEvent) {
     return renderPanel({
@@ -156,7 +184,7 @@ function renderGalaPanels(state, club, career) {
         ['supercup', 'Supercopa', state.supercup.winnerId]
       ])
     }),
-    renderClubNumbersPanel(state, club, career)
+    career.pendingEvent ? renderDecisionPanel(career) : renderClubNumbersPanel(state, club, career)
   ];
 }
 
@@ -206,6 +234,7 @@ export function renderSpecialWeekCard(state, club, isWeekInBanner) {
         <h2>${renderIcon('clock', { size: 18 })} ${isWeekInBanner ? `A semana do ${escapeHtml(club.name)}` : `${getDateTag(state, weekIdx)}: ${escapeHtml(date.label)}`}</h2>
         ${isWeekInBanner ? '' : `<span class="week-panel-text">${getSpecialWeekSummary(state, date)}</span>`}
       </div>
+      ${renderCardChoice(career)}
       <div class="special-week-panels">${panels.join('')}</div>
       <div class="next-match-actions">
         <button type="button" class="btn btn-primary" data-action="sim-round">${renderIcon(isLastWeek ? 'flag' : 'play', { size: 17 })} ${isLastWeek ? 'Encerrar a Temporada' : `Avançar para a Semana ${weekIdx + 2}`}</button>

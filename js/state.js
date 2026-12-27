@@ -762,6 +762,13 @@ export function migrateState(raw) {
   if (version < 9) {
     // A temporada em andamento termina com as 46 datas dela; a próxima já nasce com 52 semanas
     version = 9;
+    migrated.saveVersion = 9;
+  }
+
+  // Migração v9 -> v10 (Sprint 14.2a — v1.8.0: escolha de carta em career.cardChoice)
+  if (version < 10) {
+    // Nada a converter: normalizeCareerState cria o campo vazio
+    version = 10;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

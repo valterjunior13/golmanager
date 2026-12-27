@@ -127,6 +127,8 @@ import {
   executeMarketOffer,
   triggerMilestoneEvent,
   resolveCareerEventChoice,
+  resolveCardChoice,
+  getCardBlockReason,
   buildBoardHearing,
   generateJobOffersAfterFiring,
   resolveHearingChoice,
@@ -1275,12 +1277,13 @@ function validateSeasonWeeks(errors) {
     const before = JSON.stringify({ ...st, dateIndex: 0 });
     const week = st.dateIndex + 1;
     const res = executeCurrentDate(st);
+    const after = JSON.stringify({ ...st, dateIndex: 0 });
     processCareerAfterDate(st, res, { autoResolve: true });
     if (st.dateIndex !== week) {
       errors.push(`[Calendário] A semana ${week} não avançou.`);
       return;
     }
-    if (res.type === 'special' && JSON.stringify({ ...st, dateIndex: 0 }) !== before) {
+    if (res.type === 'special' && after !== before) {
       errors.push(`[Calendário] A semana ${week}, sem jogo, mudou o jogo além de avançar o tempo.`);
     }
   }
@@ -1296,6 +1299,83 @@ function validateSeasonWeeks(errors) {
   if (migrated.calendar.length !== 52) {
     errors.push(`[Calendário] A temporada seguinte à migração tem ${migrated.calendar.length} semanas, e não 52.`);
   }
+}
+
+/**
+ * Cartas (v1.8.0): oferta só nas semanas 2 e 26, discurso na 51, limites de uso,
+ * bilheteria dobrada ou pela metade e proteção contra audiência.
+ */
+function validateCardChoices(errors) {
+  const fail = text => errors.push(`[Cartas] ${text}`);
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  resetCareerForClub(st, 0);
+  const { career } = st;
+  career.sponsor = null;
+  const { cardsCatalog } = CAREER_CONFIG;
+  const offers = [];
+  const speeches = [];
+  let homeGates = 0;
+
+  while (st.dateIndex < st.calendar.length) {
+    const next = getClubSeasonGames(st, 0).find(g => g.match && !g.match.played);
+    const isHome = Boolean(next) && !next.match.isNeutral && next.match.homeId === 0;
+    if (Boolean(getCardBlockReason(st, cardsCatalog.espirito_copa)) !== (!next || next.kind === 'league')) fail(`Espírito de Copa liberada na hora errada (semana ${st.dateIndex + 1}).`);
+    if (Boolean(getCardBlockReason(st, cardsCatalog.casa_cheia)) === isHome) fail(`Casa Cheia liberada na hora errada (semana ${st.dateIndex + 1}).`);
+
+    const date = st.calendar[st.dateIndex];
+    const res = executeCurrentDate(st);
+    if (date.type === 'league' && isHome && homeGates < 3) {
+      // Mesma rodada com e sem a carta: a diferença de caixa é só a bilheteria
+      homeGates += 1;
+      const cashWith = cardId => {
+        const copy = structuredClone(st);
+        copy.career.activeMatchCard = cardId;
+        copy.career.morale = 0;
+        const before = copy.career.cash;
+        processCareerAfterDate(copy, res, { autoResolve: true });
+        return copy.career.cash - before;
+      };
+      const gate = getDivEconomy(0).baseGateReceipt;
+      const plain = cashWith(null);
+      if (cashWith('casa_cheia') - plain !== gate || plain - cashWith('ingresso_barato') !== gate / 2) fail('Bilheteria de Casa Cheia ou de Ingresso a Preço de Pão fora do combinado.');
+    }
+    processCareerAfterDate(st, res, {});
+    career.pendingHearing = null;
+    if (career.cardChoice) {
+      offers.push(st.dateIndex + 1);
+      if (new Set(career.cardChoice).size !== 3) fail('A oferta deveria ter 3 cartas diferentes.');
+      career.cards = ['treino_fechado', 'treino_fechado', 'treino_fechado', 'treino_fechado'];
+      if (resolveCardChoice(st, career.cardChoice[0]).ok) fail('Aceitou carta com a mão cheia.');
+      career.cards = [];
+      const [picked] = career.cardChoice;
+      if (!resolveCardChoice(st, picked).ok || career.cards[0] !== picked || career.cardChoice) fail('A carta escolhida não foi para a mão.');
+    }
+    if (career.pendingEvent) {
+      if (career.pendingEvent.milestone === 'gala') speeches.push(st.dateIndex + 1);
+      const missing = career.pendingEvent.options.find(o => o.grantCard && !cardsCatalog[o.grantCard]);
+      if (missing) fail(`Evento promete carta que não existe: ${missing.grantCard}.`);
+      resolveCareerEventChoice(st, 'a');
+    }
+  }
+  if (offers.join() !== '2,26' || speeches.join() !== '51') fail(`Ofertas nas semanas ${offers} e discurso na ${speeches}; esperado 2, 26 e 51.`);
+
+  // Adiar a Reunião: 4 semanas com jogo sem audiência, mesmo com a confiança no chão
+  let earliest = Infinity;
+  for (let i = 0; i < 60; i++) {
+    const crisis = createNewUniverse(null, { needsClubSelection: false });
+    crisis.followedClubId = 0;
+    resetCareerForClub(crisis, 0);
+    while (crisis.dateIndex < 14) executeCurrentDate(crisis);
+    crisis.career.cards = ['adiar_reuniao'];
+    if (!useOrArmCard(crisis, 0).ok) fail('Adiar a Reunião não pôde ser usada.');
+    for (let week = 1; week <= 7 && !crisis.career.pendingHearing; week++) {
+      crisis.career.boardTrust = 0;
+      processCareerAfterDate(crisis, executeCurrentDate(crisis), {});
+      if (crisis.career.pendingHearing) earliest = Math.min(earliest, week);
+    }
+  }
+  if (earliest !== 5) fail(`Com Adiar a Reunião, a primeira audiência veio na semana ${earliest}, e não na 5ª.`);
 }
 
 /**
@@ -1858,6 +1938,7 @@ export function runDiagnostics(seasons = 50) {
   const visorStats = validateVisorAndPenalties(simState, errors);
 
   validateSeasonWeeks(errors);
+  validateCardChoices(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;
@@ -2007,7 +2088,7 @@ export function runDiagnostics(seasons = 50) {
       Meta: '< 2500 KB'
     },
     {
-      Teste: `Migração de Save (v2 a v8 → v${CURRENT_SAVE_VERSION})`,
+      Teste: `Migração de Save (v2 a v9 → v${CURRENT_SAVE_VERSION})`,
       Resultado: migrationOk ? `OK (legado 32 preservado, saveVersion = ${CURRENT_SAVE_VERSION})` : 'FALHOU',
       Meta: `saveVersion = ${CURRENT_SAVE_VERSION}`
     },
