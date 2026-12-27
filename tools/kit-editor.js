@@ -22,6 +22,7 @@ import { escapeHtml, renderIcon } from '../js/icons.js';
 
 const MAX_EXTRA_COLORS = 12;
 const TILE_SIZE = 60;
+const PREVIEW_SIZE = 116; // camisa e calção na mesma escala
 
 // Partes que recebem cor: rótulo, leitura e gravação no uniforme
 const PARTS = {
@@ -114,13 +115,13 @@ const swatch = hex => `<span class="kit-swatch-dot" style="background:${hex}"></
 function renderPreviews(kits) {
   const uniform = (slot, label) => `
     <button type="button" class="kit-card ${view.slot === slot ? 'selected' : ''}" data-kit-slot="${slot}" data-kit-key="slot-${slot}" aria-pressed="${view.slot === slot}">
-      <strong>${label}</strong>${renderShirtSvg(kits[slot], 130)}${renderShortsSvg(kits[slot], 84)}
+      <strong>${label}</strong>${renderShirtSvg(kits[slot], PREVIEW_SIZE)}${renderShortsSvg(kits[slot], PREVIEW_SIZE)}
       <span class="kit-card-hint">${view.slot === slot ? 'Editando' : 'Editar'}</span>
     </button>`;
   const keeper = getKeeperKit(kits.gk);
   return `${uniform('k1', 'Uniforme 1')}${uniform('k2', 'Uniforme 2')}
     <div class="kit-card">
-      <strong>Goleiro</strong>${renderShirtSvg(keeper, 130)}${renderShortsSvg(keeper, 84)}
+      <strong>Goleiro</strong>${renderShirtSvg(keeper, PREVIEW_SIZE)}${renderShortsSvg(keeper, PREVIEW_SIZE)}
       <div class="kit-keeper" role="group" aria-label="Camisa do goleiro"><span>Camisa do goleiro:</span>
         ${KEEPER_COLORS.map(k => `<button type="button" class="kit-swatch ${kits.gk === k.id ? 'selected' : ''}" style="background:${k.hex}" data-kit-keeper="${k.id}" data-kit-key="gk-${k.id}" aria-label="${k.label}" title="${k.label}" aria-pressed="${kits.gk === k.id}"></button>`).join('')}
       </div>

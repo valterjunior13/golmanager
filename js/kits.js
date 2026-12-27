@@ -378,11 +378,12 @@ export function renderShirtSvg(kit, width = 100) {
   return `<svg class="kit-shirt" viewBox="0 8 100 88" width="${width}" height="${Math.round(width * 0.88)}" aria-hidden="true"><defs><clipPath id="${uid}"><path d="${outline}"/></clipPath></defs><g clip-path="url(#${uid})">${buildKitBody(kit)}${sleeves}${collar}<path d="M33,14 L26,44 M67,14 L74,44" fill="none" stroke="${INK}" stroke-opacity="0.35" stroke-width="1.2"/></g><path d="${outline}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
 }
 
-export function renderShortsSvg(kit, width = 64) {
+/** Mesma escala da camisa (100 unidades de largura): com a mesma width, a cintura encaixa na barra. */
+export function renderShortsSvg(kit, width = 100) {
   kitUidCounter += 1;
   const uid = `kit_${kitUidCounter}`;
   const [base, side] = kit.sh;
-  const outline = 'M20,3 L80,3 L89,42 L55,44 L50,20 L45,44 L11,42 Z';
-  const sides = side ? `<path d="M18,0 L29,0 L21,50 L8,50 Z M82,0 L71,0 L79,50 L92,50 Z" fill="${side}"/>` : '';
-  return `<svg class="kit-shorts" viewBox="0 0 100 47" width="${width}" height="${Math.round(width * 0.47)}" aria-hidden="true"><defs><clipPath id="${uid}"><path d="${outline}"/></clipPath></defs><g clip-path="url(#${uid})">${rect(0, 0, 100, 50, base)}${sides}<path d="M18,8 H82" stroke="${INK}" stroke-opacity="0.35" stroke-width="1.2"/></g><path d="${outline}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+  const outline = 'M26,3 L74,3 L82,48 L54,50 L50,25 L46,50 L18,48 Z';
+  const sides = side ? `<path d="M24,0 L35,0 L26,53 L14,53 Z M76,0 L65,0 L74,53 L86,53 Z" fill="${side}"/>` : '';
+  return `<svg class="kit-shorts" viewBox="0 0 100 53" width="${width}" height="${Math.round(width * 0.53)}" aria-hidden="true"><defs><clipPath id="${uid}"><path d="${outline}"/></clipPath></defs><g clip-path="url(#${uid})">${rect(0, 0, 100, 53, base)}${sides}<path d="M18,9 H82" stroke="${INK}" stroke-opacity="0.35" stroke-width="1.2"/></g><path d="${outline}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
 }
