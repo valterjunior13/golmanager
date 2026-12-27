@@ -269,7 +269,7 @@ function renderTopicBody(topicId) {
             <li>Escolha o modo de envio:
               <ul class="manual-sublist">
                 <li><strong>Iniciar Novo Universo com este Clube (Recomendado):</strong> escolha em qual divisão (Séries A–D) ele vai estrear e qual dos 20 clubes daquela série ele substituirá. O jogo abre direto na <strong>Tela Clássica de Seleção</strong> com o seu clube em destaque pronto para dar o pontapé inicial em ${INITIAL_YEAR}!</li>
-                <li><strong>Atualizar Clube no Save Atual:</strong> substitui o nome, sigla, cidade e escudo de um time dentro do seu campeonato já em andamento, preservando toda a tabela, calendário e histórico.</li>
+                <li><strong>Atualizar Clube no Save Atual:</strong> substitui o nome, sigla, cidade e escudo de um time dentro do seu campeonato já em andamento, preservando toda a tabela, calendário e histórico. A força do clube fica como está no save, a menos que você marque <strong>Mudar a força</strong> e escolha outra.</li>
               </ul>
             </li>
           </ol>

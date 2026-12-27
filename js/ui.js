@@ -94,6 +94,7 @@ import {
   renderLiveMatchesHtml,
   updateLiveView
 } from './match-ui.js';
+import { initStrengthChoice, refreshStrengthChoice, renderStrengthChoiceHtml } from './strength-choice.js';
 
 // Re-exportações para manter contrato estável com js/main.js e js/dev-tools.js
 export {
@@ -2606,7 +2607,7 @@ function renderSlotOptionsHtml(clubs, divIdx) {
  * 'new' usa as divisões originais, porque é assim que um novo universo começa;
  * 'replace' usa as divisões do save em andamento.
  */
-function renderImportClubOptionHtml({ target, clubs, divIdx, icon, title, divLabel, slotLabel, buttonIcon, buttonText }) {
+function renderImportClubOptionHtml({ target, clubs, divIdx, icon, title, divLabel, slotLabel, buttonIcon, buttonText, extraHtml = '' }) {
   const isNew = target === 'new';
   const divOptions = DIV_NAMES.map((n, i) =>
     `<option value="${i}" ${i === divIdx ? 'selected' : ''}>${n}</option>`
@@ -2629,6 +2630,7 @@ function renderImportClubOptionHtml({ target, clubs, divIdx, icon, title, divLab
           </select>
         </div>
       </div>
+      ${extraHtml}
       <button type="button" class="btn ${isNew ? 'btn-primary' : ''}" data-action="confirm-import-club-${target}">
         ${renderIcon(buttonIcon, { size: 16 })} ${buttonText}
       </button>
@@ -2640,6 +2642,7 @@ export function updateImportClubSlotOptions(state, target, divIdx) {
   if (sel) {
     sel.innerHTML = renderSlotOptionsHtml(target === 'new' ? INITIAL_CLUBS_DATA : state.clubs, divIdx);
   }
+  refreshStrengthChoice();
 }
 
 export function openImportClubModal(state, clubData) {
@@ -2680,13 +2683,18 @@ export function openImportClubModal(state, clubData) {
       clubs: state.clubs,
       divIdx: targetDiv,
       icon: 'swap',
-      title: 'Atualizar Identidade no Save Atual (mantém força, tabela e histórico)',
+      title: 'Atualizar Clube no Save Atual (mantém tabela e histórico)',
       divLabel: 'Divisão no save atual',
       slotLabel: 'Clube a atualizar',
       buttonIcon: 'swap',
-      buttonText: 'Atualizar no Save Atual'
+      buttonText: 'Atualizar no Save Atual',
+      extraHtml: renderStrengthChoiceHtml()
     })}
   `);
+
+  const slotSel = document.getElementById('importClubSlot-replace');
+  slotSel?.addEventListener('change', refreshStrengthChoice);
+  initStrengthChoice(() => getClubById(state, Number(slotSel?.value)), clubData.str);
 }
 
 /* ==========================================================================

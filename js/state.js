@@ -219,8 +219,9 @@ export function createUniverseWithCustomClub(clubPayload, targetSlotId, baseCata
 }
 
 /**
- * Atualiza a identidade (nome, sigla, cidade, escudo e opcionalmente força) de um clube
- * dentro de um save já existente, preservando o ID interno, tabelas, calendário e histórico.
+ * Atualiza a identidade (nome, sigla, cidade e escudo) de um clube dentro de um save já
+ * existente, preservando o ID interno, tabelas, calendário e histórico. A força só muda
+ * se options.newStrength for um número.
  */
 export function injectClubIntoExistingState(state, clubPayload, targetClubId, options = {}) {
   if (!state || !Array.isArray(state.clubs)) {
@@ -231,7 +232,8 @@ export function injectClubIntoExistingState(state, clubPayload, targetClubId, op
     return { ok: false, error: 'Clube alvo não encontrado no save atual.' };
   }
 
-  const clean = sanitizeClubPayload(clubPayload, target.id);
+  const hasNewStrength = Number.isFinite(options.newStrength);
+  const clean = sanitizeClubPayload(hasNewStrength ? { ...clubPayload, str: options.newStrength } : clubPayload, target.id);
   const uniqueAbbr = ensureUniqueAbbrInList(clean.abbr, state.clubs, target.id);
 
   target.name = clean.name;
@@ -239,7 +241,7 @@ export function injectClubIntoExistingState(state, clubPayload, targetClubId, op
   target.city = clean.city;
   target.crest = clean.crest;
 
-  if (options.updateStrength) {
+  if (hasNewStrength) {
     target.str = clean.str;
     target.baseStr = clean.str;
   }

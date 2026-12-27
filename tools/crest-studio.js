@@ -52,6 +52,12 @@ import {
 } from '../js/icons.js';
 import { renderManualModalHtml } from '../js/manuals.js';
 import { downloadTextFile } from '../js/download.js';
+import {
+  initStrengthChoice,
+  readStrengthChoice,
+  refreshStrengthChoice,
+  renderStrengthChoiceHtml
+} from '../js/strength-choice.js';
 
 const STUDIO_STORAGE_KEY = 'golmanager_crest_studio_draft_v1';
 
@@ -749,6 +755,12 @@ function fillSlotOptions(selectId, clubsList, divIdx) {
   ).join('');
 }
 
+/** Clube do save escolhido para dar lugar ao da Oficina. */
+function getClubToReplace() {
+  const slotId = Number(document.getElementById('sendReplaceSlotSelect')?.value);
+  return studioState.cachedGameSave?.clubs.find(c => c.id === slotId) || null;
+}
+
 function openSendToGameModal() {
   const club = getSelectedClub();
   if (!club) return;
@@ -761,6 +773,7 @@ function openSendToGameModal() {
   const replaceFields = document.getElementById('sendReplaceFields');
   const replaceDivSel = document.getElementById('sendReplaceDivSelect');
   const replaceBtn = document.getElementById('btnConfirmSendReplace');
+  const strengthBox = document.getElementById('sendReplaceStrength');
 
   const hasSvg = Boolean(club.crest && club.crest.customSvg);
   if (previewEl) {
@@ -794,12 +807,17 @@ function openSendToGameModal() {
     if (replaceFields) replaceFields.classList.remove('hidden');
     if (replaceDivSel) replaceDivSel.value = String(club.div);
     fillSlotOptions('sendReplaceSlotSelect', existingSave.clubs, club.div);
+    if (strengthBox) {
+      strengthBox.innerHTML = renderStrengthChoiceHtml();
+      initStrengthChoice(getClubToReplace, club.str);
+    }
     if (replaceBtn) replaceBtn.disabled = false;
   } else {
     if (replaceStatus) {
       replaceStatus.textContent = 'Nenhum save ativo encontrado neste navegador ainda. Use a opção "Iniciar Novo Universo" acima para começar!';
     }
     if (replaceFields) replaceFields.classList.add('hidden');
+    if (strengthBox) strengthBox.innerHTML = '';
     if (replaceBtn) replaceBtn.disabled = true;
   }
 
@@ -1217,8 +1235,10 @@ function setupEvents() {
     const save = studioState.cachedGameSave;
     if (save && Array.isArray(save.clubs)) {
       fillSlotOptions('sendReplaceSlotSelect', save.clubs, Number(e.target.value) || 0);
+      refreshStrengthChoice();
     }
   });
+  document.getElementById('sendReplaceSlotSelect')?.addEventListener('change', refreshStrengthChoice);
 
   document.getElementById('btnConfirmSendNew')?.addEventListener('click', () => {
     const club = getSelectedClub();
@@ -1269,7 +1289,7 @@ function setupEvents() {
     if (!club || !save || !slotSel) return;
 
     const slotId = Number(slotSel.value);
-    const res = injectClubIntoExistingState(save, club, slotId, { updateStrength: false });
+    const res = injectClubIntoExistingState(save, club, slotId, { newStrength: readStrengthChoice() });
     if (!res.ok) {
       showToast(res.error || 'Não foi possível atualizar o clube.', 'warning');
       return;

@@ -56,6 +56,7 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { downloadTextFile } from './download.js';
+import { readStrengthChoice } from './strength-choice.js';
 import { runDiagnostics } from './diagnostics.js';
 import {
   initDevTools,
@@ -2081,7 +2082,8 @@ function setupEventListeners() {
         const slotSel = document.getElementById('importClubSlot-replace');
         if (!clubData || !slotSel) break;
         const slotId = Number(slotSel.value);
-        const res = injectClubIntoExistingState(state, clubData, slotId, { updateStrength: false });
+        const newStrength = readStrengthChoice();
+        const res = injectClubIntoExistingState(state, clubData, slotId, { newStrength });
         if (!res.ok) {
           showToast(res.error || 'Erro ao atualizar clube.', 'warning');
           break;
@@ -2094,7 +2096,7 @@ function setupEventListeners() {
         showToast(
           res.adjustedAbbr
             ? `Identidade atualizada para "${res.club.name}" (sigla ${res.adjustedAbbr})!`
-            : `Identidade de "${res.club.name}" atualizada no save atual!`,
+            : `"${res.club.name}" atualizado no save atual${newStrength === null ? '' : `, com força ${res.club.str}`}!`,
           'swap'
         );
         break;

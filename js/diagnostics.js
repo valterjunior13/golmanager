@@ -68,6 +68,7 @@ import {
 } from './match-canvas.js';
 import {
   createNewUniverse,
+  injectClubIntoExistingState,
   createUniverseWithCustomClub,
   migrateState,
   validateLeaguePack80
@@ -302,6 +303,21 @@ function validateRetiredCrestOptions(errors) {
       }
     });
   }
+}
+
+/** Trocar um clube no save mantém a força, a menos que uma nova seja escolhida; o resto do save não muda. */
+function validateClubReplacementStrength(errors) {
+  const base = createNewUniverse(null, { needsClubSelection: false });
+  const payload = { ...base.clubs[0], name: 'Clube Trocado', abbr: 'TRC', str: 60 };
+  const others = st => JSON.stringify({ ...st, clubs: st.clubs.filter(c => c.id !== 5) });
+  [[undefined, base.clubs[5].str], [null, base.clubs[5].str], [77, 77], [200, 92]].forEach(([newStrength, expected]) => {
+    const st = structuredClone(base);
+    const res = injectClubIntoExistingState(st, payload, 5, { newStrength });
+    const club = st.clubs.find(c => c.id === 5);
+    if (!res.ok || club.name !== 'Clube Trocado' || club.str !== expected || club.baseStr !== expected || others(st) !== others(base)) {
+      errors.push(`[Oficina] Trocar clube com nova força ${newStrength} deixou força ${club.str} (esperado ${expected}) ou mexeu em outro clube.`);
+    }
+  });
 }
 
 function validateCustomSvgAndLeagueUpload(errors) {
@@ -1635,6 +1651,7 @@ export function runDiagnostics(seasons = 50) {
   const iconsChecked = validateIconsCatalog(errors);
   const crestsChecked = validateCrestsAndCatalogIntegrity(simState, errors);
   validateRetiredCrestOptions(errors);
+  validateClubReplacementStrength(errors);
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
   const careerStats = validateCareerSystem(errors);
