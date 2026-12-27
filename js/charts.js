@@ -4,7 +4,7 @@
    ========================================================================== */
 
 import { DIV_NAMES } from './config.js';
-import { getAccessibleClubColor, renderCrest } from './crests.js';
+import { getAccessibleClubColor, getDistinctClubColor, renderCrest } from './crests.js';
 import { escapeHtml, renderTrophyIcon, renderTrophyRepeat } from './icons.js';
 import {
   getDivisionsConfig,
@@ -72,6 +72,31 @@ function selectEvolutionRows(state, league, sortedRows, filter, selectedClubIds)
   return sortedRows.filter(r => chosenIds.has(r.clubId));
 }
 
+/** Cinza das linhas de fundo quando só o clube do jogador fica em destaque. */
+export const CHART_NEUTRAL_COLORS = { light: '#94a3b8', dark: '#7e8ea8' };
+
+/**
+ * Diz se o destaque de um clube só faz sentido: o clube do jogador precisa estar na divisão
+ * exibida e o filtro não pode ser a Seleção, em que o jogador escolhe quem comparar.
+ */
+export function canHighlightFollowedClub(state, divIdx, filter) {
+  const league = state.leagues[divIdx];
+  return Boolean(league && league.table[state.followedClubId]) && filter !== 'custom';
+}
+
+/**
+ * Cor de cada linha da Evolução. Em destaque, só o clube do jogador tem cor; com todas as
+ * cores, quem se confunde com ele usa outra cor própria ou, sem opção, o cinza.
+ */
+function getEvolutionLineColor(club, followedClub, theme, highlightOnly) {
+  const neutral = CHART_NEUTRAL_COLORS[theme];
+  if (!followedClub) return getAccessibleClubColor(club, theme);
+  const followedColor = getDistinctClubColor(followedClub, theme, neutral) || getAccessibleClubColor(followedClub, theme);
+  if (club.id === followedClub.id) return followedColor;
+  if (highlightOnly) return neutral;
+  return getDistinctClubColor(club, theme, followedColor) || neutral;
+}
+
 /**
  * 1. Gráfico de Evolução de Posição na Temporada (Bump Chart por Divisão)
  */
@@ -92,6 +117,8 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
   const filter = options.filter || (clubCount > 10 ? 'top' : 'all');
   const visibleRows = selectEvolutionRows(state, league, sortedRows, filter, options.selectedClubIds);
   const isCrowded = visibleRows.length > 10;
+  const highlightOnly = !options.showAllColors && canHighlightFollowedClub(state, divIdx, filter);
+  const followedClub = league.table[state.followedClubId] ? getClubById(state, state.followedClubId) : null;
 
   const theme = getCurrentTheme();
   const W = 820;
@@ -148,24 +175,30 @@ export function renderPositionEvolutionChart(state, divIdx, options = {}) {
   drawOrder.forEach(row => {
     const club = getClubById(state, row.clubId);
     if (!club) return;
-    const lineColor = getAccessibleClubColor(club, theme);
+    const lineColor = getEvolutionLineColor(club, followedClub, theme, highlightOnly);
     const isFollowed = state.followedClubId === club.id;
+    const isBackground = highlightOnly && !isFollowed;
     const strokeW = isFollowed ? 3.5 : (isCrowded ? 1.7 : 2.4);
-    const opacity = state.followedClubId !== null && !isFollowed && league.table[state.followedClubId]
-      ? (isCrowded ? 0.35 : 0.55)
-      : (isCrowded ? 0.8 : 0.95);
-    const dotRadius = isFollowed ? 4.2 : (isCrowded ? 2.3 : 3.4);
+    let opacity = isCrowded && !isFollowed ? 0.8 : 0.95;
+    if (isBackground) opacity = isCrowded ? 0.5 : 0.7;
+    else if (followedClub && !isFollowed) opacity = isCrowded ? 0.6 : 0.75;
+    let dotRadius = isFollowed ? 4.2 : (isCrowded ? 2.3 : 3.4);
+    if (isBackground) dotRadius = 1.6;
+    // Bolinha de fundo é pequena: a borda invisível mantém fácil passar o mouse nela
+    const dotStroke = isBackground
+      ? 'stroke="transparent" stroke-width="7"'
+      : `stroke="var(--bg-panel)" stroke-width="${isCrowded ? 0.7 : 1.1}"`;
 
     const pts = row.posHistory
       .map((pos, rIdx) => `${xFor(rIdx).toFixed(1)},${yFor(pos).toFixed(1)}`)
       .join(' ');
-    linesSvg += `<polyline fill="none" stroke="${lineColor}" stroke-width="${strokeW}" stroke-opacity="${opacity}" points="${pts}" />`;
+    linesSvg += `<polyline data-club-id="${club.id}" fill="none" stroke="${lineColor}" stroke-width="${strokeW}" stroke-opacity="${opacity}" points="${pts}" />`;
 
     row.posHistory.forEach((pos, rIdx) => {
       const cx = xFor(rIdx).toFixed(1);
       const cy = yFor(pos).toFixed(1);
       const tip = escAttr(`<strong>${escapeHtml(club.name)}</strong><br>Rodada ${rIdx + 1}: ${pos}º lugar`);
-      linesSvg += `<circle cx="${cx}" cy="${cy}" r="${dotRadius}" fill="${lineColor}" stroke="var(--bg-panel)" stroke-width="${isCrowded ? 0.7 : 1.1}" opacity="${opacity}" class="svg-tip-target" data-tip="${tip}" />`;
+      linesSvg += `<circle cx="${cx}" cy="${cy}" r="${dotRadius}" fill="${lineColor}" ${dotStroke} opacity="${opacity}" class="svg-tip-target" data-tip="${tip}" />`;
     });
 
     const lastPos = row.posHistory[row.posHistory.length - 1];

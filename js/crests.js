@@ -253,31 +253,86 @@ function mixHex(hexA, hexB, factor) {
   );
 }
 
+export function colorDistanceRgb(hexA, hexB) {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const dr = a.r - b.r;
+  const dg = a.g - b.g;
+  const db = a.b - b.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+/** Cores do SVG próprio, das mais para as menos marcantes (cromáticas, escuras, quase brancas). */
+export function extractColorsFromCustomSvg(svgStr) {
+  if (typeof svgStr !== 'string' || !svgStr) return [];
+  const counts = new Map();
+  const addColor = hex => {
+    const norm = normalizeHex(hex);
+    counts.set(norm, (counts.get(norm) || 0) + 1);
+  };
+
+  const hexMatches = svgStr.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/g) || [];
+  hexMatches.forEach(addColor);
+
+  const rgbRegex = /rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/gi;
+  let m;
+  while ((m = rgbRegex.exec(svgStr)) !== null) {
+    addColor(rgbToHex(Number(m[1]), Number(m[2]), Number(m[3])));
+  }
+
+  const scored = [...counts.entries()].map(([hex, count]) => {
+    const { r, g, b } = hexToRgb(hex);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const sat = max === 0 ? 0 : (max - min) / max;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const isNearWhite = lum > 232 && sat < 0.15;
+    const isChromatic = sat >= 0.22 && lum > 22 && lum < 235;
+    const tier = isChromatic ? 3 : !isNearWhite ? 2 : 1;
+    return { hex, count, tier };
+  });
+
+  scored.sort((a, b) => (b.tier !== a.tier ? b.tier - a.tier : b.count - a.count));
+  return scored.map(item => item.hex);
+}
+
+/** Cores que representam o clube nos gráficos: as do SVG próprio ou, sem ele, c1, c2 e c3. */
+function getChartColorCandidates(club) {
+  const crest = getClubCrestConfig(club);
+  const svgColors = crest.customSvg ? extractColorsFromCustomSvg(crest.customSvg) : [];
+  return svgColors.length > 0 ? svgColors : [crest.c1, crest.c2, crest.c3];
+}
+
+const CHART_MIN_CONTRAST = 3.2;
+const getChartBackground = theme => (theme === 'light' ? '#ffffff' : '#111923');
+
 /**
  * Garante uma cor de alto contraste para linhas e barras nos gráficos SVG,
  * evitando clubes pretos invisíveis no modo escuro e brancos no modo claro.
  */
 export function getAccessibleClubColor(club, theme = 'dark') {
-  const bg = theme === 'light' ? '#ffffff' : '#111923';
-  const minContrast = 3.2;
-  const crest = getClubCrestConfig(club);
-
-  const candidates = [crest.c1, crest.c2, crest.c3];
-  for (const col of candidates) {
-    if (getContrastRatio(col, bg) >= minContrast) {
-      return col;
-    }
-  }
+  const bg = getChartBackground(theme);
+  const candidates = getChartColorCandidates(club);
+  const accessible = candidates.find(col => getContrastRatio(col, bg) >= CHART_MIN_CONTRAST);
+  if (accessible) return accessible;
 
   const target = theme === 'light' ? '#0f172a' : '#f8fafc';
   for (let step = 1; step <= 10; step++) {
-    const adjusted = mixHex(crest.c1, target, step * 0.09);
-    if (getContrastRatio(adjusted, bg) >= minContrast) {
+    const adjusted = mixHex(candidates[0], target, step * 0.09);
+    if (getContrastRatio(adjusted, bg) >= CHART_MIN_CONTRAST) {
       return adjusted;
     }
   }
 
   return theme === 'light' ? '#1e293b' : '#e2e8f0';
+}
+
+/** Cor do clube que não se confunde com `avoidHex`, ou null se nenhuma das suas serve. */
+export function getDistinctClubColor(club, theme, avoidHex) {
+  const bg = getChartBackground(theme);
+  return [getAccessibleClubColor(club, theme), ...getChartColorCandidates(club)].find(col =>
+    getContrastRatio(col, bg) >= CHART_MIN_CONTRAST && colorDistanceRgb(col, avoidHex) >= 55
+  ) || null;
 }
 
 /* ==========================================================================

@@ -242,7 +242,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>Defina um <code>viewBox</code> quadrado ou levemente vertical</strong> (ex.: <code>viewBox="0 0 100 100"</code> ou <code>0 0 80 92</code>) sem sobras gigantes transparentes ao redor.</li>
             <li><strong>Pense nos 18px e 24px:</strong> linhas muito finas e textos minúsculos viram borrão nas tabelas e na Copa. Formas vetoriais limpas e cores de alto contraste ficam nítidas em qualquer tela.</li>
-            <li><strong>Ajuste as cores c1 / c2 / c3 do clube:</strong> mesmo usando SVG próprio, essas cores continuam definindo a cor do seu time nos <strong>Gráficos de Evolução</strong>. Já os uniformes do <strong>Visor Pixel-Art</strong> e a barra de pressão usam as cores principais do próprio SVG.</li>
+            <li><strong>Cores do clube:</strong> com SVG próprio, os <strong>gráficos</strong>, os uniformes do <strong>Visor Pixel-Art</strong> e a barra de pressão usam as cores principais do próprio SVG. As cores c1 / c2 / c3 só valem se nenhuma cor for reconhecida nele (escreva as cores como <code>#rrggbb</code> ou <code>rgb()</code>).</li>
             <li><strong>Evite PNG/JPG embutido dentro do SVG:</strong> tags <code>&lt;image&gt;</code> são removidas automaticamente para manter nitidez vetorial e não lotar a memória do navegador.</li>
           </ul>
         </div>
@@ -314,6 +314,7 @@ function renderTopicBody(topicId) {
           <h4>${renderIcon('star-full', { size: 15 })} Escolher &amp; Comandar seu Clube (Modo Carreira v1.0)</h4>
           <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Durante o campeonato, gerencie finanças, patrocínios, upgrades, cartas e decisões na aba <strong>${renderIcon('briefcase', { size: 13 })} Diretoria</strong> — e, quando quiser buscar novos ares, negocie sua transferência para outro clube pelo topo ou pelo Perfil.</p>
           <p><strong>Perfil do Clube:</strong> clique no nome de qualquer clube para ver títulos, os jogos disputados e os próximos (com filtro por liga e Copa), temporadas anteriores, o estado dele no mapa e os selos de <em>Atual campeão</em>, <em>Primeira vez</em> ou <em>De volta</em> a uma série depois de um acesso.</p>
+          <p><strong>Gráfico de Evolução:</strong> na aba <em>Gráficos &amp; Análises</em>, só a linha do seu clube aparece em cor. A chave <em>Cores de todos os clubes</em> colore as demais. O <em>Quadro Geral de Títulos</em> fica na aba <em>Histórico &amp; Hall da Fama</em>.</p>
           <p style="font-size:11px; color:var(--text-muted);">Mapa do Brasil adaptado de <a href="https://mapsvg.com/maps/brazil" target="_blank" rel="noopener">MapSVG</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
         </div>
 

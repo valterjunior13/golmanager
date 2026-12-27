@@ -1949,6 +1949,12 @@ function setupEventListeners() {
         renderApp(state);
         break;
 
+      case 'toggle-chart-colors':
+        uiState.chartShowAllColors = !uiState.chartShowAllColors;
+        playClickSound();
+        renderApp(state);
+        break;
+
       case 'toggle-chart-club': {
         const cid = Number(target.dataset.clubId);
         const idx = uiState.chartSelectedIds.indexOf(cid);

@@ -40,6 +40,7 @@ import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.
 import { isLegacyUniverse, getStateStorageStats } from './state.js';
 import {
   renderPositionEvolutionChart,
+  canHighlightFollowedClub,
   renderRankingBarChart,
   renderTitlesStackedChart,
   renderClubStrengthHistoryChart
@@ -1435,6 +1436,17 @@ function renderChartsTab(state) {
         </button>`).join('')}
     </div>` : '';
 
+  const evolutionFilter = isLargeLeague ? uiState.chartFilter : 'all';
+  const canHighlight = canHighlightFollowedClub(state, uiState.chartDiv, evolutionFilter);
+  const allColorsOn = uiState.chartShowAllColors || !canHighlight;
+  const colorSwitchTitle = canHighlight
+    ? 'Ligada: cada clube na sua cor. Desligada: só o seu clube em cor.'
+    : 'Sempre ligada na Seleção e nas séries em que o seu clube não joga.';
+  const colorSwitchHtml = `
+    <button type="button" class="chart-color-switch ${allColorsOn ? 'on' : ''}" role="switch" aria-checked="${allColorsOn}" data-action="toggle-chart-colors" title="${colorSwitchTitle}" ${canHighlight ? '' : 'disabled'}>
+      <span class="chart-color-switch-track" aria-hidden="true"></span> Cores de todos os clubes
+    </button>`;
+
   let customChipsHtml = '';
   if (isLargeLeague && uiState.chartFilter === 'custom') {
     const sorted = getSortedStandings(league, state.clubs);
@@ -1462,30 +1474,25 @@ function renderChartsTab(state) {
             <select class="input-select" data-action="set-chart-div">${divOptions}</select>
           </div>
         </div>
-        ${filterBarHtml}
+        <div class="chart-toolbar">
+          ${filterBarHtml}
+          ${colorSwitchHtml}
+        </div>
         ${customChipsHtml}
         <div class="chart-box">
           ${renderPositionEvolutionChart(state, uiState.chartDiv, {
-            filter: isLargeLeague ? uiState.chartFilter : 'all',
-            selectedClubIds: uiState.chartSelectedIds
+            filter: evolutionFilter,
+            selectedClubIds: uiState.chartSelectedIds,
+            showAllColors: uiState.chartShowAllColors
           })}
         </div>
       </div>
 
-      <div class="grid-equal">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">${renderIcon('ranking', { size: 18 })} Top 12 — Ranking Nacional</div>
-          </div>
-          <div class="chart-box">${renderRankingBarChart(state)}</div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">${renderIcon('ranking', { size: 18 })} Top 12 — Ranking Nacional</div>
         </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">${renderTrophyIcon('supercup', 18)} Quadro Geral de Títulos</div>
-          </div>
-          <div class="chart-box">${renderTitlesStackedChart(state)}</div>
-        </div>
+        <div class="chart-box chart-box--narrow">${renderRankingBarChart(state)}</div>
       </div>
 
       <div class="card">
@@ -1759,6 +1766,12 @@ function renderHistoryTab(state) {
 
   return `
     ${recordsHtml}
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header">
+        <div class="card-title">${renderTrophyIcon('supercup', 18)} Quadro Geral de Títulos</div>
+      </div>
+      <div class="chart-box">${renderTitlesStackedChart(state)}</div>
+    </div>
     <div class="card">
       <div class="card-header">
         <div class="card-title">${renderIcon('history', { size: 18 })} Campeões por Temporada</div>

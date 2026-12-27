@@ -9,7 +9,13 @@ import {
   TACTICS_CONFIG,
   ENGINE_CONFIG
 } from './config.js';
-import { renderCrest } from './crests.js';
+import {
+  renderCrest,
+  isValidHexColor,
+  normalizeHex,
+  colorDistanceRgb,
+  extractColorsFromCustomSvg
+} from './crests.js';
 import {
   escapeHtml,
   renderIcon,
@@ -568,78 +574,10 @@ function setHtmlIfChanged(id, html) {
   lastHtml.set(el, html);
 }
 
-function normalizeHex6(raw) {
-  if (typeof raw !== 'string') return null;
-  const s = raw.trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(s)) return s;
-  if (/^#[0-9a-f]{3}$/.test(s)) {
-    return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
-  }
-  return null;
-}
-
-function hexToRgb(hex) {
-  const h = normalizeHex6(hex);
-  if (!h) return { r: 128, g: 128, b: 128 };
-  return {
-    r: parseInt(h.slice(1, 3), 16),
-    g: parseInt(h.slice(3, 5), 16),
-    b: parseInt(h.slice(5, 7), 16)
-  };
-}
-
-function colorDistanceRgb(hexA, hexB) {
-  const a = hexToRgb(hexA);
-  const b = hexToRgb(hexB);
-  const dr = a.r - b.r;
-  const dg = a.g - b.g;
-  const db = a.b - b.b;
-  return Math.sqrt(dr * dr + dg * dg + db * db);
-}
-
-function rgbToHex(r, g, b) {
-  const clamp = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
-  return `#${clamp(r)}${clamp(g)}${clamp(b)}`;
-}
-
-function extractColorsFromCustomSvg(svgStr) {
-  if (typeof svgStr !== 'string' || !svgStr) return [];
-  const counts = new Map();
-  const addColor = hex => {
-    const norm = normalizeHex6(hex);
-    if (!norm) return;
-    counts.set(norm, (counts.get(norm) || 0) + 1);
-  };
-
-  const hexMatches = svgStr.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/g) || [];
-  hexMatches.forEach(addColor);
-
-  const rgbRegex = /rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/gi;
-  let m;
-  while ((m = rgbRegex.exec(svgStr)) !== null) {
-    addColor(rgbToHex(Number(m[1]), Number(m[2]), Number(m[3])));
-  }
-
-  const scored = [...counts.entries()].map(([hex, count]) => {
-    const { r, g, b } = hexToRgb(hex);
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const sat = max === 0 ? 0 : (max - min) / max;
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    const isNearWhite = lum > 232 && sat < 0.15;
-    const isChromatic = sat >= 0.22 && lum > 22 && lum < 235;
-    const tier = isChromatic ? 3 : !isNearWhite ? 2 : 1;
-    return { hex, count, tier };
-  });
-
-  scored.sort((a, b) => (b.tier !== a.tier ? b.tier - a.tier : b.count - a.count));
-  return scored.map(item => item.hex);
-}
-
 function getClubColorCandidates(club) {
   const list = [];
   const pushUnique = hex => {
-    const norm = normalizeHex6(hex);
+    const norm = isValidHexColor(hex) ? normalizeHex(hex) : null;
     if (norm && !list.includes(norm)) list.push(norm);
   };
 

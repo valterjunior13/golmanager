@@ -31,6 +31,8 @@ import {
   CREST_TEXT_MODES,
   isValidHexColor,
   getAccessibleClubColor,
+  extractColorsFromCustomSvg,
+  colorDistanceRgb,
   getContrastRatio,
   renderCrest
 } from './crests.js';
@@ -45,6 +47,7 @@ import {
   renderIcon
 } from './icons.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
+import { renderPositionEvolutionChart, CHART_NEUTRAL_COLORS } from './charts.js';
 import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
 import {
   COMMENTATOR_STYLES,
@@ -967,6 +970,52 @@ function validateClubBadges(state, errors, label) {
 }
 
 /**
+ * Cores do Gráfico de Evolução com cada clube no comando: em destaque, só ele tem cor; com
+ * todas as cores, ninguém se confunde com ele. Inclui um clube com SVG próprio.
+ */
+function validateEvolutionColors(errors) {
+  const before = errors.length;
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  while (st.leagues[0].table[st.leagues[0].clubIds[0]].j < 3) executeCurrentDate(st);
+  const neutrals = Object.values(CHART_NEUTRAL_COLORS);
+  const readLines = (divIdx, options) => {
+    const svg = renderPositionEvolutionChart(st, divIdx, { filter: 'all', ...options });
+    return [...svg.matchAll(/<polyline data-club-id="(\d+)" fill="none" stroke="([^"]+)"/g)]
+      .map(([, id, color]) => ({ id: Number(id), color }));
+  };
+
+  const svgClub = st.clubs[0];
+  svgClub.crest.customSvg = '<svg viewBox="0 0 10 10"><path fill="#7c3aed" d="M0,0H10V10H0Z"/><path fill="#ffffff" d="M2,2H8V8H2Z"/></svg>';
+  ['light', 'dark'].forEach(theme => {
+    if (getAccessibleClubColor(svgClub, theme) !== (theme === 'light' ? '#7c3aed' : '#ffffff')) {
+      errors.push(`[Evolução] A cor do SVG próprio não foi usada no tema ${theme}.`);
+    }
+  });
+  if (extractColorsFromCustomSvg('<svg><path fill="red"/></svg>').length !== 0) {
+    errors.push('[Evolução] Extrator reconheceu cor por nome, o que não era esperado.');
+  }
+
+  st.clubs.forEach(club => {
+    st.followedClubId = club.id;
+    const highlighted = readLines(club.div, {});
+    const mine = highlighted.find(l => l.id === club.id);
+    const others = highlighted.filter(l => l.id !== club.id);
+    if (highlighted.length !== 20 || neutrals.includes(mine.color) || !others.every(l => neutrals.includes(l.color))) {
+      errors.push(`[Evolução] Destaque incorreto com ${club.name} no comando.`);
+    }
+    const colored = readLines(club.div, { showAllColors: true });
+    const clash = colored.find(l => l.id !== club.id && colorDistanceRgb(l.color, mine.color) < 55);
+    if (clash) errors.push(`[Evolução] ${getClubById(st, clash.id).name} se confunde com ${club.name}.`);
+  });
+
+  const otherDivision = readLines((getClubById(st, st.followedClubId).div + 1) % 4, {});
+  if (otherDivision.every(l => neutrals.includes(l.color))) {
+    errors.push('[Evolução] Série sem o clube do jogador deveria mostrar as cores de todos.');
+  }
+  return errors.length === before;
+}
+
+/**
  * Jogos do Perfil, data a data numa temporada: a liga bate com a tabela oficial, a Copa com a
  * campanha, e só quem está no chaveamento seguinte (ou ainda vai entrar) tem Copa pela frente.
  */
@@ -1558,6 +1607,7 @@ export function runDiagnostics(seasons = 50) {
   const liveScoreboardOk = validateLiveScoreboard(errors);
   const brazilMapOk = validateBrazilMap(simState, errors);
   const clubSeasonOk = validateClubSeasonGames(errors);
+  const evolutionColorsOk = validateEvolutionColors(errors);
   const commentaryOk = validateCommentaryAndGazette(simState, errors);
   const visorStats = validateVisorAndPenalties(simState, errors);
 
@@ -1687,6 +1737,11 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Resumo = tabela e campanha da Copa'
     },
     {
+      Teste: 'Gráfico de Evolução (Destaque & Cores dos 80 Clubes)',
+      Resultado: evolutionColorsOk ? 'OK' : 'FALHOU',
+      Meta: 'Só o meu clube em cor / nenhuma cor confundida'
+    },
+    {
       Teste: 'Pré-jogo (Relógio Parado, Equilibrado & Cartas)',
       Resultado: preMatchOk ? 'OK' : 'FALHOU',
       Meta: 'Sempre Equilibrado / carta aplicada'
@@ -1752,6 +1807,7 @@ export function runDiagnostics(seasons = 50) {
     liveScoreboardOk,
     brazilMapOk,
     clubSeasonOk,
+    evolutionColorsOk,
     visorStats,
     commentaryOk,
     peakJsonKB,

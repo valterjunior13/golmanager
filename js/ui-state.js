@@ -38,8 +38,9 @@ export const uiState = {
   cupPrelimStage: 0,          // 0 | 1 | 2
   cupSearch: '',
   chartDiv: 0,
-  chartFilter: 'top',         // 'top' | 'bottom' | 'neighbors' | 'custom' | 'all'
+  chartFilter: 'all',         // 'top' | 'bottom' | 'neighbors' | 'custom' | 'all'
   chartSelectedIds: [],
+  chartShowAllColors: false,  // Evolução: só o meu clube em cor (padrão) ou todos; não é salvo
   chartClubId: 0,
   profileGamesFilter: 'all',  // 'all' | 'league' | 'cup' | 'supercup' (Perfil do Clube)
   rankingMode: 'national',    // 'national' | 'allTime' | 'serieA' | 'cup'
