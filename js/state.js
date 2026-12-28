@@ -4,6 +4,8 @@
 
 import {
   STORAGE_KEY,
+  PURE_STORAGE_KEY,
+  ACTIVE_MODE_KEY,
   CURRENT_SAVE_VERSION,
   INITIAL_YEAR,
   DIVISIONS_CONFIG,
@@ -810,14 +812,26 @@ export function isValidStateShape(st) {
   return true;
 }
 
+const getStorageKey = isPure => (isPure ? PURE_STORAGE_KEY : STORAGE_KEY);
+
+/** O último modo jogado foi o Só Futebol? */
+export function isPureModeActive() {
+  try {
+    return localStorage.getItem(ACTIVE_MODE_KEY) === 'futebol';
+  } catch (e) {
+    return false;
+  }
+}
+
 /**
- * Salva o estado no localStorage com compactação e detecção de QuotaExceededError.
+ * Salva o estado no campeonato do modo dele, com compactação e detecção de QuotaExceededError.
  */
 export function saveState(state) {
   try {
     compactStateForStorage(state);
     const payload = JSON.stringify(state);
-    localStorage.setItem(STORAGE_KEY, payload);
+    localStorage.setItem(getStorageKey(state.pureMode), payload);
+    localStorage.setItem(ACTIVE_MODE_KEY, state.pureMode ? 'futebol' : 'completo');
     return { ok: true, quotaExceeded: false, jsonKB: Number((payload.length / 1024).toFixed(1)) };
   } catch (e) {
     const quotaExceeded = Boolean(
@@ -847,14 +861,36 @@ export function consumeUnreadableSaveFlag() {
   return detected;
 }
 
+/**
+ * Até a v1.10.0, os dois modos dividiam o mesmo save. Quem estava no Só Futebol
+ * segue nele com uma cópia, e a carreira fica no modo Completo.
+ */
+function splitSharedSave(shared) {
+  saveState(shared);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...shared, pureMode: false }));
+}
+
+/** O campeonato guardado de um modo, ou null se ele ainda não tem nenhum. */
+export function loadModeState(isPure) {
+  try {
+    const raw = localStorage.getItem(getStorageKey(isPure));
+    const migrated = raw && migrateState(JSON.parse(raw));
+    return migrated && isValidStateShape(migrated) ? { ...migrated, pureMode: isPure } : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 export function loadState() {
   let raw = null;
+  const isPure = isPureModeActive();
   try {
-    raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(getStorageKey(isPure));
     if (raw) {
       const parsed = JSON.parse(raw);
       const migrated = migrateState(parsed);
       if (isValidStateShape(migrated)) {
+        if (!isPure && migrated.pureMode) splitSharedSave(migrated);
         if (parsed.saveVersion !== migrated.saveVersion) {
           saveState(migrated);
         }
@@ -865,19 +901,11 @@ export function loadState() {
     // Fallback para universo novo se o storage estiver corrompido
   }
   if (raw) backupUnreadableSave(raw);
-  return createNewUniverse();
+  return createNewUniverse(null, { pureMode: isPure });
 }
 
 export function loadExistingStateOrNull() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    const migrated = migrateState(parsed);
-    return isValidStateShape(migrated) ? migrated : null;
-  } catch (e) {
-    return null;
-  }
+  return loadModeState(isPureModeActive());
 }
 
 export function parseImportedSave(jsonText) {

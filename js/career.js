@@ -197,7 +197,7 @@ export function isPureMode(state) {
   return Boolean(state?.pureMode);
 }
 
-/** Liga ou desliga o modo Só Futebol. O que estava na carreira fica guardado como está. */
+/** Passa um campeonato para o modo Só Futebol ou para o Completo. O que estava na carreira fica guardado como está. */
 export function setPureMode(state, isPure) {
   state.pureMode = isPure;
   skipWeeksWithoutGames(state);

@@ -45,7 +45,7 @@ import {
   getSpecialWeekSummary
 } from './calendar-ui.js';
 import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
-import { isLegacyUniverse, getStateStorageStats } from './state.js';
+import { isLegacyUniverse, getStateStorageStats, loadModeState } from './state.js';
 import {
   renderPositionEvolutionChart,
   canHighlightFollowedClub,
@@ -213,6 +213,27 @@ export function mountStaticBrandLogos() {
 /* ==========================================================================
    MENU INICIAL ESTILO SUPER NINTENDO (COM CARIMBO BUILD_INFO DISCRETO)
    ========================================================================== */
+const GAME_MODES = [
+  { id: 'futebol', isPure: true, name: 'Só Futebol', iconKey: 'goal', desc: 'Jogos, táticas, tabelas e animações. Mais nada.' },
+  { id: 'completo', isPure: false, name: 'Completo', iconKey: 'briefcase', desc: 'Tudo isso, mais Diretoria, dinheiro, cartas e histórias.' }
+];
+
+/** Escolha do modo de jogo: cada um tem o próprio campeonato. */
+function renderModePicker(state) {
+  const cards = GAME_MODES.map(mode => {
+    const isActive = mode.isPure === isPureMode(state);
+    const save = isActive ? state : loadModeState(mode.isPure);
+    const club = save && save.followedClubId !== null ? getClubById(save, save.followedClubId) : null;
+    return `
+      <button type="button" class="mode-card ${isActive ? 'is-active' : ''}" data-action="switch-mode" data-mode="${mode.id}" aria-pressed="${isActive}">
+        <span class="mode-card-name">${renderIcon(mode.iconKey, { size: 24 })} ${mode.name}</span>
+        <span class="mode-card-desc">${mode.desc}</span>
+        <span class="mode-card-save">${club ? `${renderCrest(club, 22)} <strong>${escapeHtml(club.name)}</strong> ${save.year}` : 'Campeonato novo'}</span>
+      </button>`;
+  }).join('');
+  return `<div class="mode-picker" role="group" aria-label="Modo de jogo">${cards}</div>`;
+}
+
 export function renderStartMenu(state) {
   const container = document.getElementById('startMenuScreen');
   if (!container) return;
@@ -323,6 +344,7 @@ export function renderStartMenu(state) {
       <div class="start-menu-grid">
         <div class="snes-menu-panel">
           <div class="snes-panel-kicker">${renderIcon('play', { size: 16 })} MENU PRINCIPAL</div>
+          ${renderModePicker(state)}
           <div class="snes-menu-list">
             <button type="button" class="snes-menu-btn is-primary" data-action="menu-continue">
               <span class="snes-menu-icon">${renderIcon('goal', { size: 36 })}</span>
@@ -331,16 +353,6 @@ export function renderStartMenu(state) {
                 <span class="snes-menu-desc">
                   ${club ? `${escapeHtml(club.name)} • Temporada ${state.year} (${escapeHtml(currentDateLabel)})` : 'Abrir a Tela Clássica de Seleção e escolher seu clube'}
                 </span>
-              </span>
-            </button>
-
-            <button type="button" class="snes-menu-btn" data-action="toggle-pure-mode" aria-pressed="${isPure}">
-              <span class="snes-menu-icon">${renderIcon(isPure ? 'stadium' : 'briefcase', { size: 36 })}</span>
-              <span class="snes-menu-copy">
-                <span class="snes-menu-label">Modo: ${isPure ? 'Só Futebol' : 'Completo'}</span>
-                <span class="snes-menu-desc">${isPure
-                  ? 'Só jogos, tabelas e animações. Clique para ligar Diretoria, dinheiro, cartas e histórias'
-                  : 'Com Diretoria, dinheiro, cartas e histórias. Clique para jogar só futebol'}</span>
               </span>
             </button>
 
@@ -388,7 +400,7 @@ export function renderStartMenu(state) {
         </div>
 
         <aside class="snes-menu-panel start-menu-save-card">
-          <div class="snes-panel-kicker">${renderIcon('save', { size: 17 })} CARTUCHO ATUAL (SAVE v${state.saveVersion})</div>
+          <div class="snes-panel-kicker">${renderIcon('save', { size: 17 })} CARTUCHO ${isPure ? 'FUTEBOL' : 'COMPLETO'} (SAVE v${state.saveVersion})</div>
           ${saveCardHtml}
         </aside>
       </div>

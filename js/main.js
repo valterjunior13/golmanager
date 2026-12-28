@@ -9,6 +9,7 @@ import { INITIAL_YEAR, DIV_NAMES, TACTICS_ORDER } from './config.js';
 import { getLineChartWidth } from './charts.js';
 import {
   loadState,
+  loadModeState,
   saveState,
   createNewUniverse,
   createUniverseWithCustomClub,
@@ -530,7 +531,8 @@ function persistAndRender() {
   recordDevPerfMetric('render', performance.now() - tRender0);
 }
 
-function resetUiToFreshUniverse(nextState, highlightClubId = null) {
+/** Abre outro universo, sem nada na tela que seja do anterior. */
+function resetUiToUniverse(nextState) {
   stopLiveTimer();
   destroyMatchVisor();
   clearActiveMatchSnapshot();
@@ -550,6 +552,10 @@ function resetUiToFreshUniverse(nextState, highlightClubId = null) {
   uiState.legacyBannerDismissed = false;
   syncTableRoundToLatest(state);
   closeModal();
+}
+
+function resetUiToFreshUniverse(nextState, highlightClubId = null) {
+  resetUiToUniverse(nextState);
   setActiveScreen('app');
   persistAndRender();
 
@@ -1159,6 +1165,8 @@ function applyImportedSave(imported) {
   destroyMatchVisor();
   clearActiveMatchSnapshot();
   uiState.live = null;
+  // O save importado entra no modo que está aberto, sem tocar no campeonato do outro
+  setPureMode(imported, isPureMode(state));
   state = imported;
   ensureCareerState(state);
   uiState.centralDateIndex = null;
@@ -1232,6 +1240,21 @@ function handleImportClubOrPackFile(file) {
   };
   reader.onerror = () => showToast('Não foi possível ler o arquivo escolhido.', 'warning');
   reader.readAsText(file);
+}
+
+/** Troca de campeonato: cada modo tem o seu, e o que estava aberto fica salvo. */
+function switchGameMode(isPure) {
+  if (isPure === isPureMode(state)) return;
+  if (isActiveLiveMatchRunning()) {
+    showToast('Termine a partida ao vivo antes de trocar o modo de jogo.', 'warning');
+    return;
+  }
+  saveState(state);
+  resetUiToUniverse(loadModeState(isPure) || createNewUniverse(null, { needsClubSelection: true, pureMode: isPure }));
+  syncUiWithFollowedClub(state, true);
+  playConfirmSound();
+  persistAndRender();
+  showToast(isPure ? 'Modo Só Futebol: só jogos, tabelas e animações.' : 'Modo Completo: com Diretoria, dinheiro, cartas e histórias.', 'goal');
 }
 
 function resetToFresh80Universe(confirmMessage) {
@@ -1388,18 +1411,8 @@ function setupEventListeners() {
         enterGameApp();
         break;
 
-      case 'toggle-pure-mode':
-        if (isActiveLiveMatchRunning()) {
-          showToast('Termine a partida ao vivo antes de trocar o modo de jogo.', 'warning');
-          break;
-        }
-        setPureMode(state, !isPureMode(state));
-        if (uiState.activeTab === 'board') uiState.activeTab = 'central';
-        uiState.centralDateIndex = null;
-        syncTableRoundToLatest(state);
-        playConfirmSound();
-        persistAndRender();
-        showToast(isPureMode(state) ? 'Modo Só Futebol ligado: a carreira fica guardada.' : 'Modo Completo ligado: a carreira volta de onde parou.', 'goal');
+      case 'switch-mode':
+        switchGameMode(target.dataset.mode === 'futebol');
         break;
 
       case 'menu-new-universe': {

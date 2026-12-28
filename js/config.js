@@ -7,6 +7,9 @@
 export { INITIAL_CLUBS_DATA, SCORER_NAMES } from './clubs-catalog.js';
 
 export const STORAGE_KEY = 'golmanager_save_v1';
+// O modo Só Futebol tem campeonato próprio, separado do modo Completo
+export const PURE_STORAGE_KEY = 'golmanager_save_futebol_v1';
+export const ACTIVE_MODE_KEY = 'golmanager_modo_v1';
 export const CURRENT_SAVE_VERSION = 12;
 export const INITIAL_YEAR = 2027;
 

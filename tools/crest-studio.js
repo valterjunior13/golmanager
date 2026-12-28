@@ -31,7 +31,8 @@ import {
   buildLeaguePackExport,
   parseClubOrPackJson,
   loadExistingStateOrNull,
-  saveState
+  saveState,
+  isPureModeActive
 } from '../js/state.js';
 import {
   loadPrefs,
@@ -1261,6 +1262,7 @@ function setupEvents() {
     }
 
     const created = createUniverseWithCustomClub(club, slotId);
+    created.state.pureMode = isPureModeActive();
     const saved = saveState(created.state);
     if (!saved.ok) {
       showToast('Erro ao salvar no localStorage (espaço insuficiente). Reduza o peso do SVG.', 'warning');
@@ -1279,7 +1281,7 @@ function setupEvents() {
       return;
     }
     const selected = getSelectedClub();
-    const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
+    const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true, pureMode: isPureModeActive() });
     const saved = saveState(nextState);
     if (!saved.ok) {
       showToast('Erro ao salvar o pack de 80 clubes no localStorage (espaço insuficiente).', 'warning');
