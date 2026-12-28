@@ -1,7 +1,7 @@
 export const BUILD_INFO = Object.freeze({
-  version: 'v1.16.0',
-  sprint: 'Sprint 15.1',
-  updatedAt: '28/12/2026 16:51',
+  version: 'v1.17.0',
+  sprint: 'Sprint 15.2',
+  updatedAt: '28/12/2026 17:42',
   timezone: 'BRT',
-  label: 'v1.16.0 • 28/12/2026 16:51'
+  label: 'v1.17.0 • 28/12/2026 17:42'
 });

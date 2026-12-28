@@ -2327,7 +2327,7 @@ function setupEventListeners() {
     const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
     if (modalOpen && document.querySelector('.gazette-paper') && !evt.ctrlKey && !evt.metaKey && !evt.altKey) {
       const delta = { ArrowLeft: -1, ArrowRight: 1 }[evt.key];
-      const page = delta && getAdjacentGazettePage(uiState.gazettePage, delta);
+      const page = delta && getAdjacentGazettePage(state, uiState.gazettePage, delta);
       if (page) {
         evt.preventDefault();
         turnGazettePage(page);

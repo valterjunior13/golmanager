@@ -428,6 +428,11 @@
 .gazette-paper .gz-table .is-mine th {
   letter-spacing: -0.6px;
 }
+.gz-story .gz-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .gz-results {
   padding-top: 12px;
   border-top: 3px double var(--ink);
@@ -475,6 +480,178 @@
   font-size: 14px;
 }
 
+/* Página 3: seu clube */
+.gz-club-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.gz-report {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.gz-report-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.gz-report h2 {
+  font-size: 32px;
+  line-height: 1.1;
+}
+.gz-report > p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.gz-report blockquote {
+  margin: 0;
+  padding: 11px 4px;
+  border-block: 2px solid var(--ink);
+}
+.gz-report blockquote p {
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.gz-report blockquote footer {
+  margin-top: 4px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.gz-club-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 20px;
+  border-left: 1px solid #78716c;
+}
+.gz-club-side h3,
+.gz-club-bottom h3 {
+  margin-bottom: 5px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.gazette-paper .gz-club-side .gz-table {
+  font-size: 13px;
+  letter-spacing: normal;
+}
+.gazette-paper .gz-club-side .gz-table .is-mine th {
+  letter-spacing: normal;
+}
+.gz-campaign {
+  display: block;
+  width: 100%;
+  font-family: var(--font-sans);
+}
+.gz-campaign text {
+  font-size: 12px;
+  fill: var(--ink-soft);
+}
+.gz-campaign polyline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.gz-campaign circle {
+  fill: var(--ink);
+}
+.gz-campaign circle.is-now {
+  fill: #facc15;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.gz-campaign line {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.gz-campaign line.is-promo {
+  stroke: #15803d;
+}
+.gz-campaign line.is-releg {
+  stroke: #b91c1c;
+}
+.gz-campaign text[class] {
+  paint-order: stroke;
+  stroke: #f5eedb;
+  stroke-width: 4px;
+}
+.gz-campaign text.is-promo {
+  font-weight: 700;
+  fill: #166534;
+}
+.gz-campaign text.is-releg {
+  font-weight: 700;
+  fill: var(--press-red);
+}
+.gz-club-bottom {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  gap: 18px;
+  padding-top: 14px;
+  border-top: 3px double var(--ink);
+}
+.gz-club-bottom > * {
+  min-width: 0;
+}
+.gz-club-bottom .gz-legend {
+  margin: 6px 0 0 !important;
+  color: var(--ink-soft);
+}
+.gz-corneta.is-light {
+  background: var(--paper-light);
+}
+.gz-rival .clickable {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.gazette-paper .gz-facts {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.gz-facts li + li {
+  margin-top: 4px;
+}
+.gz-last-games {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gz-last-games li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 14px 42px 24px;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gz-outcome {
+  font-weight: 900;
+  text-align: center;
+  color: #ffffff;
+}
+.gz-outcome.is-V {
+  background: #166534;
+}
+.gz-outcome.is-E {
+  background: #57534e;
+}
+.gz-outcome.is-D {
+  background: var(--press-red);
+}
+
 @media (max-width: 980px) {
   .gz-tables,
   .gz-results-grid {
@@ -486,6 +663,14 @@
   }
 }
 @media (max-width: 820px) {
+  .gz-club-top,
+  .gz-club-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gz-club-side {
+    padding: 0;
+    border-left: 0;
+  }
   .gz-stories {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -518,7 +703,8 @@
   .gz-lead h2 {
     font-size: 28px;
   }
-  .gz-page-title {
+  .gz-page-title,
+  .gz-report h2 {
     font-size: 26px;
   }
   .gz-tables,

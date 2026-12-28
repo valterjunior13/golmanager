@@ -8,7 +8,18 @@ import { INITIAL_YEAR } from './config.js';
 import { renderCrest } from './crests.js';
 import { escapeHtml, renderIcon, renderTextWithIcons } from './icons.js';
 import { getClubById } from './engine.js';
-import { getGazetteResults, getGazetteTables, getHeadlineScorers } from './gazette-pages.js';
+import {
+  getBackstageBox,
+  getClubCampaign,
+  getClubReport,
+  getGazetteResults,
+  getGazetteTables,
+  getHeadlineScorers,
+  getHomeAwayBox,
+  getLastGames,
+  getNeighbourTable,
+  getNextGame
+} from './gazette-pages.js';
 
 function renderJogadaWordmarkHtml(size = 'lg') {
   const isLg = size === 'lg';
@@ -186,7 +197,7 @@ const COVER_ARTS = {
 };
 
 function getCoverArt({ badge, tone }) {
-  if (badge.startsWith('MASSACRE')) return COVER_ARTS.blowout;
+  if (/^(GOLEADA|MASSACRE)/.test(badge)) return COVER_ARTS.blowout;
   if (badge.startsWith('ZEBRA')) return COVER_ARTS.upset;
   if (tone === 'gold') return COVER_ARTS.title;
   return tone === 'red' ? COVER_ARTS.crisis : COVER_ARTS.regular;
@@ -231,16 +242,42 @@ export function renderGazetteCoverCard(state) {
 /** Páginas do jornal, na ordem das abas. */
 const GAZETTE_PAGES = [
   { id: 'front', label: 'Capa', render: renderFrontPage },
-  { id: 'tables', label: 'Tabelas', render: renderTablesPage }
+  { id: 'tables', label: 'Tabelas', render: renderTablesPage },
+  { id: 'club', label: 'Seu clube', render: renderClubPage, needsClub: true }
 ];
+
+/** As páginas desta edição: a do clube só existe para quem comanda um. */
+function getPages(state) {
+  return GAZETTE_PAGES.filter(page => !page.needsClub || state.followedClubId !== null);
+}
 
 /** Matérias que têm os números na página de tabelas. */
 const STORIES_WITH_TABLES = new Set(['BOLA CHEIA', 'ALERTA NO Z4', 'GIRO DO ACESSO', 'RESUMO DA FASE', 'BALANÇO DO ANO']);
 
 /** Página vizinha (-1 ou +1), ou null quando o jornal acaba. */
-export function getAdjacentGazettePage(pageId, delta) {
-  const idx = GAZETTE_PAGES.findIndex(page => page.id === pageId);
-  return GAZETTE_PAGES[idx + delta]?.id ?? null;
+export function getAdjacentGazettePage(state, pageId, delta) {
+  const pages = getPages(state);
+  return pages[pages.findIndex(page => page.id === pageId) + delta]?.id ?? null;
+}
+
+function renderPageLink(pageId) {
+  const number = GAZETTE_PAGES.findIndex(page => page.id === pageId) + 1;
+  return `<button type="button" class="gz-page-link" data-action="set-gazette-page" data-page="${pageId}">Ver na página ${number}</button>`;
+}
+
+const MAX_COVER_STORIES = 4;
+
+/** Chamadas da capa: a do nosso clube vem primeiro, e a que repete a manchete sai. */
+function getCoverStories(state) {
+  const { headline, stories } = state.gazette;
+  const isRepeated = ({ tag }) => tag === 'BOLA CHEIA' && /^(GOLEADA|MASSACRE|COPA —)/.test(headline.badge);
+  const others = stories.filter(story => !isRepeated(story))
+    .map(story => ({ ...story, page: STORIES_WITH_TABLES.has(story.tag) ? 'tables' : null }));
+  if (state.followedClubId === null) return others;
+
+  const club = getClubById(state, state.followedClubId);
+  const { title, facts } = getClubReport(state, club);
+  return [{ tag: 'SEU CLUBE', title, text: facts[0], page: 'club', club }, ...others].slice(0, MAX_COVER_STORIES);
 }
 
 function renderClubLink(club, content) {
@@ -255,7 +292,7 @@ function renderScorersHtml(state, headline) {
 }
 
 function renderFrontPage(state) {
-  const { headline, stories, corneta, sponsor } = state.gazette;
+  const { headline, corneta, sponsor } = state.gazette;
   const [home, away] = [headline.homeId, headline.awayId].map(id => (id != null ? getClubById(state, id) : null));
   const art = getCoverArt(headline);
 
@@ -263,12 +300,12 @@ function renderFrontPage(state) {
     .map(club => renderClubLink(club, `${renderCrest(club, 28)} <strong>${escapeHtml(club.name)}</strong>`))
     .join('<span class="gz-versus">x</span>');
 
-  const storiesHtml = stories.map(story => `
+  const storiesHtml = getCoverStories(state).map(story => `
     <article class="gz-story">
-      <span class="gz-tag">${escapeHtml(story.tag)}</span>
+      <span class="gz-tag">${story.club ? `${renderCrest(story.club, 18)} ` : ''}${escapeHtml(story.tag)}</span>
       <h3>${escapeHtml(story.title)}</h3>
       <p>${escapeHtml(story.text)}</p>
-      ${STORIES_WITH_TABLES.has(story.tag) ? '<button type="button" class="gz-page-link" data-action="set-gazette-page" data-page="tables">Ver na página 2</button>' : ''}
+      ${story.page ? renderPageLink(story.page) : ''}
     </article>`).join('');
 
   return `
@@ -306,7 +343,7 @@ function renderFrontPage(state) {
     </section>`;
 }
 
-function renderLeagueTableHtml(state, { name, rows }) {
+function renderLeagueTableHtml(state, { rows }) {
   const rowsHtml = rows.map(({ club, pos, points, goalDiff, zone }) => {
     const isMine = club.id === state.followedClubId;
     return `
@@ -318,16 +355,13 @@ function renderLeagueTableHtml(state, { name, rows }) {
       </tr>`;
   }).join('');
   return `
-    <div>
-      <h3>${escapeHtml(name)}</h3>
-      <table class="gz-table">
-        <thead><tr>
-          <th scope="col"><span class="gz-sr">Posição</span></th><th scope="col">Clube</th>
-          <th scope="col"><abbr title="Pontos ganhos">PG</abbr></th><th scope="col"><abbr title="Saldo de gols">SG</abbr></th>
-        </tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>`;
+    <table class="gz-table">
+      <thead><tr>
+        <th scope="col"><span class="gz-sr">Posição</span></th><th scope="col">Clube</th>
+        <th scope="col"><abbr title="Pontos ganhos">PG</abbr></th><th scope="col"><abbr title="Saldo de gols">SG</abbr></th>
+      </tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>`;
 }
 
 function renderResultHtml(state, match, hasFullNames) {
@@ -369,7 +403,7 @@ function renderTablesPage(state) {
   const tablesHtml = `
     <section>
       <p class="gz-legend"><i class="is-promo"></i> Sobe <i class="is-releg"></i> Cai ${state.followedClubId !== null ? '<i class="is-mine"></i> Seu clube' : ''}</p>
-      <div class="gz-tables">${getGazetteTables(state).map(table => renderLeagueTableHtml(state, table)).join('')}</div>
+      <div class="gz-tables">${getGazetteTables(state).map(table => `<div><h3>${escapeHtml(table.name)}</h3>${renderLeagueTableHtml(state, table)}</div>`).join('')}</div>
     </section>`;
   const resultsHtml = results ? renderResultsHtml(state, results) : '';
 
@@ -378,17 +412,128 @@ function renderTablesPage(state) {
     ${results?.isLeague ? tablesHtml + resultsHtml : resultsHtml + tablesHtml}`;
 }
 
+const CHART = { width: 380, top: 14, bottom: 118, left: 34, right: 14 };
+const MIN_CHART_RANGE = 6;
+
+/** Linha com a posição do clube em cada rodada e o limite das zonas que aparecem no desenho. */
+function renderCampaignSvg(club, { positions, clubCount, promoteCount, safeCount }) {
+  const [best, worst] = [Math.min(...positions), Math.max(...positions)];
+  const missing = Math.max(0, MIN_CHART_RANGE - (worst - best));
+  const first = Math.max(1, best - Math.ceil(missing / 2));
+  const last = Math.min(clubCount, Math.max(worst, first + MIN_CHART_RANGE));
+  const xAt = i => CHART.left + (positions.length === 1 ? 0 : i * (CHART.width - CHART.left - CHART.right) / (positions.length - 1));
+  const yAt = pos => CHART.top + (pos - first) * (CHART.bottom - CHART.top) / (last - first);
+  const end = positions.length - 1;
+
+  // O nome da zona fica no trecho em que a linha do clube passa mais longe dele
+  const findLabelX = y => {
+    const spots = [0.12, 0.31, 0.5, 0.69, 0.88].map(share => CHART.left + share * (CHART.width - CHART.left - CHART.right));
+    const clearance = x => Math.min(...Array.from({ length: 9 }, (_, i) => {
+      const at = Math.max(0, Math.min(end, (x + (i - 4) * 10 - CHART.left) * end / (CHART.width - CHART.left - CHART.right)));
+      const from = Math.floor(at);
+      const to = Math.min(end, from + 1);
+      return Math.abs(yAt(positions[from] + (positions[to] - positions[from]) * (at - from)) - y);
+    }));
+    return spots.reduce((best, x) => (clearance(x) > clearance(best) ? x : best));
+  };
+  const zoneLine = (pos, label, cls) => (pos > first && pos < last ? `
+    <line class="${cls}" x1="${CHART.left - 6}" x2="${CHART.width - 4}" y1="${yAt(pos)}" y2="${yAt(pos)}"/>
+    <text class="${cls}" x="${findLabelX(yAt(pos) - 8)}" y="${yAt(pos) - 4}" text-anchor="middle">${label}</text>` : '');
+  const yLabels = [...new Set([first, Math.round((first + last) / 2), last])]
+    .map(pos => `<text x="${CHART.left - 10}" y="${yAt(pos) + 4}" text-anchor="end">${pos}º</text>`).join('');
+  const xLabels = [...new Set([0, Math.floor(end / 2), end])]
+    .map(i => `<text x="${xAt(i)}" y="${CHART.bottom + 20}" text-anchor="middle">R${i + 1}</text>`).join('');
+
+  return `
+    <svg class="gz-campaign" viewBox="0 0 ${CHART.width} ${CHART.bottom + 26}" role="img" aria-label="Posição do ${escapeHtml(club.name)} em cada rodada: começou em ${positions[0]}º e está em ${positions[end]}º">
+      ${promoteCount > 0 ? zoneLine(promoteCount + 0.5, 'acesso', 'is-promo') : ''}
+      ${safeCount ? zoneLine(safeCount + 0.5, 'rebaixamento', 'is-releg') : ''}
+      ${yLabels}${xLabels}
+      <polyline points="${positions.map((pos, i) => `${xAt(i).toFixed(1)},${yAt(pos).toFixed(1)}`).join(' ')}"/>
+      ${positions.map((pos, i) => `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(pos).toFixed(1)}" r="${i === end ? 5 : 2.6}" class="${i === end ? 'is-now' : ''}"/>`).join('')}
+    </svg>`;
+}
+
+const OUTCOME_LABELS = { V: 'Vitória', E: 'Empate', D: 'Derrota' };
+
+function renderLastGamesHtml(games) {
+  return `<ul class="gz-last-games">${games.map(({ kind, label, isHome, match, rival, outcome }) => `
+    <li>
+      <span>${kind === 'league' ? label : kind === 'cup' ? 'Copa' : 'Super'}</span>
+      <span>${renderClubLink(rival, escapeHtml(rival.name))}</span>
+      <abbr title="${match.isNeutral ? 'Campo neutro' : isHome ? 'Em casa' : 'Fora de casa'}">${match.isNeutral ? 'N' : isHome ? 'C' : 'F'}</abbr>
+      <strong class="num">${match.hg} x ${match.ag}</strong>
+      <abbr class="gz-outcome is-${outcome}" title="${OUTCOME_LABELS[outcome]}">${outcome}</abbr>
+    </li>`).join('')}</ul>`;
+}
+
+function renderNextGameHtml(next) {
+  if (!next) {
+    return `<span class="gz-tag">Próximo jogo</span><h3>Só no ano que vem</h3><p>A temporada do clube acabou. A chuteira pode descansar, e o joelho agradece.</p>`;
+  }
+  if (!next.rival) {
+    return `<span class="gz-tag">Próximo jogo • ${escapeHtml(next.competition)}</span><h3>Adversário a definir</h3><p>Falta o sorteio. O olheiro já está de malas prontas, só não sabe para onde.</p>`;
+  }
+  const { competition, rival, venue, standing, facts, note } = next;
+  return `
+    <span class="gz-tag">Próximo jogo • ${escapeHtml(competition)}, ${venue}</span>
+    <h3 class="gz-rival">${renderClubLink(rival, `${renderCrest(rival, 34)} ${escapeHtml(rival.name)}`)}</h3>
+    <p class="gz-facts">${escapeHtml(standing)}</p>
+    <p>${escapeHtml([...facts, note].join(' '))}</p>`;
+}
+
+function renderClubBoxHtml({ tag, title, text, lines, footer }) {
+  return `
+    <span class="gz-tag">${escapeHtml(tag)}</span>
+    <h3>${escapeHtml(title)}</h3>
+    <p>${escapeHtml(text)}</p>
+    <ul class="gz-facts">${lines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+    ${footer ? `<p class="gz-facts">Novela: ${escapeHtml(footer)}</p>` : ''}`;
+}
+
+function renderClubPage(state) {
+  const club = getClubById(state, state.followedClubId);
+  const { title, facts, joke, quote, by } = getClubReport(state, club);
+  const neighbours = getNeighbourTable(state, club);
+  const campaign = getClubCampaign(state, club);
+
+  return `
+    <section class="gz-club-top">
+      <article class="gz-report">
+        <span class="gz-tag">${escapeHtml(club.name)}</span>
+        <div class="gz-report-title">${renderCrest(club, 54)}<h2>${escapeHtml(title)}</h2></div>
+        <p>${escapeHtml(facts[0])} ${escapeHtml(joke)}</p>
+        <p>${escapeHtml(facts[1])}</p>
+        ${quote ? `<blockquote><p>"${escapeHtml(quote)}"</p><footer>${escapeHtml(by)}</footer></blockquote>` : ''}
+      </article>
+      <div class="gz-club-side">
+        <div><h3>A vizinhança na ${escapeHtml(neighbours.name)}</h3>${renderLeagueTableHtml(state, neighbours)}</div>
+        ${campaign.positions.length > 0 ? `<div><h3>A campanha, rodada a rodada</h3>${renderCampaignSvg(club, campaign)}</div>` : ''}
+      </div>
+    </section>
+    <section class="gz-club-bottom">
+      <div>
+        <h3>Últimos jogos</h3>
+        ${renderLastGamesHtml(getLastGames(state, club))}
+        <p class="gz-legend">C: em casa • F: fora • N: campo neutro</p>
+      </div>
+      <aside class="gz-corneta">${renderNextGameHtml(getNextGame(state, club))}</aside>
+      <aside class="gz-corneta is-light">${renderClubBoxHtml(state.pureMode ? getHomeAwayBox(state, club) : getBackstageBox(state))}</aside>
+    </section>`;
+}
+
 /** O jornal inteiro, aberto na página pedida. */
 export function buildGazetteModalHtml(state, pageId) {
   const g = state.gazette;
   if (!g || !g.headline) return '';
 
-  const idx = Math.max(0, GAZETTE_PAGES.findIndex(page => page.id === pageId));
+  const pages = getPages(state);
+  const idx = Math.max(0, pages.findIndex(page => page.id === pageId));
   const yearNum = Math.max(1, (g.year || INITIAL_YEAR) - (INITIAL_YEAR - 1));
   const isFront = idx === 0;
   const [dateMain, dateDetail = ''] = g.dateLabel.split(' — ');
   const pagerButton = (delta, label) => {
-    const target = getAdjacentGazettePage(GAZETTE_PAGES[idx].id, delta);
+    const target = getAdjacentGazettePage(state, pages[idx].id, delta);
     return `<button type="button" class="gz-pager-btn" ${target ? `data-action="set-gazette-page" data-page="${target}"` : 'disabled'}>${label}</button>`;
   };
 
@@ -405,16 +550,16 @@ export function buildGazetteModalHtml(state, pageId) {
       </header>
 
       <nav class="gz-tabs" aria-label="Páginas do jornal">
-        ${GAZETTE_PAGES.map((page, i) => `
+        ${pages.map((page, i) => `
           <button type="button" data-action="set-gazette-page" data-page="${page.id}" ${i === idx ? 'aria-current="page"' : ''}>${i + 1}. ${page.label}</button>`).join('')}
       </nav>
 
       <div class="gz-page">
         ${isFront ? `<div class="gz-dateline"><span>${escapeHtml(g.dateLabel)}</span><span>Temporada ${g.year}</span></div>` : ''}
-        ${GAZETTE_PAGES[idx].render(state)}
+        ${pages[idx].render(state)}
         <footer class="gz-pager">
           ${pagerButton(-1, '‹ Anterior')}
-          <span>Página ${idx + 1} de ${GAZETTE_PAGES.length}</span>
+          <span>Página ${idx + 1} de ${pages.length}</span>
           ${pagerButton(1, 'Próxima ›')}
         </footer>
       </div>

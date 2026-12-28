@@ -15,6 +15,16 @@ import {
   getLastPlayedDateIndex,
   isMatchDate
 } from './engine.js';
+import {
+  BLOWOUT_HEADLINES,
+  CLEAR_LEAD_HEADLINES,
+  CUP_UPSET_HEADLINES,
+  CUP_WIN_HEADLINES,
+  TIGHT_LEAD_HEADLINES,
+  UPSET_HEADLINES,
+  countPoints,
+  pickInTurn
+} from './gazette-texts.js';
 
 export const COMMENTATOR_STYLES = {
   classico: {
@@ -632,6 +642,12 @@ export function publishRoundGazette(state, dateResult, options = {}) {
   if (state.career && !state.pureMode) state.career.lastNews = null;
 }
 
+/** Placar por extenso, do lado de quem venceu: "2 a 1" ou "1 a 1 e 4 a 3 nos pênaltis". */
+function describeScore({ hg, ag, ph, pa }) {
+  const inOrder = (a, b) => `${Math.max(a, b)} a ${Math.min(a, b)}`;
+  return ph == null ? inOrder(hg, ag) : `${inOrder(hg, ag)} e ${inOrder(ph, pa)} nos pênaltis`;
+}
+
 /* ==========================================================================
    JOGADA! — CAPA E EDIÇÃO COMPLETA DA RODADA (COMPACTA PARA O STATE)
    Mantém o campo interno state.gazette para 100% de compatibilidade (v7).
@@ -646,6 +662,10 @@ export function buildRoundGazette(state, dateResult, options = {}) {
   const editionNumber = (state.history.length * 46) + state.calendar.slice(0, dateIndex + 1).filter(isMatchDate).length;
   const sponsor = getSponsor();
   const divisions = getDivisionsConfig(state);
+  const writeHeadline = (texts, facts) => {
+    const [title, subtitle] = pickInTurn(texts, editionNumber)(facts);
+    return { title, subtitle };
+  };
   const stories = [];
   let headline = null;
   let isHistoricHeadline = false;
@@ -660,7 +680,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       icon: 'trophy-supercup',
       badge: 'EDIÇÃO HISTÓRICA',
       title: `${winner.name.toUpperCase()} É CAMPEÃO DA SUPERCOPA ${year}!`,
-      subtitle: `Em campo neutro, venceu o ${loser.name} por ${sc.hg}x${sc.ag}${penTxt} e fechou a temporada com chave de ouro.`,
+      subtitle: `Em campo neutro, venceu o ${loser.name} por ${describeScore(sc)} e fechou a temporada com chave de ouro.`,
       tone: 'gold',
       homeId: sc.homeId,
       awayId: sc.awayId,
@@ -695,7 +715,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         icon: 'trophy-cup',
         badge: 'CAMPEÃO DA COPA',
         title: `${champ.name.toUpperCase()} CONQUISTA A COPA NACIONAL ${year}!`,
-        subtitle: `Triunfo sobre o ${runner.name} por ${fm.hg}x${fm.ag}${penTxt} na Grande Final em campo neutro.`,
+        subtitle: `Triunfo sobre o ${runner.name} por ${describeScore(fm)}, na Grande Final em campo neutro.`,
         tone: 'gold',
         homeId: fm.homeId,
         awayId: fm.awayId,
@@ -743,8 +763,13 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         headline = {
           icon: 'tactic-contra',
           badge: 'ZEBRA NA COPA',
-          title: `${bestUpset.w.name} (${DIV_NAMES[bestUpset.w.div]}) apronta e elimina ${bestUpset.l.name}!`,
-          subtitle: `Pela ${stage.name}, placar de ${pm.hg}x${pm.ag}${penTxt} derrubou o favoritismo do clube da ${DIV_NAMES[bestUpset.l.div]}.`,
+          ...writeHeadline(CUP_UPSET_HEADLINES, {
+            win: bestUpset.w.name,
+            lose: bestUpset.l.name,
+            winDiv: DIV_NAMES[bestUpset.w.div],
+            loseDiv: DIV_NAMES[bestUpset.l.div],
+            score: describeScore(pm)
+          }),
           tone: 'red',
           homeId: pm.homeId,
           awayId: pm.awayId,
@@ -755,8 +780,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         headline = {
           icon: 'trophy-cup',
           badge: `COPA — ${stage.name.toUpperCase()}`,
-          title: `${bestBlowout.w.name} impõe ritmo forte e despacha o ${bestBlowout.l.name}`,
-          subtitle: `Vitória convincente por ${bm.hg}x${bm.ag} puxou a fila dos classificados na ${stage.name}.`,
+          ...writeHeadline(CUP_WIN_HEADLINES, { win: bestBlowout.w.name, lose: bestBlowout.l.name, score: describeScore(bm) }),
           tone: 'default',
           homeId: bm.homeId,
           awayId: bm.awayId,
@@ -789,6 +813,8 @@ export function buildRoundGazette(state, dateResult, options = {}) {
     const secondA = getClubById(state, standingsA[1].clubId);
     const gapA = standingsA[0].pts - standingsA[1].pts;
 
+    // Goleada só ocupa duas capas seguidas com 5 gols de diferença ou mais
+    const wasBlowout = Boolean(state.gazette?.headline.badge.startsWith('GOLEADA'));
     let biggestWin = null;
     let widestMargin = 0;
     let biggestUpset = null;
@@ -860,14 +886,18 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         awayId: secondA.id,
         score: `${standingsA[0].pts} pts`
       };
-    } else if (biggestWin && biggestWin.diff >= 4) {
+    } else if (biggestWin && biggestWin.diff >= (wasBlowout ? 5 : 4)) {
       const w = biggestWin.m.hg > biggestWin.m.ag ? biggestWin.cH : biggestWin.cA;
       const l = biggestWin.m.hg > biggestWin.m.ag ? biggestWin.cA : biggestWin.cH;
       headline = {
         icon: 'tactic-allout',
-        badge: `MASSACRE NA ${biggestWin.league.name.toUpperCase()}`,
-        title: `${w.name} aplica goleada impiedosa de ${Math.max(biggestWin.m.hg, biggestWin.m.ag)}x${Math.min(biggestWin.m.hg, biggestWin.m.ag)} no ${l.name}!`,
-        subtitle: `Atuação de gala sacode a ${r + 1}ª rodada e deixa o adversário sob forte pressão.`,
+        badge: `GOLEADA NA ${biggestWin.league.name.toUpperCase()}`,
+        ...writeHeadline(BLOWOUT_HEADLINES, {
+          win: w.name,
+          lose: l.name,
+          goals: Math.max(biggestWin.m.hg, biggestWin.m.ag),
+          score: describeScore(biggestWin.m)
+        }),
         tone: 'red',
         homeId: biggestWin.cH.id,
         awayId: biggestWin.cA.id,
@@ -877,8 +907,12 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       headline = {
         icon: 'tactic-contra',
         badge: 'ZEBRA DA RODADA',
-        title: `${biggestUpset.w.name} surpreende e derruba o favorito ${biggestUpset.l.name}!`,
-        subtitle: `Resultado de ${biggestUpset.m.hg}x${biggestUpset.m.ag} na ${biggestUpset.league.name} bagunça a tabela na ${r + 1}ª rodada.`,
+        ...writeHeadline(UPSET_HEADLINES, {
+          win: biggestUpset.w.name,
+          lose: biggestUpset.l.name,
+          league: biggestUpset.league.name,
+          score: describeScore(biggestUpset.m)
+        }),
         tone: 'red',
         homeId: biggestUpset.m.homeId,
         awayId: biggestUpset.m.awayId,
@@ -888,10 +922,15 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       headline = {
         icon: isLateSeason ? 'clock' : 'newspaper',
         badge: isLateSeason ? 'RETA FINAL QUENTE' : `${r + 1}ª RODADA`,
-        title: gapA <= 2
-          ? `Briga ponto a ponto na Série A: ${leaderA.name} segura ponta diante do ${secondA.name}`
-          : `${leaderA.name} lidera a Série A com ${standingsA[0].pts} pts após a ${r + 1}ª rodada`,
-        subtitle: `Diferença no topo é de ${gapA} ponto(s); ${isLateSeason ? 'cada tropeço agora custa caro.' : 'campeonato segue aberto nas 4 séries.'}`,
+        ...writeHeadline(gapA <= 2 ? TIGHT_LEAD_HEADLINES : CLEAR_LEAD_HEADLINES, {
+          first: leaderA.name,
+          second: secondA.name,
+          gap: gapA,
+          points: standingsA[0].pts,
+          gapText: gapA === 0
+            ? `Os dois têm ${countPoints(standingsA[0].pts)}`
+            : `São ${countPoints(standingsA[0].pts)} contra ${standingsA[1].pts}`
+        }),
         tone: 'default',
         homeId: leaderA.id,
         awayId: secondA.id,

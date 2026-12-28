@@ -80,7 +80,7 @@ import {
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
-import { getGazetteResults, getGazetteTables } from './gazette-pages.js';
+import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import {
   resolveMatchKitColors,
   mapEventToVisorScene
@@ -1884,6 +1884,10 @@ function validateCommentaryAndGazette(state, errors) {
   const hasAllResults = results?.groups.every(({ matches }) => matches.length > 0 && matches.every(match => match.played));
   if (!hasAllTables || !hasAllResults) {
     errors.push('[Jogada!] Página de tabelas incompleta.');
+  }
+  for (const club of copyState.clubs) {
+    const text = JSON.stringify([getClubReport(copyState, club), getNextGame(copyState, club)?.facts]);
+    if (/undefined|NaN|null/.test(text)) errors.push(`[Jogada!] Texto corrompido na página do ${club.name}: ${text}`);
   }
 
   return true;
