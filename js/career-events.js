@@ -10,11 +10,35 @@ export function getStoryAmounts(eco) {
   return [0, scale(420, 70), scale(780, 120), scale(1150, 160)];
 }
 
+const signed = value => `${value > 0 ? '+' : '-'}${String(Math.abs(value)).replace('.', ',')}`;
+
+/** Monta a opção de uma história; o texto do efeito sai dos próprios números, para nunca divergir deles. */
+export function buildOption(money, formatCash, [id, label, fx], incomeShare = 1) {
+  const cashDelta = fx.cash > 0 ? Math.round((money[fx.cash] * incomeShare) / 10) * 10 : -money[-fx.cash || 0] || 0;
+  const parts = [];
+  if (cashDelta) parts.push(`${cashDelta > 0 ? '+' : '-'}${formatCash(Math.abs(cashDelta))}`);
+  if (fx.str) parts.push(`${signed(fx.str)} força por ${fx.games} jogo${fx.games > 1 ? 's' : ''}`);
+  if (fx.morale) parts.push(`${signed(fx.morale)} Moral`);
+  if (fx.trust) parts.push(`${signed(fx.trust)} Confiança`);
+  if (fx.card) parts.push(`carta "${fx.card[1]}"`);
+  const option = {
+    id,
+    label,
+    hint: `${parts.join(', ')}.${fx.note ? ` ${fx.note}` : ''}`,
+    cashDelta,
+    moraleDelta: fx.morale || 0,
+    trustDelta: fx.trust || 0
+  };
+  if (fx.card) option.grantCard = fx.card[0];
+  if (fx.str) option.effect = { id: `story_${fx.name}`, label: fx.name, kind: fx.str > 0 ? 'boost' : 'debuff', strDelta: fx.str, roundsLeft: fx.games };
+  return option;
+}
+
 /**
  * Histórias de cada marco do ano. `eco` é a economia da divisão e `formatCash`, o texto do dinheiro:
  * vêm de js/career.js por parâmetro, para este arquivo não depender dele.
  */
-export function buildMilestoneEventCatalog(club, eco, formatCash) {
+function buildMilestoneEventCatalog(club, eco, formatCash) {
   const [, smallCost, medCost, bigBonus] = getStoryAmounts(eco);
   const cName = club ? club.name : 'seu clube';
 
@@ -350,6 +374,86 @@ export function buildMilestoneEventCatalog(club, eco, formatCash) {
   };
 }
 
+/** Histórias das decisões fixas escritas na v1.9.1: `fx` segue o formato de buildOption. */
+const EXTRA_MILESTONE_STORIES = {
+  preseason: [
+    ['pre_lost_kit', 'O material foi parar em outro estado',
+      club => `Os uniformes de treino do ${club} embarcaram para a pré-temporada e desceram em outro estado. No lugar deles, chegou uma caixa com 200 chapéus de palha. O roupeiro já separou por tamanho.`, [
+        ['a', 'Pagar o frete urgente do material', { cash: -1, str: 1, games: 4, name: 'Treino sem Atraso', trust: 1 }],
+        ['b', 'Vender os chapéus na loja do clube', { cash: 1, str: -0.6, games: 3, name: 'Treino de Colete Emprestado' }],
+        ['c', 'Treinar de chapéu mesmo', { morale: 2, card: ['treino_fechado', 'Treino Fechado'] }]
+      ]],
+    ['pre_factory_friendly', 'O amistoso contra a firma',
+      club => `O ${club} marcou um amistoso contra os funcionários da fábrica vizinha. No intervalo está 1 a 1. O ponta deles tem 52 anos e precisa sair às três para entregar o café.`, [
+        ['a', 'Pôr os titulares no segundo tempo', { trust: 2, str: -0.5, games: 3, name: 'Pernas do Amistoso' }],
+        ['b', 'Marcar outro amistoso, com adversário forte', { cash: -1, str: 1, games: 5, name: 'Ritmo de Jogo', trust: 1 }],
+        ['c', 'Chamar o ponta para dar uma palestra', { morale: 2, trust: -1, card: ['bicho_vestiario', 'Bicho de Vestiário'] }]
+      ]],
+    ['pre_new_collar', 'A gola da camisa nova',
+      club => `A camisa nova do ${club} foi lançada com festa. A torcida achou que a gola parece um guardanapo. No primeiro treino aberto, teve gente que foi de camisa e levou os talheres.`, [
+        ['a', 'Refazer a gola antes da estreia', { cash: -2, morale: 3, trust: 3 }],
+        ['b', 'Estrear com a camisa do ano passado', { str: 0.7, games: 4, name: 'Camisa que Dá Sorte', trust: -2 }],
+        ['c', 'Prometer votação para a próxima gola', { morale: 1, trust: 1, card: ['blindagem_politica', 'Blindagem Política'] }]
+      ]]
+  ],
+  midseason: [
+    ['mid_drone', 'Um drone caiu no treino fechado',
+      club => `Um drone sobrevoou o treino fechado do ${club}, enroscou na trave e caiu, ainda gravando. Dez minutos depois, o dono tocou a campainha e pediu o aparelho de volta, por favor.`, [
+        ['a', 'Devolver com um vídeo de treino falso', { str: 1, games: 4, name: 'Rival Enganado', trust: -2 }],
+        ['b', 'Cobrir o campo inteiro com lona', { cash: -1, str: 0.9, games: 5, name: 'Treino às Escuras', trust: 1 }],
+        ['c', 'Ficar com o drone e filmar os próprios treinos', { morale: 1, card: ['treino_fechado', 'Treino Fechado'] }]
+      ]],
+    ['mid_accordion', 'O congresso dos sanfoneiros',
+      club => `O hotel da concentração recebeu, no mesmo fim de semana, um congresso de sanfoneiros. São 80, e eles ensaiam de madrugada. O capitão do ${club} já sabe três músicas.`, [
+        ['a', 'Trocar de hotel no meio da noite', { cash: -1, str: 0.9, games: 4, name: 'Elenco Descansado', morale: 1 }],
+        ['b', 'Deixar o elenco dançar', { morale: 3, str: -0.8, games: 2, name: 'Noite de Sanfona' }],
+        ['c', 'Levar um sanfoneiro para o vestiário', { morale: 1, trust: -1, card: ['palestra_fogo', 'Palestra de Vestiário'] }]
+      ]],
+    ['mid_bust', 'O busto do craque',
+      () => 'A torcida pagou um busto do craque. Ficou pronto antes do prazo, e não parece o craque nem parece um busto. Na inauguração, o craque chorou. Ninguém teve coragem de perguntar por quê.', [
+        ['a', 'Encomendar outro, com foto de referência', { cash: -1, morale: 3, trust: 2 }],
+        ['b', 'Cobrar ingresso de quem quiser ver', { cash: 1, morale: -1, trust: -1 }],
+        ['c', 'Mandar de presente para o rival', { morale: 2, trust: -2, card: ['bastidores', 'Pressão de Bastidores'] }]
+      ]]
+  ],
+  final_stretch: [
+    ['end_calculator', 'A calculadora da arquibancada',
+      club => `Um torcedor calculou tudo o que o ${club} precisa fazer nas últimas rodadas e entregou o estudo na portaria. São 14 páginas, frente e verso. Na última está escrito só "ganhar".`, [
+        ['a', 'Contratar um analista para conferir a conta', { cash: -1, str: 1.3, games: 4, name: 'Conta Conferida', trust: 1 }],
+        ['b', 'Ler as 14 páginas em voz alta no vestiário', { str: 1, games: 4, name: 'Só Ganhar', morale: -2 }],
+        ['c', 'Emoldurar a página 14', { morale: 1, card: ['palestra_fogo', 'Palestra de Vestiário'] }]
+      ]],
+    ['end_promises', 'A fila das promessas',
+      () => 'Um torcedor prometeu ir a pé ao próximo jogo se o ano acabar bem. Outro prometeu raspar o bigode. Agora 300 querem prometer alguma coisa, e a fila já chegou ao portão 2.', [
+        ['a', 'Abrir um balcão, com taxa de inscrição', { cash: 1, trust: -2 }],
+        ['b', 'Prometer raspar o bigode também', { str: 1.1, games: 4, name: 'Promessa do Técnico', trust: -2 }],
+        ['c', 'Pedir que prometam cantar o jogo todo', { morale: 2, card: ['ingresso_barato', 'Ingresso a Preço de Pão'] }]
+      ]],
+    ['end_ball_boy', 'O gandula sem pressa',
+      club => `No último jogo em casa, com o ${club} na frente, o gandula levou 40 segundos para devolver cada bola. Numa delas, parou para amarrar o tênis. Ele estava de chinelo.`, [
+        ['a', 'Montar uma equipe de gandulas de verdade', { cash: -1, str: 1.1, games: 4, name: 'Bola Rápida', trust: 2 }],
+        ['b', 'Dar uma bronca em público', { morale: -2, trust: 3 }],
+        ['c', 'Defender o gandula na entrevista', { morale: 2, trust: -1, card: ['bastidores', 'Pressão de Bastidores'] }]
+      ]]
+  ]
+};
+
+const MILESTONE_TAGS = { preseason: 'PRÉ-TEMPORADA', midseason: 'VIRADA DE TURNO', final_stretch: 'RETA FINAL' };
+
+/** As seis histórias possíveis de uma decisão fixa: preseason, midseason ou final_stretch. */
+export function getMilestoneStories(milestone, club, eco, formatCash) {
+  const money = getStoryAmounts(eco);
+  const extras = EXTRA_MILESTONE_STORIES[milestone].map(([id, title, summary, options]) => ({
+    id,
+    milestone,
+    tag: MILESTONE_TAGS[milestone],
+    title,
+    summary: summary(club.name),
+    options: options.map(o => buildOption(money, formatCash, o))
+  }));
+  return [...buildMilestoneEventCatalog(club, eco, formatCash)[milestone], ...extras];
+}
+
 const GALA_TAG = 'GALA DOS CAMPEÕES';
 
 function galaOption(id, label, effectText, grantCard, cardName, moraleDelta, trustDelta) {
@@ -364,8 +468,8 @@ function galaOption(id, label, effectText, grantCard, cardName, moraleDelta, tru
   };
 }
 
-/** Discurso da Gala (semana 51), conforme o ano do clube: champion, promoted, relegated ou ordinary. */
-export function buildGalaEvent(club, situation) {
+/** Discursos possíveis da Gala (semana 51), conforme o ano do clube: champion, promoted, relegated ou ordinary. */
+export function getGalaSpeeches(club, situation) {
   const stories = {
     champion: {
       title: 'Discurso de Campeão',
@@ -402,7 +506,39 @@ export function buildGalaEvent(club, situation) {
         galaOption('b', 'Cutucar o campeão no microfone', '+2 Moral, -2 Confiança', 'bicho_vestiario', 'Bicho de Vestiário', 2, -2),
         galaOption('c', 'Pular o discurso e negociar no cafezinho', '+2 Confiança', 'bastidores', 'Pressão de Bastidores', 0, 2)
       ]
-    }
+    },
+    ordinaryExtras: [
+      {
+        title: 'Prêmio de Melhor Entrevista',
+        summary: `Sem taça neste ano, o ${club.name} ganhou o prêmio de melhor entrevista coletiva. A frase vencedora foi "sem comentários". Pedem que você diga algumas palavras.`,
+        options: [
+          galaOption('a', 'Dizer "sem comentários" e descer', '+1 Moral', 'treino_fechado', 'Treino Fechado', 1, 0),
+          galaOption('b', 'Falar por 20 minutos, com slides', '+3 Confiança, -1 Moral', 'bastidores', 'Pressão de Bastidores', -1, 3),
+          galaOption('c', 'Passar o microfone ao roupeiro', '+2 Moral, -1 Confiança', 'palestra_fogo', 'Palestra de Vestiário', 2, -1)
+        ]
+      },
+      {
+        title: 'Leram o envelope errado',
+        summary: `Anunciaram o ${club.name}, e você já estava no palco, com o troféu na mão, quando acharam o envelope certo. A banda ficou sem saber o que fazer e continuou tocando.`,
+        options: [
+          galaOption('a', 'Devolver o troféu com um abraço', '+2 Confiança', 'blindagem_politica', 'Blindagem Política', 0, 2),
+          galaOption('b', 'Agradecer e sair com ele pela cozinha', '+2 Moral, -2 Confiança', 'bicho_vestiario', 'Bicho de Vestiário', 2, -2),
+          galaOption('c', 'Dançar até a música acabar', '+1 Moral', 'ingresso_barato', 'Ingresso a Preço de Pão', 1, 0)
+        ]
+      },
+      {
+        title: 'A mesa dos que quase',
+        summary: `Montaram uma mesa só para quem quase ganhou alguma coisa. O ${club.name} ficou na ponta. A sobremesa quase chegou.`,
+        options: [
+          galaOption('a', 'Propor um brinde ao quase', '+1 Moral', 'palestra_fogo', 'Palestra de Vestiário', 1, 0),
+          galaOption('b', 'Prometer outra mesa no ano que vem', '+2 Moral, -2 Confiança', 'espirito_copa', 'Espírito de Copa', 2, -2),
+          galaOption('c', 'Trocar contatos com os outros quase campeões', '+2 Confiança', 'bastidores', 'Pressão de Bastidores', 0, 2)
+        ]
+      }
+    ]
   };
-  return { id: `gala_${situation}`, milestone: 'gala', tag: GALA_TAG, ...stories[situation] };
+  const event = { milestone: 'gala', tag: GALA_TAG };
+  // Sem taça, o discurso se reveza: é a situação mais comum
+  if (situation === 'ordinary') return [stories.ordinary, ...stories.ordinaryExtras].map((story, i) => ({ id: `gala_ordinary${i ? `_${i + 1}` : ''}`, ...event, ...story }));
+  return [{ id: `gala_${situation}`, ...event, ...stories[situation] }];
 }

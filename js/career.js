@@ -18,7 +18,7 @@ import {
   getClubSeasonGames,
   getLastPlayedDateIndex
 } from './engine.js';
-import { buildMilestoneEventCatalog, buildGalaEvent } from './career-events.js';
+import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
   countStoryGame,
   forceNextChapter,
@@ -676,8 +676,8 @@ export function triggerMilestoneEvent(state, milestoneKey, options = {}) {
   if ((career.triggeredMilestones || []).includes(milestoneKey)) return null;
 
   const pool = milestoneKey === 'gala'
-    ? [buildGalaEvent(club, getSeasonSituation(state, club))]
-    : buildMilestoneEventCatalog(club, getDivEconomy(club.div), formatCash)[milestoneKey];
+    ? getGalaSpeeches(club, getSeasonSituation(state, club))
+    : getMilestoneStories(milestoneKey, club, getDivEconomy(club.div), formatCash);
   if (!Array.isArray(pool) || pool.length === 0) return null;
 
   const pickedId = pickFreshStory(career, pool.map(ev => ev.id));
@@ -742,10 +742,10 @@ export function triggerNextChapter(state, isGoodRun) {
 
 /**
  * Quanto falta no caixa para esta opção, ou 0 se dá para pagar.
- * Vale só para novelas e surpresas; o final de uma novela nunca fica travado.
+ * O final de uma novela, que tem uma opção só, nunca fica travado.
  */
 export function getMissingCash(career, event, opt) {
-  if (!event.storyKind || event.options.length === 1 || !(opt.cashDelta < 0)) return 0;
+  if (event.options.length === 1 || !(opt.cashDelta < 0)) return 0;
   return Math.max(0, -opt.cashDelta - Math.max(0, career.cash));
 }
 

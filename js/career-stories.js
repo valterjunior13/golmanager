@@ -4,32 +4,10 @@
    Módulo puro: sem DOM e sem estado.
    ========================================================================== */
 
-import { getStoryAmounts } from './career-events.js';
+import { buildOption, getStoryAmounts } from './career-events.js';
 
-const signed = value => `${value > 0 ? '+' : '-'}${String(Math.abs(value)).replace('.', ',')}`;
-
-/** Monta a opção; o texto do efeito sai dos próprios números, para nunca divergir deles. */
-function buildOption(money, formatCash, [id, label, fx]) {
-  // Dinheiro que entra vale um terço do que sai: com valores iguais, as histórias enriqueciam o clube a cada ano
-  const cashDelta = fx.cash > 0 ? Math.round(money[fx.cash] / 30) * 10 : -money[-fx.cash || 0] || 0;
-  const parts = [];
-  if (cashDelta) parts.push(`${cashDelta > 0 ? '+' : '-'}${formatCash(Math.abs(cashDelta))}`);
-  if (fx.str) parts.push(`${signed(fx.str)} força por ${fx.games} jogo${fx.games > 1 ? 's' : ''}`);
-  if (fx.morale) parts.push(`${signed(fx.morale)} Moral`);
-  if (fx.trust) parts.push(`${signed(fx.trust)} Confiança`);
-  if (fx.card) parts.push(`carta "${fx.card[1]}"`);
-  const option = {
-    id,
-    label,
-    hint: `${parts.join(', ')}.${fx.note ? ` ${fx.note}` : ''}`,
-    cashDelta,
-    moraleDelta: fx.morale || 0,
-    trustDelta: fx.trust || 0
-  };
-  if (fx.card) option.grantCard = fx.card[0];
-  if (fx.str) option.effect = { id: `story_${fx.name}`, label: fx.name, kind: fx.str > 0 ? 'boost' : 'debuff', strDelta: fx.str, roundsLeft: fx.games };
-  return option;
-}
+// Dinheiro que entra vale um terço do que sai: com valores iguais, as histórias enriqueciam o clube a cada ano
+const INCOME_SHARE = 1 / 3;
 
 // Valores de `cash`: 1 = pequeno, 2 = médio, 3 = grande (o sinal diz se entra ou sai)
 const BICHO = ['bicho_vestiario', 'Bicho de Vestiário'];
@@ -423,7 +401,7 @@ export function buildNovelaEvent(story, club, eco, formatCash) {
     title: chapter.title,
     summary: chapter.summary,
     recap,
-    options: chapter.options.map(o => buildOption(money, formatCash, o))
+    options: chapter.options.map(o => buildOption(money, formatCash, o, INCOME_SHARE))
   };
 }
 
@@ -437,6 +415,6 @@ export function buildSurpriseEvent(id, variant, club, eco, formatCash) {
     title: name,
     summary,
     recap: '',
-    options: options.map(o => buildOption(getStoryAmounts(eco), formatCash, o))
+    options: options.map(o => buildOption(getStoryAmounts(eco), formatCash, o, INCOME_SHARE))
   };
 }

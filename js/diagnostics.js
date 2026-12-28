@@ -141,6 +141,7 @@ import {
   getNeutralOption,
   triggerStoryNow
 } from './career.js';
+import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
   NOVELA_IDS,
   SURPRISE_IDS,
@@ -1401,6 +1402,14 @@ function validateStories(errors) {
   SURPRISE_IDS.forEach(id => {
     for (let variant = 0; variant < getSurpriseVariantCount(id); variant++) checkEvent(buildSurpriseEvent(id, variant, club, eco, formatCash));
   });
+  const decisions = ['preseason', 'midseason', 'final_stretch'].flatMap(milestone => {
+    const stories = getMilestoneStories(milestone, club, eco, formatCash);
+    if (stories.length !== 6) fail(`${milestone} tem ${stories.length} histórias; esperado 6.`);
+    return stories;
+  });
+  const speeches = ['champion', 'promoted', 'relegated', 'ordinary'].flatMap(situation => getGalaSpeeches(club, situation));
+  [...decisions, ...speeches].forEach(ev => checkEvent({ recap: '', ...ev }));
+  if (new Set([...decisions, ...speeches].map(ev => ev.id)).size !== 25) fail('Decisões fixas ou discursos com identificação repetida.');
   NOVELA_IDS.forEach(id => {
     const endings = new Set();
     checkEvent(buildNovelaEvent({ id, chapter: 1, picks: [] }, club, eco, formatCash));
