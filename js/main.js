@@ -60,6 +60,7 @@ import {
   COMMENTATOR_STYLES,
   getVisorSponsorBoards,
   getPreMatchVisorCaption,
+  joinPhraseQueue,
   narrateMatchEvent,
   narratePenaltyKick,
   evaluateMatchAnomaly,
@@ -503,6 +504,7 @@ function restoreActiveMatchSnapshot() {
       clearActiveMatchSnapshot();
       return null;
     }
+    joinPhraseQueue(parsed.live.matchSession, state.dateIndex);
     return {
       ...parsed.live,
       paused: true,

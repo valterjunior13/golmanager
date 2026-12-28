@@ -7,6 +7,7 @@
    Demissões e Dança das Cadeiras no jornal Jogada! e na cabine pré-jogo.
    ========================================================================== */
 
+import { BROADCAST_TEXTS, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
 import {
   getClubById,
@@ -81,6 +82,50 @@ function getSponsor() {
   return pick(PARODY_SPONSORS);
 }
 
+/* ==========================================================================
+   FILA DE FRASES DAS EMISSORAS (SPRINT 15.5)
+   Cada tipo de lance tem a sua fila, que continua de um jogo para o outro: uma frase só volta
+   depois das outras. Sem sorteio e fora do save. A vez de cada fila fica na sessão da partida
+   (`phraseTurns`), que o anti-F5 já guarda.
+   ========================================================================== */
+
+/** Lances narrados por jogo (medidos em 20 mil partidas), para não repetir depois de recarregar a página. */
+const PHRASES_PER_MATCH = { save: 4, wide: 3, goal: 3, woodwork: 2 };
+
+let lastPhraseTurns = null;
+
+/** Liga a partida à fila do jogo anterior ou, com a página recém-aberta, a um ponto que muda a cada data. */
+export function joinPhraseQueue(session, dateIndex) {
+  session.phraseTurns ??= lastPhraseTurns ?? { matchNumber: dateIndex };
+  lastPhraseTurns = session.phraseTurns;
+}
+
+/** Próxima frase da fila que combina com o lance. `path` é o caminho em BROADCAST_TEXTS, como "goalKind.header". */
+function takePhrase(session, style, path, moment = {}) {
+  const list = path.split('.').reduce((node, key) => node[key], BROADCAST_TEXTS[style]);
+  const turns = session.phraseTurns ??= { matchNumber: 0 };
+  let turn = turns[path] ?? turns.matchNumber * (PHRASES_PER_MATCH[path] ?? 1);
+  while (list[turn % list.length].when && !PHRASE_CONDITIONS[list[turn % list.length].when](moment)) turn += 1;
+  turns[path] = turn + 1;
+
+  const phrase = list[turn % list.length];
+  return phrase.text ?? phrase;
+}
+
+/** Preenche [clube] e afins; a marca em maiúsculas, como [CLUBE], sai em maiúsculas. */
+function fillPhrase(text, values) {
+  return text.replace(/\[([^\]]+)\]/g, (mark, key) =>
+    values[key] ?? values[key.toLowerCase()]?.toUpperCase() ?? mark);
+}
+
+/**
+ * A abertura e o recado da cabine eram sorteados até a v1.19.0. O sorteio continua sendo consumido
+ * para não deslocar os seguintes: com os mesmos sorteios, a partida sai idêntica.
+ */
+function keepDrawSequence() {
+  Math.random();
+}
+
 /**
  * Retorna catálogo enxuto de placas publicitárias paródia para o gramado do visor canvas.
  */
@@ -151,49 +196,27 @@ export function generatePreMatchIntro(session, styleId = 'classico') {
   else if (session.isKnockout) matchupFlavor = 'mata-mata sem margem para erro';
 
   const lines = [];
-
-  if (style === 'classico') {
-    lines.push({
-      min: 0,
-      type: 'prematch',
-      tone: 'info',
-      icon: 'tv',
-      text: pick([
-        `Boa noite, torcedor ligado na Rede Blob! ${comp}: ${home} e ${away} entram em campo. Cenário de ${matchupFlavor}.`,
-        `Atenção, amigos do futebol na Rede Blob! Tudo pronto no gramado para ${home} x ${away}, pela ${comp}. Expectativa de grande espetáculo!`,
-        `Equipes perfiladas, estádio pulsante na tela da Rede Blob! ${home} recebe o ${away} (${comp}) — haja coração para acompanhar os próximos 90 minutos!`
-      ])
-    });
-  } else if (style === 'debochado') {
-    lines.push({
-      min: 0,
-      type: 'prematch',
-      tone: 'info',
-      icon: 'laptop',
-      text: pick([
-        `Salve, rapaziada da JoséTV! ${home} x ${away} (${comp}). Promessa de futebol arte… ou de um 0x0 sonolento com três chutões pra fora. Vamos ver!`,
-        `Está no ar a live oficial da JoséTV para ${home} x ${away}! Cenário de ${matchupFlavor} — prepara o café porque a prancheta vai ferver hoje.`,
-        `Boa noite pro chat da JoséTV e pra quem acredita em milagre tático! ${home} e ${away} se encaram pela ${comp}. Já escolheu quem vai culpar se der errado?`
-      ])
-    });
-  } else {
-    const sp = getSponsor();
-    lines.push({
-      min: 0,
-      type: 'prematch',
-      tone: 'info',
-      icon: 'radio',
-      text: pick([
-        `ALÔ, ALÔ, AMIGO OUVINTE DA TRANSATLÂNTICA 100,3! Microfone aberto, coração a mil por hora para ${home} e ${away} pela ${comp}! Cenário de ${matchupFlavor}, arquibancada pegando fogo e o cronômetro já coçando o dedo do árbitro!`,
-        `ATENÇÃO CORRENTE ESPORTIVA! Transatlântica 100,3 no ar direto da cabine de imprensa! ${home} contra ${away} (${comp}) — se piscar perde lance, porque aqui a palavra corre mais rápido que ponta-esquerda em contra-ataque!`
-      ])
-    });
+  const sponsor = style === 'radio' ? getSponsor() : null;
+  keepDrawSequence();
+  lines.push({
+    min: 0,
+    type: 'prematch',
+    tone: 'info',
+    icon: COMMENTATOR_STYLES[style].icon,
+    text: fillPhrase(takePhrase(session, style, 'intro'), {
+      clube: home,
+      rival: away,
+      'competição': comp,
+      'cenário': matchupFlavor
+    })
+  });
+  if (sponsor) {
     lines.push({
       min: 0,
       type: 'merchan',
       tone: 'muted',
       icon: 'megaphone',
-      text: `Oferecimento de ${sp.brand}: "${sp.tagline}" — Bola no centro do gramado!`
+      text: `Oferecimento de ${sponsor.brand}: "${sponsor.tagline}" — Bola no centro do gramado!`
     });
   }
 
@@ -227,73 +250,32 @@ export function generatePreMatchIntro(session, styleId = 'classico') {
 /* ==========================================================================
    NARRAÇÃO COBRANÇA A COBRANÇA NA DISPUTA DE PÊNALTIS (SPRINT 7)
    ========================================================================== */
+const PENALTY_KICK_LOOKS = {
+  goal: { tone: 'goal', icon: 'penalty' },
+  save: { tone: 'chance', icon: 'glove' },
+  post: { tone: 'warn', icon: 'woodwork' },
+  miss: { tone: 'danger', icon: 'warning' }
+};
+
 export function narratePenaltyKick(kick, session, styleId = 'classico') {
   const style = getStyleKey(styleId);
-  const sideName = kick.side === 'home' ? session.homeName : session.awayName;
-  const oppName = kick.side === 'home' ? session.awayName : session.homeName;
   const label = kick.isSuddenDeath ? `Alternada #${kick.round - 5}` : `${kick.round}ª cobrança`;
   const scoreTxt = `(${session.homeAbbr} ${kick.phAfter} x ${kick.paAfter} ${session.awayAbbr})`;
+  const outcome = PENALTY_KICK_LOOKS[kick.outcome] ? kick.outcome : 'miss';
+  const phrase = fillPhrase(takePhrase(session, style, `kick.${outcome}`, kick), {
+    clube: kick.side === 'home' ? session.homeName : session.awayName,
+    rival: kick.side === 'home' ? session.awayName : session.homeName,
+    jogador: kick.scorer
+  });
 
-  if (kick.outcome === 'goal') {
-    const text = style === 'classico'
-      ? `Pênaltis (${label}): ${kick.scorer} (${sideName}) bate firme e CONVERTE! ${scoreTxt}`
-      : style === 'debochado'
-        ? `Pênaltis (${label}): ${kick.scorer} (${sideName}) tirou onda e GUARDOU com frieza! ${scoreTxt}`
-        : `PÊNALTIS (${label.toUpperCase()}): PARTIU ${kick.scorer.toUpperCase()}... É REDE DO ${sideName.toUpperCase()}! ${scoreTxt}!`;
-    return {
-      min: 90,
-      type: 'penalty_kick',
-      side: kick.side,
-      tone: 'goal',
-      icon: 'penalty',
-      text
-    };
-  }
-
-  if (kick.outcome === 'save') {
-    const text = style === 'classico'
-      ? `Pênaltis (${label}): DEFENDEU O GOLEIRO DO ${oppName.toUpperCase()}! Parou a cobrança de ${kick.scorer} (${sideName})! ${scoreTxt}`
-      : style === 'debochado'
-        ? `Pênaltis (${label}): PEGOU O PAREDÃO! Goleiro do ${oppName} leu a mente de ${kick.scorer} (${sideName})! ${scoreTxt}`
-        : `PÊNALTIS (${label.toUpperCase()}): ESPETACULAR O GOLEIRO DO ${oppName.toUpperCase()}! VOOU NO CANTO E BUSCOU O CHUTE DE ${kick.scorer.toUpperCase()}! ${scoreTxt}!`;
-    return {
-      min: 90,
-      type: 'penalty_kick',
-      side: kick.side,
-      tone: 'chance',
-      icon: 'glove',
-      text
-    };
-  }
-
-  if (kick.outcome === 'post') {
-    const text = style === 'classico'
-      ? `Pênaltis (${label}): NA TRAVE! ${kick.scorer} (${sideName}) carimba o poste e desperdiça! ${scoreTxt}`
-      : style === 'debochado'
-        ? `Pênaltis (${label}): EXPLODIU NO FERRO! A trave salvou o ${oppName} no chute de ${kick.scorer} (${sideName})! ${scoreTxt}`
-        : `PÊNALTIS (${label.toUpperCase()}): PÁÁÁ NO POSTE! ${kick.scorer.toUpperCase()} (${sideName}) ACERTOU A TRAVE E A BOLA NÃO ENTROU! ${scoreTxt}!`;
-    return {
-      min: 90,
-      type: 'penalty_kick',
-      side: kick.side,
-      tone: 'warn',
-      icon: 'woodwork',
-      text
-    };
-  }
-
-  const text = style === 'classico'
-    ? `Pênaltis (${label}): PARA FORA! ${kick.scorer} (${sideName}) bate por cima do travessão! ${scoreTxt}`
-    : style === 'debochado'
-      ? `Pênaltis (${label}): ISOLOU! ${kick.scorer} (${sideName}) mandou a bola de presente pra arquibancada! ${scoreTxt}`
-      : `PÊNALTIS (${label.toUpperCase()}): PRA FORAAA! ${kick.scorer.toUpperCase()} (${sideName}) MANDOU POR CIMA DA META! ${scoreTxt}!`;
   return {
     min: 90,
     type: 'penalty_kick',
     side: kick.side,
-    tone: 'danger',
-    icon: 'warning',
-    text
+    ...PENALTY_KICK_LOOKS[outcome],
+    text: style === 'radio'
+      ? `PÊNALTIS (${label.toUpperCase()}): ${phrase} ${scoreTxt}!`
+      : `Pênaltis (${label}): ${phrase} ${scoreTxt}`
   };
 }
 
@@ -356,251 +338,113 @@ export function evaluateMatchAnomaly(session) {
 /* ==========================================================================
    NARRAÇÃO DOS EVENTOS MINUTO A MINUTO
    ========================================================================== */
-const GOAL_KIND_PHRASES = {
-  classico: {
-    long_shot: 'um petardo de fora da área no ângulo',
-    header: 'cabeçada firme no cantinho após cobrança de escanteio',
-    counter: 'contra-ataque mortal em três toques',
-    keeper_error: 'chute rasteiro que passou por baixo do goleiro',
-    penalty: 'cobrança de pênalti com muita categoria',
-    placed: 'chute colocado sem nenhuma chance de defesa'
-  },
-  debochado: {
-    long_shot: 'um foguete lá da casa do chapéu que o goleiro só fotografou',
-    header: 'testada certeira no meio de uma zaga que estava só olhando a paisagem',
-    counter: 'contra-ataque de manual enquanto a defesa adversária voltava de ônibus',
-    keeper_error: 'frangaço histórico — a bola pediu licença e entrou mansa',
-    penalty: 'pênalti batido com frieza de quem não deve nada no carnê',
-    placed: 'tapinha estiloso no canto, com direito a pose pra câmera'
-  },
-  radio: {
-    long_shot: 'UM CANHONAÇO DE MUITO LONGE ONDE A CORUJA FAZ O NINHO, EXPLODINDO A GARGANTA DA TORCIDA',
-    header: 'SUBIU NO TERCEIRO ANDAR DE CABEÇA PARA MANDAR NO FUNDO DO BARBANTE',
-    counter: 'CONTRAGOLPE RELÂMPAGO EM VELOCIDADE DE FOGUETE, NÃO DEU NEM TEMPO DE RESPIRAR',
-    keeper_error: 'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO',
-    penalty: 'BATEU NA MARCA DA CAL COM O CORAÇÃO NA PONTA DA CHUTEIRA E ESTUFOU A REDE',
-    placed: 'CHAPA COM AÇÚCAR NO CANTINHO, UMA PINTURA DE QUADRO PARA A HISTÓRIA DO RÁDIO'
-  }
+const CHANCE_LOOKS = {
+  woodwork: { tone: 'warn', icon: 'woodwork' },
+  save: { tone: 'chance', icon: 'glove' },
+  wide: { tone: 'neutral', icon: 'chance' }
 };
+
+/** Complemento do gol: fim de jogo, empate ou goleada. Nos demais gols, nenhum. */
+function getGoalExtraKey(min, { hg, ag }) {
+  const isBlowout = Math.abs(hg - ag) >= 3;
+  if (min >= 82 && !isBlowout) return 'late';
+  if (hg === ag) return 'equalizer';
+  return isBlowout ? 'blowout' : null;
+}
 
 export function narrateMatchEvent(ev, session, styleId = 'classico') {
   const style = getStyleKey(styleId);
   const out = [];
-  const sideName = ev.side === 'home' ? session.homeName : session.awayName;
-  const oppName = ev.side === 'home' ? session.awayName : session.homeName;
-  const scoreTxt = `${session.homeAbbr} ${session.hg} x ${session.ag} ${session.awayAbbr}`;
+  const values = {
+    clube: ev.side === 'home' ? session.homeName : session.awayName,
+    rival: ev.side === 'home' ? session.awayName : session.homeName,
+    jogador: ev.scorer ?? ev.actor,
+    placar: `${session.homeAbbr} ${session.hg} x ${session.ag} ${session.awayAbbr}`
+  };
+  const say = (path, extraValues) => fillPhrase(takePhrase(session, style, path, ev), { ...values, ...extraValues });
 
   if (ev.type === 'goal') {
-    const flavor = (GOAL_KIND_PHRASES[style] && GOAL_KIND_PHRASES[style][ev.kind]) || GOAL_KIND_PHRASES[style].placed;
-    const isLate = ev.min >= 82;
-    const isEqualizer = session.hg === session.ag;
-    const isBlowout = Math.abs(session.hg - session.ag) >= 3;
-
-    let extra = '';
-    if (isLate && !isBlowout) {
-      extra = style === 'radio'
-        ? ' É NO APAGAR DAS LUZES, MEU DEUS DO CÉU!'
-        : style === 'debochado'
-          ? ' Golzinho cruel pra estragar o domingo do rival!'
-          : ' Momento dramático na reta final da partida!';
-    } else if (isEqualizer) {
-      extra = style === 'radio'
-        ? ' TUDO IGUAL NO PLACAR, O JOGO PEGOU FOGO!'
-        : style === 'debochado'
-          ? ' Empatou e deixou a resenha viva!'
-          : ' Tudo igual novamente no marcador!';
-    } else if (isBlowout) {
-      extra = style === 'debochado'
-        ? ' Já virou passeio — pode chamar o intervalo técnico!'
-        : ' Goleada se desenhando em campo!';
-    }
-
-    if (style === 'classico') {
+    const kind = BROADCAST_TEXTS[style].goalKind[ev.kind] ? ev.kind : 'placed';
+    const text = say('goal', { lance: say(`goalKind.${kind}`) });
+    const extraKey = getGoalExtraKey(ev.min, session);
+    out.push({
+      min: ev.min,
+      type: 'goal',
+      side: ev.side,
+      tone: 'goal',
+      icon: 'goal',
+      text: extraKey ? `${text} ${say(`goalExtra.${extraKey}`)}` : text
+    });
+    if (style === 'radio' && Math.random() < 0.35) {
+      const sp = getSponsor();
       out.push({
         min: ev.min,
-        type: 'goal',
-        side: ev.side,
-        tone: 'goal',
-        icon: 'goal',
-        text: `GOOOOL DO ${sideName.toUpperCase()}! ${ev.scorer} marca com ${flavor}! Placar: ${scoreTxt}.${extra}`
+        type: 'merchan',
+        tone: 'muted',
+        icon: 'megaphone',
+        text: `Golaço na velocidade de ${sp.brand} — "${sp.tagline}"`
       });
-    } else if (style === 'debochado') {
-      out.push({
-        min: ev.min,
-        type: 'goal',
-        side: ev.side,
-        tone: 'goal',
-        icon: 'goal',
-        text: `CAIU NA REDE! ${ev.scorer} (${sideName}) mandou ${flavor}! Agora ${scoreTxt}.${extra}`
-      });
-    } else {
-      out.push({
-        min: ev.min,
-        type: 'goal',
-        side: ev.side,
-        tone: 'goal',
-        icon: 'goal',
-        text: `GOOOOOOOOOOL! É REDE, É REDE, É REDE DO ${sideName.toUpperCase()}! ${ev.scorer.toUpperCase()}! ${flavor}! Marca no seu caderninho, ouvinte: ${scoreTxt}!${extra}`
-      });
-      if (Math.random() < 0.35) {
-        const sp = getSponsor();
-        out.push({
-          min: ev.min,
-          type: 'merchan',
-          tone: 'muted',
-          icon: 'megaphone',
-          text: `Golaço na velocidade de ${sp.brand} — "${sp.tagline}"`
-        });
-      }
     }
     return out;
   }
 
   if (ev.type === 'chance') {
-    if (ev.kind === 'woodwork') {
-      const text = style === 'classico'
-        ? `NA TRAVE! ${ev.actor} (${sideName}) finaliza com perigo e carimba o poste do ${oppName}!`
-        : style === 'debochado'
-          ? `PÁÁÁ! ${ev.actor} (${sideName}) quase entorta a trave! Faltou um dedinho de calibragem.`
-          : `UUUUUUUH! EXPLODIU NO FERRO! ${ev.actor} (${sideName}) soltou a bomba, a trave ainda está tremendo e o torcedor quase caiu da cadeira!`;
-      out.push({ min: ev.min, type: 'chance', side: ev.side, tone: 'warn', icon: 'woodwork', text });
-    } else if (ev.kind === 'save') {
-      const text = style === 'classico'
-        ? `DEFESAÇA! O goleiro do ${oppName} voa no canto para impedir o gol de ${ev.actor} (${sideName})!`
-        : style === 'debochado'
-          ? `MILAGRE! O goleiro do ${oppName} tirou uma bola impossível de ${ev.actor} — vai pedir aumento depois dessa.`
-          : `DEFENDEU NO PURO REFLEXO! Que ponte cinematográfica do paredão do ${oppName} salvando o chute à queima-roupa de ${ev.actor}!`;
-      out.push({ min: ev.min, type: 'chance', side: ev.side, tone: 'chance', icon: 'glove', text });
-    } else {
-      const text = style === 'classico'
-        ? `Passou perto! ${ev.actor} (${sideName}) arrisca e a bola tira tinta da trave do ${oppName}.`
-        : style === 'debochado'
-          ? `Quase! ${ev.actor} (${sideName}) assustou o goleiro… e por pouco não acerta o fotógrafo atrás do gol.`
-          : `RASPANDO A FORQUILHA! ${sideName} chega em bloco, ${ev.actor} solta o pé e a bola passa tirando tinta do travessão!`;
-      out.push({ min: ev.min, type: 'chance', side: ev.side, tone: 'neutral', icon: 'chance', text });
-    }
+    const kind = CHANCE_LOOKS[ev.kind] ? ev.kind : 'wide';
+    out.push({ min: ev.min, type: 'chance', side: ev.side, ...CHANCE_LOOKS[kind], text: say(kind) });
 
     if (style === 'radio' && Math.random() < 0.14) {
-      out.push({
-        min: ev.min,
-        type: 'flavor',
-        tone: 'muted',
-        icon: 'radio',
-        text: pick([
-          'Segura o fôlego, ouvinte, que o telex da cabine não está vencendo digitar tudo que acontece nesse gramado!',
-          'Não pisca não! Se o texto passou rápido demais aí na tela, é porque o jogo está a duzentos por hora!',
-          'A gente narra até o gandula correndo atrás da bola — ritmo frenético na Transatlântica 100,3!'
-        ])
-      });
+      keepDrawSequence();
+      out.push({ min: ev.min, type: 'flavor', tone: 'muted', icon: 'radio', text: say('booth') });
     }
     return out;
   }
 
   if (ev.type === 'yellow_card') {
-    const text = style === 'classico'
-      ? `Cartão amarelo para ${ev.actor} (${sideName}) após falta dura no meio-campo.`
-      : style === 'debochado'
-        ? `Amarelou! ${ev.actor} (${sideName}) chegou atrasado e levou o bilhete de advertência do juiz.`
-        : `SUBIU O AMARELO! ${ev.actor} (${sideName}) parou o lance na base do carinho bruto e entrou no caderninho da arbitragem!`;
-    out.push({ min: ev.min, type: 'card', side: ev.side, tone: 'warn', icon: 'card-yellow', text });
+    out.push({ min: ev.min, type: 'card', side: ev.side, tone: 'warn', icon: 'card-yellow', text: say('yellow') });
     return out;
   }
 
   if (ev.type === 'red_card') {
-    const text = style === 'classico'
-      ? `EXPULSO! ${ev.actor} (${sideName}) recebe o cartão vermelho direto! ${sideName} fica com 10 em campo.`
-      : style === 'debochado'
-        ? `CHUVEIRO MAIS CEDO! ${ev.actor} (${sideName}) perdeu a cabeça e deixou o time na mão com um a menos!`
-        : `VERMELHO DIRETO! CONFUSÃO NO GRAMADO! ${ev.actor} (${sideName}) está fora do combate — drama total para o ${sideName} com 10 jogadores!`;
-    out.push({ min: ev.min, type: 'red_card', side: ev.side, tone: 'danger', icon: 'card-red', text });
+    out.push({ min: ev.min, type: 'red_card', side: ev.side, tone: 'danger', icon: 'card-red', text: say('red') });
     return out;
   }
 
   if (ev.type === 'tactic_change') {
     const tac = TACTICS_CONFIG[ev.tacticId] || TACTICS_CONFIG.equilibrado;
-    const text = style === 'classico'
-      ? `Alteração tática no ${sideName}: equipe ajusta a postura para ${tac.name}.`
-      : style === 'debochado'
-        ? `Mexida na prancheta do ${sideName}: o professor chamou o capitão e mandou ir de ${tac.name}.`
-        : `ATENÇÃO REPÓRTER DE CAMPO! O banco do ${sideName} gesticula muito e vira a chave imediatamente para ${tac.name}!`;
+    const text = say('tactic', { 'tática': tac.name });
     out.push({ min: ev.min, type: 'tactic', side: ev.side, tone: 'info', icon: 'clipboard', text });
     return out;
   }
 
   if (ev.type === 'tactical_hint') {
-    const hintTexts = {
-      early_all_out: {
-        classico: `Análise da cabine: ${sideName} se lança inteiro no ataque muito cedo e já oferece um corredor perigoso nas costas da zaga.`,
-        debochado: `Corajoso (ou imprudente?): o ${sideName} ligou o modo "seja o que Deus quiser" antes do intervalo e a defesa ficou no mano a mano.`,
-        radio: `OLHA O PERIGO NA RETAGUARDA! O ${sideName} adiantou todo mundo muito cedo, o fôlego vai cobrar a conta e o ${oppName} já fareja o contragolpe!`
-      },
-      losing_retranca: {
-        classico: `Observação tática: atrás no placar, o ${sideName} segue muito recuado — fica difícil buscar o empate sem avançar as linhas.`,
-        debochado: `Alguém avisa o banco do ${sideName} que estão perdendo o jogo? A retranca está linda, só faltou tentar empatar.`,
-        radio: `A TORCIDA COBRA! Perdendo o jogo e todo fechado atrás, o ${sideName} precisa soltar o freio de mão se quiser reagir!`
-      },
-      early_retranca: {
-        classico: `Cuidado estratégico: o ${sideName} recuou demais ainda muito cedo e começa a chamar o ${oppName} para a entrada da área.`,
-        debochado: `Estacionar o ônibus tão cedo assim é teste de fé… o ${oppName} já montou acampamento na intermediária.`,
-        radio: `PRESSÃO ENORME! O ${sideName} se fechou cedo demais e está chamando o ${oppName} pro abafa!`
-      },
-      high_fatigue: {
-        classico: `Atenção ao desgaste físico: a intensidade alta começa a pesar nas pernas do ${sideName}, que perde precisão na volta defensiva.`,
-        debochado: `Oxigênio no banco do ${sideName}! Os caras correram uma maratona em 20 minutos e já estão com a língua pra fora.`,
-        radio: `PERNAS PESADAS NO GRAMADO! O ${sideName} queimou todo o combustível nessa blitz e o fôlego está no vermelho!`
-      },
-      counter_working: {
-        classico: `Leitura precisa: a postura de Contra-ataque do ${sideName} encaixou bem e vem encontrando espaços nas costas do ${oppName}.`,
-        debochado: `Olha a armadilha funcionando! O ${sideName} deixou o ${oppName} se empolgar e está espetando bonito no contra-ataque.`,
-        radio: `QUE LEITURA DE JOGO! O ${sideName} arma a arapuca no contragolpe e cada roubada de bola vira perigo real!`
-      }
-    };
-
-    const pool = hintTexts[ev.code];
-    if (pool && pool[style]) {
-      out.push({ min: ev.min, type: 'hint', side: ev.side, tone: 'hint', icon: 'bulb', text: pool[style] });
+    if (BROADCAST_TEXTS[style].hint[ev.code]) {
+      out.push({ min: ev.min, type: 'hint', side: ev.side, tone: 'hint', icon: 'bulb', text: say(`hint.${ev.code}`) });
     }
     return out;
   }
 
   if (ev.type === 'halftime') {
-    const text = style === 'classico'
-      ? `Fim do 1º tempo! Placar parcial: ${scoreTxt}. Momento ideal para reavaliar a estratégia.`
-      : style === 'debochado'
-        ? `Intervalo na JoséTV! ${scoreTxt}. Hora da preleção motivacional (ou da bronca no vestiário).`
-        : `APITA O ÁRBITRO, FIM DOS PRIMEIROS 45 MINUTOS! ${scoreTxt} no placar eletrônico da Transatlântica 100,3!`;
-    out.push({ min: 45, type: 'halftime', tone: 'info', icon: 'clock', text });
+    out.push({ min: 45, type: 'halftime', tone: 'info', icon: 'clock', text: say('halftime') });
     return out;
   }
 
   if (ev.type === 'penalties_start') {
-    const text = style === 'classico'
-      ? `Tudo igual aos 90 minutos (${scoreTxt})! Teremos disputa de pênaltis para definir a vaga!`
-      : style === 'debochado'
-        ? `Empate em ${scoreTxt}! Prepara o coração porque agora é a loteria da marca da cal!`
-        : `EMPATE NO TEMPO NORMAL (${scoreTxt})! HORA DA VERDADE NOS PÊNALTIS, TESTE CARDÍACO NA TRANSATLÂNTICA 100,3!`;
-    out.push({ min: 90, type: 'penalties_start', tone: 'info', icon: 'penalty', text });
+    out.push({ min: 90, type: 'penalties_start', tone: 'info', icon: 'penalty', text: say('shootoutStart') });
     return out;
   }
 
   if (ev.type === 'penalties') {
-    const winnerName = session.winnerId === session.homeId ? session.homeName : session.awayName;
-    const text = style === 'classico'
-      ? `DISPUTA DE PÊNALTIS! Após empate em ${session.hg}x${session.ag}, ${winnerName} vence nas penalidades por ${session.ph} x ${session.pa}!`
-      : style === 'debochado'
-        ? `LOTERIA DA MARCA DA CAL! Haja unha pra roer: ${winnerName} leva nos pênaltis (${session.ph} x ${session.pa})!`
-        : `É TESTE CARDÍACO NAS COBRANÇAS! ${session.ph} a ${session.pa} nos pênaltis — ${winnerName.toUpperCase()} SOBREVIVE E FAZ A FESTA!`;
+    const text = say('shootoutEnd', {
+      clube: session.winnerId === session.homeId ? session.homeName : session.awayName,
+      placar: `${session.hg}x${session.ag}`,
+      'pênaltis': style === 'radio' ? `${session.ph} a ${session.pa}` : `${session.ph} x ${session.pa}`
+    });
     out.push({ min: 90, type: 'penalties', tone: 'goal', icon: 'penalty', text });
     return out;
   }
 
   if (ev.type === 'fulltime') {
-    const text = style === 'classico'
-      ? `Fim de papo na Rede Blob! Placar final: ${scoreTxt}.`
-      : style === 'debochado'
-        ? `Acabou a peleja na JoséTV! ${scoreTxt} no placar final — agora é conferir a repercussão no Jogada!.`
-        : `APITA O ÁRBITRO, FIM DE JOGO EM DEFINITIVO! Placar fechado em ${scoreTxt} — que jornada inesquecível na Transatlântica 100,3!`;
-    out.push({ min: 90, type: 'fulltime', tone: 'info', icon: 'flag', text });
+    out.push({ min: 90, type: 'fulltime', tone: 'info', icon: 'flag', text: say('fulltime') });
 
     if (session.anomaly) {
       const anomText = style === 'classico'

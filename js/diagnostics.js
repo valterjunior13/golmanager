@@ -80,6 +80,7 @@ import {
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
+import { BROADCAST_TEXTS, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
@@ -1800,7 +1801,29 @@ function validateVisorAndPenalties(state, errors) {
   };
 }
 
+/** Toda frase das três emissoras tem de sair inteira e a primeira de cada fila tem de valer sempre. */
+function validateBroadcastTexts(errors) {
+  const marks = new Set(['clube', 'rival', 'jogador', 'placar', 'lance', 'tática', 'competição', 'cenário', 'pênaltis']);
+  const checkList = (list, path) => {
+    if (list[0].when) errors.push(`[Narração] A primeira frase de ${path} só vale em certos lances.`);
+    for (const phrase of list) {
+      const text = phrase.text ?? phrase;
+      const unknown = [...text.matchAll(/\[([^\]]+)\]/g)].find(([, key]) => !marks.has(key.toLowerCase()));
+      if (unknown) errors.push(`[Narração] Marca desconhecida ${unknown[0]} em ${path}.`);
+      if (phrase.when && !PHRASE_CONDITIONS[phrase.when]) errors.push(`[Narração] Condição desconhecida "${phrase.when}" em ${path}.`);
+    }
+    if (new Set(list.map(phrase => phrase.text ?? phrase)).size !== list.length) errors.push(`[Narração] Frase repetida em ${path}.`);
+  };
+  const walk = (node, path) => {
+    if (Array.isArray(node)) checkList(node, path);
+    else Object.entries(node).forEach(([key, child]) => walk(child, `${path}.${key}`));
+  };
+  walk(BROADCAST_TEXTS, 'emissoras');
+}
+
 function validateCommentaryAndGazette(state, errors) {
+  validateBroadcastTexts(errors);
+
   const iconSet = new Set(ICON_KEYS);
 
   if (

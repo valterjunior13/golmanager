@@ -161,7 +161,7 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><strong>Dicas veladas &amp; Anomalias:</strong> a cabine comenta quando seu time se expõe demais ou estoura o fôlego — e quando uma postura improvável funciona, o feito vira <strong>manchete no Jogada!</strong>.</li>
             <li><strong>Jogada! em páginas:</strong> troque de página pelas abas ou pelas setas <code>←</code> e <code>→</code>. A página de tabelas traz as quatro séries e todos os resultados da rodada ou da fase da Copa. A do seu clube traz a matéria do jogo, a campanha, os últimos jogos e o próximo adversário. A Boca do Túnel traz entrevistas, histórias em capítulos de outros clubes, com o final decidido em campo, e o humor da redação, só para ler: nada ali muda o jogo.</li>
-            <li><strong>3 Emissoras em Configurações:</strong> <strong>${renderIcon('tv', { size: 14 })} Rede Blob</strong> (clássica), <strong>${renderIcon('laptop', { size: 14 })} JoséTV</strong> (irreverente) e <strong>${renderIcon('radio', { size: 14 })} Transatlântica 100,3</strong> (rádio acelerada).</li>
+            <li><strong>3 Emissoras em Configurações:</strong> <strong>${renderIcon('tv', { size: 14 })} Rede Blob</strong> (clássica), <strong>${renderIcon('laptop', { size: 14 })} JoséTV</strong> (irreverente) e <strong>${renderIcon('radio', { size: 14 })} Transatlântica 100,3</strong> (rádio acelerada). As frases de cada uma se revezam de um jogo para o outro.</li>
           </ul>
         </div>
       `;

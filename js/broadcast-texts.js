@@ -1,0 +1,590 @@
+/* ==========================================================================
+   FRASES DAS TRÊS EMISSORAS NA NARRAÇÃO AO VIVO (Sprint 15.5 — v1.20.0)
+   Módulo puro: só textos, revisados pelo Valter. Quem escolhe a frase da vez é js/commentary.js.
+
+   O jogo preenche o que está entre colchetes, e [CLUBE] em maiúsculas sai em maiúsculas:
+   [clube] quem ataca, [rival] quem defende, [jogador], [placar], [lance] (descrição do gol),
+   [tática], [competição] e [cenário] (abertura) e [pênaltis] (placar da disputa).
+   Na abertura, [clube] é o mandante, e [rival], o visitante.
+
+   Frase que só vale em certo lance vem como { when, text }; as condições ficam em PHRASE_CONDITIONS.
+   ========================================================================== */
+
+export const BROADCAST_TEXTS = {
+  classico: {
+    intro: [
+      'Boa noite, torcedor ligado na Rede Blob! [competição]: [clube] e [rival] entram em campo. Cenário de [cenário].',
+      'Atenção, amigos do futebol na Rede Blob! Tudo pronto no gramado para [clube] x [rival], pela [competição]. Expectativa de grande espetáculo!',
+      'Equipes perfiladas, estádio pulsante na tela da Rede Blob! [clube] recebe o [rival] ([competição]) — haja coração para acompanhar os próximos 90 minutos!',
+      'Muito boa noite. A Rede Blob interrompe a sua programação para [clube] x [rival]. A novela volta amanhã, com o mesmo final.',
+      'Está no ar o futebol da Rede Blob. [clube] e [rival] já se cumprimentaram, e foi o último gesto cordial da noite.',
+      'Senhoras e senhores, [clube] x [rival]. Nossa equipe estudou os dois times por uma semana e está pronta para se surpreender.'
+    ],
+    goal: [
+      'GOOOOL DO [CLUBE]! [jogador] marca com [lance]! Placar: [placar].',
+      'É GOL DO [CLUBE]! Assinado por [jogador]: [lance]. Placar: [placar].',
+      'GOOOOL! [jogador] põe o [clube] no marcador com [lance]. Temos [placar].',
+      'ESTÁ LÁ DENTRO! Gol do [clube], de [jogador]: [lance]. O placar aponta [placar].'
+    ],
+    goalKind: {
+      long_shot: [
+        'um petardo de fora da área no ângulo',
+        'um chute de longa distância, com escala no travessão',
+        'uma finalização de fora da área que dispensou apresentações'
+      ],
+      header: [
+        'cabeçada firme no cantinho após cobrança de escanteio',
+        'uma cabeçada de quem estudou a trajetória',
+        'um cabeceio limpo, no ponto mais alto do salto'
+      ],
+      counter: [
+        'contra-ataque mortal em três toques',
+        'um contra-ataque conduzido do início ao fim sem pedir licença',
+        'uma transição rápida, concluída antes do replay da jogada anterior'
+      ],
+      keeper_error: [
+        'chute rasteiro que passou por baixo do goleiro',
+        'um chute defensável, segundo todos, menos o goleiro',
+        'uma bola que o goleiro acompanhou com educação até a rede'
+      ],
+      penalty: [
+        'cobrança de pênalti com muita categoria',
+        'uma cobrança de pênalti sóbria, no canto',
+        'um pênalti batido com a serenidade de um cartório'
+      ],
+      placed: [
+        'chute colocado sem nenhuma chance de defesa',
+        'um toque preciso, longe do alcance do goleiro',
+        'uma finalização de rara elegância',
+        'um chute no canto, com endereço completo'
+      ]
+    },
+    goalExtra: {
+      late: [
+        'Momento dramático na reta final da partida!',
+        'Restam poucos minutos, e já não resta unha.',
+        'O relógio pede calma, e ninguém atende.'
+      ],
+      equalizer: [
+        'Tudo igual novamente no marcador!',
+        'O placar volta à igualdade, e o banco volta a sentar.',
+        { when: 'secondHalf', text: 'Está tudo empatado, e a análise do intervalo perdeu a validade.' }
+      ],
+      blowout: [
+        'Goleada se desenhando em campo!',
+        'O placar se alonga, e a nossa arte já pede mais espaço na tela.',
+        'A vantagem é confortável para um lado e longa para o outro.'
+      ]
+    },
+    save: [
+      'DEFESAÇA! O goleiro do [rival] voa no canto para impedir o gol de [jogador] ([clube])!',
+      'Grande intervenção! O goleiro do [rival] espalma a finalização de [jogador].',
+      '[jogador] finaliza bem, e o goleiro do [rival] responde melhor.',
+      'Segura firme o goleiro do [rival]. [jogador] já ensaiava a comemoração.',
+      'Defesa segura no chute de [jogador]. O goleiro do [rival] nem despenteou.',
+      'O goleiro do [rival] cresce diante de [jogador] e fecha o ângulo.',
+      'Que reflexo! [jogador] chuta à queima-roupa, e a bola encontra a luva.',
+      'Escanteio para o [clube]. O goleiro do [rival] desviou com a ponta dos dedos o chute de [jogador].',
+      'Bem colocado, o goleiro do [rival] encaixa a tentativa de [jogador].',
+      '[jogador] escolheu o canto. O goleiro do [rival] escolheu o mesmo.'
+    ],
+    wide: [
+      'Passou perto! [jogador] ([clube]) arrisca e a bola tira tinta da trave do [rival].',
+      'Finalização para fora. [jogador] lamenta, e o banco do [clube] também.',
+      'Sai pela linha de fundo o chute de [jogador]. Era boa a oportunidade.',
+      '[jogador] tenta de primeira e erra o alvo. Tiro de meta para o [rival].',
+      'A bola de [jogador] sobe mais do que o recomendado.',
+      'Faltou direção a [jogador]. A intenção constará em ata.',
+      'O [clube] chega bem, mas [jogador] conclui sem precisão.',
+      '[jogador] arrisca, e a bola passa ao lado. O goleiro do [rival] acompanhou com os olhos.',
+      'Tentativa ousada de [jogador]. A arquibancada devolve a bola.',
+      'Por muito pouco! [jogador] bate cruzado, e ninguém do [clube] completa.'
+    ],
+    woodwork: [
+      'NA TRAVE! [jogador] ([clube]) finaliza com perigo e carimba o poste do [rival]!',
+      'No poste! [jogador] fez quase tudo certo.',
+      'A trave impede o gol do [clube]. [jogador] põe as mãos na cabeça.',
+      'Bola na trave! O goleiro do [rival] já não chegaria ao chute de [jogador].',
+      '[jogador] acerta o travessão, e o estádio inteiro respira ao mesmo tempo.',
+      'O poste devolve a finalização de [jogador]. Sem comentários do poste.',
+      'Caprichosamente na trave o chute de [jogador]!'
+    ],
+    yellow: [
+      'Cartão amarelo para [jogador] ([clube]) após falta dura no meio-campo.',
+      'Amarelo para [jogador], do [clube]. A arbitragem considerou o carrinho fora de hora.',
+      '[jogador] é advertido por falta tática. Ele discorda, com gestos.',
+      'Cartão para [jogador]. O capitão do [clube] pede explicações e recebe uma.',
+      'Falta de [jogador], e o árbitro não hesita: amarelo.',
+      '[jogador] chega depois da bola e antes do bom senso. Cartão amarelo.'
+    ],
+    red: [
+      'EXPULSO! [jogador] ([clube]) recebe o cartão vermelho direto! [clube] fica com 10 em campo.',
+      'Vermelho para [jogador]! O [clube] terá de se reorganizar com um a menos.',
+      'A arbitragem expulsa [jogador]. O caminho até o vestiário é longo e silencioso.',
+      'Está fora da partida [jogador], do [clube]. O lance não deixou margem a debate.'
+    ],
+    tactic: [
+      'Alteração tática no [clube]: equipe ajusta a postura para [tática].',
+      'O treinador do [clube] redesenha a equipe: agora, [tática].',
+      'Novas instruções no [clube]. A postura passa a ser [tática].'
+    ],
+    hint: {
+      early_all_out: [
+        'Análise da cabine: [clube] se lança inteiro no ataque muito cedo e já oferece um corredor perigoso nas costas da zaga.',
+        'O [clube] avançou todas as linhas ainda no primeiro tempo. O espaço às costas da defesa é considerável.'
+      ],
+      losing_retranca: [
+        'Observação tática: atrás no placar, o [clube] segue muito recuado — fica difícil buscar o empate sem avançar as linhas.',
+        'Em desvantagem, o [clube] mantém a retranca. Defende-se com zelo de um resultado ruim.'
+      ],
+      early_retranca: [
+        'Cuidado estratégico: o [clube] recuou demais ainda muito cedo e começa a chamar o [rival] para a entrada da área.',
+        'O [clube] recua muito cedo, e o [rival] agradece o convite.'
+      ],
+      high_fatigue: [
+        'Atenção ao desgaste físico: a intensidade alta começa a pesar nas pernas do [clube], que perde precisão na volta defensiva.',
+        'O ritmo cobra seu preço. O [clube] já corre com meio segundo de atraso.'
+      ],
+      counter_working: [
+        'Leitura precisa: a postura de Contra-ataque do [clube] encaixou bem e vem encontrando espaços nas costas do [rival].',
+        'O [clube] espera, rouba e sai em velocidade. O plano segue à risca.'
+      ]
+    },
+    halftime: [
+      'Fim do 1º tempo! Placar parcial: [placar]. Momento ideal para reavaliar a estratégia.',
+      'Encerrada a primeira etapa: [placar]. Voltamos após os comerciais e após o café.',
+      'Intervalo de jogo, com [placar]. Nossos comentaristas já discordam entre si.',
+      'O árbitro encerra o primeiro tempo. [placar], e muito ainda por explicar.',
+      'Fim da etapa inicial: [placar]. Hora de ouvir os vestiários, se deixarem.',
+      'Quarenta e cinco minutos cumpridos: [placar]. A segunda metade promete, como toda segunda metade.'
+    ],
+    fulltime: [
+      'Fim de papo na Rede Blob! Placar final: [placar].',
+      'Termina a partida: [placar]. A Rede Blob agradece a audiência e a paciência.',
+      'Apito final! [placar]. Os melhores momentos vêm a seguir, em versão resumida.',
+      'Está encerrado o confronto, com [placar]. Boa noite, e até a próxima rodada.',
+      'O árbitro põe fim ao jogo: [placar]. Os jogadores trocam camisas e versões.',
+      'Fim de jogo: [placar]. Fique agora com a nossa programação normal, com menos emoção.'
+    ],
+    shootoutStart: [
+      'Tudo igual aos 90 minutos ([placar])! Teremos disputa de pênaltis para definir a vaga!',
+      'Persiste o empate: [placar]. A vaga será decidida da marca do pênalti.'
+    ],
+    kick: {
+      goal: [
+        '[jogador] ([clube]) bate firme e CONVERTE!',
+        { when: 'keeperWrongSide', text: '[jogador] desloca o goleiro e marca para o [clube].' },
+        'cobrança perfeita de [jogador], do [clube].',
+        { when: 'keeperRightSide', text: '[jogador] converte. O goleiro do [rival] acertou o canto, mas não a hora.' }
+      ],
+      save: [
+        'DEFENDEU O GOLEIRO DO [RIVAL]! Parou a cobrança de [jogador] ([clube])!',
+        'o goleiro do [rival] espera, escolhe o lado e defende a cobrança de [jogador].',
+        'pegou! [jogador] bateu firme, e o goleiro do [rival] foi mais firme ainda.'
+      ],
+      post: [
+        'NA TRAVE! [jogador] ([clube]) carimba o poste e desperdiça!',
+        'a cobrança de [jogador] para no poste. O goleiro do [rival] agradece com um tapinha.'
+      ],
+      miss: [
+        'PARA FORA! [jogador] ([clube]) bate por cima do travessão!',
+        '[jogador] desperdiça. A bola saiu sem oferecer perigo ao [rival].',
+        'não entrou! [jogador] busca o ângulo e encontra a arquibancada.'
+      ]
+    },
+    shootoutEnd: [
+      'DISPUTA DE PÊNALTIS! Após empate em [placar], [clube] vence nas penalidades por [pênaltis]!',
+      'A vaga é do [clube]: [pênaltis] nas penalidades. O tempo normal ficou para os arquivos.'
+    ]
+  },
+
+  debochado: {
+    intro: [
+      'Salve, rapaziada da JoséTV! [clube] x [rival] ([competição]). Promessa de futebol arte… ou de um 0x0 sonolento com três chutões pra fora. Vamos ver!',
+      'Está no ar a live oficial da JoséTV para [clube] x [rival]! Cenário de [cenário] — prepara o café porque a prancheta vai ferver hoje.',
+      'Boa noite pro chat da JoséTV e pra quem acredita em milagre tático! [clube] e [rival] se encaram pela [competição]. Já escolheu quem vai culpar se der errado?',
+      'Tá valendo, chat! [clube] x [rival]. Quem falou “só vou ver o primeiro tempo” já pode ir mentindo em outra live.',
+      'Boa noite, JoséTV! Hoje tem [clube] contra [rival]. O comentarista não chegou, então vai ter análise de verdade.',
+      'Abriu a live! [clube] x [rival], e o moderador já baniu três técnicos de sofá.'
+    ],
+    goal: [
+      'CAIU NA REDE! [jogador] ([clube]) mandou [lance]! Agora [placar].',
+      'GOOOL, CHAT! [jogador], do [clube]: [lance]! Tá [placar].',
+      'ENTROU! Clipa isso: [lance], de [jogador], do [clube]! [placar].',
+      'OLHA O [CLUBE] AÍ! [jogador] resolveu: [lance]! [placar] na tela.'
+    ],
+    goalKind: {
+      long_shot: [
+        'um foguete lá da casa do chapéu que o goleiro só fotografou',
+        'chute de tão longe que devia pagar pedágio',
+        'pancada do meio da rua, com a rua inteira olhando'
+      ],
+      header: [
+        'testada certeira no meio de uma zaga que estava só olhando a paisagem',
+        'cabeçada sozinho, sem ninguém nem para dar bom dia',
+        'testada de quem subiu e esqueceu de descer'
+      ],
+      counter: [
+        'contra-ataque de manual enquanto a defesa adversária voltava de ônibus',
+        'contra-ataque tão rápido que a live travou',
+        'arrancada com a zaga adversária ainda procurando o capacete'
+      ],
+      keeper_error: [
+        'frangaço histórico — a bola pediu licença e entrou mansa',
+        'bola que passou por um goleiro em modo avião',
+        'frango com farofa, e ainda sobrou para viagem'
+      ],
+      penalty: [
+        'pênalti batido com frieza de quem não deve nada no carnê',
+        'pênalti batido com a calma de quem deixou o carro em fila dupla',
+        'cobrança no canto, e o goleiro foi buscar um lanche do outro lado'
+      ],
+      placed: [
+        'tapinha estiloso no canto, com direito a pose pra câmera',
+        'tapa no cantinho, sem fazer barulho para não acordar a zaga',
+        'chutinho com GPS',
+        'finalização tão bonita que o goleiro quase aplaudiu'
+      ]
+    },
+    goalExtra: {
+      late: [
+        'Golzinho cruel pra estragar o domingo do rival!',
+        'Quem desligou para dormir cedo perdeu, literalmente.',
+        'O chat parou de respirar, moderador, faz alguma coisa!'
+      ],
+      equalizer: [
+        'Empatou e deixou a resenha viva!',
+        'Tudo igual, e quem já tinha comemorado apaga a mensagem!',
+        'Empatou! O “já era” do chat envelheceu mal.'
+      ],
+      blowout: [
+        'Já virou passeio — pode chamar o intervalo técnico!',
+        'Alguém confere se o outro time ainda está conectado.',
+        'O placar pediu para sair no print sozinho.'
+      ]
+    },
+    save: [
+      'MILAGRE! O goleiro do [rival] tirou uma bola impossível de [jogador] — vai pedir aumento depois dessa.',
+      'NÃO, NÃO, NÃO! O goleiro do [rival] pegou essa de [jogador] com a unha!',
+      '[jogador] já estava escolhendo a dancinha, e o goleiro do [rival] cancelou.',
+      'Goleiro do [rival] em modo difícil. [jogador] pede para trocar o controle.',
+      'Que defesa! O goleiro do [rival] tirou de [jogador] o clipe da semana.',
+      'O goleiro do [rival] esticou tanto que mudou de fuso. Escanteio.',
+      '[jogador] chutou forte, e o goleiro do [rival] guardou. Vai devolver na segunda-feira.',
+      'Pegou! O chat pede exame de elástico no goleiro do [rival].',
+      '[jogador] mirou no canto, e o goleiro do [rival] já morava lá.',
+      'Defesa com o pé, com o joelho, com o que tinha. Obrigado, goleiro do [rival]!'
+    ],
+    wide: [
+      'Quase! [jogador] ([clube]) assustou o goleiro… e por pouco não acerta o fotógrafo atrás do gol.',
+      '[jogador] chutou tão longe que a bola já pediu transferência de título de eleitor.',
+      'Para fora! [jogador] mirou no gol da semana que vem.',
+      'O chute de [jogador] saiu, foi embora e não deixou bilhete.',
+      '[jogador] isolou. Se a bola cair no seu quintal, manda foto.',
+      'Quase! Na régua do chat, faltou meio metro. Na do VAR do chat, faltou futebol.',
+      '[jogador] bateu de canela e de coração. O coração foi bem.',
+      'Era só rolar, [jogador]! Tinha dois livres, e um deles está chorando.',
+      'O [clube] fez tudo certo até a parte do gol.',
+      '[jogador] chutou de olho fechado, e a bola também não viu nada.'
+    ],
+    woodwork: [
+      'PÁÁÁ! [jogador] ([clube]) quase entorta a trave! Faltou um dedinho de calibragem.',
+      'TRAVE! [jogador] acertou um alvo de 12 centímetros. Pena que era o errado.',
+      'No poste! O chat pede cartão para a trave.',
+      'PÓIN! A bola de [jogador] bateu, pensou e voltou.',
+      'A trave é a melhor zagueira do [rival] hoje.',
+      '[jogador] carimbou o travessão. Vale brinde na secretaria.',
+      'Na trave! O goleiro do [rival] fez cara de quem tinha calculado.'
+    ],
+    yellow: [
+      'Amarelou! [jogador] ([clube]) chegou atrasado e levou o bilhete de advertência do juiz.',
+      'Amarelo para [jogador]. Ele foi na bola. Na bola do joelho.',
+      '[jogador] deu um abraço por trás com a perna. O juiz não curtiu.',
+      'Cartão para [jogador], que jura que nem estava lá.',
+      'Chegou atrasado, [jogador]! A bola já tinha até jantado.',
+      '[jogador] amarelado. A partir de agora, só entra em dividida com advogado.'
+    ],
+    red: [
+      'CHUVEIRO MAIS CEDO! [jogador] ([clube]) perdeu a cabeça e deixou o time na mão com um a menos!',
+      'RUA! [jogador] vai ver o resto pela JoséTV, seja bem-vindo ao chat.',
+      'Vermelho para [jogador]! O [clube] agora joga com um a menos e um ótimo motivo para reclamar.',
+      'Expulso! [jogador] saiu tão bravo que esqueceu a chuteira.'
+    ],
+    tactic: [
+      'Mexida na prancheta do [clube]: o professor chamou o capitão e mandou ir de [tática].',
+      'O professor do [clube] riscou a prancheta toda e escreveu [tática] em cima.',
+      'Plano novo no [clube]: [tática]. O plano velho não quis dar entrevista.'
+    ],
+    hint: {
+      early_all_out: [
+        'Corajoso (ou imprudente?): o [clube] ligou o modo "seja o que Deus quiser" antes do intervalo e a defesa ficou no mano a mano.',
+        'O [clube] foi todo mundo para a frente e deixou o goleiro com saudade.'
+      ],
+      losing_retranca: [
+        'Alguém avisa o banco do [clube] que estão perdendo o jogo? A retranca está linda, só faltou tentar empatar.',
+        'O [clube] perde e se defende. Deve estar guardando a derrota para depois.'
+      ],
+      early_retranca: [
+        'Estacionar o ônibus tão cedo assim é teste de fé… o [rival] já montou acampamento na intermediária.',
+        'O [clube] já trancou a porta, passou o ferrolho e apagou a luz. Ainda é cedo.'
+      ],
+      high_fatigue: [
+        'Oxigênio no banco do [clube]! Os caras correram uma maratona em 20 minutos e já estão com a língua pra fora.',
+        'O [clube] correu tudo o que tinha. Tem jogador pedindo carona ao bandeirinha.'
+      ],
+      counter_working: [
+        'Olha a armadilha funcionando! O [clube] deixou o [rival] se empolgar e está espetando bonito no contra-ataque.',
+        'O [clube] fica quietinho, quietinho, e pá. O [rival] cai em todas.'
+      ]
+    },
+    halftime: [
+      'Intervalo na JoséTV! [placar]. Hora da preleção motivacional (ou da bronca no vestiário).',
+      'Intervalo, chat! [placar]. Quem saiu para pegar água volta até a meia-noite.',
+      'Acabou o primeiro tempo: [placar]. Deixa o like, que o segundo a gente finge que é melhor.',
+      '[placar] no intervalo. Vamos à enquete: culpa do técnico ou culpa do técnico?',
+      'Pausa! [placar]. O editor já tem três memes e nenhum lance.',
+      'Metade foi: [placar]. A outra metade é por conta e risco de vocês.'
+    ],
+    fulltime: [
+      'Acabou a peleja na JoséTV! [placar] no placar final — agora é conferir a repercussão no Jogada!.',
+      'ACABOU! [placar]. Quem acertou no chat, print. Quem errou, silêncio.',
+      'Fim de live: [placar]. Obrigado a quem ficou, e a quem esqueceu aberto também.',
+      'Terminou: [placar]. Agora são quatro horas de análise para dois lances.',
+      'É isso, [placar]! O pessoal do “eu avisei” pode entrar em fila.',
+      'Apitou! [placar]. A JoséTV volta na próxima rodada, se a internet do estúdio deixar.'
+    ],
+    shootoutStart: [
+      'Empate em [placar]! Prepara o coração porque agora é a loteria da marca da cal!',
+      '[placar] e pênaltis! Quem tem pressão alta, hoje é dia de olhar só o chat.'
+    ],
+    kick: {
+      goal: [
+        '[jogador] ([clube]) tirou onda e GUARDOU com frieza!',
+        '[jogador] bateu, fez e nem mudou a cara. Dá medo.',
+        { when: 'keeperWrongSide', text: 'goleiro para um lado, bola para o outro e [jogador] para o abraço.' },
+        'entrou! [jogador] do [clube] agora respira, e a gente também.'
+      ],
+      save: [
+        'PEGOU O PAREDÃO! Goleiro do [rival] leu a mente de [jogador] ([clube])!',
+        'PEGOU! O goleiro do [rival] vai cobrar aluguel nesse canto.',
+        '[jogador] fez paradinha, e o goleiro do [rival] fez paradona.'
+      ],
+      post: [
+        'EXPLODIU NO FERRO! A trave salvou o [rival] no chute de [jogador] ([clube])!',
+        'a trave não estava na lista de batedores, mas participou. Azar de [jogador].'
+      ],
+      miss: [
+        'ISOLOU! [jogador] ([clube]) mandou a bola de presente pra arquibancada!',
+        '[jogador] bateu tão alto que o drone desviou.',
+        'para fora! [jogador], a marca da cal pede desculpas por qualquer coisa.'
+      ]
+    },
+    shootoutEnd: [
+      'LOTERIA DA MARCA DA CAL! Haja unha pra roer: [clube] leva nos pênaltis ([pênaltis])!',
+      'Deu [clube] nos pênaltis: [pênaltis]! O chat desmaiou, e o moderador também.'
+    ]
+  },
+
+  radio: {
+    intro: [
+      'ALÔ, ALÔ, AMIGO OUVINTE DA TRANSATLÂNTICA 100,3! Microfone aberto, coração a mil por hora para [clube] e [rival] pela [competição]! Cenário de [cenário], arquibancada pegando fogo e o cronômetro já coçando o dedo do árbitro!',
+      'ATENÇÃO CORRENTE ESPORTIVA! Transatlântica 100,3 no ar direto da cabine de imprensa! [clube] contra [rival] ([competição]) — se piscar perde lance, porque aqui a palavra corre mais rápido que ponta-esquerda em contra-ataque!',
+      'AUMENTA O VOLUME E AVISA O VIZINHO! Transatlântica 100,3 no ar para [clube] e [rival]! O narrador já gargarejou, o operador já rezou, e a bola já está nervosa!',
+      'ESTÁ ABERTA A JORNADA! [clube] x [rival] na Transatlântica 100,3! Se faltar luz, a gente narra no escuro; se faltar voz, a gente narra no gesto!',
+      'BOA NOITE PARA QUEM ESTÁ NO CARRO, NA COZINHA E ESCONDIDO NO TRABALHO! [clube] contra [rival], aqui, na sua Transatlântica 100,3!'
+    ],
+    goal: [
+      'GOOOOOOOOOOL! É REDE, É REDE, É REDE DO [CLUBE]! [JOGADOR]! [lance]! Marca no seu caderninho, ouvinte: [placar]!',
+      'GOOOOOOL! SOLTA A VOZ, TORCEDOR DO [CLUBE]! [JOGADOR]! [lance]! ANOTA AÍ: [placar]!',
+      'É GOL, É GOL, É GOL! [JOGADOR] FAZ O RÁDIO PULAR DA MESA! [lance]! DEU [placar]!',
+      'BALANÇOU! O [CLUBE] CHEGOU LÁ! [JOGADOR] É O NOME DELE! [lance]! PLACAR NO AR: [placar]!'
+    ],
+    goalKind: {
+      long_shot: [
+        'UM CANHONAÇO DE MUITO LONGE ONDE A CORUJA FAZ O NINHO, EXPLODINDO A GARGANTA DA TORCIDA',
+        'CHUTOU DO OUTRO LADO DA CIDADE, E A BOLA VEIO SEM PARAR EM NENHUM SEMÁFORO',
+        'MANDOU UMA PEDRADA DE LONGE QUE APAGOU ATÉ A LUZ DA CABINE'
+      ],
+      header: [
+        'SUBIU NO TERCEIRO ANDAR DE CABEÇA PARA MANDAR NO FUNDO DO BARBANTE',
+        'SUBIU SEM ESCADA E TESTOU PARA O FUNDO DA REDE',
+        'A CABEÇA CHEGOU ANTES DE TODO MUNDO, E A REDE FOI A ÚLTIMA A SABER'
+      ],
+      counter: [
+        'CONTRAGOLPE RELÂMPAGO EM VELOCIDADE DE FOGUETE, NÃO DEU NEM TEMPO DE RESPIRAR',
+        'SAIU DA DEFESA E CHEGOU AO GOL ANTES DE EU TERMINAR ESTA FRASE',
+        'FOI NA VENTANIA, NO EMBALO, NA DESCIDA SEM FREIO'
+      ],
+      keeper_error: [
+        'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO',
+        'A BOLA PASSOU DEVAGAR, DEU BOA NOITE AO GOLEIRO E ENTROU',
+        'ESCORREGOU FEITO SABONETE, E O GOLEIRO FICOU COM A ESPUMA'
+      ],
+      penalty: [
+        'BATEU NA MARCA DA CAL COM O CORAÇÃO NA PONTA DA CHUTEIRA E ESTUFOU A REDE',
+        'TOMOU DISTÂNCIA, TOMOU CORAGEM E ESTUFOU O BARBANTE',
+        'OLHOU PARA UM LADO, BATEU NO OUTRO E DEIXOU O GOLEIRO FALANDO SOZINHO'
+      ],
+      placed: [
+        'CHAPA COM AÇÚCAR NO CANTINHO, UMA PINTURA DE QUADRO PARA A HISTÓRIA DO RÁDIO',
+        'PÔS COM A MÃO, SÓ QUE COM O PÉ',
+        'TIROU DO GOLEIRO COM RÉGUA, ESQUADRO E COMPASSO',
+        'FOI NO CANTINHO, ONDE NEM A VASSOURA ALCANÇA'
+      ]
+    },
+    goalExtra: {
+      late: [
+        'É NO APAGAR DAS LUZES, MEU DEUS DO CÉU!',
+        'NO FINALZINHO, OUVINTE, NO FINALZINHO! ALGUÉM TRAZ UM COPO D’ÁGUA!',
+        'O PONTEIRO JÁ ESTAVA DE CHAPÉU NA MÃO, E SAI O GOL!'
+      ],
+      equalizer: [
+        'TUDO IGUAL NO PLACAR, O JOGO PEGOU FOGO!',
+        'EMPATOU! COMEÇA TUDO DE NOVO, E EU JÁ ESTOU SEM VOZ!',
+        'IGUALOU A BALANÇA! QUEM FOI EMBORA PODE VOLTAR!'
+      ],
+      blowout: [
+        'Goleada se desenhando em campo!',
+        'O PLACAR NÃO CABE MAIS NO MEU PAPEL! MANDA OUTRO CADERNO!',
+        'É GOL ATRÁS DE GOL, E O OPERADOR JÁ GASTOU A VINHETA!'
+      ]
+    },
+    save: [
+      'DEFENDEU NO PURO REFLEXO! Que ponte cinematográfica do paredão do [rival] salvando o chute à queima-roupa de [jogador]!',
+      'SEGUROU! O GOLEIRO DO [RIVAL] FECHOU A PORTA, A JANELA E A GARAGEM NO CHUTE DE [jogador]!',
+      'ESPALMA O GOLEIRO DO [RIVAL]! [jogador] encheu o pé, e a luva encheu de história!',
+      'NÃO PASSA NADA! [jogador] bateu, e o goleiro do [rival] buscou lá na divisa do município!',
+      'DEFESA PARA GRAVAR EM FITA! O goleiro do [rival] parou [jogador] no susto!',
+      'VOOOOU! O goleiro do [rival] saiu do chão sem passagem e salvou o chute de [jogador]!',
+      'O [clube] já gritava gol, ouvinte, e o goleiro do [rival] MANDOU PARAR O GRITO!',
+      'NA PONTA DA UNHA, NA RAIZ DA UNHA! O goleiro do [rival] desvia a bomba de [jogador]!',
+      'ENCAIXOU! [jogador] mandou uma carta registrada, e o goleiro do [rival] ASSINOU O RECIBO!',
+      'MUITA CALMA NESSA HORA! O goleiro do [rival] abraçou o chute de [jogador] e não larga mais!'
+    ],
+    wide: [
+      'RASPANDO A FORQUILHA! [clube] chega em bloco, [jogador] solta o pé e a bola passa tirando tinta do travessão!',
+      'PASSOU PERTO! Perto do estacionamento, mas passou perto! Era [jogador]!',
+      'PARA FORAAA! [jogador] mandou a bola visitar a família no interior!',
+      'SUBIU, SUBIU, SUBIU! Avisa a torre de controle que o chute de [jogador] está sem rota!',
+      'Bateu cruzado [jogador], e a bola ATRAVESSOU A ÁREA SEM CUMPRIMENTAR NINGUÉM!',
+      'TIROU A POEIRA DO POSTE! [jogador] assusta o goleiro do [rival]!',
+      'FOI POR UM FIO DE CABELO, OUVINTE! E olha que [jogador] caprichou!',
+      'O [clube] veio em bando, a bola sobrou para [jogador], E ELE CHUTOU O VENTO JUNTO!',
+      'NÃO ERA HOJE, NÃO ERA AGORA! [jogador] erra o alvo, e o gandula já está correndo!',
+      'A BOLA SAIU PELA LINHA DE FUNDO E PELO FUNDO DO MEU CORAÇÃO! Quase, [jogador]!'
+    ],
+    woodwork: [
+      'UUUUUUUH! EXPLODIU NO FERRO! [jogador] ([clube]) soltou a bomba, a trave ainda está tremendo e o torcedor quase caiu da cadeira!',
+      'NO PAU, NO PAU, NO PAU! [jogador] fez a trave cantar na sua Transatlântica!',
+      'TREMEU O TRAVESSÃO! Dá para ouvir daqui o chute de [jogador]!',
+      'BATEU NO POSTE E VOLTOU PARA CONTAR! Que bomba de [jogador]!',
+      'A TRAVE DISSE NÃO! Era gol feito de [jogador], ouvinte, era gol feito!',
+      'ACERTOU O FERRO! O [clube] pede gol, a trave pede socorro!',
+      'SAIU FAÍSCA! [jogador] carimba a trave do [rival], e o estádio vem abaixo!'
+    ],
+    yellow: [
+      'SUBIU O AMARELO! [jogador] ([clube]) parou o lance na base do carinho bruto e entrou no caderninho da arbitragem!',
+      'AMARELOU! [jogador] chegou de caminhão na dividida, e o juiz multou!',
+      'OLHA O CARTÃO! [jogador] parou a jogada, e o árbitro parou [jogador]!',
+      'FALTA FEIA, OUVINTE! Daqui eu fiz “ai”! Amarelo para [jogador]!',
+      'O JUIZ FOI AO BOLSO, E NÃO ERA PARA PAGAR A CONTA! Amarelo para [jogador]!',
+      'PENDUROU! [jogador], do [clube], agora joga na ponta dos pés!'
+    ],
+    red: [
+      'VERMELHO DIRETO! CONFUSÃO NO GRAMADO! [jogador] ([clube]) está fora do combate — drama total para o [clube] com 10 jogadores!',
+      'É VERMELHO, É VERMELHO! [jogador] VAI MAIS CEDO PARA O CHUVEIRO, E O [CLUBE] QUE SE VIRE!',
+      'ACABOU PARA ELE! [jogador] está fora, e o banco do [clube] está de pé, sentado e de pé de novo!',
+      'SUBIU O VERMELHO! O [clube] perde [jogador], e eu perco a voz!'
+    ],
+    tactic: [
+      'ATENÇÃO REPÓRTER DE CAMPO! O banco do [clube] gesticula muito e vira a chave imediatamente para [tática]!',
+      'MUDOU TUDO, OUVINTE! O [clube] agora vem de [tática], e quem estava anotando joga o papel fora!',
+      'TEM RECADO NOVO DO BANCO! O treinador do [clube] grita, assobia e pede [tática]!'
+    ],
+    hint: {
+      early_all_out: [
+        'OLHA O PERIGO NA RETAGUARDA! O [clube] adiantou todo mundo muito cedo, o fôlego vai cobrar a conta e o [rival] já fareja o contragolpe!',
+        'O [CLUBE] FOI TODO PARA A FRENTE! Lá atrás ficou o goleiro, a trave e uma oração!'
+      ],
+      losing_retranca: [
+        'A TORCIDA COBRA! Perdendo o jogo e todo fechado atrás, o [clube] precisa soltar o freio de mão se quiser reagir!',
+        'ACORDA, [CLUBE]! O time perde, está trancado na defesa, e o relógio não vende desconto!'
+      ],
+      early_retranca: [
+        'PRESSÃO ENORME! O [clube] se fechou cedo demais e está chamando o [rival] pro abafa!',
+        'O [clube] ESTÁ MORANDO NA PRÓPRIA ÁREA, e o [rival] já bate palma no portão!'
+      ],
+      high_fatigue: [
+        'PERNAS PESADAS NO GRAMADO! O [clube] queimou todo o combustível nessa blitz e o fôlego está no vermelho!',
+        'FALTA PERNA, FALTA AR, SÓ NÃO FALTA JOGO! O [clube] sente o cansaço!'
+      ],
+      counter_working: [
+        'QUE LEITURA DE JOGO! O [clube] arma a arapuca no contragolpe e cada roubada de bola vira perigo real!',
+        'OLHA O BOTE DO [CLUBE]! Rouba, corre e assusta, e o [rival] ainda está virando de lado!'
+      ]
+    },
+    halftime: [
+      'APITA O ÁRBITRO, FIM DOS PRIMEIROS 45 MINUTOS! [placar] no placar eletrônico da Transatlântica 100,3!',
+      'ACABA O PRIMEIRO TEMPO! [placar]! Vai tomar uma água, ouvinte, que eu vou tomar o copo inteiro!',
+      'INTERVALO NA TRANSATLÂNTICA! [placar]! Quinze minutos para a garganta, e nem um a mais!',
+      'O JUIZ APONTA O CENTRO! [placar]! O repórter já corre atrás de alguém que queira falar!',
+      'RESPIRA, CORAÇÃO! Primeiro tempo encerrado, com [placar]!',
+      'FOI-SE A PRIMEIRA METADE: [placar]! E a segunda vem aí, quer queira, quer não queira!'
+    ],
+    fulltime: [
+      'APITA O ÁRBITRO, FIM DE JOGO EM DEFINITIVO! Placar fechado em [placar] — que jornada inesquecível na Transatlântica 100,3!',
+      'ACABOOOOU! [placar]! Desliga o fogão, ouvinte, que o feijão queimou no segundo tempo!',
+      'FIM DE JOGO! [placar]! A Transatlântica fica no ar, e a minha voz fica por aqui!',
+      'NÃO TEM MAIS NADA! [placar]! Quem riu, riu; quem chorou, tem reprise à meia-noite!',
+      'APITO FINAL! [placar]! Pode devolver o rádio do vizinho!',
+      'ESTÁ TERMINADA A BATALHA! [placar]! O gramado agradece, e o narrador também!'
+    ],
+    shootoutStart: [
+      'EMPATE NO TEMPO NORMAL ([placar])! HORA DA VERDADE NOS PÊNALTIS, TESTE CARDÍACO NA TRANSATLÂNTICA 100,3!',
+      'EMPATE: [placar]! VAMOS PARA OS PÊNALTIS! Quem for de vela, acende; quem for de unha, começa a roer!'
+    ],
+    kick: {
+      goal: [
+        'PARTIU [JOGADOR]... É REDE DO [CLUBE]!',
+        'GUARDOU! [JOGADOR] BATEU COMO QUEM FECHA A PORTA DE CASA!',
+        'LÁ DENTRO! O GOLEIRO DO [RIVAL] AINDA ESTÁ PROCURANDO O CHUTE DE [JOGADOR]!',
+        'É REDE! [JOGADOR] DO [CLUBE] NÃO QUIS CONVERSA!'
+      ],
+      save: [
+        'ESPETACULAR O GOLEIRO DO [RIVAL]! VOOU NO CANTO E BUSCOU O CHUTE DE [JOGADOR]!',
+        'PEGOOOU! O GOLEIRO DO [RIVAL] FICOU MAIOR DO QUE O GOL NA COBRANÇA DE [JOGADOR]!',
+        'ESPALMOU! [JOGADOR] BATE, O GOLEIRO DO [RIVAL] VOA, E EU CAIO DA CADEIRA!'
+      ],
+      post: [
+        'PÁÁÁ NO POSTE! [JOGADOR] ([clube]) ACERTOU A TRAVE E A BOLA NÃO ENTROU!',
+        'NO POSTE! A COBRANÇA DE [JOGADOR] FEZ BARULHO E NÃO FEZ GOL!'
+      ],
+      miss: [
+        'PRA FORAAA! [JOGADOR] ([clube]) MANDOU POR CIMA DA META!',
+        'PASSOU POR CIMA! [JOGADOR] MANDOU A BOLA PARA OUTRA FREQUÊNCIA!',
+        'FOI PARA A LUA, OUVINTE! [JOGADOR] NÃO ACREDITA, E NEM EU!'
+      ]
+    },
+    shootoutEnd: [
+      'É TESTE CARDÍACO NAS COBRANÇAS! [pênaltis] nos pênaltis — [CLUBE] SOBREVIVE E FAZ A FESTA!',
+      'ACABOU O SOFRIMENTO, COMEÇOU A FESTA! [CLUBE] PASSA NOS PÊNALTIS: [pênaltis]!'
+    ],
+    booth: [
+      'Segura o fôlego, ouvinte, que o telex da cabine não está vencendo digitar tudo que acontece nesse gramado!',
+      'Não pisca não! Se o texto passou rápido demais aí na tela, é porque o jogo está a duzentos por hora!',
+      'A gente narra até o gandula correndo atrás da bola — ritmo frenético na Transatlântica 100,3!',
+      'O repórter de campo pediu silêncio para ouvir o treinador. O treinador pediu silêncio para ouvir o rádio!',
+      'Já troquei de microfone, de cadeira e de lado, e o jogo não para!',
+      'Se ouvir um barulho, foi o operador caindo da mesa de som. Ele passa bem!',
+      'Ouvinte, me empresta um fôlego, que o meu acabou no lance passado!',
+      'Tem gente ouvindo a Transatlântica dentro do estádio para saber o que está vendo!'
+    ]
+  }
+};
+
+/** Lances em que uma frase { when, text } vale. Recebe o evento da partida ou a cobrança de pênalti. */
+export const PHRASE_CONDITIONS = {
+  secondHalf: ({ min }) => min > 45,
+  keeperWrongSide: ({ targetCorner, keeperDive }) => targetCorner !== keeperDive,
+  keeperRightSide: ({ targetCorner, keeperDive }) => targetCorner === keeperDive
+};

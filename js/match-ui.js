@@ -25,7 +25,8 @@ import {
 import {
   COMMENTATOR_ORDER,
   COMMENTATOR_STYLES,
-  generatePreMatchIntro
+  generatePreMatchIntro,
+  joinPhraseQueue
 } from './commentary.js';
 import { SQUARE_W, resolveMatchKitColors } from './match-canvas.js';
 import { BROADCAST_LEVELS, getBroadcastLevel } from './broadcast.js';
@@ -179,7 +180,7 @@ export function findFollowedMatchOnDate(state, dateObj) {
  * Cria a sessão da partida do clube comandado, já com os efeitos de Carreira do momento.
  */
 function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibrado') {
-  return createLiveMatchSession(
+  const session = createLiveMatchSession(
     getClubById(state, matchInfo.homeId),
     getClubById(state, matchInfo.awayId),
     {
@@ -194,6 +195,8 @@ function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibra
       careerMods: getCareerMatchModifiers(state, state.followedClubId)
     }
   );
+  joinPhraseQueue(session, state.dateIndex);
+  return session;
 }
 
 /**
