@@ -41,7 +41,7 @@ import {
   getCareerMatchModifiers,
   getDivEconomy
 } from './career.js';
-import { BROADCAST_LEVELS, COLOR_TV_LEVEL } from './broadcast.js';
+import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
 import { moveCash } from './finance.js';
 import { SPONSOR_BRANDS, renderSponsorLogo } from './sponsor-logos.js';
 import { NOVELA_IDS, SURPRISE_IDS, getStoryName } from './career-stories.js';
@@ -116,7 +116,7 @@ const devState = {
     homeId: 0,
     awayId: 1,
     channel: 'classico',
-    level: COLOR_TV_LEVEL,
+    level: MODERN_TV_LEVEL,
     titleKey: 'serieA'
   },
   // Estado da Bancada Visual Sprint 10 (Ícones 100x100 com Halo & Estrelas customSvg)
@@ -287,8 +287,7 @@ function mountPreviewVisor() {
     homeClub: clubH,
     awayClub: clubA,
     sponsorBoards: getVisorSponsorBoards(),
-    broadcastLevel: devState.visor.level,
-    cabin: { style: devState.visor.channel, channelName: COMMENTATOR_STYLES[devState.visor.channel].name }
+    broadcastLevel: devState.visor.level
   });
   previewVisorCtrl.setMatchState({
     minute: 32,

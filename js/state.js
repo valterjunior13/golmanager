@@ -25,7 +25,7 @@ import {
   normalizeCareerState,
   compactCareerForStorage
 } from './career.js';
-import { COLOR_TV_LEVEL } from './broadcast.js';
+import { convertOldGear } from './broadcast.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
 let unreadableSaveDetected = false;
@@ -806,9 +806,16 @@ export function migrateState(raw) {
 
   // Migração v14 -> v15 (Sprint 14.5 — v1.14.0: bolso e equipamento de transmissão do técnico)
   if (version < 15) {
-    // Quem já jogava segue com a imagem que tinha; o Rádio é só para carreiras novas
-    if (migrated.career?.managerStats) migrated.career.managerStats.gearLevel = COLOR_TV_LEVEL;
+    // Quem já jogava segue com a imagem que tinha: a TV colorida, nível 2 dos quatro da época
+    if (migrated.career?.managerStats) migrated.career.managerStats.gearLevel = 2;
     version = 15;
+    migrated.saveVersion = 15;
+  }
+
+  // Migração v15 -> v16 (v1.15.1: o Rádio saiu, e a transmissão passou de quatro para cinco TVs)
+  if (version < 16) {
+    convertOldGear(migrated.career?.managerStats);
+    version = 16;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

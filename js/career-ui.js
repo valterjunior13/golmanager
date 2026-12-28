@@ -86,7 +86,7 @@ export function renderCareerMiniStripHtml(state) {
           ${renderIcon('morale', { size: 14 })} Moral: <strong class="num">${moraleSign}</strong>
         </span>
         <span class="career-pill ${cashCls}" title="Saldo em Caixa">
-          ${renderIcon('coin', { size: 14 })} <strong class="num">${formatCash(career.cash)}</strong>
+          ${renderIcon('coin', { size: 14 })} Clube: <strong class="num">${formatCash(career.cash)}</strong>
         </span>
         ${armedCard
           ? `<span class="career-pill card-armed" title="${escapeHtml(armedCard.summary)}">${renderIcon('card', { size: 14 })} ${escapeHtml(armedCard.name)}</span>`
@@ -224,12 +224,14 @@ function renderBroadcastCardHtml(state, club) {
       </div>`;
   }).join('');
   return `
-    <div class="card">
+    <div class="card" id="broadcastCard">
       <div class="card-header">
         <div class="card-title">${renderIcon('tv', { size: 18 })} Sua Transmissão</div>
-        <span style="font-size:12px; color:var(--text-muted);">${career.firingEnabled
-          ? `No seu bolso: <strong class="num">${formatCash(career.managerStats.wallet)}</strong>. Salário: ${formatCash(salaryByDiv[club.div])} por jogo`
-          : 'No Modo Livre, todos os equipamentos estão liberados'}</span>
+      </div>
+      <div class="wallet-line">
+        ${renderIcon('coin', { size: 28 })}
+        <span>Seu bolso <strong class="num">${formatCash(career.managerStats.wallet)}</strong></span>
+        <span class="week-panel-text">Você recebe ${formatCash(salaryByDiv[club.div])} por jogo. Este dinheiro é seu, não do clube.${career.firingEnabled ? '' : ' No Modo Livre, todas as TVs estão liberadas.'}</span>
       </div>
       <div class="gear-grid">${levels}</div>
     </div>`;

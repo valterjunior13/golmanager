@@ -22,7 +22,7 @@ import {
 } from './engine.js';
 import { buildSeasonGoals, getGoalsProgress, getSponsorTargetPos, getYearRequests, isSeasonOver, makeBoldExpectation } from './board-goals.js';
 import { addLedgerEntry, createCashBook, getCrowd, getRaisePressure, moveCash, sumCashMonths } from './finance.js';
-import { RADIO_LEVEL, payManager } from './broadcast.js';
+import { FIRST_TV_LEVEL, payManager } from './broadcast.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
   countStoryGame,
@@ -276,7 +276,7 @@ export function createInitialCareerState(state, clubId = null, prevManagerStats 
           titles: Number(prevManagerStats.titles) || 0,
           firings: Number(prevManagerStats.firings) || 0,
           wallet: Number(prevManagerStats.wallet) || 0,
-          gearLevel: Number(prevManagerStats.gearLevel) || RADIO_LEVEL,
+          gearLevel: Number(prevManagerStats.gearLevel) || FIRST_TV_LEVEL,
           gearChoice: Number.isInteger(prevManagerStats.gearChoice) ? prevManagerStats.gearChoice : null
         }
       : {
@@ -288,7 +288,7 @@ export function createInitialCareerState(state, clubId = null, prevManagerStats 
           titles: 0,
           firings: 0,
           wallet: 0,
-          gearLevel: RADIO_LEVEL,
+          gearLevel: FIRST_TV_LEVEL,
           gearChoice: null
         }
   };

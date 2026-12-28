@@ -5155,3 +5155,76 @@ select.input-select.input-select-sm {
   color: var(--text-muted);
   border-color: var(--border);
 }
+/* Aparelhos de TV em volta do visor (modo Completo) */
+.match-visor-stage[data-tv] { --tv-glow: #38bdf8; }
+.match-visor-stage[data-tv="0"],
+.match-visor-stage[data-tv="1"],
+.match-visor-stage[data-tv="2"] {
+  display: flex;
+  gap: 3%;
+  max-width: 640px;
+  padding: 3%;
+  border-radius: 16px;
+}
+.match-visor-stage[data-tv="0"] { background: repeating-linear-gradient(178deg, #5b3517 0 3px, #6b4120 3px 7px, #4f2d12 7px 9px); border-color: #2f1a0a; }
+.match-visor-stage[data-tv="1"] { background: linear-gradient(180deg, #e2612a, #b8431a); border-color: #6d240b; }
+.match-visor-stage[data-tv="2"] { background: linear-gradient(180deg, #3b4048, #22262c); border-color: #0d0f12; }
+.match-visor-stage[data-tv="0"] #matchVisorCanvas,
+.match-visor-stage[data-tv="1"] #matchVisorCanvas,
+.match-visor-stage[data-tv="2"] #matchVisorCanvas {
+  flex: 1;
+  width: 0;
+  aspect-ratio: 171 / 128;
+  border: 5px solid #0b0d10;
+  border-radius: 7% / 9%;
+}
+.tv-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7%;
+  width: 17%;
+  padding: 4% 2%;
+  background: rgba(0, 0, 0, 0.32);
+  border-radius: 9px;
+}
+.tv-knob {
+  width: 56%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent 45%, #1f2937 45% 55%, transparent 55%), radial-gradient(#f3e3c3, #a98b5d);
+  border: 3px solid #1a1208;
+}
+.tv-knob:nth-child(2) { rotate: 55deg; }
+.tv-speaker {
+  flex: 1;
+  width: 84%;
+  border-radius: 5px;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0 4px, rgba(255, 255, 255, 0.13) 4px 7px);
+}
+.match-visor-stage[data-tv="2"] .tv-knob { width: 34%; background: #6b7280; border-width: 2px; }
+.match-visor-stage[data-tv="3"],
+.match-visor-stage[data-tv="4"] { border: 7px solid #15181d; border-bottom-width: 14px; border-radius: 7px; }
+.match-visor-stage[data-tv="4"] {
+  max-width: 800px;
+  overflow: visible;
+  box-shadow: 0 0 26px 7px var(--tv-glow);
+  transition: box-shadow 0.4s;
+}
+button.followed-pill.hidden { display: none; }
+.wallet-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 2px solid var(--gold);
+  border-radius: var(--radius-sm);
+}
+.wallet-line strong { font-size: 18px; }
+#walletPill strong { overflow: visible; }
+@media (max-width: 380px) {
+  #walletPill span:not(.icon-slot) { display: none; }
+}
+#walletPill { border-color: var(--gold); color: var(--text-main); font-family: inherit; }

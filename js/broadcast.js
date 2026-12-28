@@ -1,25 +1,34 @@
 /* ==========================================================================
-   TRANSMISSÃO DO TÉCNICO: SALÁRIO, BOLSO E EQUIPAMENTO (Sprint 14.5 — v1.14.0)
+   TRANSMISSÃO DO TÉCNICO: SALÁRIO, BOLSO E EQUIPAMENTO (Sprint 14.5 — v1.14.0; cinco TVs na v1.15.1)
    O equipamento é do técnico, não do clube: fica em career.managerStats e vai
    com ele quando troca de emprego. Sem DOM; o desenho fica em js/match-canvas.js.
    ========================================================================== */
 
 import { CAREER_CONFIG } from './config.js';
 
-export const RADIO_LEVEL = 0;
-export const OLD_TV_LEVEL = 1;
-/** O visor de sempre: é o do modo Só Futebol e o de quem já jogava antes da v1.14.0. */
-export const COLOR_TV_LEVEL = 2;
-export const SUPER_LEVEL = 3;
+export const FIRST_TV_LEVEL = 0;
+/** O visor de sempre, no campo inteiro: é o do modo Só Futebol e o de quem já jogava antes da v1.14.0. */
+export const MODERN_TV_LEVEL = 3;
+export const SUPER_LEVEL = 4;
 
 export const BROADCAST_LEVELS = [
-  { name: 'Rádio', iconKey: 'radio', desc: 'Você ouve o jogo: o visor mostra o narrador na cabine, e os lances ficam por conta da imaginação.' },
-  { name: 'TV velha', iconKey: 'crt', desc: 'Dá para ver o campo, em preto e branco e com chuvisco.' },
-  { name: 'TV colorida', iconKey: 'tv', desc: 'Imagem limpa e com as cores dos uniformes.' },
-  { name: 'Super Transmissão', iconKey: 'live', desc: 'Cores mais vivas, placar e tempo na tela e replay dos gols.' }
+  { name: 'TV preto e branco', iconKey: 'crt', isSquare: true, isGray: true, hasNoise: true, desc: 'Tela quadrada, sem cor e com muito chuvisco.' },
+  { name: 'TV em cores com chuvisco', iconKey: 'crt', isSquare: true, hasNoise: true, desc: 'As cores chegaram. A antena continua ruim.' },
+  { name: 'TV de tubo', iconKey: 'crt', isSquare: true, hasTube: true, desc: 'Imagem firme na tela quadrada, com as linhas e a curva do tubo.' },
+  { name: 'TV widescreen', iconKey: 'tv', desc: 'Tela larga: o campo aparece inteiro, em imagem limpa.' },
+  { name: 'Super Transmissão', iconKey: 'live', desc: 'Cores mais vivas, placar e tempo na tela, replay dos gols e luz do time que marca em volta da TV.' }
 ];
 
 const { prices } = CAREER_CONFIG.broadcast;
+
+/** Até a v1.15.0 eram quatro: Rádio, TV velha, TV colorida e Super Transmissão. Ninguém perde a imagem que tinha. */
+const OLD_LEVEL_TO_NEW = [FIRST_TV_LEVEL, 1, MODERN_TV_LEVEL, SUPER_LEVEL];
+
+export function convertOldGear(managerStats) {
+  if (!managerStats) return;
+  managerStats.gearLevel = OLD_LEVEL_TO_NEW[managerStats.gearLevel] ?? FIRST_TV_LEVEL;
+  managerStats.gearChoice = OLD_LEVEL_TO_NEW[managerStats.gearChoice] ?? null;
+}
 
 /** Maior nível que o técnico pode usar. No Modo Livre, todos estão liberados. */
 export function getOwnedLevel(career) {
@@ -28,7 +37,7 @@ export function getOwnedLevel(career) {
 
 /** Nível em uso na partida: o melhor disponível, ou um mais simples que o técnico escolheu. */
 export function getBroadcastLevel(state) {
-  if (state.pureMode || !state.career) return COLOR_TV_LEVEL;
+  if (state.pureMode || !state.career) return MODERN_TV_LEVEL;
   const { gearChoice } = state.career.managerStats;
   const owned = getOwnedLevel(state.career);
   return gearChoice === null ? owned : Math.min(gearChoice, owned);
@@ -51,7 +60,7 @@ export function buyNextGear(career) {
 }
 
 export function chooseGear(career, level) {
-  if (!(level >= RADIO_LEVEL && level <= getOwnedLevel(career))) return false;
+  if (!(level >= FIRST_TV_LEVEL && level <= getOwnedLevel(career))) return false;
   career.managerStats.gearChoice = level;
   return true;
 }

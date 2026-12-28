@@ -5,7 +5,7 @@
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    ========================================================================== */
 
-import { COLOR_TV_LEVEL, OLD_TV_LEVEL, RADIO_LEVEL, SUPER_LEVEL } from './broadcast.js';
+import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
 import { hexToRgb, renderCrest } from './crests.js';
 import { getClubKits, getKeeperKit, getKitPixelRuns, getSleeveColors, normalizeKit, renderShirtSvg, resolveMatchKits } from './kits.js';
 
@@ -14,6 +14,8 @@ import { getClubKits, getKeeperKit, getKitPixelRuns, getSleeveColors, normalizeK
 const LOGICAL_W = 256;
 const LOGICAL_H = 128;
 const PIXEL_SCALE = 2;
+/** Largura da tela quadrada (4:3) das TVs velhas, em unidades da cena. */
+export const SQUARE_W = 171;
 // O ritmo das animações é medido em "ticks" de tempo (30 por segundo). A tela é
 // desenhada em todos os quadros do monitor (60 em telas de 60 Hz) sem que a
 // velocidade dependa disso; acima de 90 Hz, os quadros excedentes são pulados.
@@ -204,8 +206,8 @@ function pxRect(ctx, x, y, w, h, color) {
 }
 
 /** Prepara o canvas em resolução inteira, com as coordenadas em unidades da cena. */
-function prepareCanvas(canvas) {
-  const width = LOGICAL_W * PIXEL_SCALE;
+function prepareCanvas(canvas, viewW = LOGICAL_W) {
+  const width = viewW * PIXEL_SCALE;
   const height = LOGICAL_H * PIXEL_SCALE;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
@@ -233,6 +235,33 @@ function pxEllipse(ctx, cx, cy, rx, ry, color) {
   }
 }
 
+/**
+ * Câmera da tela quadrada: mostra só parte da cena e segue a bola. Com a tela
+ * larga, `width` é a cena inteira, e nada muda no desenho.
+ */
+const createCamera = () => ({ width: LOGICAL_W, x: 0, focusX: LOGICAL_W / 2, shot: null });
+let camera = createCamera();
+const isSquareView = () => camera.width < LOGICAL_W;
+
+function moveCamera(ctx, ticks) {
+  const target = Math.max(0, Math.min(LOGICAL_W - camera.width, camera.focusX - camera.width / 2));
+  camera.x += (target - camera.x) * Math.min(1, ticks * 0.12);
+  ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, -Math.round(camera.x * PIXEL_SCALE), 0);
+}
+
+/** Letreiros: na tela quadrada, ficam parados no centro, no tamanho que couber. `width` e `cx` são os da cena inteira. */
+function drawOverlay(ctx, width, cx, top, draw) {
+  if (!isSquareView()) {
+    draw();
+    return;
+  }
+  const scale = Math.min(1, (camera.width - 6) / width);
+  ctx.save();
+  ctx.setTransform(PIXEL_SCALE * scale, 0, 0, PIXEL_SCALE * scale, (camera.width / 2 - cx * scale) * PIXEL_SCALE, top * (1 - scale) * PIXEL_SCALE);
+  draw();
+  ctx.restore();
+}
+
 function pxText(ctx, text, x, y, color = '#ffffff', size = 8, align = 'center', shadow = true) {
   ctx.font = `bold ${size}px "Courier New", monospace`;
   ctx.textAlign = align;
@@ -251,6 +280,7 @@ const BALL_ROWS = ['..####..', '.#wwww#.', '#wwwwww#', '#wwwwww#', '#wwwwwg#', '
 const BALL_PATCHES = [[[3, 3], [1, 2], [6, 5]], [[4, 2], [2, 5], [6, 3]], [[4, 4], [2, 2], [5, 6]], [[3, 4], [5, 2], [1, 5]]];
 
 function drawBall(ctx, x, y, spin = 0, scale = 1) {
+  camera.focusX = x;
   const s = Math.max(1, Math.round(scale)) / 2;
   const left = snap(x) - 4 * s;
   const top = snap(y) - 4 * s;
@@ -536,6 +566,7 @@ function drawCrowd(ctx, tick, home, away, cheer, top = 19.5) {
 }
 
 function drawStadiumBackdrop(ctx, tick, kits, sponsors, options = {}) {
+  camera.focusX = LOGICAL_W / 2;
   const scrollBoards = options.scrollBoards !== false;
   ctx.drawImage(getStaticStadium(), 0, 0, LOGICAL_W, LOGICAL_H);
   drawCrowd(ctx, tick, kits.home, kits.away, Boolean(options.cheer));
@@ -650,6 +681,7 @@ function drawBigCrest(ctx, cx, top, { club }) {
 
 function drawPreMatchScene(ctx, tick, kits, caption) {
   const style = caption?.style || 'classico';
+  camera.focusX = style === 'radio' ? 106 : 94;
 
   if (style === 'debochado') {
     // JoséTV: Estúdio/Live moderno roxo-escuro com chat colorido rolando à direita
@@ -662,7 +694,7 @@ function drawPreMatchScene(ctx, tick, kits, caption) {
       pxRect(ctx, 8, 5, 36, 9, '#dc2626');
       pxText(ctx, 'LIVE', 26, 9.5, '#ffffff', 7, 'center', false);
     }
-    pxText(ctx, cleanAscii(caption?.channelName || 'JOSETV AO VIVO'), 136, 9.5, '#facc15', 8, 'center');
+    drawOverlay(ctx, 100, isSquareView() ? 118 : 128, 0, () => pxText(ctx, cleanAscii(caption?.channelName || 'JOSETV AO VIVO'), 136, 9.5, '#facc15', 8, 'center'));
 
     // Parede gamer LED
     pxRect(ctx, 10, 26, 152, 62, '#1e1b4b');
@@ -706,7 +738,7 @@ function drawPreMatchScene(ctx, tick, kits, caption) {
     pxRect(ctx, 0, 0, LOGICAL_W, LOGICAL_H, '#1c1208');
     pxRect(ctx, 0, 0, LOGICAL_W, 18, '#78350f');
     pxRect(ctx, 0, 18, LOGICAL_W, 2, '#facc15');
-    pxText(ctx, 'TRANSATLANTICA 100,3 FM', 128, 9.5, '#fef08a', 8, 'center');
+    drawOverlay(ctx, 160, 128, 0, () => pxText(ctx, 'TRANSATLANTICA 100,3 FM', 128, 9.5, '#fef08a', 8, 'center'));
 
     // Janela da cabine para o estádio
     pxRect(ctx, 12, 24, 232, 26, '#0f172a');
@@ -746,7 +778,7 @@ function drawPreMatchScene(ctx, tick, kits, caption) {
     pxRect(ctx, 10, 4, 10, 10, '#f8fafc');
     pxRect(ctx, 12, 6, 6, 6, '#38bdf8');
     pxRect(ctx, 14, 8, 2, 2, '#facc15');
-    pxText(ctx, 'REDE BLOB ESPORTES', 132, 9.5, '#ffffff', 8, 'center');
+    drawOverlay(ctx, 160, 128, 0, () => pxText(ctx, 'REDE BLOB ESPORTES', 132, 9.5, '#ffffff', 8, 'center'));
 
     // Telão atrás com cores dos dois clubes
     pxRect(ctx, 16, 28, 72, 42, '#090f1d');
@@ -775,8 +807,10 @@ function drawPreMatchScene(ctx, tick, kits, caption) {
   // Tarja inferior de legenda da cabine
   pxRect(ctx, 0, 90, LOGICAL_W, 38, '#050a14');
   pxRect(ctx, 0, 90, LOGICAL_W, 2, '#facc15');
-  pxText(ctx, cleanAscii(caption?.line1 || `${kits.home.abbr} x ${kits.away.abbr}`), 128, 103, '#4ade80', 8.5, 'center');
-  pxText(ctx, cleanAscii(caption?.line2 || 'TRANSMISSAO AO VIVO!'), 128, 117, '#f8fafc', 7.5, 'center');
+  drawOverlay(ctx, 236, 128, 104, () => {
+    pxText(ctx, cleanAscii(caption?.line1 || `${kits.home.abbr} x ${kits.away.abbr}`), 128, 103, '#4ade80', 8.5, 'center');
+    pxText(ctx, cleanAscii(caption?.line2 || 'TRANSMISSAO AO VIVO!'), 128, 117, '#f8fafc', 7.5, 'center');
+  });
 }
 
 function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors) {
@@ -837,9 +871,11 @@ function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors) {
   if (adCycle >= 140 && adCycle <= 230) {
     const list = sponsors && sponsors.length > 0 ? sponsors : DEFAULT_SPONSORS;
     const sp = list[Math.floor(tick / 240) % list.length];
-    pxRect(ctx, 144, 4, 108, 12, 'rgba(5, 10, 20, 0.88)');
-    pxRect(ctx, 144, 4, 108, 1, '#facc15');
-    pxText(ctx, `OF.: ${cleanAscii(sp.short || sp.brand).slice(0, 14)}`, 198, 10.5, '#fef08a', 6.5, 'center', false);
+    drawOverlay(ctx, 108, 198, 4, () => {
+      pxRect(ctx, 144, 4, 108, 12, 'rgba(5, 10, 20, 0.88)');
+      pxRect(ctx, 144, 4, 108, 1, '#facc15');
+      pxText(ctx, `OF.: ${cleanAscii(sp.short || sp.brand).slice(0, 14)}`, 198, 10.5, '#fef08a', 6.5, 'center', false);
+    });
   }
 }
 
@@ -950,13 +986,15 @@ function drawGoalScene(ctx, progress, tick, kits, v, sponsors) {
 
     const bannerBg = atkKit.shirt;
     const bannerFg = getLum(bannerBg) > 165 ? '#0f172a' : '#ffffff';
-    pxRect(ctx, 22, 18, 212, 30, '#090f1d');
-    pxRect(ctx, 24, 20, 208, 26, bannerBg);
-    pxRect(ctx, 24, 20, 208, 2, '#facc15');
-    pxRect(ctx, 24, 44, 208, 2, '#facc15');
-    pxText(ctx, `GOOOOL DO ${atkKit.abbr}!`, 128, 30, bannerFg, 11, 'center', getLum(bannerBg) <= 165);
-    const subTxt = v.actor ? `${cleanAscii(v.actor)} ${v.min}'` : `${v.min}'`;
-    pxText(ctx, subTxt, 128, 40, '#fef08a', 7.5, 'center');
+    drawOverlay(ctx, 212, 128, 18, () => {
+      pxRect(ctx, 22, 18, 212, 30, '#090f1d');
+      pxRect(ctx, 24, 20, 208, 26, bannerBg);
+      pxRect(ctx, 24, 20, 208, 2, '#facc15');
+      pxRect(ctx, 24, 44, 208, 2, '#facc15');
+      pxText(ctx, `GOOOOL DO ${atkKit.abbr}!`, 128, 30, bannerFg, 11, 'center', getLum(bannerBg) <= 165);
+      const subTxt = v.actor ? `${cleanAscii(v.actor)} ${v.min}'` : `${v.min}'`;
+      pxText(ctx, subTxt, 128, 40, '#fef08a', 7.5, 'center');
+    });
   }
 }
 
@@ -994,9 +1032,11 @@ function drawPostScene(ctx, progress, tick, kits, v, sponsors) {
   }
 
   if (progress >= hitT) {
-    pxRect(ctx, 56, 20, 144, 24, '#090f1d');
-    pxRect(ctx, 58, 22, 140, 20, '#b45309');
-    pxText(ctx, 'NA TRAVE!!', 128, 32, '#fef08a', 10.5, 'center');
+    drawOverlay(ctx, 144, 128, 20, () => {
+      pxRect(ctx, 56, 20, 144, 24, '#090f1d');
+      pxRect(ctx, 58, 22, 140, 20, '#b45309');
+      pxText(ctx, 'NA TRAVE!!', 128, 32, '#fef08a', 10.5, 'center');
+    });
   }
 }
 
@@ -1031,9 +1071,11 @@ function drawSaveScene(ctx, progress, tick, kits, v, sponsors) {
     if (progress < 0.68) {
       pxRect(ctx, 224, 71, 8, 8, 'rgba(255,255,255,0.75)');
     }
-    pxRect(ctx, 48, 20, 160, 24, '#090f1d');
-    pxRect(ctx, 50, 22, 156, 20, '#0284c7');
-    pxText(ctx, `DEFESACA ${defKit.abbr}!`, 128, 32, '#ffffff', 9.5, 'center');
+    drawOverlay(ctx, 160, 128, 20, () => {
+      pxRect(ctx, 48, 20, 160, 24, '#090f1d');
+      pxRect(ctx, 50, 22, 156, 20, '#0284c7');
+      pxText(ctx, `DEFESACA ${defKit.abbr}!`, 128, 32, '#ffffff', 9.5, 'center');
+    });
   }
 }
 
@@ -1051,17 +1093,20 @@ function drawCardScene(ctx, progress, tick, kits, v, sponsors) {
   drawPlayer(ctx, 154, 94, targetKit, { facing: -1, step: 0 });
 
   if (raised) {
+    camera.focusX = 144;
     // Cartão ampliado em destaque à direita
     pxRect(ctx, 196, 56, 24, 34, '#090f1d');
     pxRect(ctx, 198, 58, 20, 30, isRed ? '#ef4444' : '#facc15');
     pxRect(ctx, 200, 60, 5, 10, 'rgba(255,255,255,0.35)');
 
-    pxRect(ctx, 36, 18, 184, 26, '#090f1d');
-    pxRect(ctx, 38, 20, 180, 22, isRed ? '#b91c1c' : '#a16207');
-    pxText(ctx, isRed ? `EXPULSO! (${targetKit.abbr})` : `AMARELO (${targetKit.abbr})`, 128, 28, '#ffffff', 8.5, 'center');
-    if (v.actor) {
-      pxText(ctx, cleanAscii(v.actor), 128, 38, '#fef08a', 7, 'center');
-    }
+    drawOverlay(ctx, 184, 128, 18, () => {
+      pxRect(ctx, 36, 18, 184, 26, '#090f1d');
+      pxRect(ctx, 38, 20, 180, 22, isRed ? '#b91c1c' : '#a16207');
+      pxText(ctx, isRed ? `EXPULSO! (${targetKit.abbr})` : `AMARELO (${targetKit.abbr})`, 128, 28, '#ffffff', 8.5, 'center');
+      if (v.actor) {
+        pxText(ctx, cleanAscii(v.actor), 128, 38, '#fef08a', 7, 'center');
+      }
+    });
   }
 }
 
@@ -1070,12 +1115,14 @@ function drawWhistleScene(ctx, tick, kits, v, matchState, sponsors) {
   drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer: isFull });
   drawReferee(ctx, 128, 104, kits.referee);
 
-  pxRect(ctx, 32, 22, 192, 42, '#090f1d');
-  pxRect(ctx, 34, 24, 188, 38, isFull ? '#065f46' : '#1e3a8a');
-  pxRect(ctx, 34, 24, 188, 2, '#facc15');
-  pxRect(ctx, 34, 60, 188, 2, '#facc15');
-  pxText(ctx, isFull ? 'FIM DE JOGO!' : 'INTERVALO (45\')', 128, 36, '#facc15', 10, 'center');
-  pxText(ctx, `${kits.home.abbr} ${matchState.hg} x ${matchState.ag} ${kits.away.abbr}`, 128, 51, '#ffffff', 9.5, 'center');
+  drawOverlay(ctx, 192, 128, 22, () => {
+    pxRect(ctx, 32, 22, 192, 42, '#090f1d');
+    pxRect(ctx, 34, 24, 188, 38, isFull ? '#065f46' : '#1e3a8a');
+    pxRect(ctx, 34, 24, 188, 2, '#facc15');
+    pxRect(ctx, 34, 60, 188, 2, '#facc15');
+    pxText(ctx, isFull ? 'FIM DE JOGO!' : 'INTERVALO (45\')', 128, 36, '#facc15', 10, 'center');
+    pxText(ctx, `${kits.home.abbr} ${matchState.hg} x ${matchState.ag} ${kits.away.abbr}`, 128, 51, '#ffffff', 9.5, 'center');
+  });
 }
 
 /* ==========================================================================
@@ -1113,10 +1160,12 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
   const kick = penState.activeKick;
   if (!kick) {
     // Tela de abertura ou encerramento dos pênaltis
-    pxRect(ctx, 34, 10, 188, 24, '#090f1d');
-    pxRect(ctx, 36, 12, 184, 20, '#0f172a');
-    pxRect(ctx, 36, 12, 184, 2, '#facc15');
-    pxText(ctx, cleanAscii(penState.bannerTitle || 'DISPUTA DE PENALTIS!'), 128, 22, '#facc15', 8.5, 'center');
+    drawOverlay(ctx, 188, 128, 10, () => {
+      pxRect(ctx, 34, 10, 188, 24, '#090f1d');
+      pxRect(ctx, 36, 12, 184, 20, '#0f172a');
+      pxRect(ctx, 36, 12, 184, 2, '#facc15');
+      pxText(ctx, cleanAscii(penState.bannerTitle || 'DISPUTA DE PENALTIS!'), 128, 22, '#facc15', 8.5, 'center');
+    });
     return;
   }
 
@@ -1191,93 +1240,31 @@ function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
     }
   }
   drawBall(ctx, bx, by, tick * 0.7, bScale);
+  camera.focusX = LOGICAL_W / 2;
 
   // Banner superior com cobrador e resultado
-  pxRect(ctx, 18, 5, 220, 18, 'rgba(5, 10, 20, 0.92)');
-  pxRect(ctx, 18, 5, 220, 1, kickerKit.shirt);
-  const kickLabel = kick.isSuddenDeath ? `ALT #${kick.round - 5}` : `${kick.round}a COBR.`;
-  if (p < impactT) {
-    pxText(ctx, `${kickLabel} • ${kickerKit.abbr}: ${cleanAscii(kick.scorer)}`, 128, 14, '#f8fafc', 7.5, 'center', false);
-  } else {
-    const resMap = {
-      goal: { txt: `GOL! ${kickerKit.abbr} (${kick.phAfter}x${kick.paAfter})`, col: '#4ade80' },
-      save: { txt: `DEFENDEU ${keeperKit.abbr}! (${kick.phAfter}x${kick.paAfter})`, col: '#38bdf8' },
-      post: { txt: `NA TRAVE! (${kick.phAfter}x${kick.paAfter})`, col: '#facc15' },
-      miss: { txt: `PARA FORA! (${kick.phAfter}x${kick.paAfter})`, col: '#f43f5e' }
-    };
-    const r = resMap[kick.outcome] || resMap.goal;
-    pxText(ctx, r.txt, 128, 14, r.col, 8, 'center', false);
-  }
+  drawOverlay(ctx, 220, 128, 5, () => {
+    pxRect(ctx, 18, 5, 220, 18, 'rgba(5, 10, 20, 0.92)');
+    pxRect(ctx, 18, 5, 220, 1, kickerKit.shirt);
+    const kickLabel = kick.isSuddenDeath ? `ALT #${kick.round - 5}` : `${kick.round}a COBR.`;
+    if (p < impactT) {
+      pxText(ctx, `${kickLabel} • ${kickerKit.abbr}: ${cleanAscii(kick.scorer)}`, 128, 14, '#f8fafc', 7.5, 'center', false);
+    } else {
+      const resMap = {
+        goal: { txt: `GOL! ${kickerKit.abbr} (${kick.phAfter}x${kick.paAfter})`, col: '#4ade80' },
+        save: { txt: `DEFENDEU ${keeperKit.abbr}! (${kick.phAfter}x${kick.paAfter})`, col: '#38bdf8' },
+        post: { txt: `NA TRAVE! (${kick.phAfter}x${kick.paAfter})`, col: '#facc15' },
+        miss: { txt: `PARA FORA! (${kick.phAfter}x${kick.paAfter})`, col: '#f43f5e' }
+      };
+      const r = resMap[kick.outcome] || resMap.goal;
+      pxText(ctx, r.txt, 128, 14, r.col, 8, 'center', false);
+    }
+  });
 }
 
 /* ==========================================================================
    NÍVEIS DE TRANSMISSÃO (js/broadcast.js)
    ========================================================================== */
-
-/** Onde fica o narrador em cada cabine: centro e topo da cabeça, meia largura do corpo e altura do ombro. */
-const NARRATORS = {
-  classico: { x: 146, top: 29, half: 20, shoulder: 54, mouth: 46, suit: '#1e293b' },
-  debochado: { x: 127, top: 30, half: 15, shoulder: 56, mouth: 46, suit: '#3b82f6' },
-  radio: { x: 43, top: 34, half: 17, shoulder: 56, mouth: 48, suit: '#334155' }
-};
-const SKIN = '#f4c29f';
-
-/** O narrador reage por cima da cabine: gol (braços no alto) ou susto (mãos na cabeça). */
-function drawNarratorReaction(ctx, style, mood, tick) {
-  const { x, top, half, shoulder, mouth, suit } = NARRATORS[style] || NARRATORS.classico;
-  if (mood === 'goal') {
-    const wave = (tick >> 2) % 2 === 0 ? 0 : 3;
-    [-1, 1].forEach(side => {
-      const armX = x + side * (half + 1) - 3;
-      const handTop = top - 5 + (side > 0 ? wave : 3 - wave);
-      pxRect(ctx, armX, handTop + 6, 6, shoulder - handTop, suit);
-      pxRect(ctx, armX, handTop, 6, 6, SKIN);
-    });
-    pxRect(ctx, x - 5, mouth - 1, 10, 6, '#7f1d1d');
-    pxRect(ctx, x - 3, mouth - 1, 6, 1.5, '#ffffff');
-    if ((tick >> 2) % 2 === 0) {
-      pxRect(ctx, 0, 18, LOGICAL_W, 2, '#ffffff');
-      pxRect(ctx, 0, 88, LOGICAL_W, 2, '#ffffff');
-    }
-  } else if (mood === 'scare') {
-    [-1, 1].forEach(side => {
-      pxRect(ctx, x + side * (half - 3) - 3, top + 7, 6, shoulder - top - 5, suit);
-      pxRect(ctx, x + side * 9 - 3.5, top + 2, 7, 6, SKIN);
-    });
-    pxRect(ctx, x - 3, mouth - 1, 6, 5, '#7f1d1d');
-  }
-}
-
-/** O que o narrador conta em cada cena: { mood, line1 }. */
-function describeForRadio(vignette, kits) {
-  const team = kits[vignette.side].abbr;
-  const rival = kits[vignette.side === 'home' ? 'away' : 'home'].abbr;
-  if (vignette.scene === 'goal') return { mood: 'goal', line1: `GOOOOL DO ${team}!` };
-  if (vignette.scene === 'post') return { mood: 'scare', line1: `NA TRAVE! QUASE O ${team}!` };
-  if (vignette.scene === 'save') return { mood: 'scare', line1: `DEFENDE O GOLEIRO DO ${rival}!` };
-  if (vignette.scene === 'card') return { mood: vignette.subtype === 'red' ? 'scare' : null, line1: `CARTAO ${vignette.subtype === 'red' ? 'VERMELHO' : 'AMARELO'} PARA O ${team}` };
-  return { mood: null, line1: vignette.subtype === 'halftime' ? 'INTERVALO DE JOGO' : 'FIM DE JOGO!' };
-}
-
-function describePenaltyForRadio({ activeKick, lastKick, phase, bannerTitle }, kits) {
-  if (bannerTitle) return { mood: phase === 'result' ? 'goal' : null, line1: bannerTitle };
-  const kick = activeKick || lastKick;
-  const team = kits[kick.side].abbr;
-  if (phase !== 'result') return { mood: null, line1: `VAI BATER O ${team}...` };
-  return kick.scored ? { mood: 'goal', line1: `GOL DO ${team}!` } : { mood: 'scare', line1: `PERDEU O ${team}!` };
-}
-
-/** Rádio: a cabine fica no ar o jogo todo, e o lance chega só pela voz do narrador. */
-function drawRadioScene(ctx, tick, kits, matchState, cabin, call) {
-  const { minute, hg, ag, momentum } = matchState;
-  const pressing = momentum >= 62 ? kits.home.abbr : momentum <= 38 ? kits.away.abbr : null;
-  drawPreMatchScene(ctx, tick, kits, {
-    ...cabin,
-    line1: call?.line1 || (pressing ? `SO O ${pressing} ATACA!` : 'JOGO DISPUTADO NO MEIO'),
-    line2: `${minute}'  ${kits.home.abbr} ${hg} X ${ag} ${kits.away.abbr}`
-  });
-  if (call?.mood) drawNarratorReaction(ctx, cabin.style, call.mood, tick);
-}
 
 const NOISE_FRAMES = 6;
 let noiseFrames = null;
@@ -1301,18 +1288,47 @@ function getNoiseFrames() {
   return noiseFrames;
 }
 
-/** TV velha: tira a cor e põe chuvisco, linhas e uma faixa que sobe. */
-function applyOldTv(ctx, tick) {
+let tubeMask = null;
+
+/** Linhas de cor do tubo, desenhadas uma vez só: refazê-las a cada quadro pesa em computador lento. */
+function getTubeMask() {
+  if (tubeMask) return tubeMask;
+  tubeMask = document.createElement('canvas');
+  tubeMask.width = SQUARE_W * PIXEL_SCALE;
+  tubeMask.height = LOGICAL_H * PIXEL_SCALE;
+  const ctx = tubeMask.getContext('2d');
+  ['rgba(255, 60, 60, 0.28)', 'rgba(60, 255, 90, 0.28)', 'rgba(70, 90, 255, 0.28)'].forEach((color, i) => {
+    ctx.fillStyle = color;
+    for (let x = i; x < tubeMask.width; x += 3) ctx.fillRect(x, 0, 1, tubeMask.height);
+  });
+  return tubeMask;
+}
+
+/** Aparelho velho: sem cor, chuvisco com faixa que sobe, ou o tubo, com linhas e máscara de cor. */
+function applyOldTv(ctx, tick, { isGray, hasNoise, hasTube }) {
   ctx.save();
-  ctx.globalCompositeOperation = 'saturation';
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+  ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
+  if (isGray) {
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, camera.width, LOGICAL_H);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (hasNoise) {
+    ctx.drawImage(getNoiseFrames()[(tick >> 1) % NOISE_FRAMES], 0, 0, LOGICAL_W, LOGICAL_H);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.fillRect(0, LOGICAL_H - ((tick * 0.9) % (LOGICAL_H + 30)), camera.width, 14);
+  }
+  ctx.fillStyle = `rgba(0, 0, 0, ${hasTube ? 0.3 : 0.16})`;
+  for (let y = 0; y < LOGICAL_H; y += 2) ctx.fillRect(0, y, camera.width, hasTube ? 1 : 0.5);
+  if (hasTube) {
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.drawImage(getTubeMask(), 0, 0, SQUARE_W, LOGICAL_H);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fillRect(0, (tick * 1.4) % (LOGICAL_H + 40) - 40, camera.width, 40);
+  }
   ctx.restore();
-  ctx.drawImage(getNoiseFrames()[(tick >> 1) % NOISE_FRAMES], 0, 0, LOGICAL_W, LOGICAL_H);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-  for (let y = 0; y < LOGICAL_H; y += 2) ctx.fillRect(0, y, LOGICAL_W, 0.5);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
-  ctx.fillRect(0, LOGICAL_H - ((tick * 0.9) % (LOGICAL_H + 30)), LOGICAL_W, 14);
 }
 
 /** Super Transmissão: cores mais vivas, placar com tempo e o selo do replay. */
@@ -1351,8 +1367,8 @@ export function createMatchVisorController(canvasEl) {
 
   let kits = resolveMatchKitColors(null, null);
   let sponsors = DEFAULT_SPONSORS;
-  let level = COLOR_TV_LEVEL;
-  let cabin = { style: 'classico' };
+  let level = MODERN_TV_LEVEL;
+  const ownCamera = createCamera();
   let matchState = {
     minute: 0,
     hg: 0,
@@ -1382,37 +1398,38 @@ export function createMatchVisorController(canvasEl) {
       ctx = null;
       return;
     }
-    ctx = prepareCanvas(canvas);
+    ctx = prepareCanvas(canvas, getViewWidth());
+    ownCamera.x = (LOGICAL_W - getViewWidth()) / 2;
   }
 
-  /** Rádio: as cenas correm no mesmo tempo de sempre, mas quem aparece é o narrador. */
-  function renderRadioFrame(now) {
-    if (penaltyMode) {
-      const { activeKick, startedAt, durationMs } = penaltyState;
-      if (activeKick && now - startedAt >= Math.max(400, durationMs) * 0.62) penaltyState.phase = 'result';
-      drawRadioScene(ctx, tick, kits, matchState, cabin, describePenaltyForRadio(penaltyState, kits));
-      return;
-    }
-    if (activeVignette && now - activeVignette.startedAt >= activeVignette.durationMs && activeVignette.scene !== 'whistle') {
-      activeVignette = null;
-    }
-    drawRadioScene(ctx, tick, kits, matchState, cabin, activeVignette && describeForRadio(activeVignette, kits));
+  function getViewWidth() {
+    return BROADCAST_LEVELS[level].isSquare ? SQUARE_W : LOGICAL_W;
   }
 
-  function renderFrame(now) {
+  function renderFrame(now, ticks) {
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
+    camera = ownCamera;
+    camera.width = getViewWidth();
+    if (isSquareView()) {
+      const shot = penaltyMode ? 'penalties' : activeVignette;
+      moveCamera(ctx, ticks);
+      drawScene(now);
+      // Cena nova é corte seco: a câmera já nasce no lugar certo
+      if (shot !== camera.shot) {
+        camera.shot = shot;
+        moveCamera(ctx, Infinity);
+        drawScene(now);
+      }
+      applyOldTv(ctx, tick, BROADCAST_LEVELS[level]);
+      return;
+    }
     if (activeVignette?.scene === 'prematch') {
       drawScene(now);
       return;
     }
-    if (level === RADIO_LEVEL) {
-      renderRadioFrame(now);
-      return;
-    }
     const shown = activeVignette;
     drawScene(now);
-    if (level === OLD_TV_LEVEL) applyOldTv(ctx, tick);
     if (level === SUPER_LEVEL) {
       applySuperBroadcast(ctx, tick, kits, matchState, Boolean(shown?.isReplay), !penaltyMode && !shown);
       // Acabou o gol: passa de novo, mais devagar. Qualquer lance novo interrompe
@@ -1472,7 +1489,7 @@ export function createMatchVisorController(canvasEl) {
     if (!matchState.paused || penaltyMode || activeVignette?.scene === 'prematch' || activeVignette?.scene === 'whistle') {
       tick += ticks;
     }
-    renderFrame(ts);
+    renderFrame(ts, ticks);
   }
 
   function ensureRunning() {
@@ -1494,8 +1511,8 @@ export function createMatchVisorController(canvasEl) {
       if (Array.isArray(cfg.sponsorBoards) && cfg.sponsorBoards.length > 0) {
         sponsors = cfg.sponsorBoards;
       }
-      level = cfg.broadcastLevel ?? COLOR_TV_LEVEL;
-      cabin = cfg.cabin || cabin;
+      level = cfg.broadcastLevel ?? MODERN_TV_LEVEL;
+      setupCanvas(canvas);
       ensureRunning();
     },
 
@@ -1542,6 +1559,7 @@ export function createMatchVisorController(canvasEl) {
         }
       }
 
+      if (mapped.scene === 'goal') canvas?.parentElement?.style.setProperty('--tv-glow', kits[mapped.side].shirt);
       activeVignette = {
         ...mapped,
         startedAt: now,

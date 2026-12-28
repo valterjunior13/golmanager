@@ -10,7 +10,7 @@ export const STORAGE_KEY = 'golmanager_save_v1';
 // O modo Só Futebol tem campeonato próprio, separado do modo Completo
 export const PURE_STORAGE_KEY = 'golmanager_save_futebol_v1';
 export const ACTIVE_MODE_KEY = 'golmanager_modo_v1';
-export const CURRENT_SAVE_VERSION = 15;
+export const CURRENT_SAVE_VERSION = 16;
 export const INITIAL_YEAR = 2027;
 
 // Divisões orientadas a dados — 4 Séries de 20 clubes, G4/Z4
@@ -324,7 +324,7 @@ export const CAREER_CONFIG = {
   },
 
   // Transmissão: salário do técnico por jogo e preço de cada equipamento (R$ mil, do bolso dele)
-  broadcast: { salaryByDiv: [10, 7, 5, 4], prices: [0, 30, 150, 500] },
+  broadcast: { salaryByDiv: [10, 7, 5, 4], prices: [0, 40, 120, 250, 500] },
 
   // Escalas econômicas por divisão (valores em R$ mil)
   divEconomy: [

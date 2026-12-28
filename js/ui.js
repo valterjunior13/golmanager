@@ -61,7 +61,8 @@ import {
 import {
   ensureCareerState,
   getCareerPendingBadgeCount,
-  isPureMode
+  isPureMode,
+  formatCash
 } from './career.js';
 import {
   renderCareerMiniStripHtml,
@@ -2758,6 +2759,14 @@ export function renderApp(state) {
     } else {
       pill.innerHTML = `${renderIcon('goal', { size: 16 })} <strong>Escolher Clube</strong>`;
     }
+  }
+
+  const walletPill = document.getElementById('walletPill');
+  if (walletPill) {
+    const hasWallet = !isPureMode(state) && state.followedClubId !== null;
+    walletPill.classList.toggle('hidden', !hasWallet);
+    walletPill.classList.toggle('is-locked', isLiveRunning);
+    if (hasWallet) walletPill.innerHTML = `${renderIcon('coin', { size: 18 })} <span>Seu bolso</span> <strong class="num">${formatCash(state.career.managerStats.wallet)}</strong>`;
   }
 
   const btnOpenStartMenu = document.getElementById('btnOpenStartMenu');

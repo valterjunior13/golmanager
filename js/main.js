@@ -310,8 +310,7 @@ function mountMatchVisor(live) {
     awayClub: clubA,
     kitChoice: live.kitChoice,
     sponsorBoards: getVisorSponsorBoards(),
-    broadcastLevel: getBroadcastLevel(state),
-    cabin: getPreMatchVisorCaption(s, uiState.commentatorStyle)
+    broadcastLevel: getBroadcastLevel(state)
   });
   syncVisorMatchState(live);
 
@@ -1497,6 +1496,12 @@ function setupEventListeners() {
         if (uiState.live?.isPreMatch) mountMatchVisor(uiState.live);
         break;
       }
+
+      case 'open-wallet':
+        if (!canSwitchTab()) break;
+        switchToTab('board');
+        document.getElementById('broadcastCard')?.scrollIntoView({ block: 'center' });
+        break;
 
       case 'buy-gear': {
         const res = buyNextGear(ensureCareerState(state));

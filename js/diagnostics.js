@@ -146,7 +146,7 @@ import {
   buildSponsorOffers
 } from './career.js';
 import { getGoalsProgress } from './board-goals.js';
-import { BROADCAST_LEVELS, COLOR_TV_LEVEL, RADIO_LEVEL, SUPER_LEVEL, buyNextGear, chooseGear, getBroadcastLevel, getNextGear } from './broadcast.js';
+import { BROADCAST_LEVELS, MODERN_TV_LEVEL, FIRST_TV_LEVEL, SUPER_LEVEL, buyNextGear, chooseGear, getBroadcastLevel, getNextGear } from './broadcast.js';
 import { getRaisePressure, sumCashMonths } from './finance.js';
 import { getSponsorYearTotals } from './finance-ui.js';
 import { SPONSOR_BRANDS } from './sponsor-logos.js';
@@ -1500,7 +1500,7 @@ function validateBroadcast(errors) {
   const st = createNewUniverse(null, { needsClubSelection: false });
   st.followedClubId = 20;
   const career = resetCareerForClub(st, 20);
-  if (getBroadcastLevel(st) !== RADIO_LEVEL || buyNextGear(career).ok) fail('carreira nova não começa no Rádio, sem dinheiro.');
+  if (getBroadcastLevel(st) !== FIRST_TV_LEVEL || buyNextGear(career).ok) fail('carreira nova não começa na TV preto e branco, sem dinheiro.');
   const cash = career.cash;
   for (let level = 1; level < BROADCAST_LEVELS.length; level++) {
     career.managerStats.wallet = getNextGear(career).price;
@@ -1508,11 +1508,11 @@ function validateBroadcast(errors) {
   }
   if (career.cash !== cash) fail('equipamento saiu do caixa do clube.');
   if (getNextGear(career) !== null) fail('ainda há equipamento à venda depois do último.');
-  if (!chooseGear(career, RADIO_LEVEL) || getBroadcastLevel(st) !== RADIO_LEVEL || chooseGear(career, SUPER_LEVEL + 1)) fail('escolha do nível em uso falhou.');
+  if (!chooseGear(career, FIRST_TV_LEVEL) || getBroadcastLevel(st) !== FIRST_TV_LEVEL || chooseGear(career, SUPER_LEVEL + 1)) fail('escolha do nível em uso falhou.');
   chooseGear(career, SUPER_LEVEL);
   resetCareerForClub(st, 41, { keepManagerStats: true, incrementClubCount: true });
   if (st.career.managerStats.gearLevel !== SUPER_LEVEL) fail('equipamento não foi com o técnico para o clube novo.');
-  st.career.managerStats.gearLevel = RADIO_LEVEL;
+  st.career.managerStats.gearLevel = FIRST_TV_LEVEL;
   st.career.managerStats.gearChoice = null;
   st.career.firingEnabled = false;
   if (getBroadcastLevel(st) !== SUPER_LEVEL) fail('Modo Livre sem todos os níveis.');
@@ -1520,9 +1520,13 @@ function validateBroadcast(errors) {
   const old = JSON.parse(JSON.stringify(st));
   old.saveVersion = 14;
   delete old.career.managerStats.gearLevel;
-  if (getBroadcastLevel(migrateState(old)) !== COLOR_TV_LEVEL) fail('quem já jogava perdeu a imagem colorida.');
+  if (getBroadcastLevel(migrateState(old)) !== MODERN_TV_LEVEL) fail('quem já jogava perdeu a imagem colorida.');
+  [0, 1, 3, 4].forEach((level, oldLevel) => {
+    const { gearLevel, gearChoice } = migrateState({ ...JSON.parse(JSON.stringify(st)), saveVersion: 15, career: { ...st.career, managerStats: { ...st.career.managerStats, gearLevel: 3, gearChoice: oldLevel } } }).career.managerStats;
+    if (gearLevel !== SUPER_LEVEL || gearChoice !== level) fail(`equipamento ${oldLevel} da v1.15.0 virou ${gearChoice}.`);
+  });
   st.pureMode = true;
-  if (getBroadcastLevel(st) !== COLOR_TV_LEVEL) fail('Só Futebol fora da imagem de sempre.');
+  if (getBroadcastLevel(st) !== MODERN_TV_LEVEL) fail('Só Futebol fora da imagem de sempre.');
 }
 
 function validateStories(errors) {

@@ -27,7 +27,7 @@ import {
   COMMENTATOR_STYLES,
   generatePreMatchIntro
 } from './commentary.js';
-import { resolveMatchKitColors } from './match-canvas.js';
+import { SQUARE_W, resolveMatchKitColors } from './match-canvas.js';
 import { BROADCAST_LEVELS, getBroadcastLevel } from './broadcast.js';
 import { getClubKits, renderShirtSvg, renderShortsSvg } from './kits.js';
 import {
@@ -793,8 +793,9 @@ export function renderInteractiveMatchScreen(state, live) {
             </span>
           </div>
         </div>
-        <div class="match-visor-stage">
-          <canvas id="matchVisorCanvas" width="512" height="256" data-action="visor-click"${isPreMatch ? ' title="Clique para trocar a cabine pelo gramado"' : ''}></canvas>
+        <div class="match-visor-stage" ${isPureMode(state) ? '' : `data-tv="${getBroadcastLevel(state)}"`}>
+          <canvas id="matchVisorCanvas" width="${broadcast.isSquare ? SQUARE_W * 2 : 512}" height="256" data-action="visor-click"${isPreMatch ? ' title="Clique para trocar a cabine pelo gramado"' : ''}></canvas>
+          ${broadcast.isSquare ? '<div class="tv-panel" aria-hidden="true"><span class="tv-knob"></span><span class="tv-knob"></span><span class="tv-speaker"></span></div>' : ''}
         </div>
         ${isPreMatch ? renderKitPickerHtml(clubH, clubA, kits, Boolean(live.kitChoice)) + renderChannelPickerHtml(activeChannel.id) : ''}
       </div>`;
