@@ -700,6 +700,39 @@
   font-weight: 700;
   color: var(--ink-soft);
 }
+/* Página 4: história em capítulos */
+.gz-chapter {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background: var(--paper-dark);
+  border: 2px solid var(--ink);
+}
+.gz-chapter-art {
+  display: flex;
+  justify-content: center;
+}
+.gz-chapter-art > svg {
+  width: 100%;
+}
+.gz-chapter h2 {
+  margin: 4px 0 6px;
+  font-size: 23px;
+  line-height: 1.18;
+}
+.gz-chapter p {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.gz-chapter .gz-summary {
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+}
+.gazette-paper .gz-chapter .gz-facts {
+  margin-bottom: 0;
+}
 .gz-humor {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -783,6 +816,15 @@
   .gz-report h2,
   .gz-interview h2 {
     font-size: 26px;
+  }
+  .gz-chapter {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+  .gz-chapter .clickable svg {
+    width: 64px;
+    height: auto;
   }
   .gz-interview,
   .gz-humor,

@@ -7,6 +7,8 @@
      Analítica de Probabilidades, Disparadores de Carreira/Calendário e Visor.
    ========================================================================== */
 
+import { STORIES } from './gazette-stories-texts.js';
+import { INTERVIEWS, LETTERS } from './gazette-tunnel-texts.js';
 import {
   DIV_NAMES,
   DIV_SHORT,
@@ -87,6 +89,7 @@ const devState = {
   enabled: false,
   collapsed: false,
   goalShift: 0,
+  textIdx: -1,        // último texto aberto em "Textos da Página 4"
   activeTab: 'perf', // 'perf' | 'calc' | 'career' | 'visor' | 'visual'
   badgeIdx: -1,       // último clube aberto em "Perfil c/ Selo"
   fpsMonitorOn: false,
@@ -682,6 +685,7 @@ function renderCareerTabHtml(state) {
       <div class="dev-section-title"><span>Saltos Rápidos no Calendário</span></div>
       <div class="dev-btn-grid">
         <button type="button" class="btn" data-dev-action="open-gazette" title="Abre a edição atual, sem fechar o painel">Abrir Jogada!</button>
+        <button type="button" class="btn" data-dev-action="next-gazette-text" title="Cada clique mostra a próxima entrevista e a próxima parte das histórias, sem mudar o save">Textos da Página 4 (próximo)</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="r38">Ir p/ 38ª Rodada</button>
         <button type="button" class="btn" data-dev-action="next-club-badge">Perfil c/ Selo (próximo)</button>
         <button type="button" class="btn" data-dev-action="open-prematch">Abrir Pré-Jogo</button>
@@ -1006,6 +1010,24 @@ function renderDevTools() {
   if (devState.activeTab === 'visor') {
     mountPreviewVisor();
   }
+}
+
+/** Página 4 com a próxima entrevista e a próxima parte das histórias, para ler todos os textos. */
+function showNextGazetteText() {
+  const { gazette, clubs } = bridge.getState();
+  if (!gazette) {
+    bridge.showToast('A primeira edição sai depois da 1ª Rodada.', 'newspaper');
+    return;
+  }
+  devState.textIdx += 1;
+  const [clubId, rivalId] = clubs.map(({ id }) => id);
+  const score = [clubId, 2, 1, rivalId];
+  const parts = STORIES.flatMap(({ id }) => [1, 2, 'good', 'bad'].map(part => ({ id, clubId, rivalId, part, score })));
+  const { id } = INTERVIEWS[devState.textIdx % INTERVIEWS.length];
+  bridge.previewGazette({
+    tunnel: { interview: { id, clubId, rivalId, score, goals: 4, left: 9 }, letters: [devState.textIdx % LETTERS.length], seen: [] },
+    story: parts[devState.textIdx % parts.length]
+  });
 }
 
 /* ==========================================================================
@@ -1372,6 +1394,10 @@ function bindDevListeners() {
       case 'open-gazette':
         if (bridge.getState().gazette) bridge.openGazette();
         else bridge.showToast('A primeira edição sai depois da 1ª Rodada.', 'newspaper');
+        break;
+
+      case 'next-gazette-text':
+        showNextGazetteText();
         break;
 
       case 'jump-cal':

@@ -20,6 +20,7 @@ import {
   getNeighbourTable,
   getNextGame
 } from './gazette-pages.js';
+import { getStoryPart } from './gazette-stories.js';
 import { getTunnelPage } from './gazette-tunnel.js';
 
 function renderJogadaWordmarkHtml(size = 'lg') {
@@ -576,6 +577,40 @@ function renderInterviewHtml({ title, art, who, game, talk }) {
     </section>`;
 }
 
+/** O Rei da história "A corte está completa": o único desenho próprio; as outras levam o escudo do clube. */
+const KING_PIXELS = [
+  '....y....y....y....',
+  '....yy..yyy..yy....',
+  '....yyyyyyyyyyy....',
+  '....yrydybydyry....',
+  '....ddddddddddd....',
+  '.....hhhhhhhhh.....',
+  '.....hssssssss.....',
+  '.....ssksssKss.....',
+  '.....sssssssss.....',
+  '.....sssrrrsss.....',
+  '......sssssss......',
+  '...bbbbbwwwbbbbb...',
+  '..bbbbbbwwwbbbbbb..',
+  '..bbyybbwwwbbyybb..',
+  '..bbbbbbwwwbbbbbb..'
+];
+const KING_PALETTE = { ...PIXEL_PALETTE, y: '#facc15', d: '#ca8a04', b: '#1d4ed8', w: '#f8fafc', K: '#0f172a' };
+
+function renderStoryHtml({ id, club, tag, title, summary, text, stake, game }) {
+  return `
+    <section class="gz-chapter">
+      <div class="gz-chapter-art">${id === 'corte' ? renderPixelRowsSvg(KING_PIXELS, KING_PALETTE) : renderClubLink(club, renderCrest(club, 84))}</div>
+      <div>
+        <span class="gz-tag">${escapeHtml(tag)}</span>
+        <h2>${escapeHtml(title)}</h2>
+        ${summary ? `<p class="gz-summary"><strong>Resumo:</strong> ${escapeHtml(summary)}</p>` : ''}
+        <p>${escapeHtml(text)}</p>
+        ${stake || game ? `<p class="gz-facts">${escapeHtml(stake || game)}</p>` : ''}
+      </div>
+    </section>`;
+}
+
 function renderLetterHtml([letter, author, answer]) {
   return `
     <p>"${escapeHtml(letter)}"</p>
@@ -585,6 +620,7 @@ function renderLetterHtml([letter, author, answer]) {
 
 function renderTunnelPage(state) {
   const { interview, letters, correction, classified, horoscope } = getTunnelPage(state);
+  const story = getStoryPart(state);
   const topHtml = interview ? renderInterviewHtml(interview) : `
     <section>
       <h2 class="gz-page-title">Cartas do leitor</h2>
@@ -593,6 +629,7 @@ function renderTunnelPage(state) {
 
   return `
     ${topHtml}
+    ${story ? renderStoryHtml(story) : ''}
     <section class="gz-humor ${interview ? 'has-letter' : ''}">
       ${interview ? `<article><h3>Carta do leitor</h3>${renderLetterHtml(letters[0])}</article>` : ''}
       <article><h3>Erramos</h3><p>${escapeHtml(correction)}</p></article>

@@ -2543,6 +2543,8 @@ initDevTools({
   openClubProfile: clubId => openClubModal(state, clubId),
   openCareerEvent: () => openCareerEventModal(state),
   openGazette: () => openGazetteModal(state),
+  // Mostra outros textos na página 4 sem mudar a edição guardada
+  previewGazette: texts => openGazetteModal({ ...state, gazette: { ...state.gazette, ...texts } }, 'tunnel'),
   openBoardHearing: () => openBoardHearingModal(state),
   openFiredModal: () => openFiredModal(state),
   openTitleCelebration: cfg => openTitleCelebrationModal(state, cfg)

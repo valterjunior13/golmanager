@@ -25,6 +25,7 @@ import {
   countPoints,
   pickInTurn
 } from './gazette-texts.js';
+import { publishStory } from './gazette-stories.js';
 import { buildTunnel } from './gazette-tunnel.js';
 
 export const COMMENTATOR_STYLES = {
@@ -642,6 +643,7 @@ export function publishRoundGazette(state, dateResult, options = {}) {
   const previousTunnel = state.gazette?.tunnel;
   state.gazette = buildRoundGazette(state, dateResult, options);
   state.gazette.tunnel = buildTunnel(state, previousTunnel);
+  publishStory(state);
   if (state.career && !state.pureMode) state.career.lastNews = null;
 }
 

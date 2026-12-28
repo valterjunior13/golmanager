@@ -185,6 +185,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     cup: null,
     supercup: null,
     gazette: null,
+    gazetteStories: { current: null, log: [] },
     career: null,
     headlines: [`Bem-vindo ao GolManager! 80 clubes nas Séries A–D prontos para a temporada ${INITIAL_YEAR}.`],
     history: [],
@@ -823,6 +824,13 @@ export function migrateState(raw) {
   if (version < 17) {
     // Nada a converter: a próxima edição do jornal já sai com a escolha dela
     version = 17;
+    migrated.saveVersion = 17;
+  }
+
+  // Migração v17 -> v18 (Sprint 15.4 — v1.19.0: história em andamento e histórias já vistas)
+  if (version < 18) {
+    migrated.gazetteStories = { current: null, log: [] };
+    version = 18;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

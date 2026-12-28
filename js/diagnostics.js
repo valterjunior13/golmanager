@@ -83,6 +83,8 @@ import {
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
+import { getStoryPart, publishStory } from './gazette-stories.js';
+import { STORIES } from './gazette-stories-texts.js';
 import {
   resolveMatchKitColors,
   mapEventToVisorScene
@@ -1881,6 +1883,7 @@ function validateCommentaryAndGazette(state, errors) {
 
   copyState.gazette = gazette;
   validateTunnel(copyState, errors);
+  validateUniverseStories(errors);
   const hasAllTables = getGazetteTables(copyState).every(({ rows }, div) =>
     rows.length === copyState.clubs.filter(club => club.div === div).length);
   const results = getGazetteResults(copyState);
@@ -1913,6 +1916,40 @@ function validateTunnel(state, errors) {
   }
   delete state.gazette.tunnel;
   if (getTunnelPage(state).letters.length === 0) errors.push('[Jogada!] Boca do Túnel sem carta num save antigo.');
+}
+
+/** Histórias do universo: um ano inteiro sem texto corrompido, com começo e final, e todas as partes de cada texto. */
+function validateUniverseStories(errors) {
+  const state = createNewUniverse(null, { needsClubSelection: false });
+  state.followedClubId = 0;
+  const check = () => {
+    const part = getStoryPart(state);
+    if (part && /undefined|NaN|\[\w+\]/.test(JSON.stringify([part.title, part.summary, part.text, part.stake, part.game]))) {
+      errors.push(`[Jogada!] Texto corrompido na história "${part.id}": ${part.text}`);
+    }
+  };
+  const seen = [];
+  let endings = 0;
+  while (state.dateIndex < state.calendar.length) {
+    const result = executeCurrentDate(state);
+    if (result.type === 'special') continue;
+    state.gazette = buildRoundGazette(state, result);
+    publishStory(state);
+    check();
+    const { story } = state.gazette;
+    if (story?.clubId === state.followedClubId) errors.push('[Jogada!] História do universo com o clube do jogador.');
+    if (story?.part === 1) seen.push(story.id);
+    if (story?.score) endings++;
+  }
+  if (seen.length < 8 || new Set(seen).size !== seen.length || endings !== seen.length || state.gazetteStories.current) {
+    errors.push(`[Jogada!] Histórias do ano: ${seen.length} começos, ${endings} finais, ${new Set(seen).size} diferentes.`);
+  }
+  for (const { id } of STORIES) {
+    for (const part of [1, 2, 'good', 'bad']) {
+      state.gazette.story = { id, clubId: 1, rivalId: 2, part, score: [1, 2, 1, 2] };
+      check();
+    }
+  }
 }
 
 function validateDivisionsIntegrity(state, errors, seasonNum) {
