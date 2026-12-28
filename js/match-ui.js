@@ -37,7 +37,7 @@ import {
   getProvisionalStandings,
   getCupCampaign
 } from './engine.js';
-import { getCareerMatchModifiers } from './career.js';
+import { getCareerMatchModifiers, isPureMode } from './career.js';
 import {
   renderMatchCareerStripHtml,
   renderPreMatchCardsHtml
@@ -977,7 +977,7 @@ export function renderInteractiveMatchScreen(state, live) {
           </div>
 
           ${isPreMatch ? `
-            ${renderPreMatchCardsHtml(state)}
+            ${isPureMode(state) ? '' : renderPreMatchCardsHtml(state)}
             ${renderKickoffButtonHtml('prematch-kickoff-bottom')}
           ` : `
           <div class="match-meters">

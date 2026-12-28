@@ -173,6 +173,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     dateIndex: 0,
     followedClubId: null,
     needsClubSelection: options.needsClubSelection !== undefined ? Boolean(options.needsClubSelection) : true,
+    pureMode: Boolean(options.pureMode),
     config,
     calendar: [],
     clubs,
@@ -776,6 +777,13 @@ export function migrateState(raw) {
   if (version < 11) {
     // Nada a converter: o plano de histórias do ano é sorteado na semana seguinte
     version = 11;
+    migrated.saveVersion = 11;
+  }
+
+  // Migração v11 -> v12 (v1.10.0: modo Só Futebol em state.pureMode)
+  if (version < 12) {
+    migrated.pureMode = false;
+    version = 12;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

@@ -25,6 +25,7 @@ import {
   formatCash,
   getCardBlockReason,
   getMissingCash,
+  isPureMode,
   getUpgradeCost,
   getOperatingCostPerDate,
   getCareerMatchModifiers,
@@ -50,7 +51,7 @@ function getMoraleTone(morale) {
    1. FAIXA COMPACTA NO CARD DO CLUBE (CENTRAL DA RODADA)
    ========================================================================== */
 export function renderCareerMiniStripHtml(state) {
-  if (!state || state.followedClubId === null) return '';
+  if (!state || state.followedClubId === null || isPureMode(state)) return '';
   const career = ensureCareerState(state);
   if (!career) return '';
 

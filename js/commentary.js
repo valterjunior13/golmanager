@@ -629,7 +629,7 @@ export function publishRoundGazette(state, dateResult, options = {}) {
   // Semana sem jogo não tem edição nova: a última continua na banca
   if (!dateResult || dateResult.type === 'special') return;
   state.gazette = buildRoundGazette(state, dateResult, options);
-  if (state.career) state.career.lastNews = null;
+  if (state.career && !state.pureMode) state.career.lastNews = null;
 }
 
 /* ==========================================================================
@@ -935,7 +935,9 @@ export function buildRoundGazette(state, dateResult, options = {}) {
   }
 
   // Cobertura editorial do Modo Carreira (Diretoria, Mercado, Ultimato, Demissão e Dança das Cadeiras)
-  const careerNews = options.careerNews || state.career?.lastNews || null;
+  // No modo Só Futebol, o jornal não fala de Diretoria nem de dinheiro
+  const career = state.pureMode ? null : state.career;
+  const careerNews = options.careerNews || career?.lastNews || null;
   if (careerNews && careerNews.title) {
     const meta = getCareerNewsMeta(careerNews);
     stories.unshift({
@@ -987,18 +989,18 @@ export function buildRoundGazette(state, dateResult, options = {}) {
   ];
 
   // Cornetas personalizadas pela situação da carreira do jogador
-  if (userClub && state.career) {
-    if (state.career.ultimatum) {
+  if (userClub && career) {
+    if (career.ultimatum) {
       cornetaPool.push({
         title: 'Relógio Correndo no CT!',
-        text: `Torcida do ${userClub.name} já conta nos dedos: restam ${state.career.ultimatum.gamesLeft} jogo(s) para bater a meta do ultimato da diretoria.`
+        text: `Torcida do ${userClub.name} já conta nos dedos: restam ${career.ultimatum.gamesLeft} jogo(s) para bater a meta do ultimato da diretoria.`
       });
-    } else if (state.career.boardTrust <= 32) {
+    } else if (career.boardTrust <= 32) {
       cornetaPool.push({
         title: 'Fritura nos Bastidores',
         text: `Conselheiros do ${userClub.name} já circulam nomes de substitutos no grupo de mensagens — a confiança anda por um fio.`
       });
-    } else if (state.career.cash < 0) {
+    } else if (career.cash < 0) {
       cornetaPool.push({
         title: 'Calculadora no Departamento Financeiro',
         text: `No ${userClub.name}, o tesoureiro já pediu café sem açúcar e sugeriu vender alguma promessa para tirar o caixa do vermelho.`

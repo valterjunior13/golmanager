@@ -7,7 +7,7 @@
 export { INITIAL_CLUBS_DATA, SCORER_NAMES } from './clubs-catalog.js';
 
 export const STORAGE_KEY = 'golmanager_save_v1';
-export const CURRENT_SAVE_VERSION = 11;
+export const CURRENT_SAVE_VERSION = 12;
 export const INITIAL_YEAR = 2027;
 
 // Divisões orientadas a dados — 4 Séries de 20 clubes, G4/Z4

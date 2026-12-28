@@ -42,6 +42,9 @@ import {
   executeMarketOffer,
   getNeutralOption,
   resolveCareerEventChoice,
+  isPureMode,
+  setPureMode,
+  skipWeeksWithoutGames,
   checkPreseasonEventIfNeeded,
   resolveHearingChoice,
   acceptPostFiringOffer,
@@ -164,11 +167,16 @@ function isActiveLiveMatchRunning() {
 /* ==========================================================================
    PENDÊNCIAS OBRIGATÓRIAS DE CARREIRA (ANTI-F5 PARA EVENTO/AUDIÊNCIA/DEMISSÃO)
    ========================================================================== */
+/** A carreira que vale agora: no modo Só Futebol, nenhuma. */
+function getActiveCareer() {
+  return isPureMode(state) ? null : ensureCareerState(state);
+}
+
 function openPendingCareerModalIfAny(options = {}) {
   if (!state || state.followedClubId === null || uiState.screen !== 'app') return false;
   if (isActiveLiveMatchRunning()) return false;
 
-  const career = ensureCareerState(state);
+  const career = getActiveCareer();
   if (!career) return false;
 
   if (career.firedState) {
@@ -198,7 +206,7 @@ function showCardChoice() {
 }
 
 function guardPendingCareerDecision() {
-  const career = ensureCareerState(state);
+  const career = getActiveCareer();
   if (!career) return false;
   if (career.firedState) {
     openFiredModal(state);
@@ -789,10 +797,10 @@ function finishLiveSimulation(options = {}) {
     if (userWonTitle) {
       playTitleFanfare();
       showToast(`CAMPEÃO! Festa garantida na ${decidedTitle.competitionName}!`, 'trophy-supercup');
-    } else if (state.career?.pendingHearing) {
+    } else if (getActiveCareer()?.pendingHearing) {
       playEventAlertSound();
       showToast('A Diretoria convocou uma Audiência Extraordinária!', 'warning');
-    } else if (state.career?.pendingEvent) {
+    } else if (getActiveCareer()?.pendingEvent) {
       playEventAlertSound();
       showToast('Fim de jogo! Há uma decisão importante na Diretoria.', 'briefcase');
     } else {
@@ -1092,7 +1100,8 @@ function skipToNextFollowedClubMatch() {
     processCareerAfterDate(state, dateRes, { autoResolve: false });
     if (dateRes.type !== 'special') lastPlayedRes = dateRes;
     skipped += 1;
-    if (state.career?.pendingEvent || state.career?.pendingHearing || state.career?.firedState || state.career?.cardChoice) {
+    const career = getActiveCareer();
+    if (career?.pendingEvent || career?.pendingHearing || career?.firedState || career?.cardChoice) {
       break;
     }
   }
@@ -1115,12 +1124,12 @@ function skipToNextFollowedClubMatch() {
   }
   persistAndRender();
   openPendingCareerModalIfAny();
-  if (state.career.cardChoice) showCardChoice();
+  if (getActiveCareer()?.cardChoice) showCardChoice();
 }
 
 function simulateSeasonWithCareerAuto() {
-  const career = ensureCareerState(state);
-  autoResolveCardChoice(state);
+  const career = getActiveCareer();
+  if (career) autoResolveCardChoice(state);
   if (career && career.pendingEvent) {
     resolveCareerEventChoice(state, getNeutralOption(career.pendingEvent).id);
   }
@@ -1211,7 +1220,7 @@ function handleImportClubOrPackFile(file) {
         if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} com este Pack de 80 clubes (20 por série)? O save atual será substituído.`)) {
           return;
         }
-        const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
+        const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true, pureMode: state.pureMode });
         resetUiToFreshUniverse(nextState);
         playConfirmSound();
         showToast('Pack de 80 clubes carregado! Escolha seu clube.', 'check');
@@ -1227,7 +1236,7 @@ function handleImportClubOrPackFile(file) {
 
 function resetToFresh80Universe(confirmMessage) {
   if (confirmMessage && !window.confirm(confirmMessage)) return;
-  const nextState = createNewUniverse(null, { needsClubSelection: true });
+  const nextState = createNewUniverse(null, { needsClubSelection: true, pureMode: state.pureMode });
   resetUiToFreshUniverse(nextState);
   playConfirmSound();
   showToast('Novo universo de 80 clubes iniciado! Escolha seu time.', 'spark');
@@ -1270,19 +1279,22 @@ function requestClubSelection(rawClubId) {
   if (!club) return;
 
   const isInitialChoice = Boolean(state.needsClubSelection || state.followedClubId === null);
-  if (isInitialChoice || club.id === state.followedClubId) {
+  const isPure = isPureMode(state);
+  if (isInitialChoice || isPure || club.id === state.followedClubId) {
+    const isNewClub = club.id !== state.followedClubId;
     state.needsClubSelection = false;
     state.followedClubId = club.id;
-    if (isInitialChoice) {
-      resetCareerForClub(state, club.id, { keepManagerStats: false });
+    if (isInitialChoice || isNewClub) {
+      resetCareerForClub(state, club.id, { keepManagerStats: !isInitialChoice });
       checkPreseasonEventIfNeeded(state);
+      skipWeeksWithoutGames(state);
     }
     finalizeClubFocusUi(club);
     closeModal();
     setActiveScreen('app');
     persistAndRender();
     playConfirmSound();
-    showToast(`Comandando ${club.name}! Assine seu Patrocínio na aba Diretoria.`, 'star-full');
+    showToast(isPure ? `Comandando ${club.name}! Bom jogo.` : `Comandando ${club.name}! Assine seu Patrocínio na aba Diretoria.`, 'star-full');
     openPendingCareerModalIfAny();
     return;
   }
@@ -1374,6 +1386,20 @@ function setupEventListeners() {
       case 'menu-continue':
         playConfirmSound();
         enterGameApp();
+        break;
+
+      case 'toggle-pure-mode':
+        if (isActiveLiveMatchRunning()) {
+          showToast('Termine a partida ao vivo antes de trocar o modo de jogo.', 'warning');
+          break;
+        }
+        setPureMode(state, !isPureMode(state));
+        if (uiState.activeTab === 'board') uiState.activeTab = 'central';
+        uiState.centralDateIndex = null;
+        syncTableRoundToLatest(state);
+        playConfirmSound();
+        persistAndRender();
+        showToast(isPureMode(state) ? 'Modo Só Futebol ligado: a carreira fica guardada.' : 'Modo Completo ligado: a carreira volta de onde parou.', 'goal');
         break;
 
       case 'menu-new-universe': {
@@ -1801,7 +1827,7 @@ function setupEventListeners() {
           destroyMatchVisor();
           uiState.live = null;
         }
-        if (state.career?.firedState || state.career?.pendingHearing) {
+        if (getActiveCareer()?.firedState || getActiveCareer()?.pendingHearing) {
           guardPendingCareerDecision();
           break;
         }
@@ -1850,7 +1876,7 @@ function setupEventListeners() {
           uiState.chartSelectedIds = [];
           syncUiWithFollowedClub(state, true);
           playConfirmSound();
-          showToast(`Temporada ${state.year} iniciada! Escolha o novo Patrocínio na Diretoria.`, 'play');
+          showToast(`Temporada ${state.year} iniciada!${isPureMode(state) ? '' : ' Escolha o novo Patrocínio na Diretoria.'}`, 'play');
           persistAndRender();
           openPendingCareerModalIfAny();
         }
@@ -1862,7 +1888,7 @@ function setupEventListeners() {
           destroyMatchVisor();
           uiState.live = null;
         }
-        if (state.career?.firedState || state.career?.pendingHearing) {
+        if (getActiveCareer()?.firedState || getActiveCareer()?.pendingHearing) {
           guardPendingCareerDecision();
           break;
         }

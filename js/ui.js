@@ -60,7 +60,8 @@ import {
 } from './prefs.js';
 import {
   ensureCareerState,
-  getCareerPendingBadgeCount
+  getCareerPendingBadgeCount,
+  isPureMode
 } from './career.js';
 import {
   renderCareerMiniStripHtml,
@@ -301,6 +302,7 @@ export function renderStartMenu(state) {
         </div>
       </div>`;
 
+  const isPure = isPureMode(state);
   container.innerHTML = `
     <div class="start-menu-wrap">
       <header class="start-menu-hero">
@@ -312,9 +314,9 @@ export function renderStartMenu(state) {
           </div>
         </div>
         <div class="start-menu-badges">
-          <span class="snes-pill gold">${escapeHtml(BUILD_INFO.version.toUpperCase())} CARREIRA</span>
+          <span class="snes-pill gold">${escapeHtml(BUILD_INFO.version.toUpperCase())}${isPure ? '' : ' CARREIRA'}</span>
           <span class="snes-pill pitch">80 CLUBES</span>
-          <span class="snes-pill">DIRETORIA &amp; CARTAS</span>
+          <span class="snes-pill">${isPure ? 'SÓ FUTEBOL' : 'DIRETORIA &amp; CARTAS'}</span>
         </div>
       </header>
 
@@ -325,10 +327,20 @@ export function renderStartMenu(state) {
             <button type="button" class="snes-menu-btn is-primary" data-action="menu-continue">
               <span class="snes-menu-icon">${renderIcon('goal', { size: 36 })}</span>
               <span class="snes-menu-copy">
-                <span class="snes-menu-label">${hasProgress ? 'Continuar Carreira' : 'Iniciar Campeonato'}</span>
+                <span class="snes-menu-label">${hasProgress ? (isPure ? 'Continuar Campeonato' : 'Continuar Carreira') : 'Iniciar Campeonato'}</span>
                 <span class="snes-menu-desc">
                   ${club ? `${escapeHtml(club.name)} • Temporada ${state.year} (${escapeHtml(currentDateLabel)})` : 'Abrir a Tela Clássica de Seleção e escolher seu clube'}
                 </span>
+              </span>
+            </button>
+
+            <button type="button" class="snes-menu-btn" data-action="toggle-pure-mode" aria-pressed="${isPure}">
+              <span class="snes-menu-icon">${renderIcon(isPure ? 'stadium' : 'briefcase', { size: 36 })}</span>
+              <span class="snes-menu-copy">
+                <span class="snes-menu-label">Modo: ${isPure ? 'Só Futebol' : 'Completo'}</span>
+                <span class="snes-menu-desc">${isPure
+                  ? 'Só jogos, tabelas e animações. Clique para ligar Diretoria, dinheiro, cartas e histórias'
+                  : 'Com Diretoria, dinheiro, cartas e histórias. Clique para jogar só futebol'}</span>
               </span>
             </button>
 
@@ -2538,7 +2550,7 @@ export function openSettingsModal(state) {
       </button>
     </div>
 
-    <hr class="settings-divider" />
+    ${isPureMode(state) ? '' : `<hr class="settings-divider" />
 
     <div class="settings-section-title">
       <span>${renderIcon('briefcase', { size: 17 })} Regras do Modo Carreira</span>
@@ -2552,7 +2564,7 @@ export function openSettingsModal(state) {
         </span>
         <span class="settings-toggle-pill ${ensureCareerState(state)?.firingEnabled ? 'on' : ''}">${ensureCareerState(state)?.firingEnabled ? 'ATIVADO' : 'MODO LIVRE'}</span>
       </button>
-    </div>
+    </div>`}
 
     <hr class="settings-divider" />
 
@@ -2774,6 +2786,7 @@ export function renderApp(state) {
   document.querySelectorAll('.nav-tab').forEach(tab => {
     tab.classList.toggle('active', tab.dataset.tab === uiState.activeTab);
     tab.disabled = isLiveRunning;
+    if (tab.dataset.tab === 'board') tab.classList.toggle('hidden', isPureMode(state));
   });
 
   const main = document.getElementById('mainContent');

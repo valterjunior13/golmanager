@@ -27,6 +27,7 @@ import {
 import { getStateStorageStats } from './state.js';
 import {
   ensureCareerState,
+  isPureMode,
   formatCash,
   addCardToHand,
   triggerMilestoneEvent,
@@ -595,7 +596,7 @@ function renderCareerTabHtml(state) {
     `<option value="${c.id}">${escapeHtml(c.name)} (${c.badge})</option>`
   ).join('');
 
-  return `
+  const careerToolsHtml = `
     <div class="dev-section">
       <div class="dev-section-title">
         <span>Estado Atual — ${escapeHtml(club.name)}</span>
@@ -662,6 +663,10 @@ function renderCareerTabHtml(state) {
       </div>
     </div>
 
+    `;
+  const pureNotice = '<div class="dev-section">Modo Só Futebol ligado: os disparadores de Carreira voltam no modo Completo, pelo Menu Inicial.</div>';
+
+  return `${isPureMode(state) ? pureNotice : careerToolsHtml}
     <div class="dev-section">
       <div class="dev-section-title"><span>Saltos Rápidos no Calendário</span></div>
       <div class="dev-btn-grid">

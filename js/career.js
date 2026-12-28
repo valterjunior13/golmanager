@@ -16,7 +16,9 @@ import {
   getNationalRanking,
   getDivisionsConfig,
   getClubSeasonGames,
-  getLastPlayedDateIndex
+  getLastPlayedDateIndex,
+  executeCurrentDate,
+  isMatchDate
 } from './engine.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
@@ -188,6 +190,23 @@ export function buildMarketOffers(club, upgrades = null, windowIndex = 0) {
       used: false
     }
   ];
+}
+
+/** Modo Só Futebol: a carreira inteira fica parada, sem efeito em campo, até o jogador voltar ao modo completo. */
+export function isPureMode(state) {
+  return Boolean(state?.pureMode);
+}
+
+/** Liga ou desliga o modo Só Futebol. O que estava na carreira fica guardado como está. */
+export function setPureMode(state, isPure) {
+  state.pureMode = isPure;
+  skipWeeksWithoutGames(state);
+}
+
+/** No modo Só Futebol, as semanas sem jogo passam sozinhas: elas só têm assuntos da carreira. */
+export function skipWeeksWithoutGames(state) {
+  if (!isPureMode(state) || state.followedClubId === null) return;
+  while (state.dateIndex < state.calendar.length && !isMatchDate(state.calendar[state.dateIndex])) executeCurrentDate(state);
 }
 
 export function addLedgerEntry(career, label, delta, year = 2026) {
@@ -368,7 +387,7 @@ export function resetCareerForClub(state, clubId, options = {}) {
    MODIFICADORES COMBINADOS PARA O MOTOR DE SIMULAÇÃO (TETO RÍGIDO ±4,5)
    ========================================================================== */
 export function getCareerMatchModifiers(state, clubId) {
-  if (!state || !state.career || state.followedClubId === null) return null;
+  if (!state || !state.career || state.followedClubId === null || isPureMode(state)) return null;
   if (clubId !== state.followedClubId || state.career.clubId !== clubId) return null;
 
   const career = state.career;
@@ -671,7 +690,7 @@ function getSeasonSituation(state, club) {
 export function triggerMilestoneEvent(state, milestoneKey, options = {}) {
   const career = ensureCareerState(state);
   const club = getClubById(state, career?.clubId);
-  if (!career || !club) return null;
+  if (!career || !club || isPureMode(state)) return null;
   if (career.pendingEvent || career.pendingHearing || career.firedState) return null;
   if ((career.triggeredMilestones || []).includes(milestoneKey)) return null;
 
@@ -1213,6 +1232,10 @@ function prepareUpcomingWeek(state, options) {
 
 export function processCareerAfterDate(state, dateResult, options = {}) {
   if (!state || state.followedClubId === null) return null;
+  if (isPureMode(state)) {
+    skipWeeksWithoutGames(state);
+    return null;
+  }
   const career = ensureCareerState(state);
   const club = getClubById(state, career.clubId);
   if (!career || !club || career.firedState) return null;
@@ -1405,7 +1428,7 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
  * Liquidação anual antes da virada da temporada (prêmios, meta de patrocínio e balanço da diretoria).
  */
 export function settleCareerEndOfSeason(state) {
-  if (!state || state.followedClubId === null || !state.career) return null;
+  if (!state || state.followedClubId === null || !state.career || isPureMode(state)) return null;
   const career = ensureCareerState(state);
   const club = getClubById(state, career.clubId);
   if (!club) return null;
@@ -1477,13 +1500,14 @@ export function prepareCareerForNewSeason(state) {
   career.ultimatum = null;
   career.morale = Math.round((career.morale || 0) * 0.5);
   career.boardTrust = clamp(Math.round(career.boardTrust * 0.75 + 65 * 0.25), CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
+  skipWeeksWithoutGames(state);
 
   return career;
 }
 
 export function getCareerPendingBadgeCount(state) {
   const career = state?.career;
-  if (!career || state?.followedClubId === null) return 0;
+  if (!career || state?.followedClubId === null || isPureMode(state)) return 0;
   let count = 0;
   if (career.pendingHearing) count += 1;
   if (career.pendingEvent) count += 1;

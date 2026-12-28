@@ -139,7 +139,8 @@ import {
   prepareCareerForNewSeason,
   formatCash,
   getNeutralOption,
-  triggerStoryNow
+  triggerStoryNow,
+  setPureMode
 } from './career.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
@@ -1389,6 +1390,31 @@ function validateCardChoices(errors) {
   if (earliest !== 5) fail(`Com Adiar a Reunião, a primeira audiência veio na semana ${earliest}, e não na 5ª.`);
 }
 
+/** Modo Só Futebol: duas temporadas sem nada da carreira, e a carreira intacta para a volta. */
+function validatePureMode(errors) {
+  const fail = msg => errors.push(`[Só Futebol] ${msg}`);
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  resetCareerForClub(st, 0);
+  chooseSponsor(st, st.career.sponsorOffers[0].id);
+  setPureMode(st, true);
+  for (let year = 0; year < 2; year++) {
+    if (st.dateIndex !== 2) fail(`O ano começou na semana ${st.dateIndex + 1}, e não na 3.`);
+    const before = JSON.stringify(st.career);
+    while (st.dateIndex < st.calendar.length) {
+      if (!isMatchDate(st.calendar[st.dateIndex])) fail(`Parou na semana ${st.dateIndex + 1}, sem jogo.`);
+      if (getCareerMatchModifiers(st, 0)) fail('A carreira ainda mexe na força em campo.');
+      processCareerAfterDate(st, executeCurrentDate(st), {});
+    }
+    settleCareerEndOfSeason(st);
+    if (JSON.stringify(st.career) !== before) fail('A carreira mudou durante a temporada.');
+    advanceToNextSeason(st);
+    prepareCareerForNewSeason(st);
+  }
+  setPureMode(st, false);
+  if (!getCareerMatchModifiers(st, 0) || !chooseSponsor(st, st.career.sponsorOffers[0].id).ok) fail('A carreira não voltou no modo Completo.');
+}
+
 /** Novelas e surpresas: todos os textos e finais, trava por falta de caixa, ritmo do ano e repetição. */
 function validateStories(errors) {
   const fail = msg => errors.push(`[Histórias] ${msg}`);
@@ -2032,6 +2058,7 @@ export function runDiagnostics(seasons = 50) {
   validateSeasonWeeks(errors);
   validateCardChoices(errors);
   validateStories(errors);
+  validatePureMode(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;
