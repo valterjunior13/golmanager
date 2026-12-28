@@ -66,6 +66,7 @@ import {
   publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
+import { buyNextGear, chooseGear, getBroadcastLevel } from './broadcast.js';
 import { downloadTextFile } from './download.js';
 import { readSelectedClub, readStrengthChoice } from './strength-choice.js';
 import { runDiagnostics } from './diagnostics.js';
@@ -308,7 +309,9 @@ function mountMatchVisor(live) {
     homeClub: clubH,
     awayClub: clubA,
     kitChoice: live.kitChoice,
-    sponsorBoards: getVisorSponsorBoards()
+    sponsorBoards: getVisorSponsorBoards(),
+    broadcastLevel: getBroadcastLevel(state),
+    cabin: getPreMatchVisorCaption(s, uiState.commentatorStyle)
   });
   syncVisorMatchState(live);
 
@@ -1494,6 +1497,22 @@ function setupEventListeners() {
         if (uiState.live?.isPreMatch) mountMatchVisor(uiState.live);
         break;
       }
+
+      case 'buy-gear': {
+        const res = buyNextGear(ensureCareerState(state));
+        if (!res.ok) break;
+        playConfirmSound();
+        persistAndRender();
+        showToast(`${res.name} instalada!`, 'tv');
+        break;
+      }
+
+      case 'choose-gear':
+        if (chooseGear(ensureCareerState(state), Number(target.dataset.level))) {
+          playClickSound();
+          persistAndRender();
+        }
+        break;
 
       case 'pick-cash-month': {
         const month = target.dataset.month === undefined ? null : Number(target.dataset.month);

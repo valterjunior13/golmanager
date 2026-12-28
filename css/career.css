@@ -853,3 +853,36 @@
   .cash-columns { grid-template-columns: 1fr; gap: 14px; }
   .cash-row { grid-template-columns: 24px minmax(0, 1fr) 50px 84px; }
 }
+
+/* Transmissão do técnico */
+.gear-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.gear-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.gear-card > strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.gear-card > :last-child { margin-top: auto; }
+.gear-card.is-on { border-color: var(--pitch); }
+.gear-card.is-locked { background: var(--bg-panel); }
+.goal-status.is-on { color: var(--pitch); }
+@media (max-width: 900px) {
+  .gear-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .gear-grid { grid-template-columns: 1fr; }
+}

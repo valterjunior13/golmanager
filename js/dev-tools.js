@@ -41,6 +41,7 @@ import {
   getCareerMatchModifiers,
   getDivEconomy
 } from './career.js';
+import { BROADCAST_LEVELS, COLOR_TV_LEVEL } from './broadcast.js';
 import { moveCash } from './finance.js';
 import { SPONSOR_BRANDS, renderSponsorLogo } from './sponsor-logos.js';
 import { NOVELA_IDS, SURPRISE_IDS, getStoryName } from './career-stories.js';
@@ -115,6 +116,7 @@ const devState = {
     homeId: 0,
     awayId: 1,
     channel: 'classico',
+    level: COLOR_TV_LEVEL,
     titleKey: 'serieA'
   },
   // Estado da Bancada Visual Sprint 10 (Ícones 100x100 com Halo & Estrelas customSvg)
@@ -284,7 +286,9 @@ function mountPreviewVisor() {
   previewVisorCtrl.configure({
     homeClub: clubH,
     awayClub: clubA,
-    sponsorBoards: getVisorSponsorBoards()
+    sponsorBoards: getVisorSponsorBoards(),
+    broadcastLevel: devState.visor.level,
+    cabin: { style: devState.visor.channel, channelName: COMMENTATOR_STYLES[devState.visor.channel].name }
   });
   previewVisorCtrl.setMatchState({
     minute: 32,
@@ -624,6 +628,7 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="career-cash" data-delta="-500">-R$ 500k</button>
         <button type="button" class="btn btn-danger" data-dev-action="career-cash-neg">Caixa -R$ 300k</button>
         <button type="button" class="btn" data-dev-action="career-cash-full" title="Seis vezes o caixa inicial da série: a folha pede aumento">Cofre Cheio</button>
+        <button type="button" class="btn" data-dev-action="career-wallet">Bolso +R$ 500 mil</button>
       </div>
       <div class="dev-btn-grid">
         <button type="button" class="btn" data-dev-action="career-trust" data-delta="15">Conf +15</button>
@@ -712,8 +717,12 @@ function renderVisorTabHtml(state) {
           <label>Visitante</label>
           <select class="dev-select" data-dev-visor="awayId">${renderClubOptions(state, Number(v.awayId))}</select>
         </div>
-        <div class="dev-field span-2">
-          <label>Emissora (Cabine Pré-Jogo)</label>
+        <div class="dev-field">
+          <label>Transmissão</label>
+          <select class="dev-select" data-dev-visor="level">${BROADCAST_LEVELS.map(({ name }, level) => `<option value="${level}" ${v.level === level ? 'selected' : ''}>${name}</option>`).join('')}</select>
+        </div>
+        <div class="dev-field">
+          <label>Emissora (Cabine)</label>
           <select class="dev-select" data-dev-visor="channel">${channelOpts}</select>
         </div>
       </div>
@@ -1168,6 +1177,12 @@ function bindDevListeners() {
         break;
       }
 
+      case 'career-wallet':
+        ensureCareerState(st).managerStats.wallet += 500;
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
+
       case 'career-cash-full':
         ensureCareerState(st).cash = getDivEconomy(getClubById(st, st.followedClubId).div).startingCash * 6;
         bridge.persistAndRender();
@@ -1516,7 +1531,7 @@ function bindDevListeners() {
 
     const visorKey = evt.target.dataset.devVisor;
     if (visorKey) {
-      devState.visor[visorKey] = (visorKey === 'homeId' || visorKey === 'awayId')
+      devState.visor[visorKey] = ['homeId', 'awayId', 'level'].includes(visorKey)
         ? Number(evt.target.value)
         : evt.target.value;
       renderDevTools();

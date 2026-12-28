@@ -33,6 +33,7 @@ import {
   evaluateClubTransferEligibility,
   computeManagerReputation
 } from './career.js';
+import { BROADCAST_LEVELS, getBroadcastLevel, getNextGear, getOwnedLevel } from './broadcast.js';
 import { getRaisePressure } from './finance.js';
 import { renderCashBookHtml, renderSponsorSectionHtml, renderStadiumCardHtml } from './finance-ui.js';
 import { getStoryProgress } from './story-planner.js';
@@ -200,6 +201,38 @@ export function renderBoardReviewHtml(state) {
           </button>`).join('')}
       </div>
     </section>`;
+}
+
+/** Equipamento de transmissão: o que o técnico tem, o que usa e o próximo à venda. */
+function renderBroadcastCardHtml(state, club) {
+  const { career } = state;
+  const owned = getOwnedLevel(career);
+  const inUse = getBroadcastLevel(state);
+  const next = getNextGear(career);
+  const { salaryByDiv, prices } = CAREER_CONFIG.broadcast;
+  const levels = BROADCAST_LEVELS.map(({ name, iconKey, desc }, level) => {
+    const isNext = next?.level === level;
+    let action = `<span class="week-panel-text">Primeiro, a ${BROADCAST_LEVELS[level - 1]?.name}. Custa ${formatCash(prices[level])}.</span>`;
+    if (level === inUse) action = `<span class="goal-status is-on">${renderIcon('check', { size: 16 })} Em uso</span>`;
+    else if (level <= owned) action = `<button type="button" class="btn btn-sm" data-action="choose-gear" data-level="${level}">Usar</button>`;
+    else if (isNext) action = `<button type="button" class="btn btn-sm btn-primary" data-action="buy-gear" ${next.missing > 0 ? 'disabled' : ''}>${next.missing > 0 ? `Faltam ${formatCash(next.missing)}` : `Comprar por ${formatCash(next.price)}`}</button>`;
+    return `
+      <div class="gear-card ${level === inUse ? 'is-on' : level > owned ? 'is-locked' : ''}">
+        <strong>${renderIcon(iconKey, { size: 22 })} ${name}</strong>
+        <span class="week-panel-text">${desc}</span>
+        ${action}
+      </div>`;
+  }).join('');
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">${renderIcon('tv', { size: 18 })} Sua Transmissão</div>
+        <span style="font-size:12px; color:var(--text-muted);">${career.firingEnabled
+          ? `No seu bolso: <strong class="num">${formatCash(career.managerStats.wallet)}</strong>. Salário: ${formatCash(salaryByDiv[club.div])} por jogo`
+          : 'No Modo Livre, todos os equipamentos estão liberados'}</span>
+      </div>
+      <div class="gear-grid">${levels}</div>
+    </div>`;
 }
 
 /* ==========================================================================
@@ -509,6 +542,8 @@ export function renderBoardTabHtml(state) {
           ${ledgerHtml}
         </div>
       </div>
+
+      ${renderBroadcastCardHtml(state, club)}
 
       <div class="card">
         <div class="card-header">

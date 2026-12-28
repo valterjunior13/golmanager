@@ -25,6 +25,7 @@ import {
   normalizeCareerState,
   compactCareerForStorage
 } from './career.js';
+import { COLOR_TV_LEVEL } from './broadcast.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
 let unreadableSaveDetected = false;
@@ -800,6 +801,14 @@ export function migrateState(raw) {
   if (version < 14) {
     // Nada a converter: normalizeCareerState cria o livro vazio, e ele conta a partir de agora
     version = 14;
+    migrated.saveVersion = 14;
+  }
+
+  // Migração v14 -> v15 (Sprint 14.5 — v1.14.0: bolso e equipamento de transmissão do técnico)
+  if (version < 15) {
+    // Quem já jogava segue com a imagem que tinha; o Rádio é só para carreiras novas
+    if (migrated.career?.managerStats) migrated.career.managerStats.gearLevel = COLOR_TV_LEVEL;
+    version = 15;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

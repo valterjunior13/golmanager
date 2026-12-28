@@ -28,6 +28,7 @@ import {
   generatePreMatchIntro
 } from './commentary.js';
 import { resolveMatchKitColors } from './match-canvas.js';
+import { BROADCAST_LEVELS, getBroadcastLevel } from './broadcast.js';
 import { getClubKits, renderShirtSvg, renderShortsSvg } from './kits.js';
 import {
   getClubById,
@@ -775,6 +776,7 @@ export function renderInteractiveMatchScreen(state, live) {
     ? `<div class="match-pen-banner" id="matchPenTag">${renderIcon('penalty', { size: 15 })} Pênaltis: ${penScore.ph} x ${penScore.pa}</div>`
     : '<div class="match-pen-banner hidden" id="matchPenTag"></div>';
 
+  const broadcast = BROADCAST_LEVELS[getBroadcastLevel(state)];
   const visorCardHtml = `
       <div class="card match-visor-card" id="matchVisorCard">
         <div class="match-visor-header">
@@ -783,6 +785,7 @@ export function renderInteractiveMatchScreen(state, live) {
             <span>VISOR AO VIVO 16-BIT</span>
           </div>
           <div class="match-visor-meta">
+            ${isPureMode(state) ? '' : `<span class="visor-kit-pill" title="Equipamento de transmissão: troque na Diretoria">${renderIcon(broadcast.iconKey, { size: 14 })} ${broadcast.name}</span>`}
             <span class="visor-kit-pill" title="Uniformes em campo">
               <span class="visor-kit-swatch" style="background:${kits.home.shirt};"></span>${escapeHtml(kits.home.abbr)}${kits.home.uniform === 2 ? ' (Unif. 2)' : ''}
               <span style="opacity:0.5;">×</span>

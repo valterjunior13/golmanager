@@ -22,6 +22,7 @@ import {
 } from './engine.js';
 import { buildSeasonGoals, getGoalsProgress, getYearRequests, isSeasonOver, makeBoldExpectation } from './board-goals.js';
 import { addLedgerEntry, createCashBook, getCrowd, getRaisePressure, moveCash, sumCashMonths } from './finance.js';
+import { RADIO_LEVEL, payManager } from './broadcast.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
   countStoryGame,
@@ -273,7 +274,10 @@ export function createInitialCareerState(state, clubId = null, prevManagerStats 
           draws: Number(prevManagerStats.draws) || 0,
           losses: Number(prevManagerStats.losses) || 0,
           titles: Number(prevManagerStats.titles) || 0,
-          firings: Number(prevManagerStats.firings) || 0
+          firings: Number(prevManagerStats.firings) || 0,
+          wallet: Number(prevManagerStats.wallet) || 0,
+          gearLevel: Number(prevManagerStats.gearLevel) || RADIO_LEVEL,
+          gearChoice: Number.isInteger(prevManagerStats.gearChoice) ? prevManagerStats.gearChoice : null
         }
       : {
           clubsManaged: club ? 1 : 0,
@@ -282,7 +286,10 @@ export function createInitialCareerState(state, clubId = null, prevManagerStats 
           draws: 0,
           losses: 0,
           titles: 0,
-          firings: 0
+          firings: 0,
+          wallet: 0,
+          gearLevel: RADIO_LEVEL,
+          gearChoice: null
         }
   };
 
@@ -310,6 +317,7 @@ export function normalizeCareerState(state, rawCareer) {
     ...base,
     ...rawCareer,
     firingEnabled: rawCareer.firingEnabled !== undefined ? Boolean(rawCareer.firingEnabled) : true,
+    managerStats: base.managerStats,
     boardTrust: clamp(Number.isFinite(Number(rawCareer.boardTrust)) ? Math.round(Number(rawCareer.boardTrust)) : base.boardTrust, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust),
     morale: clamp(Number.isFinite(Number(rawCareer.morale)) ? Math.round(Number(rawCareer.morale)) : base.morale, CAREER_CONFIG.minMorale, CAREER_CONFIG.maxMorale),
     cash: Number.isFinite(Number(rawCareer.cash)) ? Math.round(Number(rawCareer.cash)) : base.cash,
@@ -1281,6 +1289,7 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
 
     // Estatísticas do treinador
     career.managerStats.matches += 1;
+    payManager(career, club.div);
     if (outcome === 'V') career.managerStats.wins += 1;
     else if (outcome === 'E') career.managerStats.draws += 1;
     else career.managerStats.losses += 1;
