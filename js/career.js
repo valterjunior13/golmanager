@@ -20,7 +20,7 @@ import {
   executeCurrentDate,
   isMatchDate
 } from './engine.js';
-import { buildSeasonGoals, getGoalsProgress, getYearRequests, isSeasonOver, makeBoldExpectation } from './board-goals.js';
+import { buildSeasonGoals, getGoalsProgress, getSponsorTargetPos, getYearRequests, isSeasonOver, makeBoldExpectation } from './board-goals.js';
 import { addLedgerEntry, createCashBook, getCrowd, getRaisePressure, moveCash, sumCashMonths } from './finance.js';
 import { RADIO_LEVEL, payManager } from './broadcast.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
@@ -1385,7 +1385,7 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
       const targetPos = career.expectation?.targetPos || 12;
 
       if (pos > 0 && pos <= targetPos) {
-        career.boardTrust = clamp(career.boardTrust + 2, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
+        career.boardTrust = clamp(career.boardTrust + 3, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
       } else if (pos > targetPos + 4) {
         career.boardTrust = clamp(career.boardTrust - 4, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
       } else if (pos > targetPos + 1) {
@@ -1421,8 +1421,8 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
       career.boardTrust <= CAREER_CONFIG.criticalTrustThreshold
     ) {
       const risk = clamp(
-        0.28 + (CAREER_CONFIG.criticalTrustThreshold - career.boardTrust) * 0.032 + (career.cash < 0 ? 0.12 : 0),
-        0.25,
+        0.20 + (CAREER_CONFIG.criticalTrustThreshold - career.boardTrust) * 0.032 + (career.cash < 0 ? 0.12 : 0),
+        0.15,
         0.90
       );
       if (Math.random() < risk) {
@@ -1462,9 +1462,8 @@ export function settleCareerEndOfSeason(state) {
     career.boardTrust = clamp(career.boardTrust + 15, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
     moveCash(state, 'prize', eco.prizeChampion, `Título ${DIVISIONS_CONFIG[club.div]?.name || 'Liga'}`);
   } else if (metTarget) {
-    const prize = eco.prizeTarget * (career.expectation.isBold ? CAREER_CONFIG.yearRequest.boldPrizeMult : 1);
     career.boardTrust = clamp(career.boardTrust + 8, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
-    moveCash(state, 'prize', prize, 'Premiação de Meta na Liga');
+    moveCash(state, 'prize', eco.prizeTarget, 'Premiação de Meta na Liga');
   } else {
     career.boardTrust = clamp(career.boardTrust - 8, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
   }
@@ -1475,6 +1474,10 @@ export function settleCareerEndOfSeason(state) {
   }
   if (state.supercup && state.supercup.winnerId === club.id) {
     career.managerStats.titles = (career.managerStats.titles || 0) + 1;
+  }
+
+  if (metTarget && career.expectation.isBold) {
+    moveCash(state, 'prize', eco.prizeTarget * CAREER_CONFIG.yearRequest.boldPrizeShare, 'Meta ousada cumprida');
   }
 
   // Metas extras da Diretoria
@@ -1492,9 +1495,10 @@ export function settleCareerEndOfSeason(state) {
 
   // Cláusula anual do Patrocínio Máster
   if (career.sponsor) {
-    if (metTarget && career.sponsor.goalBonus > 0) {
+    const metSponsorTarget = pos > 0 && pos <= getSponsorTargetPos(career.expectation);
+    if (metSponsorTarget && career.sponsor.goalBonus > 0) {
       moveCash(state, 'sponsor', career.sponsor.goalBonus, `Bônus meta: ${career.sponsor.name}`);
-    } else if (!metTarget && career.sponsor.missPenalty > 0) {
+    } else if (!metSponsorTarget && career.sponsor.missPenalty > 0) {
       moveCash(state, 'fine', -career.sponsor.missPenalty, `Multa meta: ${career.sponsor.name}`);
     }
   }

@@ -167,14 +167,15 @@ export function getBoardVerdict(goals) {
 
 /** Pedidos da reunião de fim de ano: o técnico pode fazer um, que vale para o ano seguinte. */
 export function getYearRequests(state) {
-  const { cashShare, trustBonus, moraleBonus, boldPrizeMult } = CAREER_CONFIG.yearRequest;
+  const { cashShare, trustBonus, moraleBonus, boldPrizeShare } = CAREER_CONFIG.yearRequest;
+  const eco = CAREER_CONFIG.divEconomy[getClubById(state, state.career.clubId).div];
   const { met } = getBoardVerdict(getGoalsProgress(state));
   return [
     {
       id: 'verba',
       label: 'Mais verba',
       hint: 'O caixa do clube começa o ano com um reforço.',
-      cash: Math.round((CAREER_CONFIG.divEconomy[getClubById(state, state.career.clubId).div].startingCash * cashShare) / 10) * 10,
+      cash: Math.round((eco.startingCash * cashShare) / 10) * 10,
       blocked: met >= 2 ? '' : 'Só com duas metas cumpridas'
     },
     state.career.firingEnabled
@@ -183,7 +184,8 @@ export function getYearRequests(state) {
     {
       id: 'ousada',
       label: 'Meta ousada',
-      hint: `A posição pedida na liga fica mais alta, e o prêmio dela é multiplicado por ${boldPrizeMult}.`,
+      hint: 'A posição pedida na liga fica mais alta, com um prêmio extra para quem chegar lá. O patrocinador segue a meta normal.',
+      cash: eco.prizeTarget * boldPrizeShare,
       blocked: ''
     }
   ];
@@ -192,5 +194,8 @@ export function getYearRequests(state) {
 /** Meta principal mais difícil, pedida pelo próprio técnico. */
 export function makeBoldExpectation(expectation) {
   const targetPos = Math.max(1, Math.floor(expectation.targetPos * CAREER_CONFIG.yearRequest.boldTargetShare));
-  return { ...expectation, targetPos, label: 'Meta ousada', isBold: true };
+  return { ...expectation, targetPos, label: 'Meta ousada', isBold: true, sponsorPos: expectation.targetPos };
 }
+
+/** Posição que vale para o contrato: a meta ousada é um acerto do técnico com a Diretoria, não com o patrocinador. */
+export const getSponsorTargetPos = expectation => expectation.sponsorPos ?? expectation.targetPos;

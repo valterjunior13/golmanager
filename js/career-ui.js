@@ -195,7 +195,7 @@ export function renderBoardReviewHtml(state) {
       <div class="request-grid">
         ${getYearRequests(state).map(request => `
           <button type="button" class="request-btn ${career.yearRequest === request.id ? 'is-picked' : ''}" data-action="pick-year-request" data-request-id="${request.id}" aria-pressed="${career.yearRequest === request.id}" ${request.blocked ? 'disabled' : ''}>
-            <strong>${request.label}${request.cash ? ` (+${formatCash(request.cash)})` : ''}</strong>
+            <strong>${request.label}${request.cash ? ` (${request.id === 'ousada' ? 'até ' : ''}+${formatCash(request.cash)})` : ''}</strong>
             <span>${request.hint}</span>
             ${request.blocked ? `<em>${request.blocked}</em>` : ''}
           </button>`).join('')}

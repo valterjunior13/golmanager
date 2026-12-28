@@ -286,7 +286,7 @@ export const CAREER_CONFIG = {
 
   // Metas extras do ano e pedido da reunião de fim de ano (js/board-goals.js)
   extraGoal: { prizeShare: 0.2, trustMet: 4, trustMissed: 2 },
-  yearRequest: { cashShare: 0.2, trustBonus: 10, moraleBonus: 4, boldTargetShare: 0.6, boldPrizeMult: 2 },
+  yearRequest: { cashShare: 0.2, trustBonus: 10, moraleBonus: 4, boldTargetShare: 0.6, boldPrizeShare: 3 },
 
   // Folha acompanha o cofre cheio: parte do que passa de `freeCashMult` vezes o caixa inicial, por rodada
   raisePressure: { freeCashMult: 3, sharePerRound: 0.01 },
@@ -333,7 +333,7 @@ export const CAREER_CONFIG = {
       startingCash: 4200,
       baseGateReceipt: 380,
       cupGateBonus: 160,
-      baseOperatingCost: 220,
+      baseOperatingCost: 245,
       sponsorScale: 1.00,
       upgradeScale: 1.00,
       marketScale: 1.00,
@@ -345,7 +345,7 @@ export const CAREER_CONFIG = {
       startingCash: 2100,
       baseGateReceipt: 190,
       cupGateBonus: 100,
-      baseOperatingCost: 110,
+      baseOperatingCost: 120,
       sponsorScale: 0.52,
       upgradeScale: 0.54,
       marketScale: 0.52,
@@ -357,7 +357,7 @@ export const CAREER_CONFIG = {
       startingCash: 1050,
       baseGateReceipt: 96,
       cupGateBonus: 65,
-      baseOperatingCost: 56,
+      baseOperatingCost: 63,
       sponsorScale: 0.27,
       upgradeScale: 0.30,
       marketScale: 0.27,
@@ -369,7 +369,7 @@ export const CAREER_CONFIG = {
       startingCash: 540,
       baseGateReceipt: 50,
       cupGateBonus: 45,
-      baseOperatingCost: 28,
+      baseOperatingCost: 32,
       sponsorScale: 0.15,
       upgradeScale: 0.17,
       marketScale: 0.15,

@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import { CAREER_CONFIG } from './config.js';
+import { getSponsorTargetPos } from './board-goals.js';
 import { formatCash } from './career.js';
 import { getClubPalette } from './club-colors.js';
 import { CASH_KINDS, getSeasonMonth, sumCashMonths } from './finance.js';
@@ -109,12 +110,12 @@ function renderSponsorHead(offer, tag) {
     </div>`;
 }
 
-function renderSponsorTerms(offer, goalLabel) {
+function renderSponsorTerms(offer, targetPos) {
   const { ifMet, ifMissed } = getSponsorYearTotals(offer);
   return `
     <div class="sponsor-terms">
       <span>Por rodada: <strong class="num pos">+${formatCash(offer.perRound)}</strong></span>
-      <span>Bônus da meta principal${goalLabel ? ` (${escapeHtml(goalLabel)})` : ''}: <strong class="num pos">+${formatCash(offer.goalBonus)}</strong></span>
+      <span>Bônus da meta principal${targetPos ? ` (até o ${targetPos}º lugar)` : ''}: <strong class="num pos">+${formatCash(offer.goalBonus)}</strong></span>
       <span>Multa se falhar: <strong class="num ${offer.missPenalty > 0 ? 'neg' : ''}">${offer.missPenalty > 0 ? formatCash(-offer.missPenalty) : 'Nenhuma'}</strong></span>
       <span class="sponsor-year">No ano: <strong class="num">${formatCash(ifMet)}</strong> com a meta, <strong class="num">${formatCash(ifMissed)}</strong> sem ela</span>
     </div>`;
@@ -125,7 +126,7 @@ export function renderSponsorSectionHtml(career) {
     return `
       <div class="sponsor-card signed">
         ${renderSponsorHead(career.sponsor, `${renderIcon('check', { size: 13 })} Contrato assinado • ${escapeHtml(career.sponsor.tierLabel)}`)}
-        ${renderSponsorTerms(career.sponsor, career.expectation.label)}
+        ${renderSponsorTerms(career.sponsor, getSponsorTargetPos(career.expectation))}
       </div>`;
   }
   return `
@@ -135,7 +136,7 @@ export function renderSponsorSectionHtml(career) {
           <div class="sponsor-body">
             ${renderSponsorHead(offer, `${renderIcon('contract', { size: 13 })} ${escapeHtml(offer.tierLabel)}`)}
             <div class="sponsor-desc">${escapeHtml(offer.desc)}</div>
-            ${renderSponsorTerms(offer, '')}
+            ${renderSponsorTerms(offer, null)}
           </div>
           <button type="button" class="btn btn-primary btn-sm" data-action="choose-sponsor" data-sponsor-id="${escapeHtml(offer.id)}">
             ${renderIcon('contract', { size: 15 })} Assinar e receber ${formatCash(offer.perRound * SIGNING_ROUNDS)}

@@ -13,6 +13,7 @@ import {
   usesWeekCalendar
 } from './engine.js';
 import { ensureCareerState, formatCash } from './career.js';
+import { getSponsorTargetPos } from './board-goals.js';
 import { renderBoardReviewHtml } from './career-ui.js';
 import { renderCrest } from './crests.js';
 import { escapeHtml, renderIcon, renderTrophyIcon } from './icons.js';
@@ -190,7 +191,7 @@ function renderGalaPanels(state, club, career) {
 }
 
 function renderBalancePanels(state, club, career) {
-  const metTarget = getClubPosition(state, club) <= career.expectation.targetPos;
+  const metTarget = getClubPosition(state, club) <= getSponsorTargetPos(career.expectation);
   const { sponsor } = career;
   let sponsorText = 'Você não assinou patrocínio neste ano.';
   if (sponsor && metTarget) sponsorText = `${escapeHtml(sponsor.name)} paga ${formatCash(sponsor.goalBonus)} pela meta cumprida.`;
