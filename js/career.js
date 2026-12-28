@@ -19,6 +19,15 @@ import {
   getLastPlayedDateIndex
 } from './engine.js';
 import { buildMilestoneEventCatalog, buildGalaEvent } from './career-events.js';
+import {
+  countStoryGame,
+  forceNextChapter,
+  forceStory,
+  logStory,
+  openStoryForWeek,
+  pickFreshStory,
+  recordStoryPick
+} from './story-planner.js';
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -218,6 +227,9 @@ export function createInitialCareerState(state, clubId = null, prevManagerStats 
     cardChoice: null,
     activeEffects: [],
     pendingEvent: null,
+    storyPlan: null,
+    story: null,
+    storyLog: [],
     pendingHearing: null,
     firedState: null,
     ultimatum: null,
@@ -291,6 +303,7 @@ export function normalizeCareerState(state, rawCareer) {
       ? rawCareer.cardChoice
       : null,
     activeEffects: Array.isArray(rawCareer.activeEffects) ? rawCareer.activeEffects.slice(0, 6) : [],
+    storyLog: Array.isArray(rawCareer.storyLog) ? rawCareer.storyLog.filter(entry => typeof entry === 'string') : [],
     triggeredMilestones: Array.isArray(rawCareer.triggeredMilestones) ? rawCareer.triggeredMilestones.slice(0, 6) : [],
     marketOffers: Array.isArray(rawCareer.marketOffers) && rawCareer.marketOffers.length > 0
       ? rawCareer.marketOffers.slice(0, 3)
@@ -343,6 +356,8 @@ export function resetCareerForClub(state, clubId, options = {}) {
     : null;
 
   const fresh = createInitialCareerState(state, clubId, stats, firingEnabled);
+  // As histórias já vistas acompanham o técnico, para não se repetirem no clube novo
+  fresh.storyLog = prev?.storyLog || [];
   if (state) {
     state.career = fresh;
   }
@@ -665,24 +680,73 @@ export function triggerMilestoneEvent(state, milestoneKey, options = {}) {
     : buildMilestoneEventCatalog(club, getDivEconomy(club.div), formatCash)[milestoneKey];
   if (!Array.isArray(pool) || pool.length === 0) return null;
 
-  const picked = pool[Math.floor(Math.random() * pool.length)];
+  const pickedId = pickFreshStory(career, pool.map(ev => ev.id));
   career.triggeredMilestones.push(milestoneKey);
+  if (pool.length > 1) logStory(career, pickedId);
+  return presentEvent(state, pool.find(ev => ev.id === pickedId), options);
+}
 
+/** A opção que o jogo escolhe sozinho nas simulações em lote: a primeira que não custa dinheiro. */
+export function getNeutralOption(event) {
+  return event.options.find(o => (o.cashDelta || 0) >= 0) || event.options[0];
+}
+
+/** Deixa a decisão para o jogador ou, em simulações em lote, resolve na hora sem bloquear a tela. */
+function presentEvent(state, event, options) {
+  const { career } = state;
   const eventPayload = {
-    ...picked,
+    ...event,
     year: state.year,
-    options: picked.options.map(o => ({ ...o, effect: o.effect ? { ...o.effect } : null }))
+    options: event.options.map(o => ({ ...o, effect: o.effect ? { ...o.effect } : null }))
   };
 
   if (options.autoResolve) {
-    // Em simulações em lote (Simular Temporada / +5), escolhe opção neutra sem bloquear UI
-    const neutral = eventPayload.options.find(o => (o.cashDelta || 0) >= 0) || eventPayload.options[0];
-    applyEventOptionToCareer(state, eventPayload, neutral);
+    applyEventOptionToCareer(state, eventPayload, getNeutralOption(eventPayload));
     return null;
   }
 
   career.pendingEvent = eventPayload;
   return eventPayload;
+}
+
+/** Capítulo de novela ou surpresa da semana que chega (regras em js/story-planner.js). */
+function triggerWeeklyStory(state, options) {
+  const { career } = state;
+  if (career.pendingEvent || career.pendingHearing || career.firedState) return;
+  const club = getClubById(state, career.clubId);
+  const event = openStoryForWeek(state, club, getDivEconomy(club.div), formatCash);
+  if (event) presentEvent(state, event, options);
+}
+
+/** Painel Dev: tira a decisão pendente sem aplicar nada; a novela dela acaba junto. */
+export function discardPendingEvent(career) {
+  if (career.pendingEvent?.storyKind === 'novela') career.story = null;
+  career.pendingEvent = null;
+}
+
+/** Painel Dev: abre uma novela ou surpresa agora. */
+export function triggerStoryNow(state, storyId) {
+  discardPendingEvent(state.career);
+  const club = getClubById(state, state.career.clubId);
+  return presentEvent(state, forceStory(state, storyId, club, getDivEconomy(club.div), formatCash), {});
+}
+
+/** Painel Dev: abre agora o próximo capítulo da novela em andamento, ou null se não houver. */
+export function triggerNextChapter(state, isGoodRun) {
+  const { pendingEvent } = state.career;
+  if (pendingEvent) resolveCareerEventChoice(state, getNeutralOption(pendingEvent).id);
+  const club = getClubById(state, state.career.clubId);
+  const event = forceNextChapter(state, isGoodRun, club, getDivEconomy(club.div), formatCash);
+  return event && presentEvent(state, event, {});
+}
+
+/**
+ * Quanto falta no caixa para esta opção, ou 0 se dá para pagar.
+ * Vale só para novelas e surpresas; o final de uma novela nunca fica travado.
+ */
+export function getMissingCash(career, event, opt) {
+  if (!event.storyKind || event.options.length === 1 || !(opt.cashDelta < 0)) return 0;
+  return Math.max(0, -opt.cashDelta - Math.max(0, career.cash));
 }
 
 function applyEventOptionToCareer(state, eventObj, opt) {
@@ -714,17 +778,19 @@ function applyEventOptionToCareer(state, eventObj, opt) {
     } else {
       cardNote = ' (mão cheia: a carta ficou para trás)';
     }
-  } else if ((career.upgrades?.scout || 1) >= 3 && Math.random() < 0.30 && career.cards.length < CAREER_CONFIG.maxCardsInHand) {
+  } else if (!eventObj.storyKind && (career.upgrades?.scout || 1) >= 3 && Math.random() < 0.30 && career.cards.length < CAREER_CONFIG.maxCardsInHand) {
     const bonusCardId = drawRandomCardId(true);
     const res = addCardToHand(career, bonusCardId);
     if (res.ok) cardNote = ` + Bônus Base/Scout: "${res.card.name}"`;
   }
 
+  const isStoryEnd = eventObj.options.length === 1;
   career.lastNews = {
     type: 'event',
-    title: `${eventObj.title}: decisão tomada no ${getClubById(state, career.clubId)?.name || 'clube'}`,
-    detail: `${opt.label}${cardNote}`
+    title: isStoryEnd ? eventObj.title : `${eventObj.title}: decisão tomada no ${getClubById(state, career.clubId)?.name || 'clube'}`,
+    detail: isStoryEnd ? eventObj.summary : `${opt.label}${cardNote}`
   };
+  recordStoryPick(career, eventObj, opt.id);
 
   return { ok: true, cardNote };
 }
@@ -736,6 +802,8 @@ export function resolveCareerEventChoice(state, optionId) {
   const ev = career.pendingEvent;
   const opt = ev.options.find(o => o.id === optionId);
   if (!opt) return { ok: false, error: 'Opção inválida.' };
+  const missingCash = getMissingCash(career, ev, opt);
+  if (missingCash > 0) return { ok: false, error: `Faltam ${formatCash(missingCash)} no caixa para esta opção.` };
 
   const res = applyEventOptionToCareer(state, ev, opt);
   career.pendingEvent = null;
@@ -743,6 +811,7 @@ export function resolveCareerEventChoice(state, optionId) {
   return {
     ok: true,
     eventTitle: ev.title,
+    isStoryEnd: ev.options.length === 1,
     chosenLabel: opt.label,
     cardNote: res.cardNote || ''
   };
@@ -1131,10 +1200,13 @@ function findFollowedResultInDate(state, dateResult, clubId) {
   return null;
 }
 
-/** O que a próxima semana traz, se não tiver jogo: oferta de cartas ou discurso da Gala. */
+/** O que a próxima semana traz: novela ou surpresa e, nas semanas sem jogo, oferta de cartas ou discurso da Gala. */
 function prepareUpcomingWeek(state, options) {
   const { special } = state.calendar[state.dateIndex] || {};
-  if (!special) return;
+  if (!special) {
+    triggerWeeklyStory(state, options);
+    return;
+  }
   if (SPECIAL_WEEKS[special].offersCards) offerCardChoice(state, options);
   if (special === 'gala') triggerMilestoneEvent(state, 'gala', options);
 }
@@ -1184,6 +1256,7 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
       outcome = m.winnerId === club.id ? 'V' : 'D';
     }
     matchOutcome = outcome;
+    countStoryGame(career, gf, outcome);
 
     // Estatísticas do treinador
     career.managerStats.matches += 1;
@@ -1398,6 +1471,8 @@ export function prepareCareerForNewSeason(state) {
   career.activeMatchCard = null;
   career.cardChoice = null;
   career.pendingEvent = null;
+  career.storyPlan = null;
+  career.story = null;
   career.triggeredMilestones = [];
   career.ultimatum = null;
   career.morale = Math.round((career.morale || 0) * 0.5);

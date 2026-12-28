@@ -24,12 +24,14 @@ import {
   ensureCareerState,
   formatCash,
   getCardBlockReason,
+  getMissingCash,
   getUpgradeCost,
   getOperatingCostPerDate,
   getCareerMatchModifiers,
   evaluateClubTransferEligibility,
   computeManagerReputation
 } from './career.js';
+import { getStoryProgress } from './story-planner.js';
 
 function getTrustTone(trust) {
   if (trust >= 60) return { cls: 'good', color: 'var(--pitch)', label: 'Estável' };
@@ -203,7 +205,7 @@ export function renderBoardTabHtml(state) {
     alertBannerHtml = `
       <div class="board-alert-banner">
         <div>
-          <div class="board-alert-title">${renderIcon('briefcase', { size: 18 })} DECISÃO DE TEMPORADA: ${escapeHtml(career.pendingEvent.title)}</div>
+          <div class="board-alert-title">${renderIcon('briefcase', { size: 18 })} ${career.pendingEvent.storyKind ? 'ACONTECEU NO CLUBE' : 'DECISÃO DE TEMPORADA'}: ${escapeHtml(career.pendingEvent.title)}</div>
           <div class="board-alert-sub">${escapeHtml(career.pendingEvent.summary)}</div>
         </div>
         <button type="button" class="btn btn-gold" data-action="open-career-event">${renderIcon('play', { size: 16 })} Tomar Decisão</button>
@@ -215,6 +217,10 @@ export function renderBoardTabHtml(state) {
       <span>${renderIcon('warning', { size: 16 })} <strong>ULTIMATO ATIVO:</strong> você precisa somar <strong>${career.ultimatum.pointsNeeded} pts</strong> nos próximos <strong>${career.ultimatum.gamesLeft}</strong> jogo(s) de liga (atual: <strong>${career.ultimatum.pointsEarned} pts</strong>).</span>
       <span class="career-pill bad">Pressão Máxima</span>
     </div>` : '';
+
+  const storyHtml = career.story
+    ? `<div class="effects-pills-row"><span class="effect-pill story">${renderIcon('newspaper', { size: 13 })} ${escapeHtml(getStoryProgress(career))}</span></div>`
+    : '';
 
   const activeEffectsHtml = (career.activeEffects || []).length > 0
     ? `
@@ -429,6 +435,7 @@ export function renderBoardTabHtml(state) {
           </div>
         </div>
 
+        ${storyHtml}
         ${activeEffectsHtml}
       </section>
 
@@ -518,13 +525,14 @@ export function renderCareerEventModalHtml(state) {
   return `
     <div class="career-modal-wrap">
       <div class="modal-header" style="margin-bottom:0;">
-        <h3>${renderIcon('briefcase', { size: 18 })} Decisão da Diretoria • ${escapeHtml(club.name)}</h3>
+        <h3>${renderIcon('briefcase', { size: 18 })} ${ev.storyKind ? 'Aconteceu no clube' : 'Decisão da Diretoria'} • ${escapeHtml(club.name)}</h3>
         <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="career">${renderIcon('manual', { size: 15 })} Ajuda</button>
       </div>
 
       <div class="career-event-hero">
         <span class="career-event-tag">${renderIcon('spark', { size: 13 })} ${escapeHtml(ev.tag || 'EVENTO DE TEMPORADA')} • ${ev.year}</span>
         <div class="career-event-title">${escapeHtml(ev.title)}</div>
+        ${ev.recap ? `<p class="career-event-recap">${escapeHtml(ev.recap)}</p>` : ''}
         <p class="career-event-summary">${escapeHtml(ev.summary)}</p>
         <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">
           Caixa atual: <strong class="num">${formatCash(career.cash)}</strong> • Moral: <strong class="num">${career.morale > 0 ? `+${career.morale}` : career.morale}</strong> • Confiança: <strong class="num">${career.boardTrust}%</strong>
@@ -532,14 +540,18 @@ export function renderCareerEventModalHtml(state) {
       </div>
 
       <div class="career-options-list">
-        ${ev.options.map((opt, idx) => `
-          <button type="button" class="career-option-btn" data-action="resolve-career-event" data-option-id="${escapeHtml(opt.id)}">
+        ${ev.options.map((opt, idx) => {
+          const missingCash = getMissingCash(career, ev, opt);
+          return `
+          <button type="button" class="career-option-btn" data-action="resolve-career-event" data-option-id="${escapeHtml(opt.id)}" ${missingCash > 0 ? 'disabled' : ''}>
             <div class="career-option-top">
-              <span>${idx + 1}. ${escapeHtml(opt.label)}</span>
+              <span>${ev.options.length > 1 ? `${idx + 1}. ` : ''}${escapeHtml(opt.label)}</span>
+              ${missingCash > 0 ? `<span class="career-option-missing">Faltam ${formatCash(missingCash)}</span>` : ''}
               ${opt.grantCard ? `<span class="career-card-tag">${renderIcon('card', { size: 12 })} +Carta</span>` : ''}
             </div>
             <div class="career-option-hint">${escapeHtml(opt.hint)}</div>
-          </button>`).join('')}
+          </button>`;
+        }).join('')}
       </div>
     </div>`;
 }

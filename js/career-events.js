@@ -4,14 +4,18 @@
    Módulo puro: sem DOM e sem estado.
    ========================================================================== */
 
+/** Valores de dinheiro das histórias, na escala da divisão: [—, pequeno, médio, grande]. */
+export function getStoryAmounts(eco) {
+  const scale = (value, min) => Math.max(min, Math.round((value * eco.marketScale) / 10) * 10);
+  return [0, scale(420, 70), scale(780, 120), scale(1150, 160)];
+}
+
 /**
  * Histórias de cada marco do ano. `eco` é a economia da divisão e `formatCash`, o texto do dinheiro:
  * vêm de js/career.js por parâmetro, para este arquivo não depender dele.
  */
 export function buildMilestoneEventCatalog(club, eco, formatCash) {
-  const smallCost = Math.max(70, Math.round((420 * eco.marketScale) / 10) * 10);
-  const medCost = Math.max(120, Math.round((780 * eco.marketScale) / 10) * 10);
-  const bigBonus = Math.max(160, Math.round((1150 * eco.marketScale) / 10) * 10);
+  const [, smallCost, medCost, bigBonus] = getStoryAmounts(eco);
   const cName = club ? club.name : 'seu clube';
 
   return {

@@ -40,6 +40,7 @@ import {
   chooseSponsor,
   buyCareerUpgrade,
   executeMarketOffer,
+  getNeutralOption,
   resolveCareerEventChoice,
   checkPreseasonEventIfNeeded,
   resolveHearingChoice,
@@ -1121,8 +1122,7 @@ function simulateSeasonWithCareerAuto() {
   const career = ensureCareerState(state);
   autoResolveCardChoice(state);
   if (career && career.pendingEvent) {
-    const neutral = career.pendingEvent.options.find(o => (o.cashDelta || 0) >= 0) || career.pendingEvent.options[0];
-    if (neutral) resolveCareerEventChoice(state, neutral.id);
+    resolveCareerEventChoice(state, getNeutralOption(career.pendingEvent).id);
   }
 
   let lastPlayedRes = null;
@@ -1491,7 +1491,7 @@ function setupEventListeners() {
         }
         closeModal();
         playConfirmSound();
-        showToast(`Decisão aplicada${res.cardNote || '!'}`, 'briefcase');
+        showToast(res.isStoryEnd ? `Fim da novela${res.cardNote || '!'}` : `Decisão aplicada${res.cardNote || '!'}`, 'briefcase');
         persistAndRender();
         break;
       }

@@ -769,6 +769,13 @@ export function migrateState(raw) {
   if (version < 10) {
     // Nada a converter: normalizeCareerState cria o campo vazio
     version = 10;
+    migrated.saveVersion = 10;
+  }
+
+  // Migração v10 -> v11 (Sprint 14.2b — v1.9.0: novelas e surpresas em career.storyPlan, story e storyLog)
+  if (version < 11) {
+    // Nada a converter: o plano de histórias do ano é sorteado na semana seguinte
+    version = 11;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

@@ -253,6 +253,7 @@
 }
 .effect-pill.pos { border-color: var(--pitch); color: var(--pitch); background: var(--pitch-glow); }
 .effect-pill.neg { border-color: var(--red); color: var(--red); background: var(--red-bg); }
+.effect-pill.story { display: inline-flex; align-items: center; gap: 5px; }
 .effect-pill.veto { border-color: var(--gold); color: var(--gold); background: var(--gold-bg); }
 
 /* Patrocínio, Upgrades, Mercado & Cartas */
@@ -455,6 +456,19 @@
   line-height: 1.5;
 }
 
+.career-event-recap {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.career-option-missing {
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .career-options-list {
   display: flex;
   flex-direction: column;
@@ -475,7 +489,10 @@
   cursor: pointer;
   transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
 }
-.career-option-btn:hover {
+.career-option-btn:disabled { cursor: not-allowed; }
+.career-option-btn:disabled .career-option-top > span:first-child,
+.career-option-btn:disabled .career-option-hint { opacity: 0.6; }
+.career-option-btn:hover:not(:disabled) {
   border-color: var(--gold);
   background: var(--bg-card-hover);
   transform: translateX(2px);

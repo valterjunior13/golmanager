@@ -30,11 +30,15 @@ import {
   formatCash,
   addCardToHand,
   triggerMilestoneEvent,
+  triggerStoryNow,
+  triggerNextChapter,
+  discardPendingEvent,
   buildBoardHearing,
   generateJobOffersAfterFiring,
   processCareerAfterDate,
   getCareerMatchModifiers
 } from './career.js';
+import { NOVELA_IDS, SURPRISE_IDS, getStoryName } from './career-stories.js';
 import {
   COMMENTATOR_ORDER,
   COMMENTATOR_STYLES,
@@ -584,6 +588,9 @@ function renderCareerTabHtml(state) {
     return '<div class="dev-section">Escolha um clube primeiro para usar os disparadores de Carreira.</div>';
   }
 
+  const storyOptions = [['Novelas', NOVELA_IDS], ['Surpresas', SURPRISE_IDS]].map(([label, ids]) =>
+    `<optgroup label="${label}">${ids.map(id => `<option value="${id}">${escapeHtml(getStoryName(id))}</option>`).join('')}</optgroup>`
+  ).join('');
   const cardOptions = Object.values(CAREER_CONFIG.cardsCatalog).map(c =>
     `<option value="${c.id}">${escapeHtml(c.name)} (${c.badge})</option>`
   ).join('');
@@ -640,6 +647,18 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="gala">Discurso da Gala</button>
         <button type="button" class="btn btn-gold" data-dev-action="trigger-hearing">Forçar Audiência</button>
         <button type="button" class="btn btn-danger" data-dev-action="trigger-fired">Forçar Demissão (3 Propostas)</button>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Novelas &amp; Surpresas</span></div>
+      <div style="display:flex; gap:6px;">
+        <select class="dev-select" id="devStorySelect" style="flex:1;">${storyOptions}</select>
+        <button type="button" class="btn btn-primary btn-sm" data-dev-action="trigger-story">Abrir</button>
+      </div>
+      <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="next-chapter" data-run="good" title="No capítulo 3, vale como 3 vitórias e 6 gols">Próx. Capítulo (campo bom)</button>
+        <button type="button" class="btn" data-dev-action="next-chapter" data-run="bad" title="No capítulo 3, vale como 3 derrotas e nenhum gol">Próx. Capítulo (campo ruim)</button>
       </div>
     </div>
 
@@ -1193,7 +1212,7 @@ function bindDevListeners() {
         const career = ensureCareerState(st);
         const ms = actBtn.dataset.milestone || 'midseason';
         if (!career) break;
-        career.pendingEvent = null;
+        discardPendingEvent(career);
         career.pendingHearing = null;
         career.firedState = null;
         career.triggeredMilestones = (career.triggeredMilestones || []).filter(m => m !== ms);
@@ -1205,6 +1224,23 @@ function bindDevListeners() {
         break;
       }
 
+      case 'trigger-story':
+      case 'next-chapter': {
+        if (bridge.isLiveRunning()) {
+          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
+          break;
+        }
+        if (!ensureCareerState(st)) break;
+        const ev = act === 'trigger-story'
+          ? triggerStoryNow(st, document.getElementById('devStorySelect').value)
+          : triggerNextChapter(st, actBtn.dataset.run === 'good');
+        bridge.persistAndRender();
+        if (ev) bridge.openCareerEvent();
+        else bridge.showToast('Nenhuma novela em andamento. Abra uma na lista acima.', 'info');
+        renderDevTools();
+        break;
+      }
+
       case 'trigger-hearing': {
         if (bridge.isLiveRunning()) {
           bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
@@ -1212,7 +1248,7 @@ function bindDevListeners() {
         }
         const career = ensureCareerState(st);
         if (!career) break;
-        career.pendingEvent = null;
+        discardPendingEvent(career);
         career.firedState = null;
         career.boardTrust = Math.min(career.boardTrust, 18);
         career.pendingHearing = buildBoardHearing(st, 'Audiência disparada manualmente pelo Painel Modo Dev.');
@@ -1230,7 +1266,7 @@ function bindDevListeners() {
         const career = ensureCareerState(st);
         const club = getClubById(st, career?.clubId);
         if (!career || !club) break;
-        career.pendingEvent = null;
+        discardPendingEvent(career);
         career.pendingHearing = null;
         career.firedState = {
           year: st.year,

@@ -136,8 +136,18 @@ import {
   evaluateClubTransferEligibility,
   processCareerAfterDate,
   settleCareerEndOfSeason,
-  prepareCareerForNewSeason
+  prepareCareerForNewSeason,
+  formatCash,
+  getNeutralOption,
+  triggerStoryNow
 } from './career.js';
+import {
+  NOVELA_IDS,
+  SURPRISE_IDS,
+  buildNovelaEvent,
+  buildSurpriseEvent,
+  getSurpriseVariantCount
+} from './career-stories.js';
 
 function validateBuildAndProbabilityCalc(state, errors) {
   if (INITIAL_YEAR !== 2027 || state.year !== 2027) {
@@ -1378,6 +1388,79 @@ function validateCardChoices(errors) {
   if (earliest !== 5) fail(`Com Adiar a Reunião, a primeira audiência veio na semana ${earliest}, e não na 5ª.`);
 }
 
+/** Novelas e surpresas: todos os textos e finais, trava por falta de caixa, ritmo do ano e repetição. */
+function validateStories(errors) {
+  const fail = msg => errors.push(`[Histórias] ${msg}`);
+  const club = { id: 0, name: 'Clube Teste', div: 0 };
+  const eco = getDivEconomy(0);
+  const checkEvent = ev => {
+    if (/undefined|NaN|null/.test(JSON.stringify([ev.tag, ev.title, ev.summary, ev.recap, ev.options]))) fail(`Texto incompleto em ${ev.id}.`);
+    if (ev.options.some(o => o.grantCard && !CAREER_CONFIG.cardsCatalog[o.grantCard])) fail(`${ev.id} promete carta que não existe.`);
+    if (ev.options.length !== 1 && (ev.options.length !== 3 || getNeutralOption(ev).cashDelta < 0)) fail(`${ev.id} precisa de 3 opções, uma delas sem custo.`);
+  };
+  SURPRISE_IDS.forEach(id => {
+    for (let variant = 0; variant < getSurpriseVariantCount(id); variant++) checkEvent(buildSurpriseEvent(id, variant, club, eco, formatCash));
+  });
+  NOVELA_IDS.forEach(id => {
+    const endings = new Set();
+    checkEvent(buildNovelaEvent({ id, chapter: 1, picks: [] }, club, eco, formatCash));
+    for (const first of 'abc') {
+      checkEvent(buildNovelaEvent({ id, chapter: 2, picks: [first] }, club, eco, formatCash));
+      for (const second of 'abc') {
+        for (const [goals, points] of [[0, 0], [3, 4], [5, 5]]) {
+          const ending = buildNovelaEvent({ id, chapter: 3, picks: [first, second], goals, points }, club, eco, formatCash);
+          checkEvent(ending);
+          endings.add(ending.title);
+        }
+      }
+    }
+    if (endings.size < 3) fail(`${id} tem só ${endings.size} finais.`);
+  });
+
+  // Sem caixa, a opção paga trava; as outras continuam livres
+  const poor = createNewUniverse(null, { needsClubSelection: false });
+  poor.followedClubId = 0;
+  resetCareerForClub(poor, 0);
+  poor.career.cash = 10;
+  triggerStoryNow(poor, 'onibus');
+  if (resolveCareerEventChoice(poor, 'a').ok || poor.career.cash !== 10) fail('Opção paga foi aceita sem caixa.');
+  if (!resolveCareerEventChoice(poor, 'b').ok) fail('Opção sem custo foi recusada.');
+
+  // Seis anos no mesmo clube, metade com o jogador escolhendo e metade em simulação automática
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  resetCareerForClub(st, 0);
+  st.career.firingEnabled = false;
+  const novelas = [];
+  for (let year = 0; year < 6; year++) {
+    const weeks = [];
+    const chapters = [];
+    let surprises = 0;
+    while (st.dateIndex < st.calendar.length) {
+      const logBefore = st.career.storyLog;
+      processCareerAfterDate(st, executeCurrentDate(st), { autoResolve: year % 2 === 1 });
+      const ev = st.career.pendingEvent;
+      if (ev) {
+        weeks.push(st.dateIndex + 1);
+        if (ev.storyKind === 'novela') chapters.push(ev.id);
+        if (ev.storyKind === 'surprise') surprises += 1;
+        resolveCareerEventChoice(st, getNeutralOption(ev).id);
+      }
+      if (st.career.storyLog !== logBefore && NOVELA_IDS.includes(st.career.storyLog[0])) novelas.push(st.career.storyLog[0]);
+      resolveCardChoice(st, null);
+    }
+    if (st.career.story) fail(`A novela do ano ${year + 1} não terminou.`);
+    if (year % 2 === 0) {
+      if (chapters.length !== 3 || chapters.some((id, i) => id !== `${novelas.at(-1)}_${i + 1}`)) fail(`Capítulos fora de ordem: ${chapters}.`);
+      if (surprises > 2) fail(`${surprises} surpresas no mesmo ano.`);
+      if (weeks.some((w, i) => i > 0 && w - weeks[i - 1] < 3)) fail(`Histórias coladas nas semanas ${weeks}.`);
+    }
+    advanceToNextSeason(st);
+    prepareCareerForNewSeason(st);
+  }
+  if (novelas.length !== 6 || novelas.some((id, i) => novelas.slice(Math.max(0, i - 2), i).includes(id))) fail(`Novelas repetidas cedo demais: ${novelas}.`);
+}
+
 /**
  * Placar ao vivo: a posição provisória, com todos os jogos no placar final, tem que
  * coincidir com a tabela oficial depois da rodada; e a campanha da Copa, com os jogos disputados.
@@ -1939,6 +2022,7 @@ export function runDiagnostics(seasons = 50) {
 
   validateSeasonWeeks(errors);
   validateCardChoices(errors);
+  validateStories(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;
