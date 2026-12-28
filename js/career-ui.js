@@ -33,6 +33,7 @@ import {
   computeManagerReputation
 } from './career.js';
 import { getStoryProgress } from './story-planner.js';
+import { getBoardVerdict, getGoalsProgress, getYearRequests } from './board-goals.js';
 
 function getTrustTone(trust) {
   if (trust >= 60) return { cls: 'good', color: 'var(--pitch)', label: 'Estável' };
@@ -153,6 +154,49 @@ export function renderPreMatchCardsHtml(state) {
         </div>`;
       }).join('')}
     </div>`;
+}
+
+const GOAL_STATUS = {
+  met: { iconKey: 'check', label: 'Cumprida' },
+  missed: { iconKey: 'warning', label: 'Não deu' },
+  open: { iconKey: 'clock', label: 'Em jogo' }
+};
+
+/** Lista das metas do ano com o andamento de cada uma. */
+function renderGoalsList(goals) {
+  return `
+    <div class="goal-list">
+      ${goals.map(goal => `
+        <div class="goal-row is-${goal.status}">
+          <span class="goal-status">${renderIcon(GOAL_STATUS[goal.status].iconKey, { size: 16 })} ${GOAL_STATUS[goal.status].label}</span>
+          <strong class="goal-label">${escapeHtml(goal.label)}${goal.isMain ? ' <span class="goal-main">Principal</span>' : ''}</strong>
+          <span class="goal-progress num">${escapeHtml(goal.progress)}</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+/** Reunião de fim de ano: o balanço das metas e um pedido, que não é obrigatório. */
+export function renderBoardReviewHtml(state) {
+  const career = ensureCareerState(state);
+  const goals = getGoalsProgress(state);
+  const verdict = getBoardVerdict(goals);
+  return `
+    <section class="board-review" aria-label="Reunião de fim de ano">
+      <div class="card-choice-head">
+        <strong class="week-panel-title">Reunião de fim de ano: ${verdict.title}</strong>
+        <span class="week-panel-text">${verdict.met} de ${goals.length} metas cumpridas. ${verdict.text}</span>
+      </div>
+      ${renderGoalsList(goals)}
+      <span class="week-panel-text"><strong>Quer fazer um pedido para ${state.year + 1}?</strong> Escolha um, se quiser.</span>
+      <div class="request-grid">
+        ${getYearRequests(state).map(request => `
+          <button type="button" class="request-btn ${career.yearRequest === request.id ? 'is-picked' : ''}" data-action="pick-year-request" data-request-id="${request.id}" aria-pressed="${career.yearRequest === request.id}" ${request.blocked ? 'disabled' : ''}>
+            <strong>${request.label}${request.cash ? ` (+${formatCash(request.cash)})` : ''}</strong>
+            <span>${request.hint}</span>
+            ${request.blocked ? `<em>${request.blocked}</em>` : ''}
+          </button>`).join('')}
+      </div>
+    </section>`;
 }
 
 /* ==========================================================================
@@ -439,6 +483,14 @@ export function renderBoardTabHtml(state) {
         ${storyHtml}
         ${activeEffectsHtml}
       </section>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">${renderIcon('penalty', { size: 18 })} Metas de ${state.year}</div>
+          <span style="font-size:12px; color:var(--text-muted);">Cada meta extra cumprida rende prêmio e Confiança no fim do ano</span>
+        </div>
+        ${renderGoalsList(getGoalsProgress(state))}
+      </div>
 
       <div class="card">
         <div class="card-header">

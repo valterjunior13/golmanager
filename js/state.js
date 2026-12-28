@@ -786,6 +786,13 @@ export function migrateState(raw) {
   if (version < 12) {
     migrated.pureMode = false;
     version = 12;
+    migrated.saveVersion = 12;
+  }
+
+  // Migração v12 -> v13 (Sprint 14.3 — v1.12.0: metas extras em career.goals e pedido em career.yearRequest)
+  if (version < 13) {
+    // Nada a converter: normalizeCareerState cria as metas do ano em andamento
+    version = 13;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

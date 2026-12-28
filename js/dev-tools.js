@@ -24,6 +24,7 @@ import {
   isMatchDate,
   usesWeekCalendar
 } from './engine.js';
+import { buildSeasonGoals } from './board-goals.js';
 import { getStateStorageStats } from './state.js';
 import {
   ensureCareerState,
@@ -81,6 +82,7 @@ const DEV_SNAPSHOT_KEY = 'golmanager_dev_snapshot_v1';
 const devState = {
   enabled: false,
   collapsed: false,
+  goalShift: 0,
   activeTab: 'perf', // 'perf' | 'calc' | 'career' | 'visor' | 'visual'
   badgeIdx: -1,       // último clube aberto em "Perfil c/ Selo"
   fpsMonitorOn: false,
@@ -646,6 +648,7 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="midseason">Evento Virada</button>
         <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="final_stretch">Evento Reta Final</button>
         <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="gala">Discurso da Gala</button>
+        <button type="button" class="btn" data-dev-action="shift-goals">Trocar Metas Extras</button>
         <button type="button" class="btn btn-gold" data-dev-action="trigger-hearing">Forçar Audiência</button>
         <button type="button" class="btn btn-danger" data-dev-action="trigger-fired">Forçar Demissão (3 Propostas)</button>
       </div>
@@ -677,6 +680,7 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="special">Próx. Semana sem Jogo</button>
+        <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="review">Ir p/ Reunião de Fim de Ano</button>
         <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="end_season">Encerrar Temporada</button>
       </div>
       <div style="font-size:10.5px; color:var(--text-muted);">Simula datas intermediárias com auto-resolve seguro para testar finais, resumos e viradas.</div>
@@ -1012,6 +1016,9 @@ function jumpCalendarTo(target) {
   } else if (target === 'special') {
     // Se já está numa, vai para a seguinte
     targetIndex = cal.findIndex((d, i) => i > st.dateIndex && !isMatchDate(d));
+  } else if (target === 'review') {
+    const idx = cal.findIndex(d => d.special === 'balanco');
+    targetIndex = idx >= 0 ? idx : cal.length;
   } else if (target === 'end_season') {
     targetIndex = cal.length;
   }
@@ -1324,6 +1331,13 @@ function bindDevListeners() {
         bridge.openClubProfile(withBadge[devState.badgeIdx].id);
         break;
       }
+
+      case 'shift-goals':
+        devState.goalShift += 1;
+        bridge.getState().career.goals = buildSeasonGoals(bridge.getState(), getClubById(bridge.getState(), bridge.getState().followedClubId), devState.goalShift);
+        bridge.persistAndRender();
+        bridge.showToast('Metas extras trocadas.', 'penalty');
+        break;
 
       case 'jump-cal':
         jumpCalendarTo(actBtn.dataset.target);

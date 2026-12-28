@@ -10,7 +10,7 @@ export const STORAGE_KEY = 'golmanager_save_v1';
 // O modo Só Futebol tem campeonato próprio, separado do modo Completo
 export const PURE_STORAGE_KEY = 'golmanager_save_futebol_v1';
 export const ACTIVE_MODE_KEY = 'golmanager_modo_v1';
-export const CURRENT_SAVE_VERSION = 12;
+export const CURRENT_SAVE_VERSION = 13;
 export const INITIAL_YEAR = 2027;
 
 // Divisões orientadas a dados — 4 Séries de 20 clubes, G4/Z4
@@ -283,6 +283,10 @@ export const CAREER_CONFIG = {
   dmFatigueReductionPerLevel: 0.10,
   stadiumGateBonusPerLevel: 0.16,
   scoutSaleBonusPerLevel: 0.15,
+
+  // Metas extras do ano e pedido da reunião de fim de ano (js/board-goals.js)
+  extraGoal: { prizeShare: 0.2, trustMet: 4, trustMissed: 2 },
+  yearRequest: { cashShare: 0.2, trustBonus: 10, moraleBonus: 4, boldTargetShare: 0.6, boldPrizeMult: 2 },
 
   // Escalas econômicas por divisão (valores em R$ mil)
   divEconomy: [

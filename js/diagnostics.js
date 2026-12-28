@@ -140,8 +140,10 @@ import {
   formatCash,
   getNeutralOption,
   triggerStoryNow,
-  setPureMode
+  setPureMode,
+  chooseYearRequest
 } from './career.js';
+import { getGoalsProgress } from './board-goals.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
   NOVELA_IDS,
@@ -1416,6 +1418,38 @@ function validatePureMode(errors) {
 }
 
 /** Novelas e surpresas: todos os textos e finais, trava por falta de caixa, ritmo do ano e repetição. */
+/** Metas do ano, reunião de fim de ano e o efeito de cada pedido na virada. */
+function validateBoardGoals(errors) {
+  const fail = msg => errors.push(`[Metas] ${msg}`);
+  for (const clubId of [0, 19, 25, 45, 79]) {
+    for (const requestId of ['verba', 'paciencia', 'grupo', 'ousada']) {
+      const st = createNewUniverse(null, { needsClubSelection: false });
+      st.followedClubId = clubId;
+      const career = resetCareerForClub(st, clubId);
+      career.firingEnabled = requestId !== 'grupo';
+      if (career.goals.length !== 2 || career.goals[0].kind === career.goals[1].kind) fail(`clube ${clubId} sem duas metas extras diferentes.`);
+      if (chooseYearRequest(st, 'ousada').ok) fail('pedido aceito antes do fim do ano.');
+      while (st.dateIndex < st.calendar.length) {
+        processCareerAfterDate(st, executeCurrentDate(st, null, getCareerMatchModifiers(st, clubId)), { autoResolve: true });
+      }
+      const goals = getGoalsProgress(st);
+      if (goals.length !== 3 || goals.some(goal => goal.status === 'open')) fail(`clube ${clubId} terminou o ano com meta em aberto.`);
+      const met = goals.filter(goal => goal.status === 'met').length;
+      const res = chooseYearRequest(st, requestId);
+      if (res.ok !== (requestId !== 'verba' || met >= 2)) fail(`pedido ${requestId} com ${met} meta(s) cumprida(s) foi ${res.ok ? 'aceito' : 'recusado'}.`);
+      settleCareerEndOfSeason(st);
+      const cashBefore = career.cash;
+      const oldKinds = career.goals.map(goal => goal.kind).filter(kind => kind !== 'cup');
+      advanceToNextSeason(st);
+      prepareCareerForNewSeason(st);
+      if (st.career.yearRequest !== null) fail('o pedido continuou de pé no ano novo.');
+      if ((st.career.cash > cashBefore) !== (requestId === 'verba' && res.ok)) fail(`pedido ${requestId} mexeu errado no caixa.`);
+      if (Boolean(st.career.expectation.isBold) !== (requestId === 'ousada')) fail(`pedido ${requestId} mexeu errado na meta principal.`);
+      if (st.career.goals.some(goal => oldKinds.includes(goal.kind))) fail(`clube ${clubId} repetiu meta de campanha no ano seguinte.`);
+    }
+  }
+}
+
 function validateStories(errors) {
   const fail = msg => errors.push(`[Histórias] ${msg}`);
   const club = { id: 0, name: 'Clube Teste', div: 0 };
@@ -2058,6 +2092,7 @@ export function runDiagnostics(seasons = 50) {
   validateSeasonWeeks(errors);
   validateCardChoices(errors);
   validateStories(errors);
+  validateBoardGoals(errors);
   validatePureMode(errors);
 
   let peakJsonKB = 0;

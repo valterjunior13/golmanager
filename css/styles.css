@@ -1396,6 +1396,7 @@ button, select, input {
   grid-template-columns: 1.3fr 1fr 1fr;
   gap: 12px;
 }
+.special-week-panels.is-pair { grid-template-columns: 1fr 1fr; }
 .week-panel {
   background: var(--bg-card);
   border: 2px solid var(--border);
@@ -4410,6 +4411,7 @@ select.input-select.input-select-sm {
   .season-strip-week { border-width: 1px; }
   .special-week-card { padding: 13px; }
   .special-week-panels,
+  .special-week-panels.is-pair,
   .card-choice-grid { grid-template-columns: 1fr; }
   .upcoming-week { grid-template-columns: 80px minmax(0, 1fr) auto; gap: 8px; }
   .search-input { width: 100%; min-width: 0; }

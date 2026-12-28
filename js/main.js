@@ -40,6 +40,7 @@ import {
   autoResolveCardChoice,
   chooseSponsor,
   buyCareerUpgrade,
+  chooseYearRequest,
   executeMarketOffer,
   getNeutralOption,
   resolveCareerEventChoice,
@@ -1490,6 +1491,20 @@ function setupEventListeners() {
         refreshPreMatchSession(state, uiState.live);
         persistAndRender();
         if (uiState.live?.isPreMatch) mountMatchVisor(uiState.live);
+        break;
+      }
+
+      case 'pick-year-request': {
+        const isInSummary = Boolean(target.closest('.season-summary-wrap'));
+        const res = chooseYearRequest(state, target.dataset.requestId);
+        if (!res.ok) {
+          showToast(res.error, 'warning');
+          break;
+        }
+        playConfirmSound();
+        persistAndRender();
+        if (isInSummary) openSeasonSummaryModal(state);
+        showToast(res.request ? `Pedido feito: ${res.request.label}.` : 'Pedido retirado.', 'briefcase');
         break;
       }
 

@@ -69,7 +69,8 @@ import {
   renderCareerEventModalHtml,
   renderBoardHearingModalHtml,
   renderFiredModalHtml,
-  renderClubTransferModalHtml
+  renderClubTransferModalHtml,
+  renderBoardReviewHtml
 } from './career-ui.js';
 import {
   uiState,
@@ -767,6 +768,7 @@ export function openSeasonSummaryModal(state) {
       </div>
 
       ${userHeroHtml}
+      ${userClub && !isPureMode(state) ? renderBoardReviewHtml(state) : ''}
 
       <div>
         <div class="settings-section-title" style="margin-bottom:8px;">

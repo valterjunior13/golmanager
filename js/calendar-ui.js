@@ -13,6 +13,7 @@ import {
   usesWeekCalendar
 } from './engine.js';
 import { ensureCareerState, formatCash } from './career.js';
+import { renderBoardReviewHtml } from './career-ui.js';
 import { renderCrest } from './crests.js';
 import { escapeHtml, renderIcon, renderTrophyIcon } from './icons.js';
 
@@ -189,21 +190,13 @@ function renderGalaPanels(state, club, career) {
 }
 
 function renderBalancePanels(state, club, career) {
-  const pos = getClubPosition(state, club);
-  const { targetPos, label } = career.expectation;
-  const metTarget = pos <= targetPos;
+  const metTarget = getClubPosition(state, club) <= career.expectation.targetPos;
   const { sponsor } = career;
   let sponsorText = 'Você não assinou patrocínio neste ano.';
   if (sponsor && metTarget) sponsorText = `${escapeHtml(sponsor.name)} paga ${formatCash(sponsor.goalBonus)} pela meta cumprida.`;
   else if (sponsor && sponsor.missPenalty > 0) sponsorText = `${escapeHtml(sponsor.name)} desconta ${formatCash(sponsor.missPenalty)} pela meta não cumprida.`;
   else if (sponsor) sponsorText = `${escapeHtml(sponsor.name)} não cobra multa pela meta não cumprida.`;
   return [
-    renderPanel({
-      kicker: 'Meta do ano',
-      title: metTarget ? 'Meta cumprida' : 'Meta não cumprida',
-      body: panelText(`${escapeHtml(label)}: era para terminar até o ${targetPos}º lugar, e o time ficou em ${pos}º.`),
-      tone: metTarget ? 'is-good' : 'is-bad'
-    }),
     renderPanel({
       kicker: 'Patrocínio',
       body: panelText(`${sponsorText} Prêmios e acertos entram no caixa na virada da temporada.`)
@@ -234,8 +227,8 @@ export function renderSpecialWeekCard(state, club, isWeekInBanner) {
         <h2>${renderIcon('clock', { size: 18 })} ${isWeekInBanner ? `A semana do ${escapeHtml(club.name)}` : `${getDateTag(state, weekIdx)}: ${escapeHtml(date.label)}`}</h2>
         ${isWeekInBanner ? '' : `<span class="week-panel-text">${getSpecialWeekSummary(state, date)}</span>`}
       </div>
-      ${renderCardChoice(career)}
-      <div class="special-week-panels">${panels.join('')}</div>
+      ${date.special === 'balanco' ? renderBoardReviewHtml(state) : renderCardChoice(career)}
+      <div class="special-week-panels ${panels.length === 2 ? 'is-pair' : ''}">${panels.join('')}</div>
       <div class="next-match-actions">
         <button type="button" class="btn btn-primary" data-action="sim-round">${renderIcon(isLastWeek ? 'flag' : 'play', { size: 17 })} ${isLastWeek ? 'Encerrar a Temporada' : `Avançar para a Semana ${weekIdx + 2}`}</button>
         ${hasMatchAhead ? `<button type="button" class="btn" data-action="skip-to-next-club-match">${renderIcon('fast-forward', { size: 16 })} Pular p/ Próximo Jogo</button>` : ''}
