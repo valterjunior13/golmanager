@@ -541,11 +541,11 @@ function renderFollowedClubNextMatchCard(state) {
     </div>`;
 }
 
-export function openGazetteModal(state) {
-  const html = buildGazetteModalHtml(state);
-  if (html) {
-    openModal(html, { wide: true, gazette: true });
-  }
+export function openGazetteModal(state, pageId = 'front') {
+  const html = buildGazetteModalHtml(state, pageId);
+  if (!html) return;
+  uiState.gazettePage = pageId;
+  openModal(html, { wide: true, gazette: true });
 }
 
 /* ==========================================================================

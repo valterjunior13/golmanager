@@ -80,6 +80,7 @@ import {
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
+import { getGazetteResults, getGazetteTables } from './gazette-pages.js';
 import {
   resolveMatchKitColors,
   mapEventToVisorScene
@@ -1874,6 +1875,15 @@ function validateCommentaryAndGazette(state, errors) {
   const gazetteKB = JSON.stringify(gazette).length / 1024;
   if (gazetteKB > 4) {
     errors.push(`[Jogada!] Payload compacto acima do esperado (${gazetteKB.toFixed(1)} KB).`);
+  }
+
+  copyState.gazette = gazette;
+  const hasAllTables = getGazetteTables(copyState).every(({ rows }, div) =>
+    rows.length === copyState.clubs.filter(club => club.div === div).length);
+  const results = getGazetteResults(copyState);
+  const hasAllResults = results?.groups.every(({ matches }) => matches.length > 0 && matches.every(match => match.played));
+  if (!hasAllTables || !hasAllResults) {
+    errors.push('[Jogada!] Página de tabelas incompleta.');
   }
 
   return true;

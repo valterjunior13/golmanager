@@ -681,6 +681,7 @@ function renderCareerTabHtml(state) {
     <div class="dev-section">
       <div class="dev-section-title"><span>Saltos Rápidos no Calendário</span></div>
       <div class="dev-btn-grid">
+        <button type="button" class="btn" data-dev-action="open-gazette" title="Abre a edição atual, sem fechar o painel">Abrir Jogada!</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="r38">Ir p/ 38ª Rodada</button>
         <button type="button" class="btn" data-dev-action="next-club-badge">Perfil c/ Selo (próximo)</button>
         <button type="button" class="btn" data-dev-action="open-prematch">Abrir Pré-Jogo</button>
@@ -1366,6 +1367,11 @@ function bindDevListeners() {
         bridge.getState().career.goals = buildSeasonGoals(bridge.getState(), getClubById(bridge.getState(), bridge.getState().followedClubId), devState.goalShift);
         bridge.persistAndRender();
         bridge.showToast('Metas extras trocadas.', 'penalty');
+        break;
+
+      case 'open-gazette':
+        if (bridge.getState().gazette) bridge.openGazette();
+        else bridge.showToast('A primeira edição sai depois da 1ª Rodada.', 'newspaper');
         break;
 
       case 'jump-cal':

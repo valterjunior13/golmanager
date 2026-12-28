@@ -145,6 +145,7 @@ import {
   openSettingsModal,
   closeModal
 } from './ui.js';
+import { getAdjacentGazettePage } from './gazette-ui.js';
 
 const ACTIVE_MATCH_KEY = 'golmanager_active_match_v1';
 
@@ -1275,6 +1276,13 @@ function canSwitchTab() {
   return false;
 }
 
+/** Vira a página do Jogada! e deixa o foco na aba dela, para seguir pelo teclado. */
+function turnGazettePage(page) {
+  playClickSound();
+  openGazetteModal(state, page);
+  document.querySelector('.gz-tabs [aria-current]')?.focus({ preventScroll: true });
+}
+
 function switchToTab(tab) {
   if (!canSwitchTab()) return;
   if (uiState.live && uiState.live.completed) {
@@ -1889,6 +1897,10 @@ function setupEventListeners() {
         openGazetteModal(state);
         break;
 
+      case 'set-gazette-page':
+        turnGazettePage(target.dataset.page);
+        break;
+
       case 'sim-season': {
         if (uiState.live && uiState.live.completed) {
           destroyMatchVisor();
@@ -2313,6 +2325,15 @@ function setupEventListeners() {
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
 
     const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
+    if (modalOpen && document.querySelector('.gazette-paper') && !evt.ctrlKey && !evt.metaKey && !evt.altKey) {
+      const delta = { ArrowLeft: -1, ArrowRight: 1 }[evt.key];
+      const page = delta && getAdjacentGazettePage(uiState.gazettePage, delta);
+      if (page) {
+        evt.preventDefault();
+        turnGazettePage(page);
+      }
+      return;
+    }
     if (modalOpen || uiState.screen !== 'app') return;
 
     if (uiState.live && uiState.live.isMatchScreen && !uiState.live.completed) {
@@ -2521,6 +2542,7 @@ initDevTools({
   },
   openClubProfile: clubId => openClubModal(state, clubId),
   openCareerEvent: () => openCareerEventModal(state),
+  openGazette: () => openGazetteModal(state),
   openBoardHearing: () => openBoardHearingModal(state),
   openFiredModal: () => openFiredModal(state),
   openTitleCelebration: cfg => openTitleCelebrationModal(state, cfg)

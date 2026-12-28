@@ -1,12 +1,14 @@
 /* ==========================================================================
-   JORNAL "JOGADA!" — LOGOTIPO, ILUSTRAÇÕES PIXEL-ART, CAPA & FOLHA IMPRESSA
-   Extraído de js/ui.js na Sprint 9 (v1.1) — pronto para expansão na Sprint 15.
+   JORNAL "JOGADA!" — LOGOTIPO, ILUSTRAÇÕES PIXEL-ART, CAPA & PÁGINAS
+   Desde a Sprint 15.1 (v1.16.0), o jornal abre em páginas, com abas. Aqui fica só
+   o desenho; o conteúdo das páginas vem de js/gazette-pages.js.
    ========================================================================== */
 
 import { INITIAL_YEAR } from './config.js';
 import { renderCrest } from './crests.js';
 import { escapeHtml, renderIcon, renderTextWithIcons } from './icons.js';
 import { getClubById } from './engine.js';
+import { getGazetteResults, getGazetteTables, getHeadlineScorers } from './gazette-pages.js';
 
 function renderJogadaWordmarkHtml(size = 'lg') {
   const isLg = size === 'lg';
@@ -77,119 +79,92 @@ function renderShinKickPixelSvg(size = 112) {
     </svg>`;
 }
 
-function renderGazetteEditorialArt(headline) {
-  const txt = `${headline?.badge || ''} ${headline?.title || ''} ${headline?.subtitle || ''}`.toLowerCase();
+/** Desenho da goleada: cada letra é um pixel da paleta abaixo; o ponto é transparente. */
+const BEATEN_KEEPER_PIXELS = [
+  'ccccccccccccccccccccccccc',
+  'c.w.w.w.w.w.w.w.w.w.w.w.c',
+  'cw.w.w.w.w.w.w.w.w.w.w.wc',
+  'c.w.w.w.w.w.w.wkkkw.w.w.c',
+  'cw.w.w.w.w.w.wkwwwkw.w.wc',
+  'c.w.w.w.w.w.w.kwkwk.w.w.c',
+  'cw.w.w.w.w.w.wkwwwkw.w.wc',
+  'c.w.w.w.w.w.w.wkkk.w.w.wc',
+  'cw.whhhh.w.w.wo.w.w.w.w.c',
+  'c.whsssshw.woo.w.w.w.w.wc',
+  'cw..ssss.w.w.w.w.w.w.w.wc',
+  'c.oooooooossw.w.w.w.w.w.c',
+  'css.oooo.w.w.w.w.w.w.w.wc',
+  'c.w.oooow.w.w.w.w.w.w.w.c',
+  'cw..kkkk.w.w.w.w.w.w.w.wc',
+  'gggkkggkkgggggggggggggggg',
+  'GGGGGGGGGGGGGGGGGGGGGGGGG'
+];
+const PIXEL_PALETTE = {
+  k: '#0f172a', s: '#f5c29b', h: '#7c2d12', o: '#f97316',
+  w: '#e7e5e4', g: '#15803d', G: '#4ade80', c: '#94a3b8'
+};
 
-  if (
-    headline?.tone === 'red' ||
-    txt.includes('lógica') ||
-    txt.includes('anomalia') ||
-    txt.includes('rebaix') ||
-    txt.includes('z4') ||
-    txt.includes('tudo ou nada') ||
-    txt.includes('retranca') ||
-    txt.includes('expuls') ||
-    txt.includes('drama') ||
-    txt.includes('crise')
-  ) {
-    return {
-      svg: renderShinKickPixelSvg(114),
-      caption: 'Ilustração da Redação: "Na dúvida, tira o pé... ou não!"'
-    };
-  }
+function renderPixelRowsSvg(rows) {
+  const rects = rows.flatMap((row, y) =>
+    [...row.matchAll(/([^.])\1*/g)].map(({ 0: run, 1: key, index }) =>
+      `<rect x="${index}" y="${y}" width="${run.length}" height="1" fill="${PIXEL_PALETTE[key]}"/>`));
+  return `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`;
+}
 
-  if (
-    headline?.tone === 'gold' ||
-    txt.includes('campe') ||
-    txt.includes('título') ||
-    txt.includes('taça') ||
-    txt.includes('supercopa') ||
-    txt.includes('final')
-  ) {
-    return {
-      svg: `
-        <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
-          <rect x="3" y="3" width="2" height="2" fill="#dc2626"/>
-          <rect x="19" y="4" width="2" height="2" fill="#2563eb"/>
-          <rect x="5" y="15" width="2" height="2" fill="#10b981"/>
-          <rect x="18" y="14" width="2" height="2" fill="#f59e0b"/>
-          <rect x="7" y="4" width="10" height="2" fill="#facc15"/>
-          <rect x="6" y="5" width="12" height="6" fill="#eab308"/>
-          <rect x="8" y="5" width="3" height="5" fill="#fef08a"/>
-          <rect x="4" y="6" width="2" height="4" fill="#ca8a04"/>
-          <rect x="18" y="6" width="2" height="4" fill="#ca8a04"/>
-          <rect x="7" y="11" width="10" height="2" fill="#ca8a04"/>
-          <rect x="9" y="13" width="6" height="2" fill="#eab308"/>
-          <rect x="10" y="15" width="4" height="3" fill="#ca8a04"/>
-          <rect x="8" y="18" width="8" height="2" fill="#78350f"/>
-          <rect x="6" y="20" width="12" height="2" fill="#451a03"/>
-          <rect x="10" y="19" width="4" height="1" fill="#facc15"/>
-        </svg>`,
-      caption: 'Edição Histórica: "Faixa no peito e festa na avenida!"'
-    };
-  }
-
-  if (
-    txt.includes('goleada') ||
-    txt.includes('atropel') ||
-    txt.includes('show') ||
-    txt.includes('massacre') ||
-    txt.includes('passeio') ||
-    txt.includes('chuva de gols')
-  ) {
-    return {
-      svg: `
-        <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
-          <rect x="2" y="10" width="6" height="5" fill="#ef4444"/>
-          <rect x="4" y="8" width="6" height="8" fill="#f97316"/>
-          <rect x="6" y="10" width="6" height="4" fill="#facc15"/>
-          <rect x="2" y="8" width="3" height="2" fill="#f97316"/>
-          <rect x="3" y="15" width="4" height="2" fill="#dc2626"/>
-          <rect x="12" y="7" width="8" height="10" fill="#0f172a"/>
-          <rect x="11" y="8" width="10" height="8" fill="#0f172a"/>
-          <rect x="13" y="8" width="6" height="8" fill="#f8fafc"/>
-          <rect x="12" y="9" width="8" height="6" fill="#f8fafc"/>
-          <rect x="15" y="11" width="2" height="2" fill="#0f172a"/>
-          <rect x="14" y="8" width="3" height="1" fill="#1e293b"/>
-          <rect x="18" y="12" width="2" height="2" fill="#1e293b"/>
-          <rect x="13" y="14" width="2" height="1" fill="#cbd5e1"/>
-        </svg>`,
-      caption: 'Chuva de Gols: "A rede ainda está balançando até agora!"'
-    };
-  }
-
-  if (
-    txt.includes('zebra') ||
-    txt.includes('surpresa') ||
-    txt.includes('choque') ||
-    txt.includes('derruba') ||
-    txt.includes('gigante')
-  ) {
-    return {
-      svg: `
-        <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
-          <rect x="7" y="4" width="10" height="12" fill="#0f172a"/>
-          <rect x="8" y="5" width="8" height="10" fill="#f8fafc"/>
-          <rect x="7" y="2" width="2" height="3" fill="#0f172a"/>
-          <rect x="15" y="2" width="2" height="3" fill="#0f172a"/>
-          <rect x="8" y="6" width="3" height="2" fill="#111827"/>
-          <rect x="13" y="7" width="3" height="2" fill="#111827"/>
-          <rect x="8" y="10" width="4" height="2" fill="#111827"/>
-          <rect x="14" y="11" width="2" height="2" fill="#111827"/>
-          <rect x="9" y="8" width="2" height="2" fill="#facc15"/>
-          <rect x="13" y="8" width="2" height="2" fill="#facc15"/>
-          <rect x="9" y="13" width="6" height="4" fill="#334155"/>
-          <rect x="10" y="14" width="1" height="1" fill="#f8fafc"/>
-          <rect x="13" y="14" width="1" height="1" fill="#f8fafc"/>
-          <rect x="19" y="4" width="2" height="6" fill="#dc2626"/>
-          <rect x="19" y="11" width="2" height="2" fill="#dc2626"/>
-          <rect x="4" y="19" width="16" height="2" fill="#15803d"/>
-        </svg>`,
-      caption: 'Zebra Solta na Rodada: "Os palpites foram todos para o ralo!"'
-    };
-  }
-
-  return {
+/** Ilustração da capa, conforme o tipo de manchete. */
+const COVER_ARTS = {
+  crisis: {
+    svg: renderShinKickPixelSvg(114),
+    caption: 'Ilustração da Redação: "Na dúvida, tira o pé... ou não!"'
+  },
+  title: {
+    svg: `
+      <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
+        <rect x="3" y="3" width="2" height="2" fill="#dc2626"/>
+        <rect x="19" y="4" width="2" height="2" fill="#2563eb"/>
+        <rect x="5" y="15" width="2" height="2" fill="#10b981"/>
+        <rect x="18" y="14" width="2" height="2" fill="#f59e0b"/>
+        <rect x="7" y="4" width="10" height="2" fill="#facc15"/>
+        <rect x="6" y="5" width="12" height="6" fill="#eab308"/>
+        <rect x="8" y="5" width="3" height="5" fill="#fef08a"/>
+        <rect x="4" y="6" width="2" height="4" fill="#ca8a04"/>
+        <rect x="18" y="6" width="2" height="4" fill="#ca8a04"/>
+        <rect x="7" y="11" width="10" height="2" fill="#ca8a04"/>
+        <rect x="9" y="13" width="6" height="2" fill="#eab308"/>
+        <rect x="10" y="15" width="4" height="3" fill="#ca8a04"/>
+        <rect x="8" y="18" width="8" height="2" fill="#78350f"/>
+        <rect x="6" y="20" width="12" height="2" fill="#451a03"/>
+        <rect x="10" y="19" width="4" height="1" fill="#facc15"/>
+      </svg>`,
+    caption: 'Edição Histórica: "Faixa no peito e festa na avenida!"'
+  },
+  blowout: {
+    svg: renderPixelRowsSvg(BEATEN_KEEPER_PIXELS),
+    caption: 'A rede pediu para sair, e ninguém deixou.'
+  },
+  upset: {
+    svg: `
+      <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
+        <rect x="7" y="4" width="10" height="12" fill="#0f172a"/>
+        <rect x="8" y="5" width="8" height="10" fill="#f8fafc"/>
+        <rect x="7" y="2" width="2" height="3" fill="#0f172a"/>
+        <rect x="15" y="2" width="2" height="3" fill="#0f172a"/>
+        <rect x="8" y="6" width="3" height="2" fill="#111827"/>
+        <rect x="13" y="7" width="3" height="2" fill="#111827"/>
+        <rect x="8" y="10" width="4" height="2" fill="#111827"/>
+        <rect x="14" y="11" width="2" height="2" fill="#111827"/>
+        <rect x="9" y="8" width="2" height="2" fill="#facc15"/>
+        <rect x="13" y="8" width="2" height="2" fill="#facc15"/>
+        <rect x="9" y="13" width="6" height="4" fill="#334155"/>
+        <rect x="10" y="14" width="1" height="1" fill="#f8fafc"/>
+        <rect x="13" y="14" width="1" height="1" fill="#f8fafc"/>
+        <rect x="19" y="4" width="2" height="6" fill="#dc2626"/>
+        <rect x="19" y="11" width="2" height="2" fill="#dc2626"/>
+        <rect x="4" y="19" width="16" height="2" fill="#15803d"/>
+      </svg>`,
+    caption: 'Zebra Solta na Rodada: "Os palpites foram todos para o ralo!"'
+  },
+  regular: {
     svg: `
       <svg viewBox="0 0 24 24" width="114" height="114" shape-rendering="crispEdges" aria-hidden="true" style="display:block;">
         <rect x="3" y="4" width="18" height="2" fill="#475569"/>
@@ -207,7 +182,14 @@ function renderGazetteEditorialArt(headline) {
         <rect x="11" y="13" width="2" height="2" fill="#0f172a"/>
       </svg>`,
     caption: 'Cobertura Especial: "A bola rolou e a tabela mexeu!"'
-  };
+  }
+};
+
+function getCoverArt({ badge, tone }) {
+  if (badge.startsWith('MASSACRE')) return COVER_ARTS.blowout;
+  if (badge.startsWith('ZEBRA')) return COVER_ARTS.upset;
+  if (tone === 'gold') return COVER_ARTS.title;
+  return tone === 'red' ? COVER_ARTS.crisis : COVER_ARTS.regular;
 }
 
 function renderGazetteBadgeHtml(headline) {
@@ -246,95 +228,195 @@ export function renderGazetteCoverCard(state) {
     </div>`;
 }
 
-export function buildGazetteModalHtml(state) {
+/** Páginas do jornal, na ordem das abas. */
+const GAZETTE_PAGES = [
+  { id: 'front', label: 'Capa', render: renderFrontPage },
+  { id: 'tables', label: 'Tabelas', render: renderTablesPage }
+];
+
+/** Matérias que têm os números na página de tabelas. */
+const STORIES_WITH_TABLES = new Set(['BOLA CHEIA', 'ALERTA NO Z4', 'GIRO DO ACESSO', 'RESUMO DA FASE', 'BALANÇO DO ANO']);
+
+/** Página vizinha (-1 ou +1), ou null quando o jornal acaba. */
+export function getAdjacentGazettePage(pageId, delta) {
+  const idx = GAZETTE_PAGES.findIndex(page => page.id === pageId);
+  return GAZETTE_PAGES[idx + delta]?.id ?? null;
+}
+
+function renderClubLink(club, content) {
+  return `<span class="clickable" data-action="open-club-modal" data-club-id="${club.id}">${content}</span>`;
+}
+
+function renderScorersHtml(state, headline) {
+  const sides = getHeadlineScorers(state, headline);
+  if (sides.length === 0) return '';
+  return `<span class="gz-scorers">${sides.map(({ club, goals }) =>
+    `<strong>${escapeHtml(club.abbr)}:</strong> ${escapeHtml(goals.map(({ scorer, min }) => `${scorer} ${min}'`).join(', '))}`).join(' • ')}</span>`;
+}
+
+function renderFrontPage(state) {
+  const { headline, stories, corneta, sponsor } = state.gazette;
+  const [home, away] = [headline.homeId, headline.awayId].map(id => (id != null ? getClubById(state, id) : null));
+  const art = getCoverArt(headline);
+
+  const clubsHtml = [home, away].filter(Boolean)
+    .map(club => renderClubLink(club, `${renderCrest(club, 28)} <strong>${escapeHtml(club.name)}</strong>`))
+    .join('<span class="gz-versus">x</span>');
+
+  const storiesHtml = stories.map(story => `
+    <article class="gz-story">
+      <span class="gz-tag">${escapeHtml(story.tag)}</span>
+      <h3>${escapeHtml(story.title)}</h3>
+      <p>${escapeHtml(story.text)}</p>
+      ${STORIES_WITH_TABLES.has(story.tag) ? '<button type="button" class="gz-page-link" data-action="set-gazette-page" data-page="tables">Ver na página 2</button>' : ''}
+    </article>`).join('');
+
+  return `
+    <section class="gz-lead">
+      <div class="gz-lead-text">
+        <div class="gazette-badge-row">
+          <span class="gazette-kicker">${renderGazetteBadgeHtml(headline)}</span>
+          ${headline.score ? `<span class="gazette-score-chip num">${escapeHtml(headline.score)}</span>` : ''}
+        </div>
+        <h2>${escapeHtml(headline.title)}</h2>
+        <p>${escapeHtml(headline.subtitle)}</p>
+        ${clubsHtml ? `<div class="gz-lead-clubs">${clubsHtml}</div>` : ''}
+        ${renderScorersHtml(state, headline)}
+      </div>
+      <figure class="gz-art">
+        ${art.svg}
+        <figcaption>${escapeHtml(art.caption)}</figcaption>
+      </figure>
+    </section>
+
+    ${storiesHtml ? `<section class="gz-stories">${storiesHtml}</section>` : ''}
+
+    <section class="gz-bottom">
+      ${corneta ? `
+        <aside class="gz-corneta">
+          <span class="gz-tag">${renderIcon('megaphone', { size: 15 })} Corneta da redação</span>
+          <p><strong>${escapeHtml(corneta.title)}:</strong> ${escapeHtml(corneta.text)}</p>
+        </aside>` : ''}
+      ${sponsor ? `
+        <aside class="gz-ad">
+          <span>Publicidade</span>
+          <strong>${escapeHtml(sponsor.brand)}</strong>
+          <em>${escapeHtml(sponsor.tagline)}</em>
+        </aside>` : ''}
+    </section>`;
+}
+
+function renderLeagueTableHtml(state, { name, rows }) {
+  const rowsHtml = rows.map(({ club, pos, points, goalDiff, zone }) => {
+    const isMine = club.id === state.followedClubId;
+    return `
+      <tr class="${zone ? `is-${zone}` : ''} ${isMine ? 'is-mine' : ''}">
+        <td class="num">${pos}</td>
+        <th scope="row">${renderClubLink(club, escapeHtml(club.name))}</th>
+        <td class="num"><strong>${points}</strong></td>
+        <td class="num">${goalDiff > 0 ? '+' : ''}${goalDiff}</td>
+      </tr>`;
+  }).join('');
+  return `
+    <div>
+      <h3>${escapeHtml(name)}</h3>
+      <table class="gz-table">
+        <thead><tr>
+          <th scope="col"><span class="gz-sr">Posição</span></th><th scope="col">Clube</th>
+          <th scope="col"><abbr title="Pontos ganhos">PG</abbr></th><th scope="col"><abbr title="Saldo de gols">SG</abbr></th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderResultHtml(state, match, hasFullNames) {
+  const { homeId, awayId, hg, ag, ph, pa, winnerId } = match;
+  const isMine = [homeId, awayId].includes(state.followedClubId);
+  const sideHtml = clubId => {
+    const club = getClubById(state, clubId);
+    const label = hasFullNames
+      ? escapeHtml(club.name)
+      : `<abbr title="${escapeHtml(club.name)}">${escapeHtml(club.abbr)}</abbr>`;
+    return `<span class="${winnerId === clubId ? 'is-winner' : ''}">${renderClubLink(club, label)}</span>`;
+  };
+  return `
+    <li class="${isMine ? 'is-mine' : ''}">
+      ${sideHtml(homeId)}
+      <strong class="num">${hg} x ${ag}${ph != null ? ` <small>(${ph} x ${pa})</small>` : ''}</strong>
+      ${sideHtml(awayId)}
+    </li>`;
+}
+
+function renderResultsHtml(state, results) {
+  const { title, groups, hasFullNames, hasPenalties } = results;
+  return `
+    <section class="gz-results ${hasFullNames ? 'has-full-names' : ''}">
+      <h3>${escapeHtml(title)}</h3>
+      ${hasPenalties ? '<p class="gz-legend">Entre parênteses: pênaltis</p>' : ''}
+      <div class="gz-results-grid">
+        ${groups.map(({ name, matches }) => `
+          <div>
+            ${name ? `<h4>${escapeHtml(name)}</h4>` : ''}
+            <ul>${matches.map(match => renderResultHtml(state, match, hasFullNames)).join('')}</ul>
+          </div>`).join('')}
+      </div>
+    </section>`;
+}
+
+function renderTablesPage(state) {
+  const results = getGazetteResults(state);
+  const tablesHtml = `
+    <section>
+      <p class="gz-legend"><i class="is-promo"></i> Sobe <i class="is-releg"></i> Cai ${state.followedClubId !== null ? '<i class="is-mine"></i> Seu clube' : ''}</p>
+      <div class="gz-tables">${getGazetteTables(state).map(table => renderLeagueTableHtml(state, table)).join('')}</div>
+    </section>`;
+  const resultsHtml = results ? renderResultsHtml(state, results) : '';
+
+  return `
+    <h2 class="gz-page-title">${escapeHtml(results?.heading || 'As quatro séries')}</h2>
+    ${results?.isLeague ? tablesHtml + resultsHtml : resultsHtml + tablesHtml}`;
+}
+
+/** O jornal inteiro, aberto na página pedida. */
+export function buildGazetteModalHtml(state, pageId) {
   const g = state.gazette;
   if (!g || !g.headline) return '';
 
-  const cH = g.headline.homeId != null ? getClubById(state, g.headline.homeId) : null;
-  const cA = g.headline.awayId != null ? getClubById(state, g.headline.awayId) : null;
-  const art = renderGazetteEditorialArt(g.headline);
+  const idx = Math.max(0, GAZETTE_PAGES.findIndex(page => page.id === pageId));
   const yearNum = Math.max(1, (g.year || INITIAL_YEAR) - (INITIAL_YEAR - 1));
-
-  const storiesHtml = (g.stories || []).map(st => `
-    <article class="gazette-column-item">
-      <span class="gazette-story-tag">${escapeHtml(st.tag)}</span>
-      <h4>${escapeHtml(st.title)}</h4>
-      <p>${escapeHtml(st.text)}</p>
-    </article>`).join('');
-
-  const bottomGridHtml = (g.corneta || g.sponsor) ? `
-    <div class="gazette-bottom-row">
-      ${g.corneta ? `
-        <aside class="gazette-corneta-box">
-          <div class="gazette-corneta-icon" title="Selo Oficial da Corneta da Redação">
-            ${renderShinKickPixelSvg(48)}
-          </div>
-          <div>
-            <div class="gazette-corneta-label">${renderIcon('megaphone', { size: 15 })} CORNETA DA REDAÇÃO</div>
-            <div class="gazette-corneta-text">
-              <strong>${escapeHtml(g.corneta.title)}:</strong> ${escapeHtml(g.corneta.text)}
-            </div>
-          </div>
-        </aside>` : ''}
-
-      ${g.sponsor ? `
-        <footer class="gazette-classifieds">
-          <span class="gazette-ad-tag">CLASSIFICADOS</span>
-          <div class="gazette-ad-brand">${escapeHtml(g.sponsor.brand)}</div>
-          <div class="gazette-ad-quote">"${escapeHtml(g.sponsor.tagline)}"</div>
-        </footer>` : ''}
-    </div>` : '';
+  const isFront = idx === 0;
+  const [dateMain, dateDetail = ''] = g.dateLabel.split(' — ');
+  const pagerButton = (delta, label) => {
+    const target = getAdjacentGazettePage(GAZETTE_PAGES[idx].id, delta);
+    return `<button type="button" class="gz-pager-btn" ${target ? `data-action="set-gazette-page" data-page="${target}"` : 'disabled'}>${label}</button>`;
+  };
 
   return `
     <div class="gazette-paper">
-      <header class="gazette-paper-header jogada-banner">
-        <div class="gazette-ear">
-          <strong>EDIÇÃO #${g.editionNumber}</strong>
-          <span>Ano ${yearNum} • ${g.year}</span>
+      <header class="gz-header jogada-banner ${isFront ? 'is-front' : ''}">
+        <div class="gz-ear"><strong>Edição nº ${g.editionNumber}</strong><span>Ano ${yearNum} • ${g.year}</span></div>
+        <div class="gz-masthead">
+          ${renderJogadaWordmarkHtml(isFront ? 'lg' : 'sm')}
+          ${isFront ? '<div class="gz-motto">"O diário esportivo que nunca perde a piada — desde 1994"</div>' : ''}
         </div>
-        <div class="gazette-masthead-center">
-          ${renderJogadaWordmarkHtml('lg')}
-          <div class="gazette-paper-motto">"O diário esportivo que nunca perde a piada — desde 1994"</div>
-        </div>
-        <div class="gazette-ear">
-          <strong>EXEMPLAR</strong>
-          <span>Cr$ 16,00 • Nacional</span>
-        </div>
-        <button type="button" class="gazette-close-paper" data-action="close-modal" aria-label="Fechar Jogada!">✕</button>
+        <div class="gz-ear">${isFront ? '<strong>Exemplar</strong><span>Cr$ 16,00</span>' : `<strong>${escapeHtml(dateMain)}</strong><span>${escapeHtml(dateDetail)}</span>`}</div>
+        <button type="button" class="gz-close" data-action="close-modal" aria-label="Fechar Jogada!">✕</button>
       </header>
 
-      <div class="gazette-dateline">
-        <span>${renderIcon('clock', { size: 14 })} ${escapeHtml(g.dateLabel)} • Temporada ${g.year}</span>
-        <span>CADERNO DE ESPORTES • 80 CLUBES</span>
-        <span>${renderGazetteBadgeHtml(g.headline)}</span>
+      <nav class="gz-tabs" aria-label="Páginas do jornal">
+        ${GAZETTE_PAGES.map((page, i) => `
+          <button type="button" data-action="set-gazette-page" data-page="${page.id}" ${i === idx ? 'aria-current="page"' : ''}>${i + 1}. ${page.label}</button>`).join('')}
+      </nav>
+
+      <div class="gz-page">
+        ${isFront ? `<div class="gz-dateline"><span>${escapeHtml(g.dateLabel)}</span><span>Temporada ${g.year}</span></div>` : ''}
+        ${GAZETTE_PAGES[idx].render(state)}
+        <footer class="gz-pager">
+          ${pagerButton(-1, '‹ Anterior')}
+          <span>Página ${idx + 1} de ${GAZETTE_PAGES.length}</span>
+          ${pagerButton(1, 'Próxima ›')}
+        </footer>
       </div>
-
-      <section class="gazette-front-grid">
-        <div class="gazette-lead-col">
-          <div class="gazette-badge-row">
-            <span class="gazette-kicker">${renderGazetteBadgeHtml(g.headline)}</span>
-            ${g.headline.score ? `<span class="gazette-score-chip num">${escapeHtml(g.headline.score)}</span>` : ''}
-          </div>
-          <h2 class="gazette-lead-title">${escapeHtml(g.headline.title)}</h2>
-          <p class="gazette-lead-sub">${escapeHtml(g.headline.subtitle)}</p>
-          ${(cH || cA) ? `
-            <div class="gazette-lead-clubs">
-              ${cH ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cH.id}">${renderCrest(cH, 28)} <strong>${escapeHtml(cH.name)}</strong></span>` : ''}
-              ${cH && cA ? '<span style="opacity:0.55; font-weight:900;">VS</span>' : ''}
-              ${cA ? `<span class="clickable" data-action="open-club-modal" data-club-id="${cA.id}">${renderCrest(cA, 28)} <strong>${escapeHtml(cA.name)}</strong></span>` : ''}
-            </div>` : ''}
-        </div>
-
-        <figure class="gazette-art-frame">
-          <div class="gazette-art-stage">
-            ${art.svg}
-          </div>
-          <figcaption class="gazette-art-caption">${escapeHtml(art.caption)}</figcaption>
-        </figure>
-      </section>
-
-      ${storiesHtml ? `<div class="gazette-columns">${storiesHtml}</div>` : ''}
-
-      ${bottomGridHtml}
     </div>`;
 }

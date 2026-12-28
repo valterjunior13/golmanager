@@ -160,6 +160,7 @@ function renderTopicBody(topicId) {
           <h4>${renderIcon('bulb', { size: 15 })} Memória Tática, 3 Canais &amp; ${renderIcon('newspaper', { size: 15 })} Jogada!</h4>
           <ul class="manual-list">
             <li><strong>Dicas veladas &amp; Anomalias:</strong> a cabine comenta quando seu time se expõe demais ou estoura o fôlego — e quando uma postura improvável funciona, o feito vira <strong>manchete no Jogada!</strong>.</li>
+            <li><strong>Jogada! em páginas:</strong> troque de página pelas abas ou pelas setas <code>←</code> e <code>→</code>. A página de tabelas traz as quatro séries e todos os resultados da rodada ou da fase da Copa.</li>
             <li><strong>3 Emissoras em Configurações:</strong> <strong>${renderIcon('tv', { size: 14 })} Rede Blob</strong> (clássica), <strong>${renderIcon('laptop', { size: 14 })} JoséTV</strong> (irreverente) e <strong>${renderIcon('radio', { size: 14 })} Transatlântica 100,3</strong> (rádio acelerada).</li>
           </ul>
         </div>
