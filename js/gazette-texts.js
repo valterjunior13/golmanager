@@ -13,7 +13,7 @@ export const countOf = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const countPoints = n => countOf(n, 'ponto', 'pontos');
 
 const GOAL_WORDS = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete'];
-const goalWord = goals => GOAL_WORDS[goals] ?? String(goals);
+export const goalWord = goals => GOAL_WORDS[goals] ?? String(goals);
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 
 /* ---------- MANCHETES DA CAPA: [título, linha fina] ---------- */

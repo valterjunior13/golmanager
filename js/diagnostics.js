@@ -81,6 +81,8 @@ import {
   buildRoundGazette
 } from './commentary.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
+import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
+import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import {
   resolveMatchKitColors,
   mapEventToVisorScene
@@ -1878,6 +1880,7 @@ function validateCommentaryAndGazette(state, errors) {
   }
 
   copyState.gazette = gazette;
+  validateTunnel(copyState, errors);
   const hasAllTables = getGazetteTables(copyState).every(({ rows }, div) =>
     rows.length === copyState.clubs.filter(club => club.div === div).length);
   const results = getGazetteResults(copyState);
@@ -1891,6 +1894,25 @@ function validateCommentaryAndGazette(state, errors) {
   }
 
   return true;
+}
+
+/** Boca do Túnel: a página monta com e sem a escolha no save, sem texto corrompido e sem entrevista já vista. */
+function validateTunnel(state, errors) {
+  const seen = [];
+  while (seen.length <= INTERVIEWS.length) {
+    state.gazette.tunnel = buildTunnel(state, { seen: [...seen], letters: [seen.length] });
+    const text = JSON.stringify(getTunnelPage(state));
+    if (/undefined|NaN|\[\w+\]/.test(text)) errors.push(`[Jogada!] Texto corrompido na Boca do Túnel: ${text}`);
+    const { interview } = state.gazette.tunnel;
+    if (!interview) break;
+    if (seen.includes(interview.id)) {
+      errors.push(`[Jogada!] Entrevista repetida no mesmo ano: ${interview.id}.`);
+      break;
+    }
+    seen.push(interview.id);
+  }
+  delete state.gazette.tunnel;
+  if (getTunnelPage(state).letters.length === 0) errors.push('[Jogada!] Boca do Túnel sem carta num save antigo.');
 }
 
 function validateDivisionsIntegrity(state, errors, seasonNum) {

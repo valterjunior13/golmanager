@@ -20,6 +20,7 @@ import {
   getNeighbourTable,
   getNextGame
 } from './gazette-pages.js';
+import { getTunnelPage } from './gazette-tunnel.js';
 
 function renderJogadaWordmarkHtml(size = 'lg') {
   const isLg = size === 'lg';
@@ -111,14 +112,52 @@ const BEATEN_KEEPER_PIXELS = [
   'GGGGGGGGGGGGGGGGGGGGGGGGG'
 ];
 const PIXEL_PALETTE = {
-  k: '#0f172a', s: '#f5c29b', h: '#7c2d12', o: '#f97316',
+  k: '#0f172a', s: '#f5c29b', r: '#dc2626', h: '#7c2d12', o: '#f97316',
   w: '#e7e5e4', g: '#15803d', G: '#4ade80', c: '#94a3b8'
 };
 
-function renderPixelRowsSvg(rows) {
+/** Retrato da entrevista: cabelo ou boné (h), têmporas (b), orelha (e), mechas (l) e camisa (o), nas cores de INTERVIEW_ARTS. */
+const INTERVIEWEE_PIXELS = [
+  '...hhhhh............',
+  '..hhhhhhh...........',
+  '..bsssssb...........',
+  '..bskskse........kk.',
+  '..lsssssl.......kcck',
+  '..lssrssl.......kcck',
+  '..l.sss.l........kk.',
+  '.ooooooooo.......k..',
+  'ooooooooooo.....rrr.',
+  'oo.ooooo.ooo....rrr.',
+  'oo.ooooo..ooossssk..',
+  'ss.ooooo....ooss....',
+  '...ooooo............',
+  '...kkkkk............',
+  '...kk.kk............'
+];
+const MASCOT_PIXELS = [
+  '.hh...hh............',
+  '.hhhhhhh............',
+  '.hsshssh............',
+  '.hskhksh.........kk.',
+  '.hhhkhhh........kcck',
+  '.hhrrrhh........kcck',
+  '..hhhhh..........kk.',
+  ...INTERVIEWEE_PIXELS.slice(7)
+];
+/** Quem fala, pelo campo `art` da entrevista. Quem tem cabelo curto fica sem mechas. */
+const INTERVIEW_ARTS = {
+  keeper: { rows: INTERVIEWEE_PIXELS, h: '#7c2d12', b: '#7c2d12', e: '#f5c29b', l: 'none', o: '#f97316' },
+  player: { rows: INTERVIEWEE_PIXELS, h: '#0f172a', b: '#0f172a', e: '#f5c29b', l: 'none', o: '#1d4ed8' },
+  staff: { rows: INTERVIEWEE_PIXELS, h: '#15803d', b: '#7c2d12', e: '#f5c29b', l: 'none', o: '#475569' },
+  fan: { rows: INTERVIEWEE_PIXELS, h: '#78716c', b: '#78716c', e: '#f5c29b', l: 'none', o: '#dc2626' },
+  woman: { rows: INTERVIEWEE_PIXELS, h: '#7c2d12', b: '#7c2d12', e: '#7c2d12', l: '#7c2d12', o: '#7c3aed' },
+  mascot: { rows: MASCOT_PIXELS, h: '#ca8a04', o: '#15803d' }
+};
+
+function renderPixelRowsSvg(rows, palette = PIXEL_PALETTE) {
   const rects = rows.flatMap((row, y) =>
     [...row.matchAll(/([^.])\1*/g)].map(({ 0: run, 1: key, index }) =>
-      `<rect x="${index}" y="${y}" width="${run.length}" height="1" fill="${PIXEL_PALETTE[key]}"/>`));
+      `<rect x="${index}" y="${y}" width="${run.length}" height="1" fill="${palette[key]}"/>`));
   return `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`;
 }
 
@@ -243,7 +282,8 @@ export function renderGazetteCoverCard(state) {
 const GAZETTE_PAGES = [
   { id: 'front', label: 'Capa', render: renderFrontPage },
   { id: 'tables', label: 'Tabelas', render: renderTablesPage },
-  { id: 'club', label: 'Seu clube', render: renderClubPage, needsClub: true }
+  { id: 'club', label: 'Seu clube', render: renderClubPage, needsClub: true },
+  { id: 'tunnel', label: 'Boca do Túnel', render: renderTunnelPage }
 ];
 
 /** As páginas desta edição: a do clube só existe para quem comanda um. */
@@ -519,6 +559,45 @@ function renderClubPage(state) {
       </div>
       <aside class="gz-corneta">${renderNextGameHtml(getNextGame(state, club))}</aside>
       <aside class="gz-corneta is-light">${renderClubBoxHtml(state.pureMode ? getHomeAwayBox(state, club) : getBackstageBox(state))}</aside>
+    </section>`;
+}
+
+function renderInterviewHtml({ title, art, who, game, talk }) {
+  const { rows, ...colors } = INTERVIEW_ARTS[art];
+  return `
+    <section class="gz-interview">
+      <article>
+        <span class="gz-tag">Entrevista da rodada</span>
+        <h2>"${escapeHtml(title)}"</h2>
+        <p class="gz-facts">Fala ${escapeHtml(who)}.${game ? ` ${escapeHtml(game)}.` : ''}</p>
+        <dl>${talk.map(([question, answer]) => `<dt>${escapeHtml(question)}</dt><dd>${escapeHtml(answer)}</dd>`).join('')}</dl>
+      </article>
+      <figure class="gz-art">${renderPixelRowsSvg(rows, { ...PIXEL_PALETTE, ...colors })}</figure>
+    </section>`;
+}
+
+function renderLetterHtml([letter, author, answer]) {
+  return `
+    <p>"${escapeHtml(letter)}"</p>
+    <p class="gz-author">${escapeHtml(author)}</p>
+    <p><strong>Resposta:</strong> ${escapeHtml(answer)}</p>`;
+}
+
+function renderTunnelPage(state) {
+  const { interview, letters, correction, classified, horoscope } = getTunnelPage(state);
+  const topHtml = interview ? renderInterviewHtml(interview) : `
+    <section>
+      <h2 class="gz-page-title">Cartas do leitor</h2>
+      <div class="gz-letters">${letters.map(letter => `<article>${renderLetterHtml(letter)}</article>`).join('')}</div>
+    </section>`;
+
+  return `
+    ${topHtml}
+    <section class="gz-humor ${interview ? 'has-letter' : ''}">
+      ${interview ? `<article><h3>Carta do leitor</h3>${renderLetterHtml(letters[0])}</article>` : ''}
+      <article><h3>Erramos</h3><p>${escapeHtml(correction)}</p></article>
+      <article><h3>Classificados</h3><p><strong>${escapeHtml(classified[0])}</strong> ${escapeHtml(classified[1])}</p></article>
+      <article><h3>Horóscopo do boleiro</h3><p><strong>${escapeHtml(horoscope[0])}:</strong> ${escapeHtml(horoscope[1])}</p></article>
     </section>`;
 }
 

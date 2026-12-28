@@ -816,6 +816,13 @@ export function migrateState(raw) {
   if (version < 16) {
     convertOldGear(migrated.career?.managerStats);
     version = 16;
+    migrated.saveVersion = 16;
+  }
+
+  // Migração v16 -> v17 (Sprint 15.3 — v1.18.0: entrevistas e cartas já vistas, em gazette.tunnel)
+  if (version < 17) {
+    // Nada a converter: a próxima edição do jornal já sai com a escolha dela
+    version = 17;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

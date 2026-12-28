@@ -43,7 +43,7 @@ export const uiState = {
   chartSelectedIds: [],
   chartShowAllColors: false,  // Evolução: só o meu clube em cor (padrão) ou todos; não é salvo
   chartClubId: 0,
-  gazettePage: 'front',       // página aberta do Jogada!: 'front' | 'tables' | 'club'
+  gazettePage: 'front',       // página aberta do Jogada!: 'front' | 'tables' | 'club' | 'tunnel'
   mapDiv: 'all',              // 'all' | 0 | 1 | 2 | 3 (Mapa dos Clubes)
   profileGamesFilter: 'all',  // 'all' | 'league' | 'cup' | 'supercup' (Perfil do Clube)
   rankingMode: 'national',    // 'national' | 'allTime' | 'serieA' | 'cup'

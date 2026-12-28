@@ -25,6 +25,7 @@ import {
   countPoints,
   pickInTurn
 } from './gazette-texts.js';
+import { buildTunnel } from './gazette-tunnel.js';
 
 export const COMMENTATOR_STYLES = {
   classico: {
@@ -638,7 +639,9 @@ function getCareerNewsMeta(news) {
 export function publishRoundGazette(state, dateResult, options = {}) {
   // Semana sem jogo não tem edição nova: a última continua na banca
   if (!dateResult || dateResult.type === 'special') return;
+  const previousTunnel = state.gazette?.tunnel;
   state.gazette = buildRoundGazette(state, dateResult, options);
+  state.gazette.tunnel = buildTunnel(state, previousTunnel);
   if (state.career && !state.pureMode) state.career.lastNews = null;
 }
 

@@ -31,7 +31,7 @@ const MAX_FULL_NAME_MATCHES = 8;
 const CUP_COLUMNS = 4;
 
 /** A data da edição atual e os jogos dela: { date, matches }, ou null. */
-function getEditionMatches(state) {
+export function getEditionMatches(state) {
   const date = state.calendar[state.gazette.dateIndex];
   if (date?.type === 'league') return { date, matches: state.leagues.flatMap(league => league.rounds[date.round]) };
   if (date?.type === 'cup') return { date, matches: state.cup.stages[date.stage].matches };
@@ -131,7 +131,7 @@ function seeGame({ kind, label, match }, clubId) {
 }
 
 /** Quantos dos últimos jogos seguidos passam no teste. */
-function countRun(games, test) {
+export function countRun(games, test) {
   const firstFail = [...games].reverse().findIndex(game => !test(game));
   return firstFail < 0 ? games.length : firstFail;
 }
@@ -221,7 +221,7 @@ function describeRest(state, club, date) {
 }
 
 /** Jogos disputados pelo clube no ano, do mais antigo para o mais novo, vistos pelo lado dele. */
-function getPlayedGames(state, clubId) {
+export function getPlayedGames(state, clubId) {
   return getClubSeasonGames(state, clubId).filter(didPlay).map(game => seeGame(game, clubId));
 }
 

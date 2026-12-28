@@ -652,6 +652,77 @@
   background: var(--press-red);
 }
 
+/* Página 4: boca do túnel */
+.gz-interview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.gz-interview h2 {
+  margin: 6px 0;
+  font-size: 38px;
+  line-height: 1.08;
+}
+.gz-interview dl {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.gz-interview dt {
+  font-weight: 700;
+  color: var(--press-red);
+}
+.gz-interview dd {
+  margin: 2px 0 10px;
+}
+.gz-interview dd::before {
+  content: "— ";
+}
+.gz-letters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 14px;
+}
+.gz-letters article {
+  padding: 16px;
+  background: var(--paper-light);
+  border: 2px solid var(--ink);
+}
+.gz-letters p {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.gazette-paper .gz-author {
+  margin: 4px 0 8px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.gz-humor {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 22px;
+  padding-top: 14px;
+  border-top: 3px double var(--ink);
+}
+.gz-humor.has-letter {
+  grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+}
+.gz-humor h3 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.gz-humor p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.gz-humor .gz-author {
+  font-size: 12.5px;
+}
+
 @media (max-width: 980px) {
   .gz-tables,
   .gz-results-grid {
@@ -675,8 +746,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .gz-lead,
-  .gz-bottom {
+  .gz-bottom,
+  .gz-letters {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .gz-humor,
+  .gz-humor.has-letter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 560px) {
@@ -704,9 +780,13 @@
     font-size: 28px;
   }
   .gz-page-title,
-  .gz-report h2 {
+  .gz-report h2,
+  .gz-interview h2 {
     font-size: 26px;
   }
+  .gz-interview,
+  .gz-humor,
+  .gz-humor.has-letter,
   .gz-tables,
   .gz-stories {
     grid-template-columns: minmax(0, 1fr);
