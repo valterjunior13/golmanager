@@ -10,7 +10,7 @@ export const STORAGE_KEY = 'golmanager_save_v1';
 // O modo Só Futebol tem campeonato próprio, separado do modo Completo
 export const PURE_STORAGE_KEY = 'golmanager_save_futebol_v1';
 export const ACTIVE_MODE_KEY = 'golmanager_modo_v1';
-export const CURRENT_SAVE_VERSION = 13;
+export const CURRENT_SAVE_VERSION = 14;
 export const INITIAL_YEAR = 2027;
 
 // Divisões orientadas a dados — 4 Séries de 20 clubes, G4/Z4
@@ -288,6 +288,41 @@ export const CAREER_CONFIG = {
   extraGoal: { prizeShare: 0.2, trustMet: 4, trustMissed: 2 },
   yearRequest: { cashShare: 0.2, trustBonus: 10, moraleBonus: 4, boldTargetShare: 0.6, boldPrizeMult: 2 },
 
+  // Folha acompanha o cofre cheio: parte do que passa de `freeCashMult` vezes o caixa inicial, por rodada
+  raisePressure: { freeCashMult: 3, sharePerRound: 0.01 },
+
+  // Estádio: público mostrado na tela e preço do ingresso
+  stadium: { capacityByDiv: [32000, 18000, 10000, 5000], capacityPerLevel: 0.35, baseOccupancy: 0.62 },
+  ticketPrices: {
+    popular: {
+      id: 'popular',
+      label: 'Popular',
+      gateMult: 0.85,
+      crowdMult: 1.3,
+      moraleOnWin: 1,
+      moraleOnSlip: 0,
+      hint: 'Renda 15% menor. Vitória em casa rende 1 ponto extra de Moral.'
+    },
+    normal: {
+      id: 'normal',
+      label: 'Normal',
+      gateMult: 1,
+      crowdMult: 1,
+      moraleOnWin: 0,
+      moraleOnSlip: 0,
+      hint: 'Renda normal, sem reação da torcida.'
+    },
+    caro: {
+      id: 'caro',
+      label: 'Caro',
+      gateMult: 1.15,
+      crowdMult: 0.8,
+      moraleOnWin: 0,
+      moraleOnSlip: 1,
+      hint: 'Renda 15% maior. Sem vitória em casa, a torcida cobra: 1 ponto a menos de Moral.'
+    }
+  },
+
   // Escalas econômicas por divisão (valores em R$ mil)
   divEconomy: [
     {
@@ -400,7 +435,7 @@ export const CAREER_CONFIG = {
       tierLabel: 'Misto c/ Meta',
       brands: ['Guaraná Chute Certo', 'Pneus Carecaço', 'Construtora Cimento Forte'],
       perRoundBase: 125,
-      goalBonusBase: 1350,
+      goalBonusBase: 2100,
       missPenaltyBase: 320,
       desc: 'Cota mensal moderada e prêmio forte se atingir a expectativa da diretoria.'
     },
@@ -409,7 +444,7 @@ export const CAREER_CONFIG = {
       tierLabel: 'Performance Alta',
       brands: ['Churrascaria Boi na Linha', 'Energético Vira-Lata', 'Cervejaria Caneco Cheio'],
       perRoundBase: 95,
-      goalBonusBase: 2650,
+      goalBonusBase: 4600,
       missPenaltyBase: 780,
       desc: 'Aposta ousada: bolada pesada se bater a meta, mas corte duro no caixa se falhar.'
     }

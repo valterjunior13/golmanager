@@ -38,8 +38,11 @@ import {
   buildBoardHearing,
   generateJobOffersAfterFiring,
   processCareerAfterDate,
-  getCareerMatchModifiers
+  getCareerMatchModifiers,
+  getDivEconomy
 } from './career.js';
+import { moveCash } from './finance.js';
+import { SPONSOR_BRANDS, renderSponsorLogo } from './sponsor-logos.js';
 import { NOVELA_IDS, SURPRISE_IDS, getStoryName } from './career-stories.js';
 import {
   COMMENTATOR_ORDER,
@@ -620,6 +623,7 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="career-cash" data-delta="2000">+R$ 2 mi</button>
         <button type="button" class="btn" data-dev-action="career-cash" data-delta="-500">-R$ 500k</button>
         <button type="button" class="btn btn-danger" data-dev-action="career-cash-neg">Caixa -R$ 300k</button>
+        <button type="button" class="btn" data-dev-action="career-cash-full" title="Seis vezes o caixa inicial da série: a folha pede aumento">Cofre Cheio</button>
       </div>
       <div class="dev-btn-grid">
         <button type="button" class="btn" data-dev-action="career-trust" data-delta="15">Conf +15</button>
@@ -813,6 +817,11 @@ function renderVisualTabHtml(state) {
           ▶ Testar Abertura (Splash)
         </button>
       </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Logos dos Patrocinadores (${SPONSOR_BRANDS.length})</span></div>
+      <div class="dev-btn-grid">${SPONSOR_BRANDS.map(name => `<span title="${escapeHtml(name)}">${renderSponsorLogo(name, 48)}</span>`).join('')}</div>
     </div>
 
     <div class="dev-section">
@@ -1153,11 +1162,17 @@ function bindDevListeners() {
       case 'career-cash': {
         const career = ensureCareerState(st);
         if (!career) break;
-        career.cash += Number(actBtn.dataset.delta) || 0;
+        moveCash(st, Number(actBtn.dataset.delta) > 0 ? 'gain' : 'loss', Number(actBtn.dataset.delta), 'Painel Dev');
         bridge.persistAndRender();
         renderDevTools();
         break;
       }
+
+      case 'career-cash-full':
+        ensureCareerState(st).cash = getDivEconomy(getClubById(st, st.followedClubId).div).startingCash * 6;
+        bridge.persistAndRender();
+        renderDevTools();
+        break;
 
       case 'career-cash-neg': {
         const career = ensureCareerState(st);

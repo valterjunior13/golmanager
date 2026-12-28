@@ -100,8 +100,11 @@ function renderTopicBody(topicId) {
         <div class="manual-section">
           <h4>${renderIcon('coin', { size: 15 })} Finanças, Patrocínio, Upgrades &amp; Mercado Abstrato</h4>
           <ul class="manual-list">
-            <li><strong>Patrocínio Máster:</strong> no início de cada ano, escolha entre 3 contratos de marcas paródia (<em>Fixo Seguro</em>, <em>Misto com Meta</em> ou <em>Performance Alta</em>) — receitas e custos são escalonados para cada divisão (Séries A–D).</li>
+            <li><strong>Patrocínio Máster:</strong> no início de cada ano, escolha entre 3 contratos (<em>Fixo Seguro</em>, <em>Misto com Meta</em> ou <em>Performance Alta</em>). Cada proposta mostra quanto rende no ano com e sem a meta principal: quanto maior o risco, maior o prêmio. Os valores mudam conforme a série.</li>
             <li><strong>Bilheteria &amp; Premiações:</strong> jogos em casa e fases vencidas na Copa alimentam o caixa automaticamente; folha e estrutura cobram custo operacional por rodada.</li>
+            <li><strong>Livro-caixa:</strong> na Diretoria, cada mês tem uma pilha de moedas do que entrou e outra do que saiu. Clique num mês para ver de onde veio e para onde foi o dinheiro.</li>
+            <li><strong>Cofre Cheio, Folha Maior:</strong> quando o caixa passa de 3 vezes o caixa inicial da série, o elenco pede aumento, e a folha sobe a cada rodada. Dinheiro parado custa: invista.</li>
+            <li><strong>Ingresso:</strong> <em>Popular</em> rende menos, mas a vitória em casa anima mais o grupo; <em>Caro</em> rende mais, mas a torcida cobra quando o time não vence em casa. Dá para trocar a qualquer momento.</li>
             <li><strong>4 Upgrades (Níveis 1 a 4):</strong> <em>CT</em> (rendimento e proteção contra lesões), <em>DM &amp; Fisiologia</em> (menos desgaste físico no Ao Vivo), <em>Estádio &amp; Sócio</em> (+bilheteria) e <em>Base &amp; Scout</em> (+valor na venda de promessas e bônus de cartas).</li>
             <li><strong>Negociações Genéricas:</strong> a cada janela, você pode <em>Vender uma Promessa</em> (caixa alto, queda temporária de rendimento), <em>Rescindir com "Laranja Podre"</em> (custo moderado, +Moral) ou trazer um <em>Reforço Pontual</em>.</li>
           </ul>

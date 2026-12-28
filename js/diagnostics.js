@@ -141,9 +141,14 @@ import {
   getNeutralOption,
   triggerStoryNow,
   setPureMode,
-  chooseYearRequest
+  chooseYearRequest,
+  setTicketPrice,
+  buildSponsorOffers
 } from './career.js';
 import { getGoalsProgress } from './board-goals.js';
+import { getRaisePressure, sumCashMonths } from './finance.js';
+import { getSponsorYearTotals } from './finance-ui.js';
+import { SPONSOR_BRANDS } from './sponsor-logos.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
   NOVELA_IDS,
@@ -1450,6 +1455,44 @@ function validateBoardGoals(errors) {
   }
 }
 
+/** Livro-caixa fecha com o caixa, contratos com risco que compensa, folha do cofre cheio e ingresso. */
+function validateFinance(errors) {
+  const fail = msg => errors.push(`[Dinheiro] ${msg}`);
+  const brands = CAREER_CONFIG.sponsorTemplates.flatMap(template => template.brands);
+  if (brands.some(name => !SPONSOR_BRANDS.includes(name))) fail('patrocinador sem logo.');
+
+  for (const [clubId, ticketId] of [[3, 'popular'], [30, 'normal'], [66, 'caro']]) {
+    const st = createNewUniverse(null, { needsClubSelection: false });
+    st.followedClubId = clubId;
+    const career = resetCareerForClub(st, clubId);
+    if (setTicketPrice(st, 'gratis') || !setTicketPrice(st, ticketId)) fail('preço do ingresso inválido aceito ou válido recusado.');
+    for (let year = 0; year < 2; year++) {
+      const startCash = career.cash - sumCashMonths(career.cashBook).net;
+      chooseSponsor(st, career.sponsorOffers[year].id);
+      while (st.dateIndex < st.calendar.length) {
+        processCareerAfterDate(st, executeCurrentDate(st, null, getCareerMatchModifiers(st, clubId)), { autoResolve: true });
+      }
+      settleCareerEndOfSeason(st);
+      const year0 = sumCashMonths(career.cashBook);
+      if (startCash + year0.net !== career.cash) fail(`clube ${clubId}: livro-caixa (${startCash + year0.net}) diferente do caixa (${career.cash}).`);
+      if (career.cashBook.filter(month => month.gate).length < 9) fail(`clube ${clubId}: bilheteria em poucos meses.`);
+      advanceToNextSeason(st);
+      prepareCareerForNewSeason(st);
+      if (sumCashMonths([career.lastYearCash]).net !== year0.net) fail(`clube ${clubId}: resumo do ano anterior não bate.`);
+    }
+    if (!career.lastCrowd || career.lastCrowd.people > career.lastCrowd.capacity) fail(`clube ${clubId}: público inválido.`);
+  }
+
+  const eco = getDivEconomy(0);
+  if (getRaisePressure({ cash: eco.startingCash * 3 }, eco) !== 0 || getRaisePressure({ cash: eco.startingCash * 6 }, eco) <= 0) {
+    fail('aumento da folha fora da regra do cofre cheio.');
+  }
+  const [safe, balanced, aggressive] = buildSponsorOffers(0).map(getSponsorYearTotals);
+  if (!(aggressive.ifMet > balanced.ifMet && balanced.ifMet > safe.ifMet && aggressive.ifMissed < balanced.ifMissed && balanced.ifMissed < safe.ifMissed)) {
+    fail('contratos sem relação entre risco e prêmio.');
+  }
+}
+
 function validateStories(errors) {
   const fail = msg => errors.push(`[Histórias] ${msg}`);
   const club = { id: 0, name: 'Clube Teste', div: 0 };
@@ -2093,6 +2136,7 @@ export function runDiagnostics(seasons = 50) {
   validateCardChoices(errors);
   validateStories(errors);
   validateBoardGoals(errors);
+  validateFinance(errors);
   validatePureMode(errors);
 
   let peakJsonKB = 0;

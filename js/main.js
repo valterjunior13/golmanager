@@ -41,6 +41,7 @@ import {
   chooseSponsor,
   buyCareerUpgrade,
   chooseYearRequest,
+  setTicketPrice,
   executeMarketOffer,
   getNeutralOption,
   resolveCareerEventChoice,
@@ -1493,6 +1494,20 @@ function setupEventListeners() {
         if (uiState.live?.isPreMatch) mountMatchVisor(uiState.live);
         break;
       }
+
+      case 'pick-cash-month': {
+        const month = target.dataset.month === undefined ? null : Number(target.dataset.month);
+        uiState.cashMonth = uiState.cashMonth === month ? null : month;
+        renderApp(state);
+        break;
+      }
+
+      case 'set-ticket-price':
+        if (setTicketPrice(state, target.dataset.ticket)) {
+          playClickSound();
+          persistAndRender();
+        }
+        break;
 
       case 'pick-year-request': {
         const isInSummary = Boolean(target.closest('.season-summary-wrap'));

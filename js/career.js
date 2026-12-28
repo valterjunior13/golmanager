@@ -21,6 +21,7 @@ import {
   isMatchDate
 } from './engine.js';
 import { buildSeasonGoals, getGoalsProgress, getYearRequests, isSeasonOver, makeBoldExpectation } from './board-goals.js';
+import { addLedgerEntry, createCashBook, getCrowd, getRaisePressure, moveCash, sumCashMonths } from './finance.js';
 import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
 import {
   countStoryGame,
@@ -69,6 +70,18 @@ export function getOperatingCostPerDate(upgrades, div) {
     }
   }
   return cost;
+}
+
+/** Gasto fixo de uma rodada de liga: estrutura e folha, com o aumento que o cofre cheio provoca. */
+export function getRoundCost(career, div) {
+  return getOperatingCostPerDate(career.upgrades, div) + getRaisePressure(career, getDivEconomy(div));
+}
+
+/** Preço do ingresso, que vale para os próximos jogos em casa. */
+export function setTicketPrice(state, ticketId) {
+  if (!CAREER_CONFIG.ticketPrices[ticketId]) return false;
+  ensureCareerState(state).ticketPrice = ticketId;
+  return true;
 }
 
 /**
@@ -210,19 +223,6 @@ export function skipWeeksWithoutGames(state) {
   while (state.dateIndex < state.calendar.length && !isMatchDate(state.calendar[state.dateIndex])) executeCurrentDate(state);
 }
 
-export function addLedgerEntry(career, label, delta, year = 2026) {
-  if (!career) return;
-  if (!Array.isArray(career.ledger)) career.ledger = [];
-  career.ledger.unshift({
-    label: String(label || 'Movimentação').slice(0, 44),
-    delta: Math.round(delta),
-    year
-  });
-  if (career.ledger.length > CAREER_CONFIG.maxLedgerEntries) {
-    career.ledger.length = CAREER_CONFIG.maxLedgerEntries;
-  }
-}
-
 export function createInitialCareerState(state, clubId = null, prevManagerStats = null, firingEnabled = true) {
   const targetClubId = clubId !== null && clubId !== undefined ? clubId : state?.followedClubId ?? null;
   const club = targetClubId !== null && state ? getClubById(state, targetClubId) : null;
@@ -260,6 +260,10 @@ export function createInitialCareerState(state, clubId = null, prevManagerStats 
     transferCooldown: 0,
     marketOffers: buildMarketOffers(club, upgrades, 0),
     ledger: [],
+    cashBook: createCashBook(),
+    lastYearCash: null,
+    ticketPrice: 'normal',
+    lastCrowd: null,
     lastNews: null,
     managerStats: prevManagerStats
       ? {
@@ -333,6 +337,8 @@ export function normalizeCareerState(state, rawCareer) {
     sponsorOffers: Array.isArray(rawCareer.sponsorOffers) && rawCareer.sponsorOffers.length > 0
       ? rawCareer.sponsorOffers.slice(0, 3)
       : base.sponsorOffers,
+    ticketPrice: CAREER_CONFIG.ticketPrices[rawCareer.ticketPrice] ? rawCareer.ticketPrice : 'normal',
+    cashBook: Array.isArray(rawCareer.cashBook) && rawCareer.cashBook.length === 12 ? rawCareer.cashBook : createCashBook(),
     ledger: Array.isArray(rawCareer.ledger) ? rawCareer.ledger.slice(0, CAREER_CONFIG.maxLedgerEntries) : base.ledger
   };
 
@@ -591,8 +597,7 @@ export function chooseSponsor(state, sponsorId) {
 
   career.sponsor = { ...offer };
   const signBonus = offer.perRound * 2;
-  career.cash += signBonus;
-  addLedgerEntry(career, `Luvas: ${offer.name}`, signBonus, state.year);
+  moveCash(state, 'sponsor', signBonus, `Luvas: ${offer.name}`);
   career.lastNews = {
     type: 'sponsor',
     title: `${getClubById(state, career.clubId)?.name || 'Clube'} fecha patrocínio com ${offer.name}`,
@@ -615,10 +620,9 @@ export function buyCareerUpgrade(state, upgradeId) {
     return { ok: false, error: `Caixa insuficiente (${formatCash(cost)} necessários).` };
   }
 
-  career.cash -= cost;
   career.upgrades[upgradeId] = curLevel + 1;
   career.boardTrust = clamp(career.boardTrust + 2, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
-  addLedgerEntry(career, `Upgrade ${cfg.shortName} Nv.${curLevel + 1}`, -cost, state.year);
+  moveCash(state, 'works', -cost, `Upgrade ${cfg.shortName} Nv.${curLevel + 1}`);
 
   return {
     ok: true,
@@ -642,7 +646,6 @@ export function executeMarketOffer(state, offerId) {
   }
 
   offer.used = true;
-  career.cash += offer.cashDelta;
   career.morale = clamp(career.morale + (offer.moraleDelta || 0), CAREER_CONFIG.minMorale, CAREER_CONFIG.maxMorale);
   career.boardTrust = clamp(career.boardTrust + (offer.trustDelta || 0), CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
 
@@ -651,7 +654,7 @@ export function executeMarketOffer(state, offerId) {
     career.activeEffects.push({ ...offer.effect });
   }
 
-  addLedgerEntry(career, offer.title, offer.cashDelta, state.year);
+  moveCash(state, offer.cashDelta > 0 ? 'sale' : 'signing', offer.cashDelta, offer.title);
 
   if (offer.kind === 'sell_promise') {
     career.lastNews = {
@@ -776,10 +779,7 @@ function applyEventOptionToCareer(state, eventObj, opt) {
   if (!career || !opt) return { ok: false };
 
   const cashDelta = Number(opt.cashDelta) || 0;
-  career.cash += cashDelta;
-  if (cashDelta !== 0) {
-    addLedgerEntry(career, eventObj.title, cashDelta, state.year);
-  }
+  moveCash(state, cashDelta > 0 ? 'gain' : 'loss', cashDelta, eventObj.title);
 
   career.morale = clamp(career.morale + (Number(opt.moraleDelta) || 0), CAREER_CONFIG.minMorale, CAREER_CONFIG.maxMorale);
   career.boardTrust = clamp(career.boardTrust + (Number(opt.trustDelta) || 0), CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
@@ -964,8 +964,7 @@ export function resolveHearingChoice(state, optionId) {
       if (cardIdx >= 0) career.cards.splice(cardIdx, 1);
     } else if (career.cash >= 250) {
       const cut = Math.min(career.cash, Math.max(150, Math.round(career.cash * 0.20)));
-      career.cash -= cut;
-      addLedgerEntry(career, 'Acordo emergencial c/ Conselho', -cut, state.year);
+      moveCash(state, 'loss', -cut, 'Acordo emergencial c/ Conselho');
     }
   }
 
@@ -1254,16 +1253,12 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
 
   const eco = getDivEconomy(club.div);
   const played = findFollowedResultInDate(state, dateResult, club.id);
+  const playedWeek = state.dateIndex - 1;
 
   // Patrocínio + custo operacional em datas de liga (fluxo equilibrado por rodada)
   if (dateResult && dateResult.type === 'league') {
-    const opCost = getOperatingCostPerDate(career.upgrades, club.div);
-    const sponsorPay = career.sponsor ? career.sponsor.perRound : 0;
-    const netRound = sponsorPay - opCost;
-    career.cash += netRound;
-    if (dateResult.round % 6 === 0 && sponsorPay > 0) {
-      addLedgerEntry(career, `Patrocínio vs. Folha (R${dateResult.round + 1})`, netRound, state.year);
-    }
+    moveCash(state, 'payroll', -getRoundCost(career, club.div), '', playedWeek);
+    if (career.sponsor) moveCash(state, 'sponsor', career.sponsor.perRound, '', playedWeek);
   }
 
   let matchOutcome = null;
@@ -1294,21 +1289,24 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
     const stadiumMult = 1 + Math.max(0, (career.upgrades.stadium || 1) - 1) * CAREER_CONFIG.stadiumGateBonusPerLevel;
     const gateMult = CAREER_CONFIG.cardsCatalog[career.activeMatchCard]?.gateMult ?? 1;
     const moraleFactor = 1 + (career.morale || 0) * 0.015;
+    const ticket = CAREER_CONFIG.ticketPrices[career.ticketPrice];
     if (isHome || m.isNeutral) {
       let gate = eco.baseGateReceipt;
       if (played.comp === 'cup') gate += eco.cupGateBonus;
       else if (played.comp === 'supercup') gate += eco.cupGateBonus * 2;
       if (m.isNeutral) gate = Math.round(gate * 0.75);
-      const finalGate = Math.max(25, Math.round((gate * stadiumMult * moraleFactor * gateMult) / 5) * 5);
-      career.cash += finalGate;
-      addLedgerEntry(career, `Bilheteria vs. ${opp?.abbr || 'Rival'}`, finalGate, state.year);
+      const finalGate = Math.max(25, Math.round((gate * stadiumMult * moraleFactor * gateMult * ticket.gateMult) / 5) * 5);
+      moveCash(state, 'gate', finalGate, `Bilheteria vs. ${opp?.abbr || 'Rival'}`, playedWeek);
+      if (isHome && !m.isNeutral) {
+        const demand = moraleFactor * ticket.crowdMult * (played.comp === 'league' ? 1 : 1.3) * (gateMult > 1 ? 1.4 : 1);
+        career.lastCrowd = { ...getCrowd(club.div, career.upgrades.stadium, demand), gate: finalGate, rival: opp.name };
+      }
     }
 
     // Premiação de avanço na Copa
     if (played.comp === 'cup' && outcome === 'V') {
       const cupPrize = CAREER_CONFIG.cupStageWinPrize[played.stage] || 100;
-      career.cash += cupPrize;
-      addLedgerEntry(career, `Prêmio Copa (Fase ${played.stage + 1})`, cupPrize, state.year);
+      moveCash(state, 'prize', cupPrize, `Prêmio Copa (Fase ${played.stage + 1})`, playedWeek);
     }
 
     // Reação de Moral e Confiança
@@ -1324,6 +1322,12 @@ export function processCareerAfterDate(state, dateResult, options = {}) {
     } else {
       career.morale = clamp(career.morale - (diff <= -3 ? 2 : 1), CAREER_CONFIG.minMorale, CAREER_CONFIG.maxMorale);
       career.boardTrust = clamp(career.boardTrust - (diff <= -3 ? 5 : played.comp !== 'league' ? 3 : 3), CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
+    }
+
+    // A torcida reage ao preço do ingresso
+    if (isHome && !m.isNeutral) {
+      const ticketMorale = outcome === 'V' ? ticket.moraleOnWin : -ticket.moraleOnSlip;
+      career.morale = clamp(career.morale + ticketMorale, CAREER_CONFIG.minMorale, CAREER_CONFIG.maxMorale);
     }
 
     // Ultimato ativo (contagem em jogos de liga)
@@ -1445,15 +1449,13 @@ export function settleCareerEndOfSeason(state) {
 
   // Prêmio de classificação
   if (pos === 1) {
-    career.cash += eco.prizeChampion;
     career.managerStats.titles = (career.managerStats.titles || 0) + 1;
     career.boardTrust = clamp(career.boardTrust + 15, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
-    addLedgerEntry(career, `Título ${DIVISIONS_CONFIG[club.div]?.name || 'Liga'}`, eco.prizeChampion, state.year);
+    moveCash(state, 'prize', eco.prizeChampion, `Título ${DIVISIONS_CONFIG[club.div]?.name || 'Liga'}`);
   } else if (metTarget) {
     const prize = eco.prizeTarget * (career.expectation.isBold ? CAREER_CONFIG.yearRequest.boldPrizeMult : 1);
-    career.cash += prize;
     career.boardTrust = clamp(career.boardTrust + 8, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
-    addLedgerEntry(career, 'Premiação de Meta na Liga', prize, state.year);
+    moveCash(state, 'prize', prize, 'Premiação de Meta na Liga');
   } else {
     career.boardTrust = clamp(career.boardTrust - 8, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
   }
@@ -1472,8 +1474,7 @@ export function settleCareerEndOfSeason(state) {
   const extrasMet = extraGoals.filter(goal => goal.status === 'met').length;
   if (extrasMet > 0) {
     const prize = Math.round((eco.prizeTarget * prizeShare * extrasMet) / 10) * 10;
-    career.cash += prize;
-    addLedgerEntry(career, extrasMet === 1 ? '1 meta extra cumprida' : `${extrasMet} metas extras cumpridas`, prize, state.year);
+    moveCash(state, 'prize', prize, extrasMet === 1 ? '1 meta extra cumprida' : `${extrasMet} metas extras cumpridas`);
   }
   career.boardTrust = clamp(
     career.boardTrust + extrasMet * trustMet - (extraGoals.length - extrasMet) * trustMissed,
@@ -1483,11 +1484,9 @@ export function settleCareerEndOfSeason(state) {
   // Cláusula anual do Patrocínio Máster
   if (career.sponsor) {
     if (metTarget && career.sponsor.goalBonus > 0) {
-      career.cash += career.sponsor.goalBonus;
-      addLedgerEntry(career, `Bônus meta: ${career.sponsor.name}`, career.sponsor.goalBonus, state.year);
+      moveCash(state, 'sponsor', career.sponsor.goalBonus, `Bônus meta: ${career.sponsor.name}`);
     } else if (!metTarget && career.sponsor.missPenalty > 0) {
-      career.cash -= career.sponsor.missPenalty;
-      addLedgerEntry(career, `Multa meta: ${career.sponsor.name}`, -career.sponsor.missPenalty, state.year);
+      moveCash(state, 'fine', -career.sponsor.missPenalty, `Multa meta: ${career.sponsor.name}`);
     }
   }
 
@@ -1509,8 +1508,7 @@ function applyYearRequest(state, club) {
   const { cashShare, trustBonus, moraleBonus } = CAREER_CONFIG.yearRequest;
   if (career.yearRequest === 'verba') {
     const bonus = Math.round((getDivEconomy(club.div).startingCash * cashShare) / 10) * 10;
-    career.cash += bonus;
-    addLedgerEntry(career, 'Verba pedida na reunião', bonus, state.year);
+    moveCash(state, 'gain', bonus, 'Verba pedida na reunião');
   } else if (career.yearRequest === 'paciencia') {
     career.boardTrust = clamp(career.boardTrust + trustBonus, CAREER_CONFIG.minTrust, CAREER_CONFIG.maxTrust);
   } else if (career.yearRequest === 'grupo') {
@@ -1533,6 +1531,9 @@ export function prepareCareerForNewSeason(state) {
   career.seasonsAtClub = (career.seasonsAtClub || 1) + 1;
   career.expectation = computeSeasonExpectation(state, club.id);
   career.goals = buildSeasonGoals(state, club);
+  const { byKind } = sumCashMonths(career.cashBook);
+  career.lastYearCash = Object.keys(byKind).length > 0 ? byKind : null;
+  career.cashBook = createCashBook();
   career.sponsor = null;
   career.sponsorOffers = buildSponsorOffers(club.div, state.year);
   career.marketOffers = buildMarketOffers(club, career.upgrades, 0);

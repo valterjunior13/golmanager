@@ -37,6 +37,7 @@ export const uiState = {
   cupView: null,              // null (auto) | 'prelim' | 'final'
   cupPrelimStage: 0,          // 0 | 1 | 2
   cupSearch: '',
+  cashMonth: null,            // null = ano inteiro | 0..11 no livro-caixa da Diretoria
   chartDiv: 0,
   chartFilter: 'all',         // 'top' | 'bottom' | 'neighbors' | 'custom' | 'all'
   chartSelectedIds: [],

@@ -27,11 +27,14 @@ import {
   getMissingCash,
   isPureMode,
   getUpgradeCost,
-  getOperatingCostPerDate,
+  getDivEconomy,
+  getRoundCost,
   getCareerMatchModifiers,
   evaluateClubTransferEligibility,
   computeManagerReputation
 } from './career.js';
+import { getRaisePressure } from './finance.js';
+import { renderCashBookHtml, renderSponsorSectionHtml, renderStadiumCardHtml } from './finance-ui.js';
 import { getStoryProgress } from './story-planner.js';
 import { getBoardVerdict, getGoalsProgress, getYearRequests } from './board-goals.js';
 
@@ -222,7 +225,8 @@ export function renderBoardTabHtml(state) {
   const moraleInfo = getMoraleTone(career.morale);
   const moralePct = Math.round(((career.morale + 10) / 20) * 100);
   const moraleSign = career.morale > 0 ? `+${career.morale}` : String(career.morale);
-  const opCost = getOperatingCostPerDate(career.upgrades, club.div);
+  const roundCost = getRoundCost(career, club.div);
+  const raise = getRaisePressure(career, getDivEconomy(club.div));
   const mods = getCareerMatchModifiers(state, club.id);
   const rep = computeManagerReputation(state);
 
@@ -278,44 +282,6 @@ export function renderBoardTabHtml(state) {
         }).join('')}
       </div>`
     : '';
-
-  // Patrocínio Máster
-  let sponsorSectionHtml = '';
-  if (career.sponsor) {
-    const sp = career.sponsor;
-    sponsorSectionHtml = `
-      <div class="sponsor-card signed">
-        <span class="sponsor-tier-tag">${renderIcon('check', { size: 13 })} CONTRATO ASSINADO • ${escapeHtml(sp.tierLabel)}</span>
-        <div class="sponsor-name">${escapeHtml(sp.name)}</div>
-        <div class="sponsor-desc">${escapeHtml(sp.desc)}</div>
-        <div class="sponsor-terms">
-          <span>Cota por rodada de liga: <strong class="num" style="color:var(--pitch);">+${formatCash(sp.perRound)}</strong></span>
-          <span>Prêmio se bater a meta (${escapeHtml(career.expectation.label)}): <strong class="num" style="color:var(--pitch);">+${formatCash(sp.goalBonus)}</strong></span>
-          <span>Multa se falhar na meta: <strong class="num" style="color:${sp.missPenalty > 0 ? 'var(--red)' : 'var(--text-muted)'};">${sp.missPenalty > 0 ? `-${formatCash(sp.missPenalty)}` : 'Sem multa'}</strong></span>
-        </div>
-      </div>`;
-  } else {
-    sponsorSectionHtml = `
-      <div class="sponsor-offers-grid">
-        ${(career.sponsorOffers || []).map(off => `
-          <div class="sponsor-card">
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              <span class="sponsor-tier-tag">${renderIcon('contract', { size: 13 })} ${escapeHtml(off.tierLabel)}</span>
-              <div class="sponsor-name">${escapeHtml(off.name)}</div>
-              <div class="sponsor-desc">${escapeHtml(off.desc)}</div>
-              <div class="sponsor-terms">
-                <span>Luvas imediatas: <strong class="num" style="color:var(--pitch);">+${formatCash(off.perRound * 2)}</strong></span>
-                <span>Por rodada: <strong class="num">+${formatCash(off.perRound)}</strong></span>
-                <span>Bônus meta: <strong class="num">+${formatCash(off.goalBonus)}</strong></span>
-                <span>Multa falha: <strong class="num" style="color:${off.missPenalty > 0 ? 'var(--red)' : 'var(--text-muted)'};">${off.missPenalty > 0 ? `-${formatCash(off.missPenalty)}` : 'Nenhuma'}</strong></span>
-              </div>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" data-action="choose-sponsor" data-sponsor-id="${escapeHtml(off.id)}">
-              ${renderIcon('contract', { size: 15 })} Assinar Contrato
-            </button>
-          </div>`).join('')}
-      </div>`;
-  }
 
   // Upgrades de Estrutura (4 áreas, Nv 1..4)
   const upgradesHtml = Object.values(CAREER_CONFIG.upgrades).map(cfg => {
@@ -476,7 +442,7 @@ export function renderBoardTabHtml(state) {
           <div class="board-kpi-card">
             <span class="board-kpi-label">${renderIcon('coin', { size: 15 })} Caixa do Clube</span>
             <div class="board-kpi-value num" style="color:${career.cash < 0 ? 'var(--red)' : 'var(--pitch)'};">${formatCash(career.cash)}</div>
-            <span class="board-kpi-sub">Folha/estrutura: <strong>-${formatCash(opCost)}</strong> por rodada de liga.</span>
+            <span class="board-kpi-sub">Folha e estrutura: <strong>-${formatCash(roundCost)}</strong> por rodada de liga${raise > 0 ? `, com ${formatCash(raise)} de aumento porque o cofre está cheio` : ''}.</span>
           </div>
         </div>
 
@@ -497,8 +463,10 @@ export function renderBoardTabHtml(state) {
           <div class="card-title">${renderIcon('contract', { size: 18 })} Patrocínio Máster (${state.year})</div>
           <span style="font-size:12px; color:var(--text-muted);">${career.sponsor ? 'Contrato vigente até o fim do ano' : 'Escolha 1 proposta para financiar a temporada'}</span>
         </div>
-        ${sponsorSectionHtml}
+        ${renderSponsorSectionHtml(career)}
       </div>
+
+      ${renderCashBookHtml(state)}
 
       <div class="grid-equal">
         <div class="card">
@@ -532,34 +500,36 @@ export function renderBoardTabHtml(state) {
       </div>
 
       <div class="grid-equal">
+        ${renderStadiumCardHtml(state, club)}
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">${renderIcon('coin', { size: 18 })} Últimas Movimentações do Caixa</div>
           </div>
           ${ledgerHtml}
         </div>
+      </div>
 
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">${renderIcon('history', { size: 18 })} Currículo do Técnico</div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">${renderIcon('history', { size: 18 })} Currículo do Técnico</div>
+        </div>
+        <div class="save-slot-stats">
+          <div class="save-slot-stat">
+            <span class="save-slot-stat-label">Clubes Comandados</span>
+            <span class="save-slot-stat-value num">${career.managerStats?.clubsManaged || 1}</span>
           </div>
-          <div class="save-slot-stats">
-            <div class="save-slot-stat">
-              <span class="save-slot-stat-label">Clubes Comandados</span>
-              <span class="save-slot-stat-value num">${career.managerStats?.clubsManaged || 1}</span>
-            </div>
-            <div class="save-slot-stat">
-              <span class="save-slot-stat-label">Jogos (V / E / D)</span>
-              <span class="save-slot-stat-value num">${career.managerStats?.matches || 0} (${career.managerStats?.wins || 0}/${career.managerStats?.draws || 0}/${career.managerStats?.losses || 0})</span>
-            </div>
-            <div class="save-slot-stat">
-              <span class="save-slot-stat-label">Títulos na Carreira</span>
-              <span class="save-slot-stat-value num">${career.managerStats?.titles || 0}</span>
-            </div>
-            <div class="save-slot-stat">
-              <span class="save-slot-stat-label">Demissões</span>
-              <span class="save-slot-stat-value num">${career.managerStats?.firings || 0}</span>
-            </div>
+          <div class="save-slot-stat">
+            <span class="save-slot-stat-label">Jogos (V / E / D)</span>
+            <span class="save-slot-stat-value num">${career.managerStats?.matches || 0} (${career.managerStats?.wins || 0}/${career.managerStats?.draws || 0}/${career.managerStats?.losses || 0})</span>
+          </div>
+          <div class="save-slot-stat">
+            <span class="save-slot-stat-label">Títulos na Carreira</span>
+            <span class="save-slot-stat-value num">${career.managerStats?.titles || 0}</span>
+          </div>
+          <div class="save-slot-stat">
+            <span class="save-slot-stat-label">Demissões</span>
+            <span class="save-slot-stat-value num">${career.managerStats?.firings || 0}</span>
           </div>
         </div>
       </div>

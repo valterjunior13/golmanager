@@ -793,6 +793,13 @@ export function migrateState(raw) {
   if (version < 13) {
     // Nada a converter: normalizeCareerState cria as metas do ano em andamento
     version = 13;
+    migrated.saveVersion = 13;
+  }
+
+  // Migração v13 -> v14 (Sprint 14.4 — v1.13.0: livro-caixa por mês, preço do ingresso e público)
+  if (version < 14) {
+    // Nada a converter: normalizeCareerState cria o livro vazio, e ele conta a partir de agora
+    version = 14;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
