@@ -5,7 +5,7 @@
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    Sprint 16.1 (v1.21.0): aqui ficam os controladores e as TVs. O desenho está em visor-draw.js,
    os lances, em visor-plays.js, visor-goals.js, visor-chances.js e visor-parties.js (comemorações),
-   e as cabines, em visor-booths.js.
+   os letreiros, em visor-banners.js, e as cabines, em visor-booths.js e visor-people.js.
    ========================================================================== */
 
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
@@ -160,6 +160,7 @@ export function createMatchVisorController(canvasEl) {
   let kits = resolveMatchKitColors(null, null);
   let sponsors = DEFAULT_SPONSORS;
   let level = MODERN_TV_LEVEL;
+  let channel = 'classico'; // emissora: define os letreiros dos lances
   const ownCamera = createCamera();
   let matchState = {
     minute: 0,
@@ -229,7 +230,7 @@ export function createMatchVisorController(canvasEl) {
   /** Desenha a vinheta no ponto pedido, de 0 a 1. */
   function drawVignette(vignette, progress) {
     if (vignette.scene === 'prematch') {
-      drawPreMatchScene(ctx, tick, kits, vignette.caption);
+      drawPreMatchScene(ctx, tick, kits, vignette.caption, sponsors);
     } else if (vignette.scene === 'goal') {
       drawGoalScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'party') {
@@ -342,6 +343,7 @@ export function createMatchVisorController(canvasEl) {
         sponsors = cfg.sponsorBoards;
       }
       level = cfg.broadcastLevel ?? MODERN_TV_LEVEL;
+      channel = cfg.channel ?? 'classico';
       setupCanvas(canvas);
       ensureRunning();
     },
@@ -393,6 +395,7 @@ export function createMatchVisorController(canvasEl) {
       if (mapped.scene === 'goal') canvas?.parentElement?.style.setProperty('--tv-glow', kits[mapped.side].shirt);
       activeVignette = {
         ...mapped,
+        channel,
         startedAt: now,
         durationMs: scaledDuration
       };
@@ -405,7 +408,7 @@ export function createMatchVisorController(canvasEl) {
       if (!scene) return false;
       const now = performance.now();
       endClip(now);
-      clip = { ...scene, startedAt: now, onEnd };
+      clip = { ...scene, channel, startedAt: now, onEnd };
       ensureRunning();
       return true;
     },

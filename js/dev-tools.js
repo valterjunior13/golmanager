@@ -290,7 +290,8 @@ function mountPreviewVisor() {
     homeClub: clubH,
     awayClub: clubA,
     sponsorBoards: getVisorSponsorBoards(),
-    broadcastLevel: devState.visor.level
+    broadcastLevel: devState.visor.level,
+    channel: devState.visor.channel
   });
   previewVisorCtrl.setMatchState({
     minute: 32,

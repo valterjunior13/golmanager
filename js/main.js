@@ -315,7 +315,8 @@ function mountMatchVisor(live) {
     awayClub: clubA,
     kitChoice: live.kitChoice,
     sponsorBoards: getVisorSponsorBoards(),
-    broadcastLevel: getBroadcastLevel(state)
+    broadcastLevel: getBroadcastLevel(state),
+    channel: uiState.commentatorStyle
   });
   syncVisorMatchState(live);
 

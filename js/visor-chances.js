@@ -3,6 +3,7 @@
    Cada lance tem mais de uma cena (`take`); quem escolhe é js/commentary.js, junto com a frase.
    ========================================================================== */
 
+import { drawPlayBanner } from './visor-banners.js';
 import {
   arc, drawBall, drawBoxEnd, drawOverlay, drawPlayer, drawSideGoalPost, drawStadiumBackdrop, getSides, INK, LOOKS, mix,
   part, pxRect, pxText
@@ -16,17 +17,8 @@ function drawSparks(ctx, x, y, tick) {
   }
 }
 
-function drawPanel(ctx, text, color, textColor = '#ffffff') {
-  drawOverlay(ctx, 176, 128, 20, () => {
-    pxRect(ctx, 40, 20, 176, 24, '#090f1d');
-    pxRect(ctx, 42, 22, 172, 20, color);
-    pxText(ctx, text, 128, 32, textColor, 9.5, 'center');
-  });
-}
-
 const SAVE_COLOR = '#0284c7';
 const POST_COLOR = '#b45309';
-const POST_TEXT = '#fef08a';
 const getShake = (progress, from, to, tick) => (progress >= from && progress < to ? (Math.floor(tick) % 2 ? 1.5 : -1.5) : 0);
 
 function drawPostHit(ctx, progress, tick, kits, v, sponsors) {
@@ -63,11 +55,7 @@ function drawPostHit(ctx, progress, tick, kits, v, sponsors) {
   }
 
   if (progress >= hitT) {
-    drawOverlay(ctx, 144, 128, 20, () => {
-      pxRect(ctx, 56, 20, 144, 24, '#090f1d');
-      pxRect(ctx, 58, 22, 140, 20, '#b45309');
-      pxText(ctx, 'NA TRAVE!!', 128, 32, '#fef08a', 10.5, 'center');
-    });
+    drawPlayBanner(ctx, v.channel, 'NA TRAVE!!', POST_COLOR, part(progress, hitT, 1), tick);
   }
 }
 
@@ -102,11 +90,7 @@ function drawFlyingSave(ctx, progress, tick, kits, v, sponsors) {
     if (progress < 0.68) {
       pxRect(ctx, 224, 71, 8, 8, 'rgba(255,255,255,0.75)');
     }
-    drawOverlay(ctx, 160, 128, 20, () => {
-      pxRect(ctx, 48, 20, 160, 24, '#090f1d');
-      pxRect(ctx, 50, 22, 156, 20, '#0284c7');
-      pxText(ctx, `DEFESACA ${defKit.abbr}!`, 128, 32, '#ffffff', 9.5, 'center');
-    });
+    drawPlayBanner(ctx, v.channel, `DEFESACA ${defKit.abbr}!`, SAVE_COLOR, part(progress, saveT, 1), tick);
   }
 }
 
@@ -132,7 +116,7 @@ function drawTipOver(ctx, progress, tick, kits, v, sponsors) {
   const t = part(progress, hitT, 0.72);
   drawBall(ctx, mix(234, 250, t), arc(66, 46, t, 14), tick * 0.7);
   if (progress < 0.56) drawSparks(ctx, 235, 65, tick);
-  drawPanel(ctx, 'NA PONTA DOS DEDOS!', SAVE_COLOR);
+  drawPlayBanner(ctx, v.channel, 'NA PONTA DOS DEDOS!', SAVE_COLOR, part(progress, hitT, 1), tick);
 }
 
 /** Cara a cara: o goleiro sai do gol, abre os braços e a bola explode nele. */
@@ -154,7 +138,7 @@ function drawBlock(ctx, progress, tick, kits, v, sponsors) {
     const t = part(progress, hitT, 1);
     drawBall(ctx, mix(193, 148, t), arc(88, 112, t, 46), tick * 0.7);
     if (progress < 0.6) drawSparks(ctx, 194, 88, tick);
-    drawPanel(ctx, 'FECHOU O ANGULO!', SAVE_COLOR);
+    drawPlayBanner(ctx, v.channel, 'FECHOU O ANGULO!', SAVE_COLOR, part(progress, hitT, 1), tick);
   }
 }
 
@@ -178,7 +162,7 @@ function drawCatch(ctx, progress, tick, kits, v, sponsors) {
   drawBall(ctx, keeperX - 1, ballY, 0);
   pxRect(ctx, keeperX - 5, ballY, 2, 2.5, '#f8fafc');
   pxRect(ctx, keeperX + 2.5, ballY, 2, 2.5, '#f8fafc');
-  drawPanel(ctx, 'SEGURA FIRME!', SAVE_COLOR);
+  drawPlayBanner(ctx, v.channel, 'SEGURA FIRME!', SAVE_COLOR, part(progress, hitT, 1), tick);
 }
 
 /** Chute de longe no travessão, e a bola volta para o campo. */
@@ -204,7 +188,7 @@ function drawBarHit(ctx, progress, tick, kits, v, sponsors) {
   const t = part(progress, hitT, 0.94);
   drawBall(ctx, mix(236, 184, t), arc(56, 106, t, 34), tick * 0.7);
   if (progress < 0.6) drawSparks(ctx, 236, 59, tick);
-  drawPanel(ctx, 'NO TRAVESSAO!', POST_COLOR, POST_TEXT);
+  drawPlayBanner(ctx, v.channel, 'NO TRAVESSAO!', POST_COLOR, part(progress, hitT, 1), tick);
 }
 
 /** Bate na trave, corre pela linha e o zagueiro tira. */
@@ -234,7 +218,7 @@ function drawLineClearance(ctx, progress, tick, kits, v, sponsors) {
     const t = part(progress, clearT, 1);
     drawBall(ctx, mix(233, 150, t), arc(101, 96, t, 46), tick);
   }
-  drawPanel(ctx, isRolling ? 'NA TRAVE...' : 'TIRARAM NA LINHA!', POST_COLOR, POST_TEXT);
+  drawPlayBanner(ctx, v.channel, isRolling ? 'NA TRAVE...' : 'TIRARAM NA LINHA!', POST_COLOR, part(progress, hitT, 1), tick);
 }
 
 /** Para fora: a bola vai parar na torcida, que devolve. */

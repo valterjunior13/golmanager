@@ -4,34 +4,22 @@
    js/commentary.js junto com a frase; a comemoração fica em js/visor-parties.js.
    ========================================================================== */
 
+import { drawGoalBanner } from './visor-banners.js';
 import {
-  arc, camera, cleanAscii, drawBall, drawBoxEnd, drawOverlay, drawPlayer, drawSideGoalPost, drawStadiumBackdrop, getLum,
-  getSides, LOGICAL_W, mix, part, pxRect, pxText
+  arc, camera, drawBall, drawBoxEnd, drawPlayer, drawSideGoalPost, drawStadiumBackdrop, getSides, LOGICAL_W, mix, part,
+  pxRect
 } from './visor-draw.js';
 
-/** Clarão na rede, confete e letreiro do gol. */
-function drawGoalBanner(ctx, tick, atkKit, v, isFresh) {
-  if (isFresh) {
-    pxRect(ctx, 234, 62, 18, 42, 'rgba(250, 204, 21, 0.38)');
-  }
+/** Clarão na rede, confete e o letreiro da emissora. `hitT` é o ponto da cena em que a bola entra. */
+function drawGoalFestivity(ctx, progress, hitT, tick, atkKit, v) {
+  if (progress < hitT + 0.15) pxRect(ctx, 234, 62, 18, 42, 'rgba(250, 204, 21, 0.38)');
   const confettiColors = [atkKit.shirt, atkKit.trim, '#facc15', '#ffffff'];
   for (let i = 0; i < 24; i++) {
-    const cx = (i * 19 + tick * 3) % LOGICAL_W;
-    const cy = (i * 13 + tick * 2) % 90;
-    pxRect(ctx, cx, cy, 3, 2, confettiColors[i % confettiColors.length]);
+    const x = (i * 19 + tick * 3) % LOGICAL_W;
+    const y = (i * 13 + tick * 2) % 90;
+    pxRect(ctx, x, y, 3, 2, confettiColors[i % confettiColors.length]);
   }
-
-  const bannerBg = atkKit.shirt;
-  const bannerFg = getLum(bannerBg) > 165 ? '#0f172a' : '#ffffff';
-  drawOverlay(ctx, 212, 128, 18, () => {
-    pxRect(ctx, 22, 18, 212, 30, '#090f1d');
-    pxRect(ctx, 24, 20, 208, 26, bannerBg);
-    pxRect(ctx, 24, 20, 208, 2, '#facc15');
-    pxRect(ctx, 24, 44, 208, 2, '#facc15');
-    pxText(ctx, `GOOOOL DO ${atkKit.abbr}!`, 128, 30, bannerFg, 11, 'center', getLum(bannerBg) <= 165);
-    const subTxt = v.actor ? `${cleanAscii(v.actor)} ${v.min}'` : `${v.min}'`;
-    pxText(ctx, subTxt, 128, 40, '#fef08a', 7.5, 'center');
-  });
+  drawGoalBanner(ctx, v, atkKit, part(progress, hitT, 1), tick);
 }
 
 const drawBallInNet = (ctx, tick) => drawBall(ctx, 241, 84 + Math.sin(tick * 0.5) * 3, tick * 0.6);
@@ -130,7 +118,7 @@ function drawClassicGoal(ctx, progress, tick, kits, v, sponsors) {
   // Bola no fundo da rede após o impacto
   drawBall(ctx, scored ? 241 : ballX, scored ? 82 + Math.sin(tick * 0.5) * 3 : ballY, tick * 0.6, 1);
 
-  if (scored) drawGoalBanner(ctx, tick, atkKit, v, progress < 0.72);
+  if (scored) drawGoalFestivity(ctx, progress, hitT, tick, atkKit, v);
 }
 
 /** Tabela: toca, recebe na frente e bate colocado. */
@@ -149,7 +137,7 @@ function drawOneTwoGoal(ctx, progress, tick, kits, v, sponsors) {
 
   if (scored) {
     drawBallInNet(ctx, tick);
-    drawGoalBanner(ctx, tick, atk, v, progress < hitT + 0.14);
+    drawGoalFestivity(ctx, progress, hitT, tick, atk, v);
   } else if (progress < 0.12) {
     drawBall(ctx, x + 7, y - 2, tick * 0.5);
   } else if (progress < 0.24) {
@@ -179,7 +167,7 @@ function drawChipGoal(ctx, progress, tick, kits, v, sponsors) {
 
   if (scored) {
     drawBallInNet(ctx, tick);
-    drawGoalBanner(ctx, tick, atk, v, progress < hitT + 0.14);
+    drawGoalFestivity(ctx, progress, hitT, tick, atk, v);
   } else if (progress < kickT) {
     drawBall(ctx, strikerX + 7, 90, tick * 0.5);
   } else {
@@ -206,7 +194,7 @@ function drawCornerGoal(ctx, progress, tick, kits, v, sponsors) {
 
   if (scored) {
     drawBallInNet(ctx, tick);
-    drawGoalBanner(ctx, tick, atk, v, progress < hitT + 0.14);
+    drawGoalFestivity(ctx, progress, hitT, tick, atk, v);
     return;
   }
   if (progress < 0.12) {
@@ -233,7 +221,7 @@ function drawBlunderGoal(ctx, progress, tick, kits, v, sponsors) {
 
   if (scored) {
     drawBallInNet(ctx, tick);
-    drawGoalBanner(ctx, tick, atk, v, progress < hitT + 0.14);
+    drawGoalFestivity(ctx, progress, hitT, tick, atk, v);
     return;
   }
   const t = part(progress, 0.1, hitT);

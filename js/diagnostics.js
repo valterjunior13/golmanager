@@ -1743,7 +1743,7 @@ function validateVisorAndPenalties(state, errors) {
   const sampleOutcomes = ['goal', 'save', 'post', 'miss'];
   for (const styleId of COMMENTATOR_ORDER) {
     const cap = getPreMatchVisorCaption(tieSess, styleId);
-    if (!cap || !cap.channelName || !cap.line1 || !cap.line2) {
+    if (!cap || cap.style !== styleId || !cap.line1 || !cap.line2) {
       errors.push(`[Visor] Legenda pré-jogo inválida no canal "${styleId}".`);
     }
     for (const outcome of sampleOutcomes) {

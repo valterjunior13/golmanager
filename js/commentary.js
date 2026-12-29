@@ -163,43 +163,21 @@ export function getVisorSponsorBoards() {
   }));
 }
 
+/** Segunda linha da cabine do pré-jogo, por emissora e tipo de jogo. */
+const BOOTH_LINES = {
+  classico: { final: 'GRANDE DECISAO EM CAMPO NEUTRO!', knockout: 'DUELO ELIMINATORIO HOJE!', regular: 'HAJA CORACAO NO GRAMADO!' },
+  debochado: { final: 'VALE TACA! SEGURA O CHAT!', knockout: 'MATA-MATA SEM CHORO!', regular: 'PROMESSA DE RESENHA!' },
+  radio: { final: 'CORACAO A MIL NA DECISAO!', knockout: 'SEGURA O FOLEGO QUE VAI ROLAR!', regular: 'SEGURA O FOLEGO QUE VAI ROLAR!' }
+};
+
 /**
  * Legenda curta exibida na vinheta de pré-jogo da cabine no visor pixel-art.
  */
 export function getPreMatchVisorCaption(session, styleId = 'classico') {
   const style = getStyleKey(styleId);
-  const homeAbbr = (session?.homeAbbr || 'MAN').toUpperCase();
-  const awayAbbr = (session?.awayAbbr || 'VIS').toUpperCase();
-  const isFinal = Boolean(session?.isNeutral);
-  const isKo = Boolean(session?.isKnockout);
-
-  if (style === 'debochado') {
-    return {
-      style,
-      channelName: 'JOSETV AO VIVO',
-      hostLabel: 'LIVE DA RESENHA',
-      line1: `${homeAbbr} x ${awayAbbr} NO AR!`,
-      line2: isFinal ? 'VALE TACA! SEGURA O CHAT!' : isKo ? 'MATA-MATA SEM CHORO!' : 'PROMESSA DE RESENHA!'
-    };
-  }
-
-  if (style === 'radio') {
-    return {
-      style,
-      channelName: 'TRANSATLANTICA 100,3',
-      hostLabel: 'CABINE DE RADIO',
-      line1: `ALO OUVINTE: ${homeAbbr} x ${awayAbbr}!`,
-      line2: isFinal ? 'CORACAO A MIL NA DECISAO!' : 'SEGURA O FOLEGO QUE VAI ROLAR!'
-    };
-  }
-
-  return {
-    style,
-    channelName: 'REDE BLOB ESPORTES',
-    hostLabel: 'TRANSMISSAO OFICIAL',
-    line1: `BEM-VINDOS: ${homeAbbr} x ${awayAbbr}`,
-    line2: isFinal ? 'GRANDE DECISAO EM CAMPO NEUTRO!' : isKo ? 'DUELO ELIMINATORIO HOJE!' : 'HAJA CORACAO NO GRAMADO!'
-  };
+  const line1 = `${(session?.homeAbbr || 'MAN').toUpperCase()} x ${(session?.awayAbbr || 'VIS').toUpperCase()}`;
+  const occasion = session?.isNeutral ? 'final' : session?.isKnockout ? 'knockout' : 'regular';
+  return { style, line1, line2: BOOTH_LINES[style][occasion] };
 }
 
 /* ==========================================================================
