@@ -28,7 +28,7 @@ import {
   generatePreMatchIntro,
   joinPhraseQueue
 } from './commentary.js';
-import { SQUARE_W, resolveMatchKitColors } from './match-canvas.js';
+import { SQUARE_W, resolveMatchKitColors } from './visor-draw.js';
 import { BROADCAST_LEVELS, getBroadcastLevel } from './broadcast.js';
 import { getClubKits, renderShirtSvg, renderShortsSvg } from './kits.js';
 import {
@@ -352,11 +352,25 @@ export function stopLiveTimer() {
   }
 }
 
-function renderCommentaryFeedItemsHtml(feed) {
+function renderFeedPlayButtonHtml(index, minBadge, isPlaying, isLocked) {
+  const title = isLocked ? 'Disponível depois da disputa de pênaltis' : 'Ver o lance de novo';
+  return `<button type="button" class="feed-play ${isPlaying ? 'is-playing' : ''}" data-action="watch-feed-play" data-feed-index="${index}" title="${title}" aria-label="${title} (${minBadge})" ${isLocked ? 'disabled' : ''}>${renderIcon('play', { size: 15 })}</button>`;
+}
+
+/** Destaca na lista o lance que está passando no visor. */
+export function markFeedPlay(live) {
+  const playing = String(live.feed.indexOf(live.clipItem));
+  document.querySelectorAll('#matchCommentaryFeed .feed-play').forEach(btn => {
+    btn.classList.toggle('is-playing', btn.dataset.feedIndex === playing);
+  });
+}
+
+function renderCommentaryFeedItemsHtml({ feed, clipItem, matchSession }) {
   if (!Array.isArray(feed) || feed.length === 0) {
     return '<div class="feed-empty">Aguardando o apito inicial...</div>';
   }
-  return feed.map(item => {
+  const isLocked = Boolean(matchSession?.inPenalties);
+  return feed.map((item, index) => {
     const minBadge = item.type === 'penalty_kick' ? 'PÊN' : (item.min > 0 ? `${item.min}'` : 'PRÉ');
     const toneCls = item.tone ? `feed-tone-${item.tone}` : 'feed-tone-neutral';
     const iconHtml = item.icon
@@ -366,6 +380,7 @@ function renderCommentaryFeedItemsHtml(feed) {
       <div class="feed-item ${toneCls}">
         <span class="feed-min num">${minBadge}</span>
         <span class="feed-text">${iconHtml}${renderTextWithIcons(item.text, 16)}</span>
+        ${item.play ? renderFeedPlayButtonHtml(index, minBadge, item === clipItem, isLocked) : ''}
       </div>`;
   }).join('');
 }
@@ -1036,7 +1051,7 @@ export function renderInteractiveMatchScreen(state, live) {
           <button type="button" class="btn btn-sm" id="btnToggleMatchFeed" data-action="toggle-match-feed" aria-expanded="${!uiState.feedCollapsed}">${getFeedToggleLabel()}</button>
         </div>
         <div class="commentary-feed ${uiState.feedCollapsed ? 'hidden' : ''}" id="matchCommentaryFeed">
-          ${renderCommentaryFeedItemsHtml(live.feed)}
+          ${renderCommentaryFeedItemsHtml(live)}
         </div>
       </div>
 
@@ -1237,7 +1252,7 @@ export function updateLiveView(state) {
     if (live.feedDirty) {
       const feedEl = document.getElementById('matchCommentaryFeed');
       if (feedEl) {
-        feedEl.innerHTML = renderCommentaryFeedItemsHtml(live.feed);
+        feedEl.innerHTML = renderCommentaryFeedItemsHtml(live);
       }
       live.feedDirty = false;
     }

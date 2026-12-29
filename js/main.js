@@ -67,6 +67,7 @@ import {
   publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
+import { mapPlayToClip } from './visor-plays.js';
 import { buyNextGear, chooseGear, getBroadcastLevel } from './broadcast.js';
 import { downloadTextFile } from './download.js';
 import { readSelectedClub, readStrengthChoice } from './strength-choice.js';
@@ -129,6 +130,7 @@ import {
   refreshPreMatchIntro,
   setMatchKitChoice,
   getFeedToggleLabel,
+  markFeedPlay,
   getOthersToggleLabel,
   stopLiveTimer,
   openClubModal,
@@ -293,6 +295,7 @@ function renderMatchScreenFromTop() {
 }
 
 function mountMatchVisor(live) {
+  if (live) live.clipItem = null;
   if (matchVisorCtrl) {
     matchVisorCtrl.destroy();
     matchVisorCtrl = null;
@@ -659,7 +662,7 @@ function runNextPenaltyKick() {
 
     curLive.matchSession.penaltyKickIndex += 1;
     const line = narratePenaltyKick(kick, curLive.matchSession, uiState.commentatorStyle);
-    pushFeedLines(curLive, [line]);
+    pushFeedLines(curLive, [{ ...line, play: { type: 'penalty_kick', kick } }]);
 
     if (kick.outcome === 'goal') {
       playGoalSound(kick.side === curLive.matchSession.userSide);
@@ -728,6 +731,39 @@ function pushFeedLines(live, lines) {
   live.feedDirty = true;
 }
 
+/** Narra o lance na lista. A linha principal guarda o lance, quando ele tem cena para rever. */
+function narrateToFeed(live, ev) {
+  const lines = narrateMatchEvent(ev, live.matchSession, uiState.commentatorStyle);
+  if (lines.length > 0 && mapPlayToClip(ev)) lines[0].play = ev;
+  pushFeedLines(live, lines);
+}
+
+/** Revê no visor um lance da lista. O relógio espera: tickLiveSimulation não anda enquanto houver `clipItem`. */
+function watchFeedPlay(index) {
+  const live = uiState.live;
+  const item = live?.feed[index];
+  if (!item?.play || !matchVisorCtrl || live.matchSession?.inPenalties) return;
+  const isSameItem = live.clipItem === item;
+  playClickSound();
+  matchVisorCtrl.stopClip();
+  if (isSameItem) return;
+
+  live.clipItem = item;
+  matchVisorCtrl.playClip(item.play, () => {
+    live.clipItem = null;
+    markFeedPlay(live);
+  });
+  markFeedPlay(live);
+
+  const stage = document.querySelector('.match-visor-stage');
+  if (!stage) return;
+  // O topo do jogo é fixo e cobre parte da janela
+  const { top, bottom } = stage.getBoundingClientRect();
+  const headerBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+  if (top >= headerBottom && bottom <= window.innerHeight) return;
+  window.scrollBy({ top: top - headerBottom - 12, behavior: 'smooth' });
+}
+
 function advanceParallelMatchesToMinute(live, targetMinute) {
   let anyGoal = false;
   live.matches.forEach(lm => {
@@ -765,8 +801,7 @@ function finishLiveSimulation(options = {}) {
     const importantTypes = new Set(['goal', 'red_card', 'penalties', 'fulltime']);
     for (const ev of finalRes.extraEvents) {
       if (!wasSkipped || importantTypes.has(ev.type)) {
-        const lines = narrateMatchEvent(ev, s, uiState.commentatorStyle);
-        pushFeedLines(live, lines);
+        narrateToFeed(live, ev);
       }
     }
 
@@ -853,7 +888,7 @@ function finishLiveSimulation(options = {}) {
 
 function tickLiveSimulation() {
   const live = uiState.live;
-  if (!live || live.paused || live.completed) return;
+  if (!live || live.paused || live.completed || live.clipItem) return;
   if (live.matchSession?.inPenalties) return;
 
   live.minute += 1;
@@ -891,8 +926,7 @@ function tickLiveSimulation() {
         matchVisorCtrl.triggerEvent(ev);
       }
 
-      const lines = narrateMatchEvent(ev, s, uiState.commentatorStyle);
-      pushFeedLines(live, lines);
+      narrateToFeed(live, ev);
     }
 
     advanceParallelMatchesToMinute(live, live.minute);
@@ -1007,6 +1041,7 @@ function toggleLivePause() {
     kickOffLiveMatch();
     return;
   }
+  matchVisorCtrl?.stopClip();
 
   if (live.matchSession?.inPenalties) {
     live.paused = !live.paused;
@@ -1771,7 +1806,12 @@ function setupEventListeners() {
       case 'visor-click':
         if (matchVisorCtrl) {
           matchVisorCtrl.skipPreMatch();
+          matchVisorCtrl.stopClip();
         }
+        break;
+
+      case 'watch-feed-play':
+        watchFeedPlay(Number(target.dataset.feedIndex));
         break;
 
       case 'toggle-match-feed': {

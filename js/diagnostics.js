@@ -86,10 +86,8 @@ import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
-import {
-  resolveMatchKitColors,
-  mapEventToVisorScene
-} from './match-canvas.js';
+import { resolveMatchKitColors } from './visor-draw.js';
+import { mapEventToVisorScene, mapPlayToClip } from './visor-plays.js';
 import {
   createNewUniverse,
   injectClubIntoExistingState,
@@ -1792,6 +1790,13 @@ function validateVisorAndPenalties(state, errors) {
   ];
   if (mappedSamples.some(v => !v || !v.scene || typeof v.priority !== 'number')) {
     errors.push('[Visor] Mapeamento de eventos para vinhetas pixel-art falhou.');
+  }
+
+  // Só lance com cena própria pode ser revisto pelo lance a lance
+  const watchable = [{ type: 'goal', kind: 'header' }, { type: 'chance', kind: 'save' }, { type: 'red_card' }, { type: 'penalty_kick', kick: {} }];
+  const unwatchable = [{ type: 'halftime' }, { type: 'fulltime' }, { type: 'tactical_hint' }, null];
+  if (!watchable.every(play => mapPlayToClip(play)?.durationMs > 0) || unwatchable.some(mapPlayToClip)) {
+    errors.push('[Visor] Seleção dos lances que podem ser revistos falhou.');
   }
 
   return {

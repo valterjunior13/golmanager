@@ -99,6 +99,7 @@ import {
   refreshPreMatchIntro,
   setMatchKitChoice,
   getFeedToggleLabel,
+  markFeedPlay,
   getOthersToggleLabel,
   stopLiveTimer,
   renderPauseButtonInner,
@@ -133,6 +134,7 @@ export {
   refreshPreMatchIntro,
   setMatchKitChoice,
   getFeedToggleLabel,
+  markFeedPlay,
   getOthersToggleLabel,
   stopLiveTimer,
   updateLiveView

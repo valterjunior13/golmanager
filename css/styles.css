@@ -2249,6 +2249,29 @@ button, select, input {
   flex: 1;
   color: var(--text-main);
 }
+/* Rever o lance no visor (Sprint 16.1) */
+.feed-play {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  margin: -3px 0;
+  padding: 0;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+.feed-play:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--gold); }
+.feed-play:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.feed-play.is-playing,
+.feed-play.is-playing:hover:not(:disabled) { background: var(--gold); border-color: var(--gold); }
+.feed-play:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (pointer: coarse) {
+  .feed-play { width: 44px; height: 40px; }
+}
 .feed-tone-goal {
   background: linear-gradient(90deg, var(--pitch-glow), var(--bg-card));
   border-left-color: var(--pitch);

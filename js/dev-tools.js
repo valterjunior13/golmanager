@@ -752,6 +752,8 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn btn-danger" data-dev-action="visor-event" data-ev="red">Expulsão</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="halftime">Intervalo</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime">Fim de Jogo</button>
+        <button type="button" class="btn" data-dev-action="visor-clip" data-clip="goal">Rever Gol (Replay)</button>
+        <button type="button" class="btn" data-dev-action="visor-clip" data-clip="penalty">Rever Pênalti (Replay)</button>
       </div>
     </div>
 
@@ -1457,6 +1459,15 @@ function bindDevListeners() {
         } else if (kind === 'fulltime') {
           previewVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
         }
+        break;
+      }
+
+      case 'visor-clip': {
+        if (!previewVisorCtrl) mountPreviewVisor();
+        const kick = { round: 1, side: 'home', scorer: 'Rafael', scored: true, outcome: 'goal', targetCorner: 'left', keeperDive: 'right', phAfter: 1, paAfter: 0 };
+        previewVisorCtrl?.playClip(actBtn.dataset.clip === 'penalty'
+          ? { type: 'penalty_kick', kick }
+          : { type: 'goal', side: 'home', kind: 'header', scorer: 'Gabriel', min: 38 });
         break;
       }
 
