@@ -846,9 +846,9 @@ function renderStandingsTable(state, divIdx, compact = false) {
       <tr class="${zoneCls} ${isFollowed ? 'followed-row' : ''}">
         <td class="pos-cell num">${pos}</td>
         <td class="left">
-          <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}">
+          <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}" title="${escapeHtml(club.name)}">
             ${renderCrest(club, 22)}
-            <span class="club-link">${escapeHtml(club.name)}</span>
+            ${renderResponsiveClubName(club, 'club-link')}
           </div>
         </td>
         <td class="num"><strong>${row.pts}</strong></td>
@@ -856,11 +856,11 @@ function renderStandingsTable(state, divIdx, compact = false) {
         <td class="num">${row.v}</td>
         <td class="num">${row.e}</td>
         <td class="num">${row.d}</td>
-        <td class="num">${row.gp}</td>
-        <td class="num">${row.gc}</td>
+        <td class="num col-extra">${row.gp}</td>
+        <td class="num col-extra">${row.gc}</td>
         <td class="num">${sg > 0 ? '+' + sg : sg}</td>
-        <td class="num">${pct}%</td>
-        <td><div class="form-dots">${formHtml || '<span style="color:var(--text-dim)">—</span>'}</div></td>
+        <td class="num col-extra">${pct}%</td>
+        <td class="col-extra"><div class="form-dots">${formHtml || '<span style="color:var(--text-dim)">—</span>'}</div></td>
       </tr>`;
   }).join('');
 
@@ -869,7 +869,7 @@ function renderStandingsTable(state, divIdx, compact = false) {
 
   return `
     <div class="table-wrap">
-      <table class="${compact ? 'table-compact' : ''}">
+      <table class="${compact ? 'table-compact' : 'table-standings'}">
         <thead>
           <tr>
             <th>#</th>
@@ -877,7 +877,7 @@ function renderStandingsTable(state, divIdx, compact = false) {
             <th>P</th>
             <th>J</th>
             <th>V</th>
-            ${compact ? '<th>SG</th>' : '<th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th><th>%</th><th>Forma</th>'}
+            ${compact ? '<th>SG</th>' : '<th>E</th><th>D</th><th class="col-extra">GP</th><th class="col-extra">GC</th><th>SG</th><th class="col-extra">%</th><th class="col-extra">Forma</th>'}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>

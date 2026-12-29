@@ -4016,7 +4016,7 @@ select.input-select.input-select-sm {
    RESPONSIVIDADE (TABLET & CELULAR 360px+)
    ========================================================================== */
 @media (max-width: 1024px) {
-  .grid-2, .grid-equal { grid-template-columns: 1fr; }
+  .grid-2, .grid-equal { grid-template-columns: minmax(0, 1fr); }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -4251,12 +4251,24 @@ select.input-select.input-select-sm {
   }
 }
 
-@media (max-width: 480px) {
-  /* Mini-tabela lateral na Central: cabe inteira sem rolagem horizontal */
-  table.table-compact .club-label-full {
+@media (max-width: 760px) {
+  /* Aba Tabelas: só o essencial, para caber sem rolagem horizontal */
+  .table-standings .col-extra {
     display: none;
   }
-  table.table-compact .club-label-short {
+  .table-standings th,
+  .table-standings td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Classificação na Central e na aba Tabelas: a sigla no lugar do nome evita rolagem horizontal */
+  :is(.table-compact, .table-standings) .club-label-full {
+    display: none;
+  }
+  :is(.table-compact, .table-standings) .club-label-short {
     display: inline;
     font-weight: 800;
   }
