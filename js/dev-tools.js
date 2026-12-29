@@ -746,6 +746,9 @@ function renderVisorTabHtml(state) {
       <div class="dev-section-title"><span>Disparar Vinhetas &amp; Lances</span></div>
       <div class="dev-btn-grid">
         <button type="button" class="btn btn-primary" data-dev-action="visor-prematch">Cabine Pré-Jogo</button>
+        <button type="button" class="btn" data-dev-action="visor-openplay" data-momentum="50">Jogo Corrido</button>
+        <button type="button" class="btn" data-dev-action="visor-openplay" data-momentum="85">Corrido: Pressão da Casa</button>
+        <button type="button" class="btn" data-dev-action="visor-openplay" data-momentum="15">Corrido: Pressão de Fora</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed">Gol Colocado</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="long_shot">Golaço Longe</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="header">Gol Cabeça</button>
@@ -1477,6 +1480,12 @@ function bindDevListeners() {
         } else if (kind === 'fulltime') {
           previewVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
         }
+        break;
+      }
+
+      case 'visor-openplay': {
+        mountPreviewVisor();
+        previewVisorCtrl?.setMatchState({ momentum: Number(actBtn.dataset.momentum) });
         break;
       }
 

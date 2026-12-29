@@ -1,7 +1,7 @@
 /* ==========================================================================
    CAMISAS E CALÇÕES DOS CLUBES (zero DOM)
    Guarda só a configuração; o SVG da Oficina e os pixels do visor saem dela.
-   club.kits = { k1, k2, gk } só existe se alguém editou as camisas. Sem ele,
+   club.kits = { k1, k2 } só existe se alguém editou as camisas. Sem ele,
    getClubKits tira os uniformes do escudo.
 
    Uniforme: {
@@ -50,13 +50,8 @@ export const KIT_COLORS = [
   { hex: '#ec4899', label: 'Rosa' }
 ];
 
-export const KEEPER_COLORS = [
-  { id: 'rosa',    hex: '#f472b6', label: 'Rosa' },
-  { id: 'azul',    hex: '#7dd3fc', label: 'Azul-bebê' },
-  { id: 'laranja', hex: '#f97316', label: 'Laranja' },
-  { id: 'roxo',    hex: '#8b5cf6', label: 'Roxo' },
-  { id: 'verde',   hex: '#39ff14', label: 'Verde fluorescente' }
-];
+/** Em toda partida, um goleiro joga de laranja e o outro, de roxo. */
+export const KEEPER_COLORS = ['#f97316', '#8b5cf6'];
 
 const DESIGN_MAP = new Map(KIT_DESIGNS.map(d => [d.id, d]));
 const STRIPE_COUNT = { f: 11, m: 7, l: 5 };
@@ -99,7 +94,7 @@ export function normalizeClubKits(raw) {
   const k1 = normalizeKit(raw?.k1);
   const k2 = normalizeKit(raw?.k2);
   if (!k1 || !k2) return null;
-  return { k1, k2, gk: KEEPER_COLORS.some(k => k.id === raw.gk) ? raw.gk : pickKeeperColorId([k1, k2]) };
+  return { k1, k2 };
 }
 
 /* ==========================================================================
@@ -189,13 +184,6 @@ export function getKitToneDistance(kitA, kitB) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-/** Cor de goleiro mais diferente das camisas informadas. */
-export function pickKeeperColorId(kits, otherHexes = []) {
-  const taken = [...kits.flatMap(k => k.c), ...otherHexes];
-  const gap = hex => Math.min(...taken.map(t => colorDistanceRgb(hex, t)));
-  return KEEPER_COLORS.reduce((best, k) => (gap(k.hex) > gap(best.hex) ? k : best)).id;
-}
-
 /* ==========================================================================
    UNIFORMES TIRADOS DO ESCUDO
    ========================================================================== */
@@ -224,7 +212,7 @@ export function deriveKitsFromCrest(club) {
   const options = [...colors.slice(1), WHITE, BLACK].map(plain);
   const k2 = options.find(k => getKitDistance(k, k1) >= SIMILAR_KIT_DISTANCE) ||
     options.reduce((best, k) => (getKitDistance(k, k1) > getKitDistance(best, k1) ? k : best));
-  return { k1, k2, gk: pickKeeperColorId([k1, k2]) };
+  return { k1, k2 };
 }
 
 /** Uniformes que o clube usa: os editados ou, sem edição, os tirados do escudo. */
@@ -232,10 +220,8 @@ export function getClubKits(club) {
   return normalizeClubKits(club?.kits) || deriveKitsFromCrest(club);
 }
 
-export const getKeeperHex = id => (KEEPER_COLORS.find(k => k.id === id) || KEEPER_COLORS[0]).hex;
-
 /** A camisa do goleiro tem cor única, e o calção é preto. */
-export const getKeeperKit = (id, hex = getKeeperHex(id)) => normalizeKit({ d: 's', c: [hex], sh: [BLACK] });
+export const getKeeperKit = hex => normalizeKit({ d: 's', c: [hex], sh: [BLACK] });
 
 /* ==========================================================================
    UNIFORMES DE UMA PARTIDA (times, goleiros e juiz)
@@ -247,12 +233,6 @@ export const REFEREE_COLORS = [
 ];
 
 const MIN_VISIBLE_SHARE = 0.2; // cor que ocupa menos que isso da camisa não confunde ninguém
-
-/** Primeira cor que não se confunde com as já usadas; se todas confundirem, a mais diferente. */
-function pickDistinctColor(options, taken) {
-  const gap = o => Math.min(...taken.map(hex => colorDistanceRgb(o.hex, hex)));
-  return options.find(o => gap(o) >= SIMILAR_KIT_DISTANCE) || options.reduce((best, o) => (gap(o) > gap(best) ? o : best));
-}
 
 /**
  * Preto, amarelo ou vermelho. Quando as três cores se confundem com alguma das camisas (rubro-negro
@@ -269,11 +249,11 @@ function pickRefereeHex(taken, kits) {
  * Os dois times jogam de Uniforme 1. Se as camisas forem parecidas (na média das cores ou na
  * área em cor quase igual), o visitante usa o 2; se ainda se confundirem, tenta as outras
  * combinações e, sem nenhuma livre, fica com a de tons mais diferentes de longe (na prática,
- * uma listrada contra uma de fundo liso). Goleiros e juiz ficam com cores
- * diferentes das camisas em campo.
+ * uma listrada contra uma de fundo liso). O juiz fica com cor
+ * diferente das camisas em campo. `keeperDraw` (0 ou 1) é o sorteio de qual goleiro joga de laranja.
  * `choice` ({ home: 1 ou 2, away: 1 ou 2 }) é a escolha do jogador no pré-jogo e vale mais que tudo isso.
  */
-export function resolveMatchKits(homeClub, awayClub, choice = null) {
+export function resolveMatchKits(homeClub, awayClub, choice = null, keeperDraw = 0) {
   const home = getClubKits(homeClub);
   const away = getClubKits(awayClub);
   const pairs = [[1, 1], [1, 2], [2, 1], [2, 2]].map(([h, a]) => {
@@ -287,13 +267,11 @@ export function resolveMatchKits(homeClub, awayClub, choice = null) {
     pairs.reduce((best, q) => (toneGap(q) > toneGap(best) ? q : best));
 
   const taken = [chosen.homeKit, chosen.awayKit].flatMap(getKitColorShares).filter(q => q.share >= MIN_VISIBLE_SHARE).map(q => q.hex);
-  const keeperOptions = id => [KEEPER_COLORS.find(k => k.id === id), ...KEEPER_COLORS.filter(k => k.id !== id)];
-  const homeKeeper = pickDistinctColor(keeperOptions(home.gk), taken);
-  const awayKeeper = pickDistinctColor(keeperOptions(away.gk), [...taken, homeKeeper.hex]);
-  const refereeHex = pickRefereeHex([...taken, homeKeeper.hex, awayKeeper.hex], [chosen.homeKit, chosen.awayKit]);
+  const [homeKeeper, awayKeeper] = keeperDraw ? [...KEEPER_COLORS].reverse() : KEEPER_COLORS;
+  const refereeHex = pickRefereeHex([...taken, homeKeeper, awayKeeper], [chosen.homeKit, chosen.awayKit]);
   return {
-    home: { uniform: chosen.h, kit: chosen.homeKit, keeperHex: homeKeeper.hex },
-    away: { uniform: chosen.a, kit: chosen.awayKit, keeperHex: awayKeeper.hex },
+    home: { uniform: chosen.h, kit: chosen.homeKit, keeperHex: homeKeeper },
+    away: { uniform: chosen.a, kit: chosen.awayKit, keeperHex: awayKeeper },
     refereeHex,
     isSimilar: !isDistinct(chosen)
   };

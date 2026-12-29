@@ -69,6 +69,7 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { mapPlayToClip } from './visor-plays.js';
+import { loadSprites } from './visor-sprites.js';
 import { buyNextGear, chooseGear, getBroadcastLevel } from './broadcast.js';
 import { downloadTextFile } from './download.js';
 import { readSelectedClub, readStrengthChoice } from './strength-choice.js';
@@ -320,6 +321,7 @@ function mountMatchVisor(live) {
     homeClub: clubH,
     awayClub: clubA,
     kitChoice: live.kitChoice,
+    keeperDraw: live.keeperDraw,
     sponsorBoards: getVisorSponsorBoards(),
     broadcastLevel: getBroadcastLevel(state),
     channel: uiState.commentatorStyle
@@ -479,6 +481,7 @@ function saveActiveMatchSnapshot() {
         precomputed: live.precomputed,
         matchSession: live.matchSession,
         kitChoice: live.kitChoice,
+        keeperDraw: live.keeperDraw,
         feed: live.feed,
         showOthers: Boolean(live.showOthers),
         matches: live.matches
@@ -2539,6 +2542,8 @@ syncUiWithPrefs(initialPrefs);
 mountStaticBrandLogos();
 syncUiWithFollowedClub(state, false);
 setupEventListeners();
+// Os jogadores do visor chegam antes da primeira partida, sem disputar a rede com a abertura da página
+window.setTimeout(loadSprites, 1500);
 
 // 1) Exceção prioritária: partida em andamento ou disputa de pênaltis (Anti-F5)
 const restoredLive = restoreActiveMatchSnapshot();

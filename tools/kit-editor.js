@@ -1,17 +1,15 @@
 /* ==========================================================================
    EDITOR DE CAMISAS DA OFICINA
-   Mostra sempre Uniforme 1, Uniforme 2 e goleiro. Abaixo, uma seção por peça
+   Mostra sempre Uniforme 1 e Uniforme 2. Abaixo, uma seção por peça
    (camisa, gola, mangas e calção); as cores de cada parte abrem embaixo dela, uma por vez.
    As regras ficam em js/kits.js.
    ========================================================================== */
 
 import {
-  KEEPER_COLORS,
   KIT_COLORS,
   KIT_DESIGNS,
   deriveKitsFromCrest,
   getClubKits,
-  getKeeperKit,
   getKitDesign,
   isDiagonalDesign,
   isStripedDesign,
@@ -147,14 +145,7 @@ function renderPreviews(kits) {
       <strong>${label}</strong>${renderShirtSvg(kits[slot], PREVIEW_SIZE)}${renderShortsSvg(kits[slot], PREVIEW_SIZE)}
       <span class="kit-card-hint">${view.slot === slot ? 'Editando' : 'Editar'}</span>
     </button>`;
-  const keeper = getKeeperKit(kits.gk);
-  return `${uniform('k1', 'Uniforme 1')}${uniform('k2', 'Uniforme 2')}
-    <div class="kit-card">
-      <strong>Goleiro</strong>${renderShirtSvg(keeper, PREVIEW_SIZE)}${renderShortsSvg(keeper, PREVIEW_SIZE)}
-      <div class="kit-keeper" role="group" aria-label="Camisa do goleiro"><span>Camisa do goleiro:</span>
-        ${KEEPER_COLORS.map(k => `<button type="button" class="kit-swatch ${kits.gk === k.id ? 'selected' : ''}" style="background:${k.hex}" data-kit-keeper="${k.id}" data-kit-key="gk-${k.id}" aria-label="${k.label}" title="${k.label}" aria-pressed="${kits.gk === k.id}"></button>`).join('')}
-      </div>
-    </div>`;
+  return `${uniform('k1', 'Uniforme 1')}${uniform('k2', 'Uniforme 2')}`;
 }
 
 /** Cores já usadas nos dois uniformes e no escudo do clube, sem repetir. */
@@ -261,15 +252,13 @@ export function renderKitEditor() {
 function handleClick(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
-  const { kitSlot, kitKeeper, kitDesign, kitOption, kitValue, kitPart, kitColor } = btn.dataset;
+  const { kitSlot, kitDesign, kitOption, kitValue, kitPart, kitColor } = btn.dataset;
   if (kitSlot) {
     Object.assign(view, { slot: kitSlot, openPart: null, spareColors: [] });
     renderKitEditor();
   } else if (kitPart) {
     view.openPart = view.openPart === kitPart ? null : kitPart;
     renderKitEditor();
-  } else if (kitKeeper) {
-    updateKit((_, kits) => { kits.gk = kitKeeper; });
   } else if (kitDesign) {
     const { min, max } = getKitDesign(kitDesign);
     updateKit(kit => {

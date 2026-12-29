@@ -4,7 +4,8 @@
    e placas paródia, melhores momentos (gols, trave, defesas, cartões),
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    Sprint 16.1 (v1.21.0): aqui ficam os controladores e as TVs. O desenho está em visor-draw.js,
-   os lances, em visor-plays.js, visor-goals.js, visor-chances.js e visor-parties.js (comemorações),
+   o jogo corrido, em visor-openplay.js (campo em visor-field.js e jogadores em visor-sprites.js), os lances,
+   em visor-plays.js, visor-goals.js, visor-chances.js e visor-parties.js (comemorações),
    os letreiros, em visor-banners.js, as cabines, em visor-booths.js, o
    intervalo, em visor-halftime.js, e as pessoas de meio corpo, em visor-people.js.
    ========================================================================== */
@@ -20,6 +21,7 @@ import {
 import { drawPostScene, drawSaveScene, drawWideScene } from './visor-chances.js';
 import { drawHalftimeScene } from './visor-halftime.js';
 import { drawGoalScene } from './visor-goals.js';
+import { createOpenPlay } from './visor-openplay.js';
 import { drawPartyScene, PARTY_MS } from './visor-parties.js';
 import {
   drawCardScene, drawIdleMatchScene, drawPenaltyShootoutScene, drawWhistleScene,
@@ -164,6 +166,7 @@ export function createMatchVisorController(canvasEl) {
   let level = MODERN_TV_LEVEL;
   let channel = 'classico'; // emissora: define os letreiros dos lances
   const ownCamera = createCamera();
+  const openPlay = createOpenPlay();
   let matchState = {
     minute: 0,
     hg: 0,
@@ -349,7 +352,7 @@ export function createMatchVisorController(canvasEl) {
       return;
     }
 
-    drawIdleMatchScene(ctx, tick, kits, matchState, sponsors);
+    drawIdleMatchScene(ctx, tick, kits, matchState, sponsors, openPlay);
   }
 
   function loop(ts) {
@@ -361,6 +364,7 @@ export function createMatchVisorController(canvasEl) {
       tick += ticks;
     }
     renderFrame(ts, ticks);
+    if (activeVignette?.scene === 'prematch') openPlay.prepare(kits, sponsors);
   }
 
   function ensureRunning() {
@@ -378,7 +382,7 @@ export function createMatchVisorController(canvasEl) {
     },
 
     configure(cfg = {}) {
-      kits = resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice);
+      kits = resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice, cfg.keeperDraw);
       if (Array.isArray(cfg.sponsorBoards) && cfg.sponsorBoards.length > 0) {
         sponsors = cfg.sponsorBoards;
       }
@@ -403,6 +407,7 @@ export function createMatchVisorController(canvasEl) {
 
     playPreMatch(caption, durationMs = 2600) {
       penaltyMode = false;
+      openPlay.restart();
       activeVignette = {
         scene: 'prematch',
         subtype: caption?.style || 'classico',
@@ -514,6 +519,7 @@ export function createMatchVisorController(canvasEl) {
 
     destroy() {
       destroyed = true;
+      openPlay.park();
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
         rafId = null;

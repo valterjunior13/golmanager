@@ -46,12 +46,12 @@ export function buildSprite(kit) {
 }
 
 /** Uniformes, goleiros e juiz da partida, no formato usado pelas cenas do visor. */
-export function resolveMatchKitColors(homeClub, awayClub, kitChoice = null) {
-  const match = resolveMatchKits(homeClub, awayClub, kitChoice);
+export function resolveMatchKitColors(homeClub, awayClub, kitChoice = null, keeperDraw = 0) {
+  const match = resolveMatchKits(homeClub, awayClub, kitChoice, keeperDraw);
   const side = ({ uniform, kit, keeperHex }, club, fallbackAbbr) => ({
     ...buildSprite(kit),
     uniform,
-    keeper: buildSprite(getKeeperKit(null, keeperHex)),
+    keeper: buildSprite(getKeeperKit(keeperHex)),
     club,
     abbr: (club?.abbr || fallbackAbbr).toUpperCase()
   });

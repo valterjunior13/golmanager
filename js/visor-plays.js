@@ -5,8 +5,8 @@
    ========================================================================== */
 
 import {
-  camera, cleanAscii, DEFAULT_SPONSORS, drawBall, drawOverlay, drawPlayer, drawReferee, drawSideGoalPost,
-  drawStadiumBackdrop, LOGICAL_W, pxEllipse, pxRect, pxText
+  camera, cleanAscii, DEFAULT_SPONSORS, drawBall, drawOverlay, drawPlayer, drawReferee,
+  drawStadiumBackdrop, LOGICAL_W, PIXEL_SCALE, pxRect, pxText
 } from './visor-draw.js';
 
 /** Duração das cenas de gol que fogem à de sempre. */
@@ -112,58 +112,8 @@ export function mapPlayToClip(play) {
 /* ==========================================================================
    CENAS INDIVIDUAIS DO VISOR DE PARTIDA
    ========================================================================== */
-export function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors) {
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: true, cheer: false });
-
-  // Linhas de meio-campo e áreas
-  pxRect(ctx, 128, 52, 1, 73, 'rgba(255,255,255,0.6)');
-  pxEllipse(ctx, 128.5, 88, 24, 17, 'rgba(255,255,255,0.6)');
-  pxEllipse(ctx, 128.5, 88, 23.5, 16.5, 'rgba(255,255,255,0.6)');
-  pxRect(ctx, 127.5, 87, 2, 2, 'rgba(255,255,255,0.8)');
-  // Grandes áreas
-  [[26, 48], [230, 208]].forEach(([goalX, edgeX]) => {
-    const left = Math.min(goalX, edgeX);
-    pxRect(ctx, left, 58, Math.abs(goalX - edgeX), 1, 'rgba(255,255,255,0.45)');
-    pxRect(ctx, left, 112, Math.abs(goalX - edgeX), 1, 'rgba(255,255,255,0.45)');
-    pxRect(ctx, edgeX, 58, 1, 55, 'rgba(255,255,255,0.45)');
-  });
-
-  drawSideGoalPost(ctx, 'left');
-  drawSideGoalPost(ctx, 'right');
-
-  // Centro de ação responde à Pressão/Momento (momentum 0..100)
-  const mom = Math.max(15, Math.min(85, matchState.momentum ?? 50));
-  const actionCenterX = 48 + ((mom - 15) / 70) * 160;
-  const ballX = actionCenterX + Math.sin(tick * 0.14) * 34;
-  const ballY = 88 + Math.cos(tick * 0.19) * 17;
-
-  // Goleiros nas duas pontas
-  drawPlayer(ctx, 26, 86 + Math.sin(tick * 0.08) * 5, kits.home, { isKeeper: true, facing: 1, look: 4 });
-  drawPlayer(ctx, 230, 86 + Math.cos(tick * 0.08) * 5, kits.away, { isKeeper: true, facing: -1, look: 2 });
-
-  // 3 jogadores de linha de cada lado acompanhando a bola
-  const step = tick * 0.25;
-  const homePositions = [
-    { x: Math.max(46, ballX - 28), y: 74 + Math.sin(tick * 0.12) * 8 },
-    { x: Math.max(54, ballX - 9), y: ballY + 2 },
-    { x: Math.min(208, actionCenterX + 18), y: 106 + Math.cos(tick * 0.11) * 6 }
-  ];
-  const awayPositions = [
-    { x: Math.min(210, ballX + 26), y: 76 + Math.cos(tick * 0.13) * 8 },
-    { x: Math.min(204, ballX + 11), y: ballY - 2 },
-    { x: Math.max(48, actionCenterX - 20), y: 108 + Math.sin(tick * 0.1) * 6 }
-  ];
-
-  const allPlayers = [
-    ...homePositions.map((p, i) => ({ ...p, kit: kits.home, facing: 1, step: step + i, look: i })),
-    ...awayPositions.map((p, i) => ({ ...p, kit: kits.away, facing: -1, step: step + i + 1, look: i + 2 }))
-  ].sort((a, b) => a.y - b.y);
-
-  for (const p of allPlayers) {
-    drawPlayer(ctx, p.x, p.y, p.kit, { facing: p.facing, step: p.step, look: p.look });
-  }
-
-  drawBall(ctx, ballX, ballY - 2, tick * 0.4, 1);
+export function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors, openPlay) {
+  openPlay.draw(ctx, tick, camera.width * PIXEL_SCALE, kits, matchState, sponsors);
 
   // Selo discreto de publicidade paródia no canto superior direito a cada ciclo
   const adCycle = tick % 240;

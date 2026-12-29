@@ -341,6 +341,7 @@ export function prepareLiveSimulation(state) {
     goalFlash: false,
     decidedTitle: null,
     kitChoice: null, // { home, away } se o jogador escolher os uniformes no pré-jogo
+    keeperDraw: Date.now() % 2, // qual goleiro joga de laranja; fora de Math.random, para não mexer nos sorteios do jogo
     matches: liveMatches
   };
 }

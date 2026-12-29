@@ -50,7 +50,6 @@ import {
 } from './icons.js';
 import { sanitizeCustomSvg } from './svg-utils.js';
 import {
-  KEEPER_COLORS,
   KIT_DESIGNS,
   REFEREE_COLORS,
   SIMILAR_KIT_DISTANCE,
@@ -88,6 +87,9 @@ import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { resolveMatchKitColors } from './visor-draw.js';
+import { FIELD, GROUND_TILT } from './visor-field.js';
+import { createMatchPlay } from './visor-openplay.js';
+import { findSheetProblems } from './visor-sprites.js';
 import { mapEventToVisorScene, mapPlayToClip } from './visor-plays.js';
 import {
   createNewUniverse,
@@ -377,8 +379,8 @@ function validateMatchUniforms(errors) {
       if (!hasWayOut && getKitToneDistance(m.home.kit, m.away.kit) < MIN_TONE_DISTANCE) errors.push(`[Uniformes] ${label}: camisas do mesmo tom em campo.`);
       const keepers = [m.home.keeperHex, m.away.keeperHex];
       const refereeKit = normalizeKit({ d: 's', c: [m.refereeHex] });
-      const inField = [m.home.kit, m.away.kit].flatMap(k => getKitColorShares(k).filter(q => q.share >= 0.2).map(q => q.hex));
-      if (keepers[0] === keepers[1] || keepers.some(hex => inField.includes(hex))) errors.push(`[Uniformes] ${label}: goleiro com a cor de outra camisa.`);
+      const swapped = resolveMatchKits(home, away, null, 1);
+      if (keepers[0] === keepers[1] || swapped.home.keeperHex !== keepers[1] || swapped.away.keeperHex !== keepers[0]) errors.push(`[Uniformes] ${label}: goleiros sem laranja e roxo.`);
       // Com as três cores do juiz em campo, basta que a camisa inteira não seja parecida
       const isRefereeOk = refereeHexes.includes(m.refereeHex) && !keepers.includes(m.refereeHex) &&
         [m.home.kit, m.away.kit].every(k => getKitDistance(k, refereeKit) >= 45);
@@ -398,7 +400,6 @@ function validateClubKits(state, errors) {
       if (JSON.stringify(normalizeKit(kit)) !== JSON.stringify(kit)) errors.push(`[Camisas] Uniforme de ${name} muda ao ser validado de novo.`);
       if (!isSvgOk(renderShirtSvg(kit)) || !isSvgOk(renderShortsSvg(kit))) errors.push(`[Camisas] Desenho corrompido em ${name}.`);
     });
-    if (!KEEPER_COLORS.some(k => k.id === kits.gk)) errors.push(`[Camisas] Goleiro de ${name} sem cor válida.`);
     if (getKitToneDistance(kits.k1, kits.k2) < MIN_TONE_DISTANCE) errors.push(`[Camisas] Uniformes 1 e 2 de ${name} se confundem.`);
   };
   state.clubs.forEach(c => checkKits(c.name, getClubKits(c)));
@@ -1670,6 +1671,36 @@ function validateLiveScoreboard(errors) {
   return true;
 }
 
+/** Jogo corrido do visor: a bola não salta nem sai do campo, ninguém de linha entra no gol, e quem pressiona joga mais à frente. */
+function validateOpenPlay(errors) {
+  findSheetProblems().forEach(problem => errors.push(`[Visor] ${problem}`));
+  const getU = ({ x, z }) => x - z * GROUND_TILT;
+  const averages = [15, 85].map(share => {
+    let total = 0;
+    let samples = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const play = createMatchPlay(seed);
+      let last = { x: play.ball.x, z: play.ball.z };
+      for (let i = 0; i < 3000; i++) {
+        play.advance(1, side => (side === 'home' ? share : 100 - share));
+        const { ball, players } = play;
+        const width = ball.z * GROUND_TILT;
+        const jump = Math.hypot(ball.x - last.x, ball.z - last.z);
+        const isTrapped = players.some(p => p.n !== 0 && Math.min(getU(p) - FIELD.left, FIELD.right - getU(p)) < 66);
+        if (!(jump < 16) || width < FIELD.far || width > FIELD.near || isTrapped) {
+          errors.push(`[Visor] Jogo corrido: ${isTrapped ? 'jogador de linha dentro do gol' : 'bola saltou ou saiu do campo'} (semente ${seed}).`);
+          break;
+        }
+        last = { x: ball.x, z: ball.z };
+        total += getU(ball);
+        samples += 1;
+      }
+    }
+    return total / samples;
+  });
+  if (!(averages[1] - averages[0] > 60)) errors.push('[Visor] Jogo corrido: a Pressão não muda onde se joga.');
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1779,6 +1810,7 @@ function validateVisorAndPenalties(state, errors) {
     errors.push('[Visor] Dois clubes vermelhos deveriam jogar com o visitante de Uniforme 2.');
   }
   validateMatchUniforms(errors);
+  validateOpenPlay(errors);
 
   // Teste de mapeamento de eventos para vinhetas do visor
   const mappedSamples = [
