@@ -176,6 +176,7 @@ export function createMatchVisorController(canvasEl) {
   };
 
   let activeVignette = null; // { scene, subtype, side, actor, min, priority, startedAt, durationMs, caption }
+  let heldScenes = null; // cenas que faltam enquanto gol ou cartão param o relógio; null com ele andando
   let halftime = null; // { talk, side, startedAt }: ocupa o lugar do jogo corrido até o segundo tempo
   let clip = null; // lance revisto a pedido: { kick } ou vinheta, com startedAt, durationMs e onEnd
   let penaltyMode = false;
@@ -251,10 +252,39 @@ export function createMatchVisorController(canvasEl) {
     }
   }
 
-  /** Comemoração depois do gol: só em 1x e com a bola rolando. Prioridade baixa, para ceder a qualquer lance. */
+  /** Comemoração depois do gol: só em 1x. Fora da partida (Painel Dev), cede a qualquer lance. */
   function getParty({ scene, party, side }, now) {
-    if (scene !== 'goal' || !party || matchState.speed !== 1 || matchState.paused || matchState.completed) return null;
+    if (scene !== 'goal' || !party || matchState.speed !== 1 || matchState.completed || (matchState.paused && !heldScenes)) return null;
     return { scene: 'party', take: party, side, priority: 20, startedAt: now, durationMs: PARTY_MS[party] };
+  }
+
+  function startScene(scene, now) {
+    if (scene.scene === 'goal') canvas?.parentElement?.style.setProperty('--tv-glow', kits[scene.side].shirt);
+    activeVignette = { ...scene, channel, startedAt: now };
+    ensureRunning();
+  }
+
+  /** Fim de uma vinheta: comemoração, próxima cena da fila ou jogo corrido, com o relógio liberado. */
+  function endScene(now) {
+    activeVignette = getParty(activeVignette, now);
+    if (activeVignette) return;
+    if (heldScenes?.length) startScene(heldScenes.shift(), now);
+    else heldScenes = null;
+  }
+
+  function triggerEvent(ev) {
+    if (penaltyMode) return;
+    const mapped = mapEventToVisorScene(ev);
+    // Em 4x, o chute para fora fica só no lance a lance: o visor já mal dá conta do resto
+    if (!mapped || (mapped.scene === 'wide' && matchState.speed >= 4)) return;
+
+    const now = performance.now();
+    const isBusy = activeVignette && now - activeVignette.startedAt < activeVignette.durationMs;
+    if (isBusy && mapped.priority < activeVignette.priority) return;
+
+    const speedFactor = matchState.speed >= 4 ? 0.55 : matchState.speed >= 2 ? 0.78 : 1;
+    heldScenes = null;
+    startScene({ ...mapped, durationMs: Math.max(950, Math.round(mapped.durationMs * speedFactor)) }, now);
   }
 
   function drawClip(now) {
@@ -308,7 +338,7 @@ export function createMatchVisorController(canvasEl) {
       drawVignette(activeVignette, progress);
 
       if (elapsed >= activeVignette.durationMs && activeVignette.scene !== 'whistle') {
-        activeVignette = getParty(activeVignette, now);
+        endScene(now);
       }
       return;
     }
@@ -327,7 +357,7 @@ export function createMatchVisorController(canvasEl) {
     rafId = window.requestAnimationFrame(loop);
     const ticks = nextTicks(ts);
     if (ticks === 0) return;
-    if (!matchState.paused || clip || penaltyMode || halftime || activeVignette?.scene === 'prematch' || activeVignette?.scene === 'whistle') {
+    if (!matchState.paused || clip || penaltyMode || heldScenes || halftime || activeVignette?.scene === 'prematch' || activeVignette?.scene === 'whistle') {
       tick += ticks;
     }
     renderFrame(ts, ticks);
@@ -361,6 +391,8 @@ export function createMatchVisorController(canvasEl) {
     setMatchState(next = {}) {
       matchState = { ...matchState, ...next };
       if (next.isHalftime === false) halftime = null;
+      // Acelerar ou encerrar a partida libera o relógio na hora
+      if (matchState.speed !== 1 || matchState.completed) heldScenes = null;
     },
 
     /** Cena do intervalo. Um gol aos 45 ainda termina antes; ela sai com isHalftime false em setMatchState. */
@@ -388,32 +420,31 @@ export function createMatchVisorController(canvasEl) {
       }
     },
 
-    triggerEvent(ev) {
-      if (penaltyMode) return;
-      const mapped = mapEventToVisorScene(ev);
-      // Em 4x, o chute para fora fica só no lance a lance: o visor já mal dá conta do resto
-      if (!mapped || (mapped.scene === 'wide' && matchState.speed >= 4)) return;
+    triggerEvent,
 
-      const now = performance.now();
-      const speedFactor = matchState.speed >= 4 ? 0.55 : matchState.speed >= 2 ? 0.78 : 1;
-      const scaledDuration = Math.max(950, Math.round(mapped.durationMs * speedFactor));
-
-      if (activeVignette) {
-        const elapsed = now - activeVignette.startedAt;
-        const stillPlaying = elapsed < activeVignette.durationMs;
-        if (stillPlaying && mapped.priority < activeVignette.priority) {
-          return;
-        }
+    /** Lances de um mesmo minuto. Em 1x, se houver gol ou cartão, passam um depois do outro, sem corte. */
+    playMinute(events) {
+      const scenes = events.map(mapEventToVisorScene).filter(Boolean);
+      if (penaltyMode || matchState.speed !== 1 || !scenes.some(({ stopsClock }) => stopsClock)) {
+        events.forEach(triggerEvent);
+        return;
       }
+      heldScenes = scenes;
+      startScene(heldScenes.shift(), performance.now());
+    },
 
-      if (mapped.scene === 'goal') canvas?.parentElement?.style.setProperty('--tv-glow', kits[mapped.side].shirt);
-      activeVignette = {
-        ...mapped,
-        channel,
-        startedAt: now,
-        durationMs: scaledDuration
-      };
-      ensureRunning();
+    /** O relógio da partida espera enquanto for verdade. */
+    isHoldingClock() {
+      const now = performance.now();
+      // Com a página em segundo plano nada é desenhado: a cena vence pelo tempo
+      if (heldScenes && !clip && now - activeVignette.startedAt > activeVignette.durationMs + 250) endScene(now);
+      return Boolean(heldScenes);
+    },
+
+    skipHeldScenes() {
+      if (!heldScenes) return;
+      heldScenes = null;
+      activeVignette = null;
     },
 
     /** Revê um lance por cima do que estiver na tela. `onEnd` avisa quando acaba ou é interrompido. */
@@ -433,6 +464,7 @@ export function createMatchVisorController(canvasEl) {
 
     startPenaltyShootout(bannerTitle = 'DISPUTA DE PENALTIS!') {
       penaltyMode = true;
+      heldScenes = null;
       activeVignette = null;
       penaltyState = {
         activeKick: null,
@@ -448,6 +480,7 @@ export function createMatchVisorController(canvasEl) {
 
     playPenaltyKick(kick, durationMs = 2100) {
       penaltyMode = true;
+      heldScenes = null;
       activeVignette = null;
       penaltyState = {
         activeKick: kick,

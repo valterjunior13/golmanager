@@ -36,6 +36,7 @@ export function mapEventToVisorScene(ev) {
       actor: ev.scorer || '',
       min: ev.min || 0,
       priority: 90,
+      stopsClock: true,
       durationMs: GOAL_TAKE_MS[ev.take] ?? 2800
     };
   }
@@ -48,6 +49,7 @@ export function mapEventToVisorScene(ev) {
       actor: ev.actor || '',
       min: ev.min || 0,
       priority: 85,
+      stopsClock: true,
       durationMs: 2500
     };
   }
@@ -75,6 +77,7 @@ export function mapEventToVisorScene(ev) {
       actor: ev.actor || '',
       min: ev.min || 0,
       priority: 55,
+      stopsClock: true,
       durationMs: 1900
     };
   }

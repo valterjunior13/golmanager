@@ -1793,6 +1793,11 @@ function validateVisorAndPenalties(state, errors) {
     errors.push('[Visor] Mapeamento de eventos para vinhetas pixel-art falhou.');
   }
 
+  // Gol e cartão param o relógio em 1x; os outros lances, não
+  if (mappedSamples.some(scene => Boolean(scene?.stopsClock) !== ['goal', 'card'].includes(scene?.scene))) {
+    errors.push('[Visor] Seleção dos lances que param o relógio falhou.');
+  }
+
   // Só lance com cena própria pode ser revisto pelo lance a lance
   const watchable = [{ type: 'goal', kind: 'header', take: 'corner', party: 'pile' }, { type: 'chance', kind: 'save', take: 'tip' }, { type: 'chance', kind: 'wide' }, { type: 'red_card' }, { type: 'penalty_kick', kick: {} }];
   const unwatchable = [{ type: 'halftime' }, { type: 'fulltime' }, { type: 'tactical_hint' }, null];

@@ -474,6 +474,7 @@ function saveActiveMatchSnapshot() {
         minute: live.minute,
         paused: Boolean(live.paused),
         isHalftime: Boolean(live.isHalftime),
+        isHalfClosing: Boolean(live.isHalfClosing),
         speed: live.speed,
         precomputed: live.precomputed,
         matchSession: live.matchSession,
@@ -751,6 +752,11 @@ function narrateToFeed(live, ev) {
   return play;
 }
 
+/** O relógio espera um lance revisto a pedido e, em 1x, a cena de gol ou cartão. */
+function isClockWaiting(live) {
+  return Boolean(live.clipItem || matchVisorCtrl?.isHoldingClock());
+}
+
 /** Revê no visor um lance da lista. O relógio espera: tickLiveSimulation não anda enquanto houver `clipItem`. */
 function watchFeedPlay(index) {
   const live = uiState.live;
@@ -899,10 +905,34 @@ function finishLiveSimulation(options = {}) {
   openPendingCareerModalIfAny();
 }
 
+/** Fecha o minuto 45 (intervalo) ou 90 (pênaltis ou apito final). */
+function closeHalf(live) {
+  live.isHalfClosing = false;
+  if (live.minute < 90) {
+    live.paused = true;
+    live.isHalftime = true;
+    playWhistleSound();
+    syncVisorMatchState(live);
+    showHalftimeOnVisor(live);
+    saveActiveMatchSnapshot();
+    updateLiveView(state);
+    showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');
+    return;
+  }
+
+  const { isKnockout, hg, ag } = live.matchSession;
+  if (isKnockout && hg === ag) startInteractivePenaltyShootout();
+  else finishLiveSimulation();
+}
+
 function tickLiveSimulation() {
   const live = uiState.live;
-  if (!live || live.paused || live.completed || live.clipItem) return;
+  if (!live || live.paused || live.completed || isClockWaiting(live)) return;
   if (live.matchSession?.inPenalties) return;
+  if (live.isHalfClosing) {
+    closeHalf(live);
+    return;
+  }
 
   live.minute += 1;
 
@@ -918,6 +948,7 @@ function tickLiveSimulation() {
     let hadYellow = false;
     let hadRed = false;
     let isHalftime = false;
+    const plays = [];
 
     for (const ev of stepEvs) {
       if (ev.type === 'goal') {
@@ -935,9 +966,9 @@ function tickLiveSimulation() {
         isHalftime = true;
       }
 
-      const play = narrateToFeed(live, ev);
-      matchVisorCtrl?.triggerEvent(play);
+      plays.push(narrateToFeed(live, ev));
     }
+    matchVisorCtrl?.playMinute(plays);
 
     advanceParallelMatchesToMinute(live, live.minute);
     syncVisorMatchState(live);
@@ -949,25 +980,13 @@ function tickLiveSimulation() {
     else if (hadSave) playSaveSound();
     else if (hadYellow) playCardSound(false);
 
-    if (isHalftime) {
-      live.paused = true;
-      live.isHalftime = true;
-      playWhistleSound();
-      syncVisorMatchState(live);
-      showHalftimeOnVisor(live);
-      saveActiveMatchSnapshot();
-      updateLiveView(state);
-      showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');
-      return;
-    }
-
-    if (live.minute >= 90) {
-      if (s.isKnockout && s.hg === s.ag) {
-        startInteractivePenaltyShootout();
-      } else {
-        finishLiveSimulation();
+    if (isHalftime || live.minute >= 90) {
+      // Com gol ou cartão na tela, o apito espera a cena; a marca vai no snapshot, para o F5 não pular o intervalo
+      live.isHalfClosing = true;
+      if (!isClockWaiting(live)) {
+        closeHalf(live);
+        return;
       }
-      return;
     }
 
     saveActiveMatchSnapshot();
@@ -1817,7 +1836,8 @@ function setupEventListeners() {
       case 'visor-click':
         if (matchVisorCtrl) {
           matchVisorCtrl.skipPreMatch();
-          matchVisorCtrl.stopClip();
+          if (uiState.live?.clipItem) matchVisorCtrl.stopClip();
+          else matchVisorCtrl.skipHeldScenes();
         }
         break;
 
