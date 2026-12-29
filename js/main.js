@@ -737,7 +737,8 @@ function pushFeedLines(live, lines) {
  */
 function narrateToFeed(live, ev) {
   const lines = narrateMatchEvent(ev, live.matchSession, uiState.commentatorStyle);
-  const play = lines[0]?.take ? { ...ev, take: lines[0].take } : ev;
+  const { take, party } = lines[0] ?? {};
+  const play = take || party ? { ...ev, take, party } : ev;
   if (lines.length > 0 && mapPlayToClip(play)) lines[0].play = play;
   pushFeedLines(live, lines);
   return play;

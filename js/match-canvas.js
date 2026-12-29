@@ -4,7 +4,8 @@
    e placas paródia, melhores momentos (gols, trave, defesas, cartões),
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    Sprint 16.1 (v1.21.0): aqui ficam os controladores e as TVs. O desenho está em visor-draw.js,
-   os lances, em visor-plays.js e visor-chances.js, e as cabines, em visor-booths.js.
+   os lances, em visor-plays.js, visor-goals.js, visor-chances.js e visor-parties.js (comemorações),
+   e as cabines, em visor-booths.js.
    ========================================================================== */
 
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
@@ -16,8 +17,10 @@ import {
   pxRect, pxText, resolveMatchKitColors, SQUARE_W, useCamera
 } from './visor-draw.js';
 import { drawPostScene, drawSaveScene, drawWideScene } from './visor-chances.js';
+import { drawGoalScene } from './visor-goals.js';
+import { drawPartyScene, PARTY_MS } from './visor-parties.js';
 import {
-  drawCardScene, drawGoalScene, drawIdleMatchScene, drawPenaltyShootoutScene, drawWhistleScene,
+  drawCardScene, drawIdleMatchScene, drawPenaltyShootoutScene, drawWhistleScene,
   mapEventToVisorScene, mapPlayToClip
 } from './visor-plays.js';
 
@@ -229,6 +232,8 @@ export function createMatchVisorController(canvasEl) {
       drawPreMatchScene(ctx, tick, kits, vignette.caption);
     } else if (vignette.scene === 'goal') {
       drawGoalScene(ctx, progress, tick, kits, vignette, sponsors);
+    } else if (vignette.scene === 'party') {
+      drawPartyScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'post') {
       drawPostScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'save') {
@@ -240,6 +245,12 @@ export function createMatchVisorController(canvasEl) {
     } else if (vignette.scene === 'whistle') {
       drawWhistleScene(ctx, tick, kits, vignette, matchState, sponsors);
     }
+  }
+
+  /** Comemoração depois do gol: só em 1x e com a bola rolando. Prioridade baixa, para ceder a qualquer lance. */
+  function getParty({ scene, party, side }, now) {
+    if (scene !== 'goal' || !party || matchState.speed !== 1 || matchState.paused || matchState.completed) return null;
+    return { scene: 'party', take: party, side, priority: 20, startedAt: now, durationMs: PARTY_MS[party] };
   }
 
   function drawClip(now) {
@@ -292,7 +303,7 @@ export function createMatchVisorController(canvasEl) {
       drawVignette(activeVignette, progress);
 
       if (elapsed >= activeVignette.durationMs && activeVignette.scene !== 'whistle') {
-        activeVignette = null;
+        activeVignette = getParty(activeVignette, now);
       }
       return;
     }

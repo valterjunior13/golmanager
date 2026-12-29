@@ -1,13 +1,16 @@
 /* ==========================================================================
    VISOR PIXEL-ART: LANCES DA PARTIDA (separados de js/match-canvas.js na Sprint 16.1 — v1.21.0)
-   Que lance vira cena, jogo corrido, gols, cartões, apito e pênaltis. Defesas, trave e chute
-   para fora ficam em js/visor-chances.js.
+   Que lance vira cena, jogo corrido, cartões, apito e pênaltis. Os gols ficam em js/visor-goals.js,
+   e as defesas, a trave e o chute para fora, em js/visor-chances.js.
    ========================================================================== */
 
 import {
   camera, cleanAscii, DEFAULT_SPONSORS, drawBall, drawOverlay, drawPlayer, drawReferee, drawSideGoalPost,
-  drawStadiumBackdrop, getLum, LOGICAL_W, pxEllipse, pxRect, pxText
+  drawStadiumBackdrop, LOGICAL_W, pxEllipse, pxRect, pxText
 } from './visor-draw.js';
+
+/** Duração das cenas de gol que fogem à de sempre. */
+const GOAL_TAKE_MS = { one_two: 3000, chip: 2900, corner: 3000, blunder: 3000 };
 
 /** Chances sem gol. `takeMs` traz a duração das cenas que fogem à do lance. */
 const CHANCE_SCENES = {
@@ -27,11 +30,13 @@ export function mapEventToVisorScene(ev) {
     return {
       scene: 'goal',
       subtype: ev.kind || 'placed',
+      take: ev.take,
+      party: ev.party,
       side: ev.side === 'away' ? 'away' : 'home',
       actor: ev.scorer || '',
       min: ev.min || 0,
       priority: 90,
-      durationMs: 2800
+      durationMs: GOAL_TAKE_MS[ev.take] ?? 2800
     };
   }
 
@@ -178,125 +183,6 @@ export function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors) {
       pxRect(ctx, 144, 4, 108, 12, 'rgba(5, 10, 20, 0.88)');
       pxRect(ctx, 144, 4, 108, 1, '#facc15');
       pxText(ctx, `OF.: ${cleanAscii(sp.short || sp.brand).slice(0, 14)}`, 198, 10.5, '#fef08a', 6.5, 'center', false);
-    });
-  }
-}
-
-export function drawGoalScene(ctx, progress, tick, kits, v, sponsors) {
-  const isHome = v.side === 'home';
-  const atkKit = isHome ? kits.home : kits.away;
-  const defKit = isHome ? kits.away : kits.home;
-  const sub = v.subtype || 'placed';
-
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer: progress > 0.52 });
-
-  // Área do gol na direita (câmera de ataque unificada para máxima clareza)
-  pxRect(ctx, 178, 56, 56, 1, 'rgba(255,255,255,0.65)');
-  pxRect(ctx, 178, 116, 56, 1, 'rgba(255,255,255,0.65)');
-  pxRect(ctx, 178, 56, 1, 61, 'rgba(255,255,255,0.65)');
-  drawSideGoalPost(ctx, 'right');
-
-  const hitT = 0.56;
-  const pMove = Math.min(1, progress / hitT);
-  const scored = progress >= hitT;
-
-  // Trajetória específica por tipo de gol
-  let strikerX = 110 + pMove * 64;
-  let strikerY = 92;
-  let ballX = strikerX + 8;
-  let ballY = strikerY - 2;
-  let keeperDive = 0;
-
-  if (sub === 'long_shot') {
-    strikerX = 68 + Math.min(1, pMove * 2) * 18;
-    strikerY = 94;
-    const bT = Math.max(0, (progress - 0.16) / (hitT - 0.16));
-    ballX = 88 + Math.min(1, bT) * 154;
-    ballY = 92 - Math.sin(Math.min(1, bT) * Math.PI) * 26 - Math.min(1, bT) * 14;
-    if (bT > 0.15 && !scored) {
-      pxRect(ctx, ballX - 18, ballY - 1, 14, 2, '#f97316');
-      pxRect(ctx, ballX - 10, ballY, 8, 2, '#facc15');
-    }
-    keeperDive = bT > 0.45 ? 1 : 0;
-  } else if (sub === 'header') {
-    const crossT = Math.min(1, progress / 0.34);
-    const jumpOff = progress > 0.25 && progress < 0.58 ? -12 : 0;
-    strikerX = 188;
-    strikerY = 88 + jumpOff;
-    drawPlayer(ctx, 128, 114, atkKit, { facing: 1, step: tick * 0.2, look: 3 });
-    if (progress < 0.34) {
-      ballX = 132 + crossT * 58;
-      ballY = 110 - Math.sin(crossT * Math.PI) * 44 - crossT * 34;
-    } else {
-      const hT = Math.min(1, (progress - 0.34) / (hitT - 0.34));
-      ballX = 190 + hT * 52;
-      ballY = 74 + hT * 18;
-    }
-    keeperDive = progress > 0.4 ? -1 : 0;
-  } else if (sub === 'counter') {
-    strikerX = 42 + pMove * 140;
-    strikerY = 88;
-    drawPlayer(ctx, Math.max(20, strikerX - 28), 94, defKit, { facing: 1, step: tick * 0.45, look: 3 });
-    const sT = Math.max(0, (progress - 0.36) / (hitT - 0.36));
-    ballX = progress < 0.36 ? strikerX + 7 : 152 + Math.min(1, sT) * 90;
-    ballY = 88 - Math.min(1, sT) * 12;
-    keeperDive = sT > 0.35 ? 1 : 0;
-  } else if (sub === 'penalty') {
-    pxRect(ctx, 186, 87, 3, 2, '#ffffff');
-    strikerX = 158 + Math.min(1, progress / 0.28) * 26;
-    strikerY = 88;
-    const pT = Math.max(0, (progress - 0.28) / (hitT - 0.28));
-    ballX = progress < 0.28 ? 186 : 186 + Math.min(1, pT) * 56;
-    ballY = 87 - Math.min(1, pT) * 15;
-    keeperDive = pT > 0.2 ? -1 : 0;
-  } else if (sub === 'keeper_error') {
-    strikerX = 132 + Math.min(1, pMove * 1.4) * 24;
-    strikerY = 92;
-    const kT = Math.max(0, (progress - 0.2) / (hitT - 0.2));
-    ballX = 156 + Math.min(1, kT) * 86;
-    ballY = 93;
-    keeperDive = 0;
-  } else {
-    strikerX = 128 + Math.min(1, pMove * 1.3) * 44;
-    strikerY = 90;
-    const cT = Math.max(0, (progress - 0.26) / (hitT - 0.26));
-    ballX = progress < 0.26 ? strikerX + 6 : 166 + Math.min(1, cT) * 76;
-    ballY = 90 - Math.min(1, cT) * 16;
-    keeperDive = cT > 0.3 ? 1 : 0;
-  }
-
-  // Zagueiro + Goleiro + Atacante
-  if (sub !== 'penalty') {
-    drawPlayer(ctx, 166, 102, defKit, { facing: -1, step: tick * 0.2, look: 1 });
-  }
-  drawPlayer(ctx, 224, keeperDive !== 0 ? 92 : 86, defKit, { isKeeper: true, facing: -1, dive: keeperDive });
-  drawPlayer(ctx, strikerX, strikerY, atkKit, { facing: 1, step: tick * 0.35, armsUp: scored });
-
-  // Bola no fundo da rede após o impacto
-  drawBall(ctx, scored ? 241 : ballX, scored ? 82 + Math.sin(tick * 0.5) * 3 : ballY, tick * 0.6, 1);
-
-  if (scored) {
-    // Flash na rede + confetes + banner GOOOOL!
-    if (progress < 0.72) {
-      pxRect(ctx, 234, 62, 18, 42, 'rgba(250, 204, 21, 0.38)');
-    }
-    const confettiColors = [atkKit.shirt, atkKit.trim, '#facc15', '#ffffff'];
-    for (let i = 0; i < 24; i++) {
-      const cx = (i * 19 + tick * 3) % LOGICAL_W;
-      const cy = (i * 13 + tick * 2) % 90;
-      pxRect(ctx, cx, cy, 3, 2, confettiColors[i % confettiColors.length]);
-    }
-
-    const bannerBg = atkKit.shirt;
-    const bannerFg = getLum(bannerBg) > 165 ? '#0f172a' : '#ffffff';
-    drawOverlay(ctx, 212, 128, 18, () => {
-      pxRect(ctx, 22, 18, 212, 30, '#090f1d');
-      pxRect(ctx, 24, 20, 208, 26, bannerBg);
-      pxRect(ctx, 24, 20, 208, 2, '#facc15');
-      pxRect(ctx, 24, 44, 208, 2, '#facc15');
-      pxText(ctx, `GOOOOL DO ${atkKit.abbr}!`, 128, 30, bannerFg, 11, 'center', getLum(bannerBg) <= 165);
-      const subTxt = v.actor ? `${cleanAscii(v.actor)} ${v.min}'` : `${v.min}'`;
-      pxText(ctx, subTxt, 128, 40, '#fef08a', 7.5, 'center');
     });
   }
 }

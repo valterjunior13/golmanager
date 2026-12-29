@@ -4,28 +4,9 @@
    ========================================================================== */
 
 import {
-  drawBall, drawOverlay, drawPlayer, drawSideGoalPost, drawStadiumBackdrop, INK, LOOKS, pxRect, pxText
+  arc, drawBall, drawBoxEnd, drawOverlay, drawPlayer, drawSideGoalPost, drawStadiumBackdrop, getSides, INK, LOOKS, mix,
+  part, pxRect, pxText
 } from './visor-draw.js';
-
-const mix = (from, to, t) => from + (to - from) * t;
-/** Andamento de um trecho da cena: 0 até `from`, 1 depois de `to`. */
-const part = (progress, from, to) => Math.max(0, Math.min(1, (progress - from) / (to - from)));
-/** Linha reta com uma barriga para cima: a altura da bola no ar. */
-const arc = (from, to, t, height) => mix(from, to, t) - Math.sin(t * Math.PI) * height;
-
-function getSides(kits, { side }) {
-  return side === 'away' ? { atk: kits.away, def: kits.home } : { atk: kits.home, def: kits.away };
-}
-
-/** Lado direito do campo com a área, e a trave tremendo por `shake` unidades. */
-function drawBoxEnd(ctx, tick, kits, sponsors, { cheer = false, shake = 0 } = {}) {
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer });
-  const line = 'rgba(255,255,255,0.65)';
-  pxRect(ctx, 178, 56, 56, 1, line);
-  pxRect(ctx, 178, 116, 56, 1, line);
-  pxRect(ctx, 178, 56, 1, 61, line);
-  drawSideGoalPost(ctx, 'right', shake);
-}
 
 function drawSparks(ctx, x, y, tick) {
   const reach = ((Math.floor(tick) % 3) + 2) * 1.6;

@@ -80,7 +80,7 @@ import {
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
-import { BROADCAST_TEXTS, CHANCE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { BROADCAST_TEXTS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
@@ -1793,7 +1793,7 @@ function validateVisorAndPenalties(state, errors) {
   }
 
   // Só lance com cena própria pode ser revisto pelo lance a lance
-  const watchable = [{ type: 'goal', kind: 'header' }, { type: 'chance', kind: 'save', take: 'tip' }, { type: 'chance', kind: 'wide' }, { type: 'red_card' }, { type: 'penalty_kick', kick: {} }];
+  const watchable = [{ type: 'goal', kind: 'header', take: 'corner', party: 'pile' }, { type: 'chance', kind: 'save', take: 'tip' }, { type: 'chance', kind: 'wide' }, { type: 'red_card' }, { type: 'penalty_kick', kick: {} }];
   const unwatchable = [{ type: 'halftime' }, { type: 'fulltime' }, { type: 'tactical_hint' }, null];
   if (!watchable.every(play => mapPlayToClip(play)?.durationMs > 0) || unwatchable.some(mapPlayToClip)) {
     errors.push('[Visor] Seleção dos lances que podem ser revistos falhou.');
@@ -1815,7 +1815,7 @@ function validateBroadcastTexts(errors) {
       const text = phrase.text ?? phrase;
       const unknown = [...text.matchAll(/\[([^\]]+)\]/g)].find(([, key]) => !marks.has(key.toLowerCase()));
       if (unknown) errors.push(`[Narração] Marca desconhecida ${unknown[0]} em ${path}.`);
-      if (phrase.take && !CHANCE_TAKES[path.split('.').pop()]?.includes(phrase.take)) errors.push(`[Narração] Cena desconhecida "${phrase.take}" em ${path}.`);
+      if (phrase.take && !SCENE_TAKES[path.split('.').pop()]?.includes(phrase.take)) errors.push(`[Narração] Cena desconhecida "${phrase.take}" em ${path}.`);
       if (phrase.when && !PHRASE_CONDITIONS[phrase.when]) errors.push(`[Narração] Condição desconhecida "${phrase.when}" em ${path}.`);
     }
     if (new Set(list.map(phrase => phrase.text ?? phrase)).size !== list.length) errors.push(`[Narração] Frase repetida em ${path}.`);

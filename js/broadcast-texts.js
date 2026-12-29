@@ -8,7 +8,7 @@
    Na abertura, [clube] é o mandante, e [rival], o visitante.
 
    Frase que só vale em certo lance vem como { when, text }; as condições ficam em PHRASE_CONDITIONS.
-   Frase de defesa ou trave que descreve uma cena do visor vem como { take, text }; as cenas ficam em CHANCE_TAKES.
+   Frase de defesa, trave ou gol que descreve uma cena do visor vem como { take, text }; as cenas ficam em SCENE_TAKES.
    ========================================================================== */
 
 export const BROADCAST_TEXTS = {
@@ -34,7 +34,7 @@ export const BROADCAST_TEXTS = {
         'uma finalização de fora da área que dispensou apresentações'
       ],
       header: [
-        'cabeçada firme no cantinho após cobrança de escanteio',
+        { take: 'corner', text: 'cabeçada firme no cantinho após cobrança de escanteio' },
         'uma cabeçada de quem estudou a trajetória',
         'um cabeceio limpo, no ponto mais alto do salto'
       ],
@@ -44,7 +44,7 @@ export const BROADCAST_TEXTS = {
         'uma transição rápida, concluída antes do replay da jogada anterior'
       ],
       keeper_error: [
-        'chute rasteiro que passou por baixo do goleiro',
+        { take: 'blunder', text: 'chute rasteiro que passou por baixo do goleiro' },
         'um chute defensável, segundo todos, menos o goleiro',
         'uma bola que o goleiro acompanhou com educação até a rede'
       ],
@@ -54,10 +54,10 @@ export const BROADCAST_TEXTS = {
         'um pênalti batido com a serenidade de um cartório'
       ],
       placed: [
-        'chute colocado sem nenhuma chance de defesa',
-        'um toque preciso, longe do alcance do goleiro',
-        'uma finalização de rara elegância',
-        'um chute no canto, com endereço completo'
+        { take: 'one_two', text: 'chute colocado sem nenhuma chance de defesa' },
+        { take: 'chip', text: 'um toque preciso, longe do alcance do goleiro' },
+        { take: 'place', text: 'um chute no canto, com endereço completo' },
+        { take: 'chip', text: 'uma finalização de rara elegância' }
       ]
     },
     goalExtra: {
@@ -221,8 +221,8 @@ export const BROADCAST_TEXTS = {
         'pancada do meio da rua, com a rua inteira olhando'
       ],
       header: [
-        'testada certeira no meio de uma zaga que estava só olhando a paisagem',
-        'cabeçada sozinho, sem ninguém nem para dar bom dia',
+        { take: 'corner', text: 'testada certeira no meio de uma zaga que estava só olhando a paisagem' },
+        { take: 'cross', text: 'cabeçada sozinho, sem ninguém nem para dar bom dia' },
         'testada de quem subiu e esqueceu de descer'
       ],
       counter: [
@@ -231,8 +231,8 @@ export const BROADCAST_TEXTS = {
         'arrancada com a zaga adversária ainda procurando o capacete'
       ],
       keeper_error: [
-        'frangaço histórico — a bola pediu licença e entrou mansa',
-        'bola que passou por um goleiro em modo avião',
+        { take: 'blunder', text: 'frangaço histórico — a bola pediu licença e entrou mansa' },
+        { take: 'daze', text: 'bola que passou por um goleiro em modo avião' },
         'frango com farofa, e ainda sobrou para viagem'
       ],
       penalty: [
@@ -241,10 +241,10 @@ export const BROADCAST_TEXTS = {
         'cobrança no canto, e o goleiro foi buscar um lanche do outro lado'
       ],
       placed: [
-        'tapinha estiloso no canto, com direito a pose pra câmera',
-        'tapa no cantinho, sem fazer barulho para não acordar a zaga',
-        'chutinho com GPS',
-        'finalização tão bonita que o goleiro quase aplaudiu'
+        { take: 'place', text: 'tapinha estiloso no canto, com direito a pose pra câmera' },
+        { take: 'one_two', text: 'tapa no cantinho, sem fazer barulho para não acordar a zaga' },
+        { take: 'chip', text: 'chutinho com GPS' },
+        { take: 'one_two', text: 'finalização tão bonita que o goleiro quase aplaudiu' }
       ]
     },
     goalExtra: {
@@ -417,8 +417,8 @@ export const BROADCAST_TEXTS = {
         'FOI NA VENTANIA, NO EMBALO, NA DESCIDA SEM FREIO'
       ],
       keeper_error: [
-        'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO',
-        'A BOLA PASSOU DEVAGAR, DEU BOA NOITE AO GOLEIRO E ENTROU',
+        { take: 'daze', text: 'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO' },
+        { take: 'blunder', text: 'A BOLA PASSOU DEVAGAR, DEU BOA NOITE AO GOLEIRO E ENTROU' },
         'ESCORREGOU FEITO SABONETE, E O GOLEIRO FICOU COM A ESPUMA'
       ],
       penalty: [
@@ -427,10 +427,10 @@ export const BROADCAST_TEXTS = {
         'OLHOU PARA UM LADO, BATEU NO OUTRO E DEIXOU O GOLEIRO FALANDO SOZINHO'
       ],
       placed: [
-        'CHAPA COM AÇÚCAR NO CANTINHO, UMA PINTURA DE QUADRO PARA A HISTÓRIA DO RÁDIO',
-        'PÔS COM A MÃO, SÓ QUE COM O PÉ',
-        'TIROU DO GOLEIRO COM RÉGUA, ESQUADRO E COMPASSO',
-        'FOI NO CANTINHO, ONDE NEM A VASSOURA ALCANÇA'
+        { take: 'place', text: 'CHAPA COM AÇÚCAR NO CANTINHO, UMA PINTURA DE QUADRO PARA A HISTÓRIA DO RÁDIO' },
+        { take: 'chip', text: 'PÔS COM A MÃO, SÓ QUE COM O PÉ' },
+        { take: 'place', text: 'FOI NO CANTINHO, ONDE NEM A VASSOURA ALCANÇA' },
+        { take: 'one_two', text: 'TIROU DO GOLEIRO COM RÉGUA, ESQUADRO E COMPASSO' }
       ]
     },
     goalExtra: {
@@ -583,10 +583,14 @@ export const BROADCAST_TEXTS = {
   }
 };
 
-/** Cenas do visor para cada chance (js/visor-chances.js), na ordem em que se revezam. */
-export const CHANCE_TAKES = {
+/** Cenas do visor que se revezam em cada lance (js/visor-chances.js, js/visor-goals.js e js/visor-parties.js). */
+export const SCENE_TAKES = {
   save: ['fly', 'tip', 'block', 'catch'],
-  woodwork: ['post', 'bar', 'line']
+  woodwork: ['post', 'bar', 'line'],
+  placed: ['place', 'one_two', 'chip'],
+  header: ['cross', 'corner'],
+  keeper_error: ['daze', 'blunder'],
+  party: ['slide', 'pile', 'dance', 'fence']
 };
 
 /** Lances em que uma frase { when, text } vale. Recebe o evento da partida ou a cobrança de pênalti. */

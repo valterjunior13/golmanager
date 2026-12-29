@@ -746,6 +746,10 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="counter">Gol Contra-Atq</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="penalty">Gol Pênalti</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error">Gol Frango</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-take="one_two" data-party="slide">Tabela + Peixinho</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-take="chip" data-party="pile">Cavadinha + Montinho</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="header" data-take="corner" data-party="dance">Escanteio + Dancinha</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error" data-take="blunder" data-party="fence">Entre as Pernas + Alambrado</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="post">Bola na Trave</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="bar">No Travessão</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="line">Trave e Linha</button>
@@ -1443,6 +1447,8 @@ function bindDevListeners() {
           type: 'goal',
           side: 'home',
           kind: actBtn.dataset.kind || 'placed',
+          take: actBtn.dataset.take,
+          party: actBtn.dataset.party,
           scorer: 'Gabriel',
           min: 38
         });

@@ -7,7 +7,7 @@
    Demissões e Dança das Cadeiras no jornal Jogada! e na cabine pré-jogo.
    ========================================================================== */
 
-import { BROADCAST_TEXTS, CHANCE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { BROADCAST_TEXTS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
 import {
   getClubById,
@@ -103,18 +103,19 @@ export function joinPhraseQueue(session, dateIndex) {
   lastTakeOrder = session.takeOrder;
 }
 
-/** Cenas de cada chance, da vista há mais tempo à mais recente. O começo muda a cada data. */
+/** Cenas de cada lance, da vista há mais tempo à mais recente. O começo muda a cada data. */
 function buildTakeOrder(dateIndex) {
-  return Object.fromEntries(Object.entries(CHANCE_TAKES).map(([kind, takes]) => {
+  return Object.fromEntries(Object.entries(SCENE_TAKES).map(([kind, takes]) => {
     const start = dateIndex % takes.length;
     return [kind, [...takes.slice(start), ...takes.slice(0, start)]];
   }));
 }
 
-/** Cena do visor para a chance: a que a frase descreve ou, se ela não descreve nenhuma, a vista há mais tempo. */
+/** Cena do visor para o lance: a que a frase descreve ou, se ela não descreve nenhuma, a vista há mais tempo. */
 function pickTake(session, kind, phraseTake) {
-  if (!CHANCE_TAKES[kind]) return undefined;
-  const order = (session.takeOrder ??= buildTakeOrder(0))[kind];
+  if (!SCENE_TAKES[kind]) return undefined;
+  // A partida salva pelo anti-F5 numa versão anterior não tem as cenas novas
+  const order = (session.takeOrder ??= buildTakeOrder(0))[kind] ??= [...SCENE_TAKES[kind]];
   const take = phraseTake ?? order[0];
   order.splice(order.indexOf(take), 1);
   order.push(take);
@@ -388,7 +389,8 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
 
   if (ev.type === 'goal') {
     const kind = BROADCAST_TEXTS[style].goalKind[ev.kind] ? ev.kind : 'placed';
-    const text = say('goal', { lance: say(`goalKind.${kind}`) });
+    const detail = takeTaggedPhrase(session, style, `goalKind.${kind}`, ev);
+    const text = say('goal', { lance: fillPhrase(detail.text, values) });
     const extraKey = getGoalExtraKey(ev.min, session);
     out.push({
       min: ev.min,
@@ -396,7 +398,9 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
       side: ev.side,
       tone: 'goal',
       icon: 'goal',
-      text: extraKey ? `${text} ${say(`goalExtra.${extraKey}`)}` : text
+      text: extraKey ? `${text} ${say(`goalExtra.${extraKey}`)}` : text,
+      take: pickTake(session, kind, detail.take),
+      party: pickTake(session, 'party')
     });
     if (style === 'radio' && Math.random() < 0.35) {
       const sp = getSponsor();

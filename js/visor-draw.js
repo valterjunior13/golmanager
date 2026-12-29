@@ -592,3 +592,26 @@ export function drawBigCrest(ctx, cx, top, { club }) {
   const key = `escudo:${club.abbr}:${JSON.stringify(club.crest)}:${club.titles?.serieA || 0}`;
   drawSprite(ctx, getSvgSprite(key, () => renderCrest(club, width, 'pixel'), width, BIG_CREST.h * PIXEL_SCALE), cx, top, BIG_CREST);
 }
+
+/* ==========================================================================
+   UTILIDADES DAS CENAS DE LANCE
+   ========================================================================== */
+export const mix = (from, to, t) => from + (to - from) * t;
+/** Andamento de um trecho da cena: 0 até `from`, 1 depois de `to`. */
+export const part = (progress, from, to) => Math.max(0, Math.min(1, (progress - from) / (to - from)));
+/** Linha reta com uma barriga para cima: a altura da bola no ar. */
+export const arc = (from, to, t, height) => mix(from, to, t) - Math.sin(t * Math.PI) * height;
+
+export function getSides(kits, { side }) {
+  return side === 'away' ? { atk: kits.away, def: kits.home } : { atk: kits.home, def: kits.away };
+}
+
+/** Lado direito do campo com a área, e a trave tremendo por `shake` unidades. */
+export function drawBoxEnd(ctx, tick, kits, sponsors, { cheer = false, shake = 0 } = {}) {
+  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer });
+  const line = 'rgba(255,255,255,0.65)';
+  pxRect(ctx, 178, 56, 56, 1, line);
+  pxRect(ctx, 178, 116, 56, 1, line);
+  pxRect(ctx, 178, 56, 1, 61, line);
+  drawSideGoalPost(ctx, 'right', shake);
+}
