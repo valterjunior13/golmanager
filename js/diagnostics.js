@@ -73,6 +73,7 @@ import {
   COMMENTATOR_STYLES,
   COMMENTATOR_ORDER,
   getVisorSponsorBoards,
+  getHalftimeTalk,
   getPreMatchVisorCaption,
   generatePreMatchIntro,
   narrateMatchEvent,
@@ -80,7 +81,7 @@ import {
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
-import { BROADCAST_TEXTS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { BROADCAST_TEXTS, HALFTIME_TALKS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
@@ -1825,6 +1826,33 @@ function validateBroadcastTexts(errors) {
     else Object.entries(node).forEach(([key, child]) => walk(child, `${path}.${key}`));
   };
   walk(BROADCAST_TEXTS, 'emissoras');
+  validateHalftimeTalks(errors);
+}
+
+/** Intervalo: falas curtas, conversa certa para cada placar, a mesma depois do F5 e sem repetir antes da hora. */
+function validateHalftimeTalks(errors) {
+  const scores = { winning: [2, 1], losing: [0, 3], drawing: [1, 1], goalless: [0, 0] };
+  for (const style of COMMENTATOR_ORDER) {
+    for (const [situation, [mine, rival]] of Object.entries(scores)) {
+      const talks = HALFTIME_TALKS[style][situation];
+      if (talks.some(({ ask, answer }) => !ask || !answer || ask.length > 40 || answer.length > 40)) {
+        errors.push(`[Narração] Fala de intervalo vazia ou longa demais (${style}/${situation}).`);
+      }
+      for (const userSide of ['home', 'away']) {
+        const [hg, ag] = userSide === 'home' ? [mine, rival] : [rival, mine];
+        const session = { hg, ag, userSide };
+        const seen = talks.map(() => {
+          session.halftimeTalk = null;
+          const { ask } = getHalftimeTalk(session, style);
+          if (getHalftimeTalk(session, style).ask !== ask) errors.push(`[Narração] A conversa do intervalo mudou sozinha (${style}/${situation}).`);
+          return ask;
+        });
+        if (new Set(seen).size !== talks.length || seen.some(ask => !talks.some(talk => talk.ask === ask))) {
+          errors.push(`[Narração] Conversa de intervalo repetida ou de outro placar (${style}/${situation}).`);
+        }
+      }
+    }
+  }
 }
 
 function validateCommentaryAndGazette(state, errors) {

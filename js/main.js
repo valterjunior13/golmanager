@@ -60,6 +60,7 @@ import {
   COMMENTATOR_STYLES,
   getVisorSponsorBoards,
   getPreMatchVisorCaption,
+  getHalftimeTalk,
   joinPhraseQueue,
   narrateMatchEvent,
   narratePenaltyKick,
@@ -294,6 +295,11 @@ function renderMatchScreenFromTop() {
   window.scrollTo(0, 0);
 }
 
+/** Cena do intervalo da emissora. A conversa fica na partida: gravar o snapshot depois. */
+function showHalftimeOnVisor({ matchSession }) {
+  matchVisorCtrl?.showHalftime(getHalftimeTalk(matchSession, uiState.commentatorStyle), matchSession.userSide);
+}
+
 function mountMatchVisor(live) {
   if (live) live.clipItem = null;
   if (matchVisorCtrl) {
@@ -336,7 +342,7 @@ function mountMatchVisor(live) {
     const cap = getPreMatchVisorCaption(s, uiState.commentatorStyle);
     matchVisorCtrl.playPreMatch(cap, Number.POSITIVE_INFINITY);
   } else if (live.isHalftime) {
-    matchVisorCtrl.triggerEvent({ type: 'halftime', min: 45 });
+    showHalftimeOnVisor(live);
   }
 }
 
@@ -948,6 +954,7 @@ function tickLiveSimulation() {
       live.isHalftime = true;
       playWhistleSound();
       syncVisorMatchState(live);
+      showHalftimeOnVisor(live);
       saveActiveMatchSnapshot();
       updateLiveView(state);
       showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');

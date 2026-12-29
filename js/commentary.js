@@ -7,7 +7,7 @@
    Demissões e Dança das Cadeiras no jornal Jogada! e na cabine pré-jogo.
    ========================================================================== */
 
-import { BROADCAST_TEXTS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { BROADCAST_TEXTS, HALFTIME_TALKS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
 import {
   getClubById,
@@ -120,6 +120,27 @@ function pickTake(session, kind, phraseTake) {
   order.splice(order.indexOf(take), 1);
   order.push(take);
   return take;
+}
+
+/** Placar do intervalo, do ponto de vista do clube do jogador. */
+function getHalftimeSituation({ hg, ag, userSide }) {
+  if (hg === ag) return hg === 0 ? 'goalless' : 'drawing';
+  return hg > ag === (userSide !== 'away') ? 'winning' : 'losing';
+}
+
+/** Conversa do intervalo, como { style, ask, answer }. Fica na partida, para o F5 mostrar a mesma. */
+export function getHalftimeTalk(session, styleId = 'classico') {
+  const style = getStyleKey(styleId);
+  if (session.halftimeTalk?.style === style) return session.halftimeTalk;
+
+  const situation = getHalftimeSituation(session);
+  const talks = HALFTIME_TALKS[style][situation];
+  const turns = session.phraseTurns ??= { matchNumber: 0 };
+  const path = `halftimeTalk.${situation}`;
+  const turn = turns[path] ?? turns.matchNumber;
+  turns[path] = turn + 1;
+  session.halftimeTalk = { style, ...talks[turn % talks.length] };
+  return session.halftimeTalk;
 }
 
 /** Próxima frase da fila que combina com o lance, como { text } e, se houver, `take`. `path` é o caminho em BROADCAST_TEXTS, como "goalKind.header". */

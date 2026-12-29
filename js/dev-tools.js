@@ -51,6 +51,7 @@ import {
   COMMENTATOR_ORDER,
   COMMENTATOR_STYLES,
   getVisorSponsorBoards,
+  getHalftimeTalk,
   getPreMatchVisorCaption,
   publishRoundGazette
 } from './commentary.js';
@@ -267,6 +268,9 @@ function startFpsLoop() {
 /* ==========================================================================
    CONTROLE DO CANVAS PREVIEW DO VISOR (SOMENTE NA ABA VISOR)
    ========================================================================== */
+/** Fila das conversas de intervalo da bancada, separada da partida. */
+const previewHalftimeSession = { userSide: 'home', phraseTurns: { matchNumber: 0 } };
+
 function destroyPreviewVisor() {
   if (previewVisorCtrl) {
     previewVisorCtrl.destroy();
@@ -308,6 +312,7 @@ function mountPreviewVisor() {
 /** Prepara o visor para um lance de jogo (fora do modo pênaltis, que ignora lances). */
 function readyPreviewForMatchEvent() {
   if (!previewVisorCtrl || previewInPenalties) mountPreviewVisor();
+  previewVisorCtrl?.setMatchState({ paused: false, isHalftime: false });
   return Boolean(previewVisorCtrl);
 }
 
@@ -761,7 +766,10 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="wide">Chute p/ Fora</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="yellow">Cartão Amarelo</button>
         <button type="button" class="btn btn-danger" data-dev-action="visor-event" data-ev="red">Expulsão</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="halftime">Intervalo</button>
+        <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="1" data-ag="0">Intervalo: Vencendo</button>
+        <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="0" data-ag="1">Intervalo: Perdendo</button>
+        <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="1" data-ag="1">Intervalo: Empate</button>
+        <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="0" data-ag="0">Intervalo: 0 a 0</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime">Fim de Jogo</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="goal">Rever Gol (Replay)</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="penalty">Rever Pênalti (Replay)</button>
@@ -1438,6 +1446,7 @@ function bindDevListeners() {
           awayAbbr: cA.abbr,
           compLabel: 'Série A — Bancada Dev'
         }, devState.visor.channel);
+        previewVisorCtrl.setMatchState({ paused: false, isHalftime: false });
         previewVisorCtrl.playPreMatch(cap, 3200);
         break;
       }
@@ -1465,11 +1474,20 @@ function bindDevListeners() {
           previewVisorCtrl.triggerEvent({ type: 'yellow_card', side: 'home', actor: 'Bruno', min: 62 });
         } else if (kind === 'red') {
           previewVisorCtrl.triggerEvent({ type: 'red_card', side: 'away', actor: 'Caio', min: 74 });
-        } else if (kind === 'halftime') {
-          previewVisorCtrl.triggerEvent({ type: 'halftime', min: 45 });
         } else if (kind === 'fulltime') {
           previewVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
         }
+        break;
+      }
+
+      case 'visor-halftime': {
+        // Cada clique mostra a conversa seguinte da fila
+        mountPreviewVisor();
+        if (!previewVisorCtrl) break;
+        const score = { hg: Number(actBtn.dataset.hg), ag: Number(actBtn.dataset.ag) };
+        Object.assign(previewHalftimeSession, score, { halftimeTalk: null });
+        previewVisorCtrl.setMatchState({ minute: 45, ...score, paused: true, isHalftime: true });
+        previewVisorCtrl.showHalftime(getHalftimeTalk(previewHalftimeSession, devState.visor.channel), 'home');
         break;
       }
 

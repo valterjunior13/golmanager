@@ -14,6 +14,17 @@ export function drawLimb(ctx, x0, y0, x1, y1, width, color, ink = INK) {
   }
 }
 
+/** Microfone de mão, com o cubo na cor da emissora. (x, y) é a base da espuma. */
+export function drawHandMic(ctx, x, y, cubeColor) {
+  pxRect(ctx, x - 1.5, y, 3, 9, INK);
+  pxRect(ctx, x - 1, y, 2, 8.5, '#334155');
+  pxRect(ctx, x - 3, y - 6, 6, 6.5, INK);
+  pxRect(ctx, x - 2.5, y - 5.5, 5, 5.5, '#94a3b8');
+  pxRect(ctx, x - 2.5, y - 5.5, 2, 2, '#e2e8f0');
+  pxRect(ctx, x - 3.5, y + 0.5, 7, 4, INK);
+  pxRect(ctx, x - 3, y + 1, 6, 3, cubeColor);
+}
+
 const BODY_SHADE = 'rgba(8,12,28,0.25)';
 
 const OUTFITS = {
@@ -85,7 +96,7 @@ function drawHair(px, { hair, hairColor, capColor, turn = 0 }) {
 }
 
 /** Olhos, nariz e boca; `shift` vira o rosto para o lado. */
-function drawFace(px, tick, shift, look, { hairColor, isTalking, mood, hasGlasses, hasMustache, isAsleep }) {
+function drawFace(px, tick, shift, look, { hairColor, isTalking, mood, hasGlasses, hasMustache, isAsleep, isSweating }) {
   const isBlinking = isAsleep || Math.floor(tick + LOOKS.indexOf(look) * 31) % 96 < 5;
   const browLift = mood === 'loud' || mood === 'happy' ? -2 : 0;
   for (const eyeX of [-8, 3]) {
@@ -108,6 +119,11 @@ function drawFace(px, tick, shift, look, { hairColor, isTalking, mood, hasGlasse
     px(-1 + shift, -24, 3, 1, INK);
   }
   if (hasMustache) px(-6 + shift, -14, 13, 3, hairColor);
+
+  if (isSweating) {
+    px(-10, -34, 2, 4, '#7dd3fc');
+    px(8, -30 + (Math.floor(tick / 4) % 12), 2, 4, '#7dd3fc');
+  }
 
   const open = isTalking ? [1, 3, 2, 0][Math.floor(tick / 3) % 4] : mood === 'happy' ? 2 : 0;
   if (mood === 'loud' && isTalking) {
@@ -141,7 +157,7 @@ function drawHeadset(px, color, hasBoom) {
 /**
  * Pessoa de meio corpo. (x, y) é a base do pescoço, em unidades da cena.
  * person: look (índice de LOOKS), hair ('short', 'long', 'bald' ou 'cap', com capColor), hairColor,
- * turn (-1, 0 ou 1), mood ('calm', 'happy' ou 'loud'), isTalking, isAsleep, hasGlasses, hasMustache,
+ * turn (-1, 0 ou 1), mood ('calm', 'happy' ou 'loud'), isTalking, isAsleep, isSweating, hasGlasses, hasMustache,
  * headset (cor), hasBoom, e a roupa: `kit` (uniforme do clube) ou `outfit` e `colors`.
  */
 export function drawPerson(ctx, x, y, tick, person) {

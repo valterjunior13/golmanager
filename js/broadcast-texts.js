@@ -593,6 +593,100 @@ export const SCENE_TAKES = {
   party: ['slide', 'pile', 'dance', 'fence']
 };
 
+/** Conversas do intervalo no visor (Sprint 16.5): uma por jogo, conforme o placar do clube do jogador. Até 40 letras por fala. */
+export const HALFTIME_TALKS = {
+  classico: {
+    winning: [
+      { ask: 'Qual é o segredo do bom resultado?', answer: 'Foi o professor. Ele está olhando.' },
+      { ask: 'Vantagem no placar. Dá para relaxar?', answer: 'Relaxar, só no ônibus. E sentado.' },
+      { ask: 'O que o time fez de melhor?', answer: 'Seguimos o plano. Eu li até o fim.' },
+      { ask: 'O que muda no segundo tempo?', answer: 'A gente troca de lado. O resto fica.' },
+      { ask: 'Você imaginava esse primeiro tempo?', answer: 'Sonhei igual. Só que eu voava.' },
+      { ask: 'Dá para sorrir com esse placar?', answer: 'Por dentro. Por fora é foco total.' }
+    ],
+    drawing: [
+      { ask: 'Placar justo até aqui?', answer: 'Justo, é. Eu queria um injusto.' },
+      { ask: 'O que faltou para estar na frente?', answer: 'Um gol. O professor fez a conta.' },
+      { ask: 'Como o time volta para o segundo tempo?', answer: 'Pela mesma porta, e mais ligado.' },
+      { ask: 'O jogo está aberto?', answer: 'Aberto demais. Está até ventando.' }
+    ],
+    goalless: [
+      { ask: 'Por que a bola não entrou?', answer: 'Ela é tímida. Vamos conversar.' },
+      { ask: 'O que o professor vai pedir?', answer: 'Um gol. Ele falou com jeitinho.' },
+      { ask: 'Foi um primeiro tempo de estudo?', answer: 'Estudamos muito. Falta fazer a prova.' },
+      { ask: 'O zero a zero preocupa?', answer: 'O zero, não. O outro zero, um pouco.' }
+    ],
+    losing: [
+      { ask: 'O que faltou no primeiro tempo?', answer: 'O nosso gol. O resto a gente tinha.' },
+      { ask: 'Dá para virar?', answer: 'Dá. Eu já virei até a camisa.' },
+      { ask: 'O que o professor tanto gritou?', answer: 'Meu nome. Umas quarenta vezes.' },
+      { ask: 'Qual foi o maior problema?', answer: 'O adversário também veio jogar.' },
+      { ask: 'O que vai ser dito no vestiário?', answer: 'Eu vou ouvir. E olhar para o chão.' },
+      { ask: 'Qual é o recado para a torcida?', answer: 'Fica, gente. A gente também vai ficar.' }
+    ]
+  },
+  debochado: {
+    winning: [
+      { ask: 'E aí, tio, tá gostando?', answer: 'Tô, mas não espalha, que dá azar.' },
+      { ask: 'Já dá para comemorar, tio?', answer: 'Eu comecei ontem. Tô adiantado.' },
+      { ask: 'Nota para o time, de zero a dez?', answer: 'Onze. Um ponto é do espetinho.' },
+      { ask: 'Vai ver o segundo tempo onde?', answer: 'Nesta cadeira. Ela tá dando sorte!' },
+      { ask: 'O técnico é bom mesmo, tio?', answer: 'Gênio! Eu só falava mal por amor.' },
+      { ask: 'Manda um recado para o rival!', answer: 'Volta sempre! Traz até a família!' }
+    ],
+    drawing: [
+      { ask: 'E esse empate, tio?', answer: 'Meu coração pediu substituição!' },
+      { ask: 'Quem tá jogando melhor?', answer: 'O moço do espetinho. Não erra uma!' },
+      { ask: 'Como segura essa emoção?', answer: 'Com as duas mãos. E um guardanapo.' },
+      { ask: 'O chat quer palpite!', answer: 'A gente ganha. Ou empata. Ou não.' }
+    ],
+    goalless: [
+      { ask: 'Melhor lance até agora, tio?', answer: 'A hora que chegou o espetinho!' },
+      { ask: 'Zero a zero. Tá com sono?', answer: 'Sono, não. Só tô de olho fechado.' },
+      { ask: 'O que falta nesse jogo?', answer: 'Gol! E farofa. Mas primeiro o gol!' },
+      { ask: 'Resume o jogo para o chat?', answer: 'Um foi, o outro voltou. Fim.' }
+    ],
+    losing: [
+      { ask: 'Que tal o time hoje, tio?', answer: 'Eu jogava mais que isso daí!' },
+      { ask: 'Ainda dá para virar?', answer: 'Dá! Eu já virei três espetinhos!' },
+      { ask: 'Quem você tirava do time?', answer: 'Eu tirava o placar!' },
+      { ask: 'Vai embora no intervalo, tio?', answer: 'Eu moro aqui em cima. Não tem jeito!' },
+      { ask: 'O que você diria ao técnico?', answer: 'Nada. Já gritei tudo na televisão!' },
+      { ask: 'Tá bravo, tio?', answer: 'Não! Eu seguro o espetinho assim mesmo!' }
+    ]
+  },
+  radio: {
+    winning: [
+      { ask: 'Que primeiro tempo, ouvinte!', answer: 'Eu tô aqui, e pelo rádio foi melhor!' },
+      { ask: 'A torcida canta sem parar!', answer: 'Canto nada, tô ouvindo o senhor!' },
+      { ask: 'Segura o coração, ouvinte!', answer: 'Seguro o rádio. O coração já foi!' },
+      { ask: 'Que vantagem bonita, ouvinte!', answer: 'Fala baixo, moço, que ela escuta!' },
+      { ask: 'Vêm aí mais quarenta e cinco!', answer: 'Por mim, apitava o fim agora mesmo!' },
+      { ask: 'O segundo tempo promete!', answer: 'Promete nada! Deixa do jeito que tá!' }
+    ],
+    drawing: [
+      { ask: 'Jogo de tirar o fôlego!', answer: 'O meu acabou aos dez minutos!' },
+      { ask: 'Tudo igual, e tudo pegando fogo!', answer: 'Pega leve, que a pilha é a mesma!' },
+      { ask: 'Quem leva essa, ouvinte?', answer: 'Eu levei foi um susto atrás do outro!' },
+      { ask: 'Aqui, até o intervalo é emoção!', answer: 'Então me espera, que eu vou ao banheiro!' }
+    ],
+    goalless: [
+      { ask: 'Zero a zero eletrizante!', answer: 'Moço, nós estamos no mesmo estádio?' },
+      { ask: 'A bola passou raspando!', answer: 'Pelo rádio, passou. Daqui, nem vi!' },
+      { ask: 'O gol está maduro, ouvinte!', answer: 'Faz tempo! Já tá caindo do pé!' },
+      { ask: 'Ninguém pisca nesta partida!', answer: 'Eu pisquei uma meia hora. Perdi algo?' }
+    ],
+    losing: [
+      { ask: 'Nem tudo está perdido, ouvinte!', answer: 'Não mesmo. O rádio ainda tá comigo!' },
+      { ask: 'Tem muito jogo pela frente!', answer: 'Tem para trás também, e eu vi tudo!' },
+      { ask: 'Respira fundo, torcedor!', answer: 'Respirei. O placar continua lá!' },
+      { ask: 'O futebol é uma caixinha de surpresas!', answer: 'Então troca, que a minha veio errada!' },
+      { ask: 'A reação vem aí, meu povo!', answer: 'Vou aumentar o volume, para ajudar!' },
+      { ask: 'Quarenta e cinco minutos de esperança!', answer: 'A pilha dá para trinta. Corre, time!' }
+    ]
+  }
+};
+
 /** Lances em que uma frase { when, text } vale. Recebe o evento da partida ou a cobrança de pênalti. */
 export const PHRASE_CONDITIONS = {
   secondHalf: ({ min }) => min > 45,

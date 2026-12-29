@@ -5,7 +5,8 @@
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    Sprint 16.1 (v1.21.0): aqui ficam os controladores e as TVs. O desenho está em visor-draw.js,
    os lances, em visor-plays.js, visor-goals.js, visor-chances.js e visor-parties.js (comemorações),
-   os letreiros, em visor-banners.js, e as cabines, em visor-booths.js e visor-people.js.
+   os letreiros, em visor-banners.js, as cabines, em visor-booths.js, o
+   intervalo, em visor-halftime.js, e as pessoas de meio corpo, em visor-people.js.
    ========================================================================== */
 
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
@@ -17,6 +18,7 @@ import {
   pxRect, pxText, resolveMatchKitColors, SQUARE_W, useCamera
 } from './visor-draw.js';
 import { drawPostScene, drawSaveScene, drawWideScene } from './visor-chances.js';
+import { drawHalftimeScene } from './visor-halftime.js';
 import { drawGoalScene } from './visor-goals.js';
 import { drawPartyScene, PARTY_MS } from './visor-parties.js';
 import {
@@ -174,6 +176,7 @@ export function createMatchVisorController(canvasEl) {
   };
 
   let activeVignette = null; // { scene, subtype, side, actor, min, priority, startedAt, durationMs, caption }
+  let halftime = null; // { talk, side, startedAt }: ocupa o lugar do jogo corrido até o segundo tempo
   let clip = null; // lance revisto a pedido: { kick } ou vinheta, com startedAt, durationMs e onEnd
   let penaltyMode = false;
   let penaltyState = {
@@ -206,7 +209,7 @@ export function createMatchVisorController(canvasEl) {
     useCamera(ownCamera);
     camera.width = getViewWidth();
     if (isSquareView()) {
-      const shot = clip || (penaltyMode ? 'penalties' : activeVignette);
+      const shot = clip || (penaltyMode ? 'penalties' : activeVignette || halftime);
       moveCamera(ctx, ticks);
       drawScene(now);
       // Cena nova é corte seco: a câmera já nasce no lugar certo
@@ -222,7 +225,7 @@ export function createMatchVisorController(canvasEl) {
       drawScene(now);
       return;
     }
-    const isOpenPlay = !clip && !penaltyMode && !activeVignette;
+    const isOpenPlay = !clip && !penaltyMode && !activeVignette && !halftime;
     drawScene(now);
     if (level === SUPER_LEVEL) applySuperBroadcast(ctx, kits, matchState, isOpenPlay);
   }
@@ -244,7 +247,7 @@ export function createMatchVisorController(canvasEl) {
     } else if (vignette.scene === 'card') {
       drawCardScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'whistle') {
-      drawWhistleScene(ctx, tick, kits, vignette, matchState, sponsors);
+      drawWhistleScene(ctx, tick, kits, matchState, sponsors);
     }
   }
 
@@ -274,6 +277,7 @@ export function createMatchVisorController(canvasEl) {
     clip = null;
     const elapsed = Math.max(0, now - startedAt);
     if (activeVignette) activeVignette.startedAt += elapsed;
+    if (halftime?.startedAt) halftime.startedAt += elapsed;
     penaltyState.startedAt += elapsed;
     onEnd?.();
   }
@@ -309,6 +313,12 @@ export function createMatchVisorController(canvasEl) {
       return;
     }
 
+    if (halftime) {
+      halftime.startedAt ??= now;
+      drawHalftimeScene(ctx, tick, kits, halftime, now - halftime.startedAt, matchState, sponsors);
+      return;
+    }
+
     drawIdleMatchScene(ctx, tick, kits, matchState, sponsors);
   }
 
@@ -317,7 +327,7 @@ export function createMatchVisorController(canvasEl) {
     rafId = window.requestAnimationFrame(loop);
     const ticks = nextTicks(ts);
     if (ticks === 0) return;
-    if (!matchState.paused || clip || penaltyMode || activeVignette?.scene === 'prematch' || activeVignette?.scene === 'whistle') {
+    if (!matchState.paused || clip || penaltyMode || halftime || activeVignette?.scene === 'prematch' || activeVignette?.scene === 'whistle') {
       tick += ticks;
     }
     renderFrame(ts, ticks);
@@ -350,9 +360,13 @@ export function createMatchVisorController(canvasEl) {
 
     setMatchState(next = {}) {
       matchState = { ...matchState, ...next };
-      if (next.isHalftime === false && activeVignette?.subtype === 'halftime') {
-        activeVignette = null;
-      }
+      if (next.isHalftime === false) halftime = null;
+    },
+
+    /** Cena do intervalo. Um gol aos 45 ainda termina antes; ela sai com isHalftime false em setMatchState. */
+    showHalftime(talk, side) {
+      halftime = { talk, side, startedAt: null };
+      ensureRunning();
     },
 
     playPreMatch(caption, durationMs = 2600) {

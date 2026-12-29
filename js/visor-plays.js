@@ -79,18 +79,6 @@ export function mapEventToVisorScene(ev) {
     };
   }
 
-  if (ev.type === 'halftime') {
-    return {
-      scene: 'whistle',
-      subtype: 'halftime',
-      side: 'home',
-      actor: '',
-      min: 45,
-      priority: 80,
-      durationMs: 2400
-    };
-  }
-
   if (ev.type === 'fulltime') {
     return {
       scene: 'whistle',
@@ -218,17 +206,16 @@ export function drawCardScene(ctx, progress, tick, kits, v, sponsors) {
   }
 }
 
-export function drawWhistleScene(ctx, tick, kits, v, matchState, sponsors) {
-  const isFull = v.subtype === 'fulltime';
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer: isFull });
+export function drawWhistleScene(ctx, tick, kits, matchState, sponsors) {
+  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer: true });
   drawReferee(ctx, 128, 104, kits.referee);
 
   drawOverlay(ctx, 192, 128, 22, () => {
     pxRect(ctx, 32, 22, 192, 42, '#090f1d');
-    pxRect(ctx, 34, 24, 188, 38, isFull ? '#065f46' : '#1e3a8a');
+    pxRect(ctx, 34, 24, 188, 38, '#065f46');
     pxRect(ctx, 34, 24, 188, 2, '#facc15');
     pxRect(ctx, 34, 60, 188, 2, '#facc15');
-    pxText(ctx, isFull ? 'FIM DE JOGO!' : 'INTERVALO (45\')', 128, 36, '#facc15', 10, 'center');
+    pxText(ctx, 'FIM DE JOGO!', 128, 36, '#facc15', 10, 'center');
     pxText(ctx, `${kits.home.abbr} ${matchState.hg} x ${matchState.ag} ${kits.away.abbr}`, 128, 51, '#ffffff', 9.5, 'center');
   });
 }
