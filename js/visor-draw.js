@@ -26,7 +26,7 @@ export const DEFAULT_SPONSORS = [
 /* ==========================================================================
    CORES E UNIFORMES DA PARTIDA
    ========================================================================== */
-const INK = '#0f172a';
+export const INK = '#0f172a';
 
 export function getLum(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -174,7 +174,7 @@ export function drawBall(ctx, x, y, spin = 0, scale = 1) {
 }
 
 // Aparências de jogador e torcedor: pele, sombra da pele e cabelo
-const LOOKS = [
+export const LOOKS = [
   { skin: '#f4c29f', shade: '#d99a73', hair: '#291c14' },
   { skin: '#8d5a3a', shade: '#6f4329', hair: '#120c08' },
   { skin: '#d9a066', shade: '#b57d47', hair: '#1c1410' },
@@ -188,14 +188,15 @@ const SHADE = 'rgba(8,12,28,0.24)';
 /**
  * Jogador ou juiz, com 2 pixels por unidade. (x, y) é o ponto entre os pés.
  * options: facing (1 ou -1), step (fase da corrida), armsUp, dive (-1, 0 ou 1),
- * isKeeper, look (índice de LOOKS), card (cor do cartão erguido).
+ * isKeeper, look (índice de LOOKS), card (cor do cartão erguido), kneel (de joelhos),
+ * arms ('head' mãos na cabeça, 'out' abertos, 'hold' segurando a bola no peito).
  */
 export function drawPlayer(ctx, x, y, side, options = {}) {
   const sprite = options.isKeeper ? side.keeper : side;
   const { kit, runs, sleeves, socks } = sprite;
   const look = LOOKS[(options.look || 0) % LOOKS.length];
   const originX = snap(x);
-  const originY = snap(y);
+  const originY = snap(y + (options.kneel ? 3 : 0));
   // Medidas em pixels do canvas, a partir de (x, y)
   const px = (dx, dy, w, h, color) => pxRect(ctx, originX + dx / 2, originY + dy / 2, w / 2, h / 2, color);
 
@@ -225,8 +226,15 @@ export function drawPlayer(ctx, x, y, side, options = {}) {
     flip(foot, -1 + lift, 4, 2, '#0b0f1a');
     flip(foot + 3, -1 + lift, 1, 1, '#64748b');
   };
-  leg(-4, -stride);
-  leg(1, stride);
+  if (options.kneel) {
+    flip(-15, -9, 17, 6, INK);
+    flip(-17, -9, 4, 5, '#0b0f1a');
+    flip(-14, -8, 9, 4, socks);
+    flip(-5, -8, 6, 4, look.skin);
+  } else {
+    leg(-4, -stride);
+    leg(1, stride);
+  }
 
   // Calção
   const [shorts, stripe] = kit.sh;
@@ -254,10 +262,14 @@ export function drawPlayer(ctx, x, y, side, options = {}) {
     px(dx, -34, 3, 6, look.skin);
     px(dx, -36, 3, 3, hand);
   };
-  if (options.armsUp) armUp(-10, sleeves[0]);
-  else armDown(-10, sleeves[0], stride > 0 ? 1 : 0);
-  if (options.armsUp || options.card) armUp(7, sleeves[1]);
-  else armDown(7, sleeves[1], stride < 0 ? 1 : 0);
+  if (options.arms) {
+    drawPosedArms(px, options.arms, sleeves, look.skin, hand);
+  } else {
+    if (options.armsUp) armUp(-10, sleeves[0]);
+    else armDown(-10, sleeves[0], stride > 0 ? 1 : 0);
+    if (options.armsUp || options.card) armUp(7, sleeves[1]);
+    else armDown(7, sleeves[1], stride < 0 ? 1 : 0);
+  }
 
   // Camisa
   px(-7, -27 + bob, 14, 12, INK);
@@ -291,6 +303,30 @@ export function drawPlayer(ctx, x, y, side, options = {}) {
     px(5, -49, 8, 12, INK);
     px(6, -48, 6, 10, options.card);
     px(7, -47, 1, 6, 'rgba(255,255,255,0.5)');
+  }
+}
+
+/** Braços fora da corrida, espelhados nos dois lados do corpo. */
+function drawPosedArms(px, pose, sleeves, skin, hand) {
+  for (const dir of [-1, 1]) {
+    const side = (dx, dy, w, h, color) => px(dir > 0 ? dx : -dx - w, dy, w, h, color);
+    const sleeve = sleeves[dir > 0 ? 1 : 0];
+    if (pose === 'head') {
+      side(6, -30, 9, 6, INK);
+      side(7, -29, 7, 4, sleeve);
+      side(9, -38, 6, 10, INK);
+      side(10, -37, 4, 8, skin);
+      side(4, -40, 9, 5, INK);
+      side(5, -39, 7, 3, hand);
+    } else if (pose === 'out') {
+      side(6, -27, 15, 6, INK);
+      side(7, -26, 6, 4, sleeve);
+      side(13, -26, 4, 4, skin);
+      side(17, -26, 3, 4, hand);
+    } else {
+      side(6, -26, 5, 9, INK);
+      side(7, -25, 3, 7, sleeve);
+    }
   }
 }
 

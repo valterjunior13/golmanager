@@ -1,12 +1,20 @@
 /* ==========================================================================
    VISOR PIXEL-ART: LANCES DA PARTIDA (separados de js/match-canvas.js na Sprint 16.1 — v1.21.0)
-   Que lance vira cena, jogo corrido, gols, trave, defesas, cartões, apito e pênaltis.
+   Que lance vira cena, jogo corrido, gols, cartões, apito e pênaltis. Defesas, trave e chute
+   para fora ficam em js/visor-chances.js.
    ========================================================================== */
 
 import {
   camera, cleanAscii, DEFAULT_SPONSORS, drawBall, drawOverlay, drawPlayer, drawReferee, drawSideGoalPost,
   drawStadiumBackdrop, getLum, LOGICAL_W, pxEllipse, pxRect, pxText
 } from './visor-draw.js';
+
+/** Chances sem gol. `takeMs` traz a duração das cenas que fogem à do lance. */
+const CHANCE_SCENES = {
+  woodwork: { scene: 'post', priority: 65, durationMs: 2200, takeMs: { line: 2500 } },
+  save: { scene: 'save', priority: 62, durationMs: 2100, takeMs: { block: 2300 } },
+  wide: { scene: 'wide', priority: 40, durationMs: 1800 }
+};
 
 /**
  * Mapeia eventos puros do motor minuto a minuto para vinhetas do visor com
@@ -40,29 +48,18 @@ export function mapEventToVisorScene(ev) {
   }
 
   if (ev.type === 'chance') {
-    if (ev.kind === 'woodwork') {
-      return {
-        scene: 'post',
-        subtype: 'woodwork',
-        side: ev.side === 'away' ? 'away' : 'home',
-        actor: ev.actor || '',
-        min: ev.min || 0,
-        priority: 65,
-        durationMs: 2200
-      };
-    }
-    if (ev.kind === 'save') {
-      return {
-        scene: 'save',
-        subtype: 'save',
-        side: ev.side === 'away' ? 'away' : 'home',
-        actor: ev.actor || '',
-        min: ev.min || 0,
-        priority: 62,
-        durationMs: 2100
-      };
-    }
-    return null;
+    const chance = CHANCE_SCENES[ev.kind];
+    if (!chance) return null;
+    return {
+      scene: chance.scene,
+      subtype: ev.kind,
+      take: ev.take,
+      side: ev.side === 'away' ? 'away' : 'home',
+      actor: ev.actor || '',
+      min: ev.min || 0,
+      priority: chance.priority,
+      durationMs: chance.takeMs?.[ev.take] ?? chance.durationMs
+    };
   }
 
   if (ev.type === 'yellow_card') {
@@ -108,7 +105,7 @@ const PENALTY_CLIP_MS = 2200;
 
 /**
  * Cena para rever um lance da lista: { kick } na disputa de pênaltis, ou a vinheta do lance.
- * Devolve null para o que não tem cena própria (chute para fora, dicas, apitos).
+ * Devolve null para o que não tem cena própria (dicas, apitos).
  */
 export function mapPlayToClip(play) {
   if (play?.type === 'penalty_kick') return { kick: play.kick, durationMs: PENALTY_CLIP_MS };
@@ -300,87 +297,6 @@ export function drawGoalScene(ctx, progress, tick, kits, v, sponsors) {
       pxText(ctx, `GOOOOL DO ${atkKit.abbr}!`, 128, 30, bannerFg, 11, 'center', getLum(bannerBg) <= 165);
       const subTxt = v.actor ? `${cleanAscii(v.actor)} ${v.min}'` : `${v.min}'`;
       pxText(ctx, subTxt, 128, 40, '#fef08a', 7.5, 'center');
-    });
-  }
-}
-
-export function drawPostScene(ctx, progress, tick, kits, v, sponsors) {
-  const isHome = v.side === 'home';
-  const atkKit = isHome ? kits.home : kits.away;
-  const defKit = isHome ? kits.away : kits.home;
-  const hitT = 0.48;
-  const shakeX = progress >= hitT && progress < 0.78 ? ((Math.floor(tick) % 2 === 0) ? 2 : -2) : 0;
-
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false });
-  drawSideGoalPost(ctx, 'right', shakeX);
-
-  drawPlayer(ctx, 134, 92, atkKit, { facing: 1, step: tick * 0.3 });
-  drawPlayer(ctx, 224, 88, defKit, { isKeeper: true, facing: -1, dive: progress > 0.35 ? 1 : 0 });
-
-  let bx;
-  let by;
-  if (progress < hitT) {
-    const t = progress / hitT;
-    bx = 142 + t * 90;
-    by = 90 - t * 28;
-  } else {
-    const t = (progress - hitT) / (1 - hitT);
-    bx = 232 - t * 44;
-    by = 62 + t * 38;
-  }
-  drawBall(ctx, bx, by, tick * 0.7, 1);
-
-  if (progress >= hitT && progress < 0.74) {
-    // Faíscas do impacto metálico na trave
-    pxRect(ctx, 228, 56, 4, 4, '#facc15');
-    pxRect(ctx, 236, 58, 3, 3, '#ffffff');
-    pxRect(ctx, 226, 65, 3, 3, '#f97316');
-  }
-
-  if (progress >= hitT) {
-    drawOverlay(ctx, 144, 128, 20, () => {
-      pxRect(ctx, 56, 20, 144, 24, '#090f1d');
-      pxRect(ctx, 58, 22, 140, 20, '#b45309');
-      pxText(ctx, 'NA TRAVE!!', 128, 32, '#fef08a', 10.5, 'center');
-    });
-  }
-}
-
-export function drawSaveScene(ctx, progress, tick, kits, v, sponsors) {
-  const isHome = v.side === 'home';
-  const atkKit = isHome ? kits.home : kits.away;
-  const defKit = isHome ? kits.away : kits.home;
-  const saveT = 0.46;
-
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false });
-  drawSideGoalPost(ctx, 'right');
-
-  drawPlayer(ctx, 142, 92, atkKit, { facing: 1, step: tick * 0.25 });
-
-  const keeperY = progress > 0.25 ? 78 : 88;
-  drawPlayer(ctx, 222, keeperY, defKit, { isKeeper: true, facing: -1, dive: progress > 0.25 ? 1 : 0 });
-
-  let bx;
-  let by;
-  if (progress < saveT) {
-    const t = progress / saveT;
-    bx = 148 + t * 78;
-    by = 90 - t * 14;
-  } else {
-    const t = (progress - saveT) / (1 - saveT);
-    bx = 226 - t * 28;
-    by = 76 - t * 36;
-  }
-  drawBall(ctx, bx, by, tick * 0.7, 1);
-
-  if (progress >= saveT) {
-    if (progress < 0.68) {
-      pxRect(ctx, 224, 71, 8, 8, 'rgba(255,255,255,0.75)');
-    }
-    drawOverlay(ctx, 160, 128, 20, () => {
-      pxRect(ctx, 48, 20, 160, 24, '#090f1d');
-      pxRect(ctx, 50, 22, 156, 20, '#0284c7');
-      pxText(ctx, `DEFESACA ${defKit.abbr}!`, 128, 32, '#ffffff', 9.5, 'center');
     });
   }
 }

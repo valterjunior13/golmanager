@@ -731,11 +731,16 @@ function pushFeedLines(live, lines) {
   live.feedDirty = true;
 }
 
-/** Narra o lance na lista. A linha principal guarda o lance, quando ele tem cena para rever. */
+/**
+ * Narra o lance na lista e devolve o que o visor deve mostrar: o lance, com a cena que combina com a
+ * frase. A linha principal guarda o mesmo lance, para revê-lo igual.
+ */
 function narrateToFeed(live, ev) {
   const lines = narrateMatchEvent(ev, live.matchSession, uiState.commentatorStyle);
-  if (lines.length > 0 && mapPlayToClip(ev)) lines[0].play = ev;
+  const play = lines[0]?.take ? { ...ev, take: lines[0].take } : ev;
+  if (lines.length > 0 && mapPlayToClip(play)) lines[0].play = play;
   pushFeedLines(live, lines);
+  return play;
 }
 
 /** Revê no visor um lance da lista. O relógio espera: tickLiveSimulation não anda enquanto houver `clipItem`. */
@@ -922,11 +927,8 @@ function tickLiveSimulation() {
         isHalftime = true;
       }
 
-      if (matchVisorCtrl) {
-        matchVisorCtrl.triggerEvent(ev);
-      }
-
-      narrateToFeed(live, ev);
+      const play = narrateToFeed(live, ev);
+      matchVisorCtrl?.triggerEvent(play);
     }
 
     advanceParallelMatchesToMinute(live, live.minute);

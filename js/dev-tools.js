@@ -746,8 +746,14 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="counter">Gol Contra-Atq</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="penalty">Gol Pênalti</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error">Gol Frango</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork">Bola na Trave</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save">Defesaça</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="post">Bola na Trave</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="bar">No Travessão</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="line">Trave e Linha</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="fly">Defesaça</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="tip">Ponta dos Dedos</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="block">Cara a Cara</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="catch">Segura Firme</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="wide">Chute p/ Fora</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="yellow">Cartão Amarelo</button>
         <button type="button" class="btn btn-danger" data-dev-action="visor-event" data-ev="red">Expulsão</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="halftime">Intervalo</button>
@@ -1445,11 +1451,9 @@ function bindDevListeners() {
 
       case 'visor-event': {
         if (!readyPreviewForMatchEvent()) break;
-        const kind = actBtn.dataset.ev;
-        if (kind === 'woodwork') {
-          previewVisorCtrl.triggerEvent({ type: 'chance', side: 'home', kind: 'woodwork', actor: 'Pedro', min: 44 });
-        } else if (kind === 'save') {
-          previewVisorCtrl.triggerEvent({ type: 'chance', side: 'away', kind: 'save', actor: 'Lucas', min: 51 });
+        const { ev: kind, take } = actBtn.dataset;
+        if (['woodwork', 'save', 'wide'].includes(kind)) {
+          previewVisorCtrl.triggerEvent({ type: 'chance', side: kind === 'save' ? 'away' : 'home', kind, take, actor: 'Pedro', min: 44 });
         } else if (kind === 'yellow') {
           previewVisorCtrl.triggerEvent({ type: 'yellow_card', side: 'home', actor: 'Bruno', min: 62 });
         } else if (kind === 'red') {

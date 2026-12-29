@@ -8,6 +8,7 @@
    Na abertura, [clube] é o mandante, e [rival], o visitante.
 
    Frase que só vale em certo lance vem como { when, text }; as condições ficam em PHRASE_CONDITIONS.
+   Frase de defesa ou trave que descreve uma cena do visor vem como { take, text }; as cenas ficam em CHANCE_TAKES.
    ========================================================================== */
 
 export const BROADCAST_TEXTS = {
@@ -77,16 +78,16 @@ export const BROADCAST_TEXTS = {
       ]
     },
     save: [
-      'DEFESAÇA! O goleiro do [rival] voa no canto para impedir o gol de [jogador] ([clube])!',
-      'Grande intervenção! O goleiro do [rival] espalma a finalização de [jogador].',
+      { take: 'fly', text: 'DEFESAÇA! O goleiro do [rival] voa no canto para impedir o gol de [jogador] ([clube])!' },
+      { take: 'block', text: 'O goleiro do [rival] cresce diante de [jogador] e fecha o ângulo.' },
+      { take: 'catch', text: 'Segura firme o goleiro do [rival]. [jogador] já ensaiava a comemoração.' },
+      { take: 'fly', text: 'Grande intervenção! O goleiro do [rival] espalma a finalização de [jogador].' },
       '[jogador] finaliza bem, e o goleiro do [rival] responde melhor.',
-      'Segura firme o goleiro do [rival]. [jogador] já ensaiava a comemoração.',
-      'Defesa segura no chute de [jogador]. O goleiro do [rival] nem despenteou.',
-      'O goleiro do [rival] cresce diante de [jogador] e fecha o ângulo.',
-      'Que reflexo! [jogador] chuta à queima-roupa, e a bola encontra a luva.',
-      'Escanteio para o [clube]. O goleiro do [rival] desviou com a ponta dos dedos o chute de [jogador].',
-      'Bem colocado, o goleiro do [rival] encaixa a tentativa de [jogador].',
-      '[jogador] escolheu o canto. O goleiro do [rival] escolheu o mesmo.'
+      { take: 'catch', text: 'Defesa segura no chute de [jogador]. O goleiro do [rival] nem despenteou.' },
+      { take: 'fly', text: '[jogador] escolheu o canto. O goleiro do [rival] escolheu o mesmo.' },
+      { take: 'block', text: 'Que reflexo! [jogador] chuta à queima-roupa, e a bola encontra a luva.' },
+      { take: 'catch', text: 'Bem colocado, o goleiro do [rival] encaixa a tentativa de [jogador].' },
+      { take: 'tip', text: 'Escanteio para o [clube]. O goleiro do [rival] desviou com a ponta dos dedos o chute de [jogador].' }
     ],
     wide: [
       'Passou perto! [jogador] ([clube]) arrisca e a bola tira tinta da trave do [rival].',
@@ -101,12 +102,12 @@ export const BROADCAST_TEXTS = {
       'Por muito pouco! [jogador] bate cruzado, e ninguém do [clube] completa.'
     ],
     woodwork: [
-      'NA TRAVE! [jogador] ([clube]) finaliza com perigo e carimba o poste do [rival]!',
-      'No poste! [jogador] fez quase tudo certo.',
+      { take: 'post', text: 'NA TRAVE! [jogador] ([clube]) finaliza com perigo e carimba o poste do [rival]!' },
+      { take: 'bar', text: '[jogador] acerta o travessão, e o estádio inteiro respira ao mesmo tempo.' },
+      { take: 'post', text: 'No poste! [jogador] fez quase tudo certo.' },
       'A trave impede o gol do [clube]. [jogador] põe as mãos na cabeça.',
       'Bola na trave! O goleiro do [rival] já não chegaria ao chute de [jogador].',
-      '[jogador] acerta o travessão, e o estádio inteiro respira ao mesmo tempo.',
-      'O poste devolve a finalização de [jogador]. Sem comentários do poste.',
+      { take: 'post', text: 'O poste devolve a finalização de [jogador]. Sem comentários do poste.' },
       'Caprichosamente na trave o chute de [jogador]!'
     ],
     yellow: [
@@ -265,15 +266,15 @@ export const BROADCAST_TEXTS = {
     },
     save: [
       'MILAGRE! O goleiro do [rival] tirou uma bola impossível de [jogador] — vai pedir aumento depois dessa.',
-      'NÃO, NÃO, NÃO! O goleiro do [rival] pegou essa de [jogador] com a unha!',
+      { take: 'tip', text: 'NÃO, NÃO, NÃO! O goleiro do [rival] pegou essa de [jogador] com a unha!' },
       '[jogador] já estava escolhendo a dancinha, e o goleiro do [rival] cancelou.',
-      'Goleiro do [rival] em modo difícil. [jogador] pede para trocar o controle.',
       'Que defesa! O goleiro do [rival] tirou de [jogador] o clipe da semana.',
-      'O goleiro do [rival] esticou tanto que mudou de fuso. Escanteio.',
-      '[jogador] chutou forte, e o goleiro do [rival] guardou. Vai devolver na segunda-feira.',
-      'Pegou! O chat pede exame de elástico no goleiro do [rival].',
-      '[jogador] mirou no canto, e o goleiro do [rival] já morava lá.',
-      'Defesa com o pé, com o joelho, com o que tinha. Obrigado, goleiro do [rival]!'
+      { take: 'tip', text: 'O goleiro do [rival] esticou tanto que mudou de fuso. Escanteio.' },
+      { take: 'block', text: 'Defesa com o pé, com o joelho, com o que tinha. Obrigado, goleiro do [rival]!' },
+      { take: 'fly', text: 'Pegou! O chat pede exame de elástico no goleiro do [rival].' },
+      { take: 'catch', text: '[jogador] chutou forte, e o goleiro do [rival] guardou. Vai devolver na segunda-feira.' },
+      'Goleiro do [rival] em modo difícil. [jogador] pede para trocar o controle.',
+      { take: 'fly', text: '[jogador] mirou no canto, e o goleiro do [rival] já morava lá.' }
     ],
     wide: [
       'Quase! [jogador] ([clube]) assustou o goleiro… e por pouco não acerta o fotógrafo atrás do gol.',
@@ -289,12 +290,12 @@ export const BROADCAST_TEXTS = {
     ],
     woodwork: [
       'PÁÁÁ! [jogador] ([clube]) quase entorta a trave! Faltou um dedinho de calibragem.',
+      { take: 'post', text: 'No poste! O chat pede cartão para a trave.' },
       'TRAVE! [jogador] acertou um alvo de 12 centímetros. Pena que era o errado.',
-      'No poste! O chat pede cartão para a trave.',
-      'PÓIN! A bola de [jogador] bateu, pensou e voltou.',
       'A trave é a melhor zagueira do [rival] hoje.',
-      '[jogador] carimbou o travessão. Vale brinde na secretaria.',
-      'Na trave! O goleiro do [rival] fez cara de quem tinha calculado.'
+      'Na trave! O goleiro do [rival] fez cara de quem tinha calculado.',
+      { take: 'bar', text: '[jogador] carimbou o travessão. Vale brinde na secretaria.' },
+      { take: 'post', text: 'PÓIN! A bola de [jogador] bateu, pensou e voltou.' }
     ],
     yellow: [
       'Amarelou! [jogador] ([clube]) chegou atrasado e levou o bilhete de advertência do juiz.',
@@ -450,16 +451,16 @@ export const BROADCAST_TEXTS = {
       ]
     },
     save: [
-      'DEFENDEU NO PURO REFLEXO! Que ponte cinematográfica do paredão do [rival] salvando o chute à queima-roupa de [jogador]!',
-      'SEGUROU! O GOLEIRO DO [RIVAL] FECHOU A PORTA, A JANELA E A GARAGEM NO CHUTE DE [jogador]!',
-      'ESPALMA O GOLEIRO DO [RIVAL]! [jogador] encheu o pé, e a luva encheu de história!',
-      'NÃO PASSA NADA! [jogador] bateu, e o goleiro do [rival] buscou lá na divisa do município!',
+      { take: 'fly', text: 'DEFENDEU NO PURO REFLEXO! Que ponte cinematográfica do paredão do [rival] salvando o chute à queima-roupa de [jogador]!' },
+      { take: 'tip', text: 'NÃO PASSA NADA! [jogador] bateu, e o goleiro do [rival] buscou lá na divisa do município!' },
+      { take: 'catch', text: 'SEGUROU! O GOLEIRO DO [RIVAL] FECHOU A PORTA, A JANELA E A GARAGEM NO CHUTE DE [jogador]!' },
+      { take: 'fly', text: 'ESPALMA O GOLEIRO DO [RIVAL]! [jogador] encheu o pé, e a luva encheu de história!' },
       'DEFESA PARA GRAVAR EM FITA! O goleiro do [rival] parou [jogador] no susto!',
-      'VOOOOU! O goleiro do [rival] saiu do chão sem passagem e salvou o chute de [jogador]!',
       'O [clube] já gritava gol, ouvinte, e o goleiro do [rival] MANDOU PARAR O GRITO!',
-      'NA PONTA DA UNHA, NA RAIZ DA UNHA! O goleiro do [rival] desvia a bomba de [jogador]!',
-      'ENCAIXOU! [jogador] mandou uma carta registrada, e o goleiro do [rival] ASSINOU O RECIBO!',
-      'MUITA CALMA NESSA HORA! O goleiro do [rival] abraçou o chute de [jogador] e não larga mais!'
+      { take: 'catch', text: 'ENCAIXOU! [jogador] mandou uma carta registrada, e o goleiro do [rival] ASSINOU O RECIBO!' },
+      { take: 'fly', text: 'VOOOOU! O goleiro do [rival] saiu do chão sem passagem e salvou o chute de [jogador]!' },
+      { take: 'tip', text: 'NA PONTA DA UNHA, NA RAIZ DA UNHA! O goleiro do [rival] desvia a bomba de [jogador]!' },
+      { take: 'catch', text: 'MUITA CALMA NESSA HORA! O goleiro do [rival] abraçou o chute de [jogador] e não larga mais!' }
     ],
     wide: [
       'RASPANDO A FORQUILHA! [clube] chega em bloco, [jogador] solta o pé e a bola passa tirando tinta do travessão!',
@@ -475,9 +476,9 @@ export const BROADCAST_TEXTS = {
     ],
     woodwork: [
       'UUUUUUUH! EXPLODIU NO FERRO! [jogador] ([clube]) soltou a bomba, a trave ainda está tremendo e o torcedor quase caiu da cadeira!',
+      { take: 'bar', text: 'TREMEU O TRAVESSÃO! Dá para ouvir daqui o chute de [jogador]!' },
+      { take: 'post', text: 'BATEU NO POSTE E VOLTOU PARA CONTAR! Que bomba de [jogador]!' },
       'NO PAU, NO PAU, NO PAU! [jogador] fez a trave cantar na sua Transatlântica!',
-      'TREMEU O TRAVESSÃO! Dá para ouvir daqui o chute de [jogador]!',
-      'BATEU NO POSTE E VOLTOU PARA CONTAR! Que bomba de [jogador]!',
       'A TRAVE DISSE NÃO! Era gol feito de [jogador], ouvinte, era gol feito!',
       'ACERTOU O FERRO! O [clube] pede gol, a trave pede socorro!',
       'SAIU FAÍSCA! [jogador] carimba a trave do [rival], e o estádio vem abaixo!'
@@ -580,6 +581,12 @@ export const BROADCAST_TEXTS = {
       'Tem gente ouvindo a Transatlântica dentro do estádio para saber o que está vendo!'
     ]
   }
+};
+
+/** Cenas do visor para cada chance (js/visor-chances.js), na ordem em que se revezam. */
+export const CHANCE_TAKES = {
+  save: ['fly', 'tip', 'block', 'catch'],
+  woodwork: ['post', 'bar', 'line']
 };
 
 /** Lances em que uma frase { when, text } vale. Recebe o evento da partida ou a cobrança de pênalti. */

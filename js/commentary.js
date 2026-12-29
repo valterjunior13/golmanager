@@ -7,7 +7,7 @@
    Demissões e Dança das Cadeiras no jornal Jogada! e na cabine pré-jogo.
    ========================================================================== */
 
-import { BROADCAST_TEXTS, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { BROADCAST_TEXTS, CHANCE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
 import {
   getClubById,
@@ -93,15 +93,36 @@ function getSponsor() {
 const PHRASES_PER_MATCH = { save: 4, wide: 3, goal: 3, woodwork: 2 };
 
 let lastPhraseTurns = null;
+let lastTakeOrder = null;
 
 /** Liga a partida à fila do jogo anterior ou, com a página recém-aberta, a um ponto que muda a cada data. */
 export function joinPhraseQueue(session, dateIndex) {
   session.phraseTurns ??= lastPhraseTurns ?? { matchNumber: dateIndex };
   lastPhraseTurns = session.phraseTurns;
+  session.takeOrder ??= lastTakeOrder ?? buildTakeOrder(dateIndex);
+  lastTakeOrder = session.takeOrder;
 }
 
-/** Próxima frase da fila que combina com o lance. `path` é o caminho em BROADCAST_TEXTS, como "goalKind.header". */
-function takePhrase(session, style, path, moment = {}) {
+/** Cenas de cada chance, da vista há mais tempo à mais recente. O começo muda a cada data. */
+function buildTakeOrder(dateIndex) {
+  return Object.fromEntries(Object.entries(CHANCE_TAKES).map(([kind, takes]) => {
+    const start = dateIndex % takes.length;
+    return [kind, [...takes.slice(start), ...takes.slice(0, start)]];
+  }));
+}
+
+/** Cena do visor para a chance: a que a frase descreve ou, se ela não descreve nenhuma, a vista há mais tempo. */
+function pickTake(session, kind, phraseTake) {
+  if (!CHANCE_TAKES[kind]) return undefined;
+  const order = (session.takeOrder ??= buildTakeOrder(0))[kind];
+  const take = phraseTake ?? order[0];
+  order.splice(order.indexOf(take), 1);
+  order.push(take);
+  return take;
+}
+
+/** Próxima frase da fila que combina com o lance, como { text } e, se houver, `take`. `path` é o caminho em BROADCAST_TEXTS, como "goalKind.header". */
+function takeTaggedPhrase(session, style, path, moment = {}) {
   const list = path.split('.').reduce((node, key) => node[key], BROADCAST_TEXTS[style]);
   const turns = session.phraseTurns ??= { matchNumber: 0 };
   let turn = turns[path] ?? turns.matchNumber * (PHRASES_PER_MATCH[path] ?? 1);
@@ -109,8 +130,10 @@ function takePhrase(session, style, path, moment = {}) {
   turns[path] = turn + 1;
 
   const phrase = list[turn % list.length];
-  return phrase.text ?? phrase;
+  return phrase.text ? phrase : { text: phrase };
 }
+
+const takePhrase = (...args) => takeTaggedPhrase(...args).text;
 
 /** Preenche [clube] e afins; a marca em maiúsculas, como [CLUBE], sai em maiúsculas. */
 function fillPhrase(text, values) {
@@ -390,7 +413,15 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
 
   if (ev.type === 'chance') {
     const kind = CHANCE_LOOKS[ev.kind] ? ev.kind : 'wide';
-    out.push({ min: ev.min, type: 'chance', side: ev.side, ...CHANCE_LOOKS[kind], text: say(kind) });
+    const { text, take } = takeTaggedPhrase(session, style, kind, ev);
+    out.push({
+      min: ev.min,
+      type: 'chance',
+      side: ev.side,
+      ...CHANCE_LOOKS[kind],
+      text: fillPhrase(text, values),
+      take: pickTake(session, kind, take)
+    });
 
     if (style === 'radio' && Math.random() < 0.14) {
       keepDrawSequence();

@@ -4,7 +4,7 @@
    e placas paródia, melhores momentos (gols, trave, defesas, cartões),
    disputa de pênaltis cobrança a cobrança e comemoração de títulos.
    Sprint 16.1 (v1.21.0): aqui ficam os controladores e as TVs. O desenho está em visor-draw.js,
-   os lances, em visor-plays.js, e as cabines, em visor-booths.js.
+   os lances, em visor-plays.js e visor-chances.js, e as cabines, em visor-booths.js.
    ========================================================================== */
 
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
@@ -15,9 +15,10 @@ import {
   getStaticStadium, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
   pxRect, pxText, resolveMatchKitColors, SQUARE_W, useCamera
 } from './visor-draw.js';
+import { drawPostScene, drawSaveScene, drawWideScene } from './visor-chances.js';
 import {
-  drawCardScene, drawGoalScene, drawIdleMatchScene, drawPenaltyShootoutScene, drawPostScene, drawSaveScene,
-  drawWhistleScene, mapEventToVisorScene, mapPlayToClip
+  drawCardScene, drawGoalScene, drawIdleMatchScene, drawPenaltyShootoutScene, drawWhistleScene,
+  mapEventToVisorScene, mapPlayToClip
 } from './visor-plays.js';
 
 // O ritmo das animações é medido em "ticks" de tempo (30 por segundo). A tela é
@@ -232,6 +233,8 @@ export function createMatchVisorController(canvasEl) {
       drawPostScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'save') {
       drawSaveScene(ctx, progress, tick, kits, vignette, sponsors);
+    } else if (vignette.scene === 'wide') {
+      drawWideScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'card') {
       drawCardScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'whistle') {
@@ -361,7 +364,8 @@ export function createMatchVisorController(canvasEl) {
     triggerEvent(ev) {
       if (penaltyMode) return;
       const mapped = mapEventToVisorScene(ev);
-      if (!mapped) return;
+      // Em 4x, o chute para fora fica só no lance a lance: o visor já mal dá conta do resto
+      if (!mapped || (mapped.scene === 'wide' && matchState.speed >= 4)) return;
 
       const now = performance.now();
       const speedFactor = matchState.speed >= 4 ? 0.55 : matchState.speed >= 2 ? 0.78 : 1;
