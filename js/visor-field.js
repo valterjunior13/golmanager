@@ -103,6 +103,20 @@ function drawFan(ctx, x, y, { shirt, skin, hair }, isUp, isSideways) {
   dot(skin[2], 7, -2, 2, 2);
 }
 
+/** Torcedores prontos: na festa são centenas por quadro, e desenhar cada um ponto a ponto pesa. */
+const fanArt = new Map();
+function getFanArt(fan, isUp, isSideways) {
+  const key = `${fan.shirt}|${fan.skin[1]}|${fan.hair[0]}|${isUp}|${isSideways}`;
+  if (!fanArt.has(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 11;
+    canvas.height = 15;
+    drawFan(canvas.getContext('2d'), 1, 3, fan, isUp, isSideways);
+    fanArt.set(key, canvas);
+  }
+  return fanArt.get(key);
+}
+
 /** Lugares da arquibancada entre duas colunas: [x, y, torcedor, está de lado]. */
 function listSeats(from, to, fans) {
   const seats = [];
@@ -112,7 +126,7 @@ function listSeats(from, to, fans) {
     const isHome = (x < FIELD.middle + FIELD.center) === (grain(i + 5, row + 31) > 0.1);
     const colors = isHome ? fans.home : fans.away;
     const shirt = n < 0.52 ? colors[0] : n < 0.84 ? colors[1] : fans.others[Math.floor(n * 97) % fans.others.length];
-    return { shirt, skin: SKIN[grain(i, row + 50) < 0.55 ? 0 : 1], hair: HAIR[grain(i, row + 90) < 0.18 ? 1 : 0] };
+    return { side: isHome ? 'home' : 'away', shirt, skin: SKIN[grain(i, row + 50) < 0.55 ? 0 : 1], hair: HAIR[grain(i, row + 90) < 0.18 ? 1 : 0] };
   };
   const first = Math.floor(from / 8) - 2;
   const last = Math.ceil(to / 8) + 1;
@@ -302,8 +316,10 @@ export function createStadium(kits, sponsorList) {
       ctx.fillRect(x, y + 4, 8, 9);
     });
     const waving = [];
+    const jumping = { home: [], away: [] };
     seats.forEach(seat => {
       const [x, y, fan, isSideways, isWaving] = seat;
+      if (!isWaving && x >= from && x < to && grain(x, y + 5) < 0.45) jumping[fan.side].push(seat);
       if (isWaving) waving.push(seat);
       else drawFan(ctx, x, y, fan, false, isSideways);
     });
@@ -311,7 +327,7 @@ export function createStadium(kits, sponsorList) {
     paintBoards(ctx, from, to, sponsors);
     paintLeftEnd(ctx, from, to);
     paintLines(ctx, from, to);
-    return { canvas, waving: waving.filter(([x]) => x >= from && x < to) };
+    return { canvas, jumping, waving: waving.filter(([x]) => x >= from && x < to) };
   }
   const getTile = n => (tiles[n] ??= paintTile(n));
 
@@ -327,7 +343,8 @@ export function createStadium(kits, sponsorList) {
       }
       return false;
     },
-    draw(ctx, view, tick) {
+    /** `party`: lado que comemora ('home' ou 'away'); boa parte da torcida dele pula de braços erguidos. */
+    draw(ctx, view, tick, party = null) {
       const first = Math.max(0, Math.floor((view.x - WORLD.x) / TILE_W));
       const last = Math.min(count - 1, Math.floor((view.x + view.width - 1 - WORLD.x) / TILE_W));
       const start = performance.now();
@@ -340,6 +357,16 @@ export function createStadium(kits, sponsorList) {
           ctx.fillRect(left, 0, TILE_W, VIEW_H);
         }
       }
+      if (party) {
+        for (let n = first; n <= last; n++) {
+          tiles[n]?.jumping[party].forEach(([x, y, fan, isSideways], i) => {
+            const top = y - view.y;
+            if (top < -14 || top > VIEW_H || (!isSideways && y > getFarEdge(x) - 32)) return;
+            const isUp = Math.sin(tick * 0.42 + i * 1.3) > 0;
+            ctx.drawImage(getFanArt(fan, true, isSideways), x - view.x - 1, top - 3 - (isUp ? 2 : 0));
+          });
+        }
+      }
       // A coluna seguinte de cada lado fica pronta antes de a câmera chegar
       const next = [last + 1, first - 1, last + 2, first - 2].find(n => n >= 0 && n < count && !tiles[n]);
       if (next !== undefined && performance.now() - start < PAINT_BUDGET_MS) getTile(next);
@@ -349,7 +376,7 @@ export function createStadium(kits, sponsorList) {
           const top = y - view.y;
           if (top < -14 || top > VIEW_H || (isSideways ? y > WORLD.y + WORLD.height : y > getFarEdge(x) - 32)) return;
           const isUp = Math.sin(tick * 0.16 + i * 1.7) > 0.35;
-          drawFan(ctx, x - view.x, top - (isUp ? 1 : 0), fan, isUp, isSideways);
+          ctx.drawImage(getFanArt(fan, isUp, isSideways), x - view.x - 1, top - 3 - (isUp ? 1 : 0));
         });
       }
     }
@@ -359,6 +386,26 @@ export function createStadium(kits, sponsorList) {
 /* ==========================================================================
    CÂMERA
    ========================================================================== */
+/** Bandeirinhas de canto, por cima da grama. */
+export function drawCornerFlags(ctx, view, tick) {
+  for (const u of [FIELD.left, FIELD.right]) {
+    for (const v of [FIELD.far, FIELD.near]) {
+      const [x, y] = toScreen(view, u, v).map(Math.round);
+      if (x < -12 || x > view.width + 4 || y < -4 || y > VIEW_H + 26) continue;
+      ctx.fillStyle = 'rgba(10,58,20,.85)';
+      ctx.fillRect(x + 1, y, 9, 1);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x, y - 24, 1, 24);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x + 1, y - 24, 1, 24);
+      for (let i = 0; i < 9; i++) {
+        ctx.fillStyle = i < 5 ? '#ef4444' : '#b91c1c';
+        ctx.fillRect(x + 1 + i, y - 24 + Math.round(Math.sin(tick * 0.25 - i * 0.6)), 1, 7 - Math.floor(i / 2));
+      }
+    }
+  }
+}
+
 export const createFieldCamera = () => ({ x: null, y: null });
 
 /** Segue a bola com folga, olha um pouco à frente dela e para nos limites do estádio. */
@@ -391,15 +438,17 @@ export const toScreen = (view, u, v, h = 0) => [u + v - view.x, FIELD_TOP + v - 
    ========================================================================== */
 const GOAL_ART = { width: 170, height: 180, x: -40, y: -80 }; // em torno de (linha de gol, v = trave de lá)
 
-function paintGoal(ctx, dir, layer) {
-  const { far, near, height, depth } = GOAL;
+/** `bulge` é a rede estufada: { size, v, h }, no ponto em que a bola bateu. */
+function paintGoal(ctx, dir, layer, bulge) {
+  const { far, near, height } = GOAL;
   const at = (u, v, h) => [u + v - far - GOAL_ART.x, v - far - h - GOAL_ART.y];
   const thread = (a, b, color) => {
     const steps = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), 1);
     ctx.fillStyle = color;
     for (let i = 0; i <= steps; i++) ctx.fillRect(Math.round(a[0] + (b[0] - a[0]) * i / steps), Math.round(a[1] + (b[1] - a[1]) * i / steps), 1, 1);
   };
-  const back = (v, h) => dir * (depth - 22 * (h / height) ** 2 + 1.5 * Math.sin((v - far) / (near - far) * Math.PI));
+  const push = (v, h) => (bulge ? bulge.size * Math.exp(-(((v - bulge.v) / 15) ** 2) - ((h - bulge.h) / 14) ** 2) : 0);
+  const back = (v, h) => dir * (getNetDepth(h) + 1.5 * Math.sin((v - far) / (near - far) * Math.PI) + push(v, h));
   const net = 'rgba(226,234,250,.62)';
   const side = 'rgba(176,190,222,.50)';
 
@@ -457,15 +506,19 @@ function paintGoal(ctx, dir, layer) {
 }
 
 const goalArt = new Map();
+/** Fundo da rede em cada altura, a partir da linha de gol. */
+export const getNetDepth = h => GOAL.depth - 22 * (Math.min(h, GOAL.height) / GOAL.height) ** 2;
 
 /** Desenha um gol. `layer`: 'behind', antes dos jogadores, ou 'front', depois de quem está atrás da rede. */
-export function drawGoal(ctx, view, side, layer) {
-  const key = side + layer;
+export function drawGoal(ctx, view, side, layer, bulge = null) {
+  const key = side + layer + (bulge ? `|${bulge.size}|${bulge.v}|${bulge.h}` : '');
   if (!goalArt.has(key)) {
     const canvas = document.createElement('canvas');
     canvas.width = GOAL_ART.width;
     canvas.height = GOAL_ART.height;
-    paintGoal(canvas.getContext('2d'), side === 'right' ? 1 : -1, layer);
+    paintGoal(canvas.getContext('2d'), side === 'right' ? 1 : -1, layer, bulge);
+    // Só as redes paradas ficam guardadas para sempre
+    if (goalArt.size > 40) [...goalArt.keys()].filter(name => name.includes('|')).slice(0, 20).forEach(name => goalArt.delete(name));
     goalArt.set(key, canvas);
   }
   const [x, y] = toScreen(view, FIELD[side], GOAL.far);

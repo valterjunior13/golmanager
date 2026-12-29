@@ -87,8 +87,10 @@ import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { resolveMatchKitColors } from './visor-draw.js';
-import { FIELD, GROUND_TILT } from './visor-field.js';
+import { FIELD, GOAL, GROUND_TILT } from './visor-field.js';
+import { GOAL_PLAYS } from './visor-goal-plays.js';
 import { createMatchPlay } from './visor-openplay.js';
+import { getPlay } from './visor-stage.js';
 import { findSheetProblems } from './visor-sprites.js';
 import { mapEventToVisorScene, mapPlayToClip } from './visor-plays.js';
 import {
@@ -1701,6 +1703,27 @@ function validateOpenPlay(errors) {
   if (!(averages[1] - averages[0] > 60)) errors.push('[Visor] Jogo corrido: a Pressão não muda onde se joga.');
 }
 
+/** Cada gol tem roteiro com a duração da cena, bola sem salto e entrada entre as traves. */
+function validateGoalPlays(errors) {
+  const kinds = ['long_shot', 'header', 'counter', 'placed', 'keeper_error'];
+  const scenes = kinds.flatMap(kind => [undefined, ...(SCENE_TAKES[kind] ?? [])].map(take => ({ kind, take })));
+  scenes.forEach(({ kind, take }) => {
+    const name = take ?? kind;
+    const script = GOAL_PLAYS[name];
+    if (!script) {
+      errors.push(`[Visor] Gol sem roteiro: ${name}.`);
+      return;
+    }
+    const { track } = getPlay(script);
+    const seconds = mapEventToVisorScene({ type: 'goal', kind, take }).durationMs / 1000;
+    if (script.length !== seconds * 30) errors.push(`[Visor] Gol ${name}: roteiro e cena com durações diferentes.`);
+    const entry = track[script.goal.t * 2];
+    const width = entry.z * GROUND_TILT;
+    if (!(width > GOAL.far + 5 && width < GOAL.near - 5 && entry.h >= 0 && entry.h < GOAL.height - 5)) errors.push(`[Visor] Gol ${name}: a bola não entra entre as traves.`);
+    if (track.some((spot, i) => i > 0 && !(Math.hypot(spot.x - track[i - 1].x, spot.z - track[i - 1].z) < 24))) errors.push(`[Visor] Gol ${name}: a bola salta.`);
+  });
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1811,6 +1834,7 @@ function validateVisorAndPenalties(state, errors) {
   }
   validateMatchUniforms(errors);
   validateOpenPlay(errors);
+  validateGoalPlays(errors);
 
   // Teste de mapeamento de eventos para vinhetas do visor
   const mappedSamples = [

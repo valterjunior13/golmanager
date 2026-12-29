@@ -130,11 +130,11 @@ export function findSheetProblems() {
   if (!sheet) return hasFailed ? ['As folhas de jogadores não carregaram.'] : [];
   const problems = [];
   const { frames, anims, dirs, parts, stride, strides } = sheet;
-  for (const [name, { at, len }] of Object.entries(anims)) {
-    if (at + len * dirs > frames.length) problems.push(`O movimento ${name} está incompleto.`);
+  for (const [name, { at, len, turns }] of Object.entries(anims)) {
+    if (at + len * (turns?.length ?? dirs) > frames.length) problems.push(`O movimento ${name} está incompleto.`);
   }
-  if (['walk', 'jog', 'run', 'kick', 'stand', 'ready'].some(name => !anims[name])) problems.push('Falta um movimento nas folhas.');
-  if (frames.some(([x, y, w, h, , , sx, sy, sw, sh]) => w < 8 || h < 20 || x + w > sheet.width || y + h > sheet.height || sx + sw > sheet.width || sy + sh > sheet.height)) {
+  if (['walk', 'jog', 'run', 'kick', 'stand', 'ready', 'head', 'diveL', 'diveR', 'reach', 'spill', 'bend', 'lament', 'slide', 'cheer', 'hail'].some(name => !anims[name])) problems.push('Falta um movimento nas folhas.');
+  if (frames.some(([x, y, w, h, , , sx, sy, sw, sh]) => w < 8 || h < 12 || x + w > sheet.width || y + h > sheet.height || sx + sw > sheet.width || sy + sh > sheet.height)) {
     problems.push('Há desenho fora da folha.');
   }
   if (sheet.ink.some(value => value > parts.length * 5 && value !== 80)) problems.push('Há pixel sem peça definida.');
@@ -220,10 +220,15 @@ function getShadows() {
 
 /** Índice do desenho: `anim` é o movimento, `phase` vai de 0 a 1 e `yaw` é a direção (0 = direita da tela). */
 export function getFrameIndex(anim, phase, yaw) {
-  const { at, len } = sheet.anims[anim];
+  const { at, len, turns } = sheet.anims[anim];
   const step = ((Math.floor(phase * len) % len) + len) % len;
   const turn = ((Math.round(yaw / (Math.PI * 2) * sheet.dirs) % sheet.dirs) + sheet.dirs) % sheet.dirs;
-  return at + step * sheet.dirs + turn;
+  if (!turns) return at + step * sheet.dirs + turn;
+  // Movimento desenhado só em algumas direções: vale a mais próxima
+  const gap = other => Math.min(Math.abs(other - turn), sheet.dirs - Math.abs(other - turn));
+  let nearest = 0;
+  for (let i = 1; i < turns.length; i++) if (gap(turns[i]) < gap(turns[nearest])) nearest = i;
+  return at + step * turns.length + nearest;
 }
 
 /** Reserva a folha de um uniforme antes de ele entrar em campo. */

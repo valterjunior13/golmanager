@@ -10,8 +10,9 @@ import {
   drawBody, drawShadow, getFrameIndex, getSheet, loadSprites, PACES, prepareOutfit, prepareShadows, STRIDE
 } from './visor-sprites.js';
 import {
-  createFieldCamera, createStadium, drawBallShadow, drawFieldBall, drawGoal, FIELD, followBall, GOAL, GROUND_TILT, toScreen
+  createFieldCamera, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, FIELD, followBall, GOAL, GROUND_TILT, toScreen
 } from './visor-field.js';
+import { getSharedStadium } from './visor-stage.js';
 import { getBestTextColor } from './crests.js';
 
 const GRAVITY = 0.31; // pixels por quadro², a 30 quadros por segundo
@@ -477,7 +478,7 @@ export function createMatchPlay(seed) {
 }
 
 /** O que muda de uma partida para outra: movimento, estádio e câmera. */
-const createMatch = key => ({ key, play: null, stadium: null, stadiumKey: '', view: createFieldCamera(), lead: 0, outfits: null });
+const createMatch = key => ({ key, play: null, stadium: null, view: createFieldCamera(), lead: 0, outfits: null });
 /** A tela da partida é refeita de vez em quando, com um visor novo: ele continua de onde o anterior parou. */
 let parked = null;
 
@@ -494,10 +495,9 @@ export function createOpenPlay() {
       match = parked?.key === key ? parked : createMatch(key);
       parked = null;
     }
-    const stadiumKey = JSON.stringify([kits.home.kit, kits.away.kit, sponsors]);
-    if (stadiumKey === match.stadiumKey) return;
-    match.stadiumKey = stadiumKey;
-    match.stadium = createStadium(kits, sponsors);
+    const stadium = getSharedStadium(kits, sponsors);
+    if (stadium === match.stadium) return;
+    match.stadium = stadium;
     match.outfits = null;
   }
 
@@ -551,6 +551,7 @@ export function createOpenPlay() {
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       stadium.draw(ctx, view, tick);
+      drawCornerFlags(ctx, view, tick);
       drawGoal(ctx, view, 'left', 'behind');
       drawGoal(ctx, view, 'right', 'behind');
       if (play) drawActors(ctx, kits, match);
