@@ -509,6 +509,7 @@ export function createMatchVisorController(canvasEl) {
         startedAt: performance.now(),
         durationMs: 3000,
         progress: 1,
+        winner: winnerAbbr?.toUpperCase() === kits.away.abbr ? 'away' : 'home',
         bannerTitle: `${winnerAbbr} VENCE (${ph}x${pa})!`
       };
       ensureRunning();

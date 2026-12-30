@@ -109,25 +109,160 @@ async function readSheet(url) {
   return { ...info, width: image.width, height: image.height, cellW, cellH, ink, spot };
 }
 
-let sheet = null;
-let loading = null;
-let hasFailed = false;
+/** Uma partida usa quatro uniformes: dois times e dois goleiros. */
+const MAX_OUTFITS = 6;
 
-/** Começa a baixar a folha dos jogadores. Pode ser chamada quantas vezes for: só baixa uma. */
-export function loadSprites() {
-  loading ??= readSheet(SHEET_URL).then(result => { sheet = result; return result; }).catch(error => {
-    console.warn('Visor sem jogadores:', error);
-    loading = null;
-    hasFailed = true;
-    return null;
-  });
-  return loading;
+/** Uma folha de desenhos, com o que é preciso para usá-la. Cada câmera do visor tem a sua. */
+function createSpriteBook(url) {
+  let sheet = null;
+  let loading = null;
+  let hasFailed = false;
+
+  /** Começa a baixar a folha. Pode ser chamada quantas vezes for: só baixa uma. */
+  function load() {
+    loading ??= readSheet(url).then(result => { sheet = result; return result; }).catch(error => {
+      console.warn('Visor sem jogadores:', error);
+      loading = null;
+      hasFailed = true;
+      return null;
+    });
+    return loading;
+  }
+  const getSheet = () => sheet;
+
+  /**
+   * Pintor de um uniforme com uma aparência. Os desenhos ficam em páginas pequenas, uma por pose, com as 16 direções:
+   * pintar numa folha grande já em uso faz o navegador copiá-la inteira e trava o quadro.
+   */
+  function createPainter(sprite, look, isKeeper) {
+    const { parts, print } = buildPalette(sprite, look, isKeeper);
+    const colors = sheet.parts.map(name => parts[name]);
+    const shirtPart = sheet.parts.indexOf('shirt');
+    const pages = [];
+    const done = new Uint8Array(sheet.frames.length);
+
+    function paint(ctx, index) {
+      const [x, y, w, h] = sheet.frames[index];
+      const image = ctx.createImageData(w, h);
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const from = (y + j) * sheet.width + x + i;
+          const value = sheet.ink[from] - 1;
+          if (value < 0) continue;
+          const part = Math.floor(value / 5);
+          const color = (part === shirtPart ? print[sheet.spot[from]] : colors[part])[value % 5];
+          const to = (j * w + i) * 4;
+          image.data[to] = color[0];
+          image.data[to + 1] = color[1];
+          image.data[to + 2] = color[2];
+          image.data[to + 3] = 255;
+        }
+      }
+      ctx.putImageData(image, (index % sheet.dirs) * sheet.cellW, 0);
+    }
+
+    /** Página com o desenho pedido; ele está na coluna da sua direção. */
+    return index => {
+      const page = Math.floor(index / sheet.dirs);
+      if (!pages[page]) {
+        pages[page] = document.createElement('canvas');
+        pages[page].width = sheet.cellW * sheet.dirs;
+        pages[page].height = sheet.cellH;
+      }
+      if (!done[index]) {
+        done[index] = 1;
+        paint(pages[page].getContext('2d'), index);
+      }
+      return pages[page];
+    };
+  }
+
+  const painters = new Map(); // uniforme → pintores por aparência
+  let shadows = null;
+
+  function getPainter(sprite, look, isKeeper) {
+    sprite.key ??= JSON.stringify(sprite.kit) + sprite.socks;
+    if (!painters.has(sprite.key)) {
+      // Os uniformes da partida anterior saem da memória
+      if (painters.size >= MAX_OUTFITS) painters.delete(painters.keys().next().value);
+      painters.set(sprite.key, []);
+    }
+    const list = painters.get(sprite.key);
+    return (list[look] ??= createPainter(sprite, look, isKeeper));
+  }
+
+  function getShadows() {
+    if (shadows) return shadows;
+    shadows = document.createElement('canvas');
+    shadows.width = sheet.width;
+    shadows.height = sheet.height;
+    const ctx = shadows.getContext('2d');
+    const image = ctx.createImageData(sheet.width, sheet.height);
+    const top = Math.min(...sheet.frames.map(frame => frame[7]));
+    for (let i = top * sheet.width; i < sheet.ink.length; i++) if (sheet.ink[i] === 80) image.data.set([10, 58, 20, 215], i * 4);
+    ctx.putImageData(image, 0, 0);
+    return shadows;
+  }
+
+  /** Índice do desenho: `anim` é o movimento, `phase` vai de 0 a 1 e `yaw` é a direção (0 = direita da tela). */
+  function getFrameIndex(anim, phase, yaw) {
+    const { at, len, turns } = sheet.anims[anim];
+    const step = ((Math.floor(phase * len) % len) + len) % len;
+    const turn = ((Math.round(yaw / (Math.PI * 2) * sheet.dirs) % sheet.dirs) + sheet.dirs) % sheet.dirs;
+    if (!turns) return at + step * sheet.dirs + turn;
+    // Movimento desenhado só em algumas direções: vale a mais próxima
+    const gap = other => Math.min(Math.abs(other - turn), sheet.dirs - Math.abs(other - turn));
+    let nearest = 0;
+    for (let i = 1; i < turns.length; i++) if (gap(turns[i]) < gap(turns[nearest])) nearest = i;
+    return at + step * turns.length + nearest;
+  }
+
+  /** Reserva a folha de um uniforme antes de ele entrar em campo. */
+  const prepareOutfit = ({ sprite, look, isKeeper }) => getPainter(sprite, look, isKeeper);
+  /** Prepara a folha de sombras, comum a todos. */
+  const prepareShadows = () => getShadows();
+
+  function drawShadow(ctx, index, x, y) {
+    const frame = sheet.frames[index];
+    ctx.drawImage(getShadows(), frame[6], frame[7], frame[8], frame[9], x + frame[10], y + frame[11], frame[8], frame[9]);
+  }
+
+  /** Desenha o corpo. `actor` traz sprite, look, number e isKeeper. */
+  function drawBody(ctx, index, x, y, { sprite, look, number, numberColor, isKeeper }) {
+    const page = getPainter(sprite, look, isKeeper)(index);
+    const [, , w, h, dx, dy, , , , , , , nx, ny] = sheet.frames[index];
+    ctx.drawImage(page, (index % sheet.dirs) * sheet.cellW, 0, w, h, x + dx, y + dy, w, h);
+    if (nx === undefined || !number || isKeeper) return;
+    ctx.fillStyle = numberColor;
+    const digits = String(number);
+    const size = sheet.digit ?? 1;
+    [...digits].forEach((digit, n) => {
+      const left = x + nx + 1 - size + (n * 4 - (digits.length - 1) * 2) * size;
+      [...NUMBER_FONT[digit]].forEach((dot, i) => {
+        if (dot === '1') ctx.fillRect(left + (i % 3) * size, y + ny + Math.floor(i / 3) * size, size, size);
+      });
+    });
+  }
+
+  return { load, getSheet, hasFailed: () => hasFailed, getFrameIndex, prepareOutfit, prepareShadows, drawShadow, drawBody };
 }
-export const getSheet = () => sheet;
+
+/** Jogadores em campo, na câmera inclinada. */
+const fieldBook = createSpriteBook(SHEET_URL);
+export const { getSheet, getFrameIndex, prepareOutfit, prepareShadows, drawShadow, drawBody } = fieldBook;
+/** Batedor e goleiro, na câmera atrás do batedor. */
+export const penaltyBook = createSpriteBook('img/visor/penaltis');
+
+/** Começa a baixar as folhas do visor. Pode ser chamada quantas vezes for. */
+export function loadSprites() {
+  penaltyBook.load();
+  return fieldBook.load();
+}
 
 /** O que há de errado com as folhas, para o diagnóstico. Lista vazia enquanto elas não chegam. */
 export function findSheetProblems() {
-  if (!sheet) return hasFailed ? ['As folhas de jogadores não carregaram.'] : [];
+  const sheet = getSheet();
+  if (!sheet) return fieldBook.hasFailed() ? ['As folhas de jogadores não carregaram.'] : [];
   const problems = [];
   const { frames, anims, dirs, parts, stride, strides } = sheet;
   for (const [name, { at, len, turns }] of Object.entries(anims)) {
@@ -138,122 +273,13 @@ export function findSheetProblems() {
   if (frames.some(([x, y, w, h, , , sx, sy, sw, sh]) => w < 8 || h < 12 || x + w > sheet.width || y + h > sheet.height || sx + sw > sheet.width || sy + sh > sheet.height)) {
     problems.push('Há desenho fora da folha.');
   }
-  if (sheet.ink.some(value => value > parts.length * 5 && value !== 80)) problems.push('Há pixel sem peça definida.');
+  const penalties = penaltyBook.getSheet();
+  if (penaltyBook.hasFailed()) problems.push('A folha dos pênaltis não carregou.');
+  if (penalties && ['hips', 'run', 'kick', 'hail', 'fall', 'ready', 'diveL', 'diveR', 'catch', 'reach', 'fistL', 'fistR', 'lament']
+    .some(name => !penalties.anims[name] || penalties.anims[name].at + penalties.anims[name].len > penalties.frames.length)) {
+    problems.push('Falta um movimento na folha dos pênaltis.');
+  }
+  if ([sheet, penalties].some(book => book?.ink.some(value => value > parts.length * 5 && value !== 80))) problems.push('Há pixel sem peça definida.');
   if (stride !== STRIDE || Object.values(PACES).some((pace, i) => pace !== strides[i])) problems.push('O passo das folhas não bate com o da corrida.');
   return problems;
-}
-
-/**
- * Pintor de um uniforme com uma aparência. Os desenhos ficam em páginas pequenas, uma por pose, com as 16 direções:
- * pintar numa folha grande já em uso faz o navegador copiá-la inteira e trava o quadro.
- */
-function createPainter(sprite, look, isKeeper) {
-  const { parts, print } = buildPalette(sprite, look, isKeeper);
-  const colors = sheet.parts.map(name => parts[name]);
-  const shirtPart = sheet.parts.indexOf('shirt');
-  const pages = [];
-  const done = new Uint8Array(sheet.frames.length);
-
-  function paint(ctx, index) {
-    const [x, y, w, h] = sheet.frames[index];
-    const image = ctx.createImageData(w, h);
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
-        const from = (y + j) * sheet.width + x + i;
-        const value = sheet.ink[from] - 1;
-        if (value < 0) continue;
-        const part = Math.floor(value / 5);
-        const color = (part === shirtPart ? print[sheet.spot[from]] : colors[part])[value % 5];
-        const to = (j * w + i) * 4;
-        image.data[to] = color[0];
-        image.data[to + 1] = color[1];
-        image.data[to + 2] = color[2];
-        image.data[to + 3] = 255;
-      }
-    }
-    ctx.putImageData(image, (index % sheet.dirs) * sheet.cellW, 0);
-  }
-
-  /** Página com o desenho pedido; ele está na coluna da sua direção. */
-  return index => {
-    const page = Math.floor(index / sheet.dirs);
-    if (!pages[page]) {
-      pages[page] = document.createElement('canvas');
-      pages[page].width = sheet.cellW * sheet.dirs;
-      pages[page].height = sheet.cellH;
-    }
-    if (!done[index]) {
-      done[index] = 1;
-      paint(pages[page].getContext('2d'), index);
-    }
-    return pages[page];
-  };
-}
-
-/** Uma partida usa quatro uniformes: dois times e dois goleiros. */
-const MAX_OUTFITS = 6;
-const painters = new Map(); // uniforme → pintores por aparência
-let shadows = null;
-
-function getPainter(sprite, look, isKeeper) {
-  sprite.key ??= JSON.stringify(sprite.kit) + sprite.socks;
-  if (!painters.has(sprite.key)) {
-    // Os uniformes da partida anterior saem da memória
-    if (painters.size >= MAX_OUTFITS) painters.delete(painters.keys().next().value);
-    painters.set(sprite.key, []);
-  }
-  const list = painters.get(sprite.key);
-  return (list[look] ??= createPainter(sprite, look, isKeeper));
-}
-
-function getShadows() {
-  if (shadows) return shadows;
-  shadows = document.createElement('canvas');
-  shadows.width = sheet.width;
-  shadows.height = sheet.height;
-  const ctx = shadows.getContext('2d');
-  const image = ctx.createImageData(sheet.width, sheet.height);
-  const top = Math.min(...sheet.frames.map(frame => frame[7]));
-  for (let i = top * sheet.width; i < sheet.ink.length; i++) if (sheet.ink[i] === 80) image.data.set([10, 58, 20, 215], i * 4);
-  ctx.putImageData(image, 0, 0);
-  return shadows;
-}
-
-/** Índice do desenho: `anim` é o movimento, `phase` vai de 0 a 1 e `yaw` é a direção (0 = direita da tela). */
-export function getFrameIndex(anim, phase, yaw) {
-  const { at, len, turns } = sheet.anims[anim];
-  const step = ((Math.floor(phase * len) % len) + len) % len;
-  const turn = ((Math.round(yaw / (Math.PI * 2) * sheet.dirs) % sheet.dirs) + sheet.dirs) % sheet.dirs;
-  if (!turns) return at + step * sheet.dirs + turn;
-  // Movimento desenhado só em algumas direções: vale a mais próxima
-  const gap = other => Math.min(Math.abs(other - turn), sheet.dirs - Math.abs(other - turn));
-  let nearest = 0;
-  for (let i = 1; i < turns.length; i++) if (gap(turns[i]) < gap(turns[nearest])) nearest = i;
-  return at + step * turns.length + nearest;
-}
-
-/** Reserva a folha de um uniforme antes de ele entrar em campo. */
-export const prepareOutfit = ({ sprite, look, isKeeper }) => getPainter(sprite, look, isKeeper);
-/** Prepara a folha de sombras, comum a todos. */
-export const prepareShadows = () => getShadows();
-
-export function drawShadow(ctx, index, x, y) {
-  const frame = sheet.frames[index];
-  ctx.drawImage(getShadows(), frame[6], frame[7], frame[8], frame[9], x + frame[10], y + frame[11], frame[8], frame[9]);
-}
-
-/** Desenha o corpo. `actor` traz sprite, look, number e isKeeper. */
-export function drawBody(ctx, index, x, y, { sprite, look, number, numberColor, isKeeper }) {
-  const page = getPainter(sprite, look, isKeeper)(index);
-  const [, , w, h, dx, dy, , , , , , , nx, ny] = sheet.frames[index];
-  ctx.drawImage(page, (index % sheet.dirs) * sheet.cellW, 0, w, h, x + dx, y + dy, w, h);
-  if (nx === undefined || !number || isKeeper) return;
-  ctx.fillStyle = numberColor;
-  const digits = String(number);
-  [...digits].forEach((digit, n) => {
-    const left = x + nx + n * 4 - (digits.length - 1) * 2;
-    [...NUMBER_FONT[digit]].forEach((dot, i) => {
-      if (dot === '1') ctx.fillRect(left + (i % 3), y + ny + Math.floor(i / 3), 1, 1);
-    });
-  });
 }

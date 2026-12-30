@@ -362,34 +362,34 @@ export function drawGoal(ctx, view, side, layer, bulge = null) {
    BOLA
    ========================================================================== */
 const BALL_R = 5;
-const BALL_SPINS = 16;
+export const BALL_SPINS = 16;
 const BALL_SPOTS = [[0, 0, 1], [0, 0, -1], [0.94, 0, 0.3], [-0.94, 0, 0.3], [0, 0.94, 0.3], [0, -0.94, 0.3], [0.6, 0.6, -0.5], [-0.6, -0.6, -0.5]];
-let ballArt = null;
+const ballArt = new Map(); // raio → desenhos
 
-function getBallArt() {
-  ballArt ??= Array.from({ length: BALL_SPINS }, (_, n) => {
+export function getBallArt(radius = BALL_R) {
+  if (!ballArt.has(radius)) ballArt.set(radius, Array.from({ length: BALL_SPINS }, (_, n) => {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = BALL_R * 2 + 1;
+    canvas.width = canvas.height = radius * 2 + 1;
     const ctx = canvas.getContext('2d');
     const cos = Math.cos(n / BALL_SPINS * Math.PI * 2);
     const sin = Math.sin(n / BALL_SPINS * Math.PI * 2);
-    for (let j = -BALL_R; j <= BALL_R; j++) {
-      for (let i = -BALL_R; i <= BALL_R; i++) {
-        const edge = (i * i + j * j) / (BALL_R + 0.35) ** 2;
+    for (let j = -radius; j <= radius; j++) {
+      for (let i = -radius; i <= radius; i++) {
+        const edge = (i * i + j * j) / (radius + 0.35) ** 2;
         if (edge > 1) continue;
         const z = Math.sqrt(1 - edge);
-        const a = i / BALL_R;
-        const b = j / BALL_R;
+        const a = i / radius;
+        const b = j / radius;
         const isSpot = BALL_SPOTS.some(p => (a * cos + z * sin) * p[0] + b * p[1] + (z * cos - a * sin) * p[2] > 0.86);
         const light = -0.55 * a - 0.65 * b + 0.52 * z;
         ctx.fillStyle = isSpot ? (light > 0.4 ? '#4a4a62' : '#20202e')
           : light > 0.72 ? '#ffffff' : light > 0.38 ? '#e0e6f4' : light > 0.05 ? '#a8b2d0' : '#66709a';
-        ctx.fillRect(i + BALL_R, j + BALL_R, 1, 1);
+        ctx.fillRect(i + radius, j + radius, 1, 1);
       }
     }
     return canvas;
-  });
-  return ballArt;
+  }));
+  return ballArt.get(radius);
 }
 
 const BALL_SHADOW = [[-3, 7], [-5, 11], [-6, 13], [-5, 11], [-3, 7]]; // [início, largura] de cada linha

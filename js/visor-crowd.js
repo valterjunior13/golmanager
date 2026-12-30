@@ -112,6 +112,17 @@ function findFanArt(fan, pose, isSideways) {
   return fanArt.get(key);
 }
 
+/** Quem ocupa um lugar, ou null se ele está vazio. */
+function createSeat(crowd, side, i, row, x, y, isSideways) {
+  const { colors, fill } = crowd[side];
+  if (grain(i, row * 7 + 3) >= fill) return null;
+  const isSecond = grain(i + 5, row + 31) < SECOND_COLOR;
+  return {
+    x, y, isSideways, side, mood: grain(i + 3, row + 80), beat: grain(i + 7, row + 140),
+    fan: { shirt: colors[isSecond ? 1 : 0], scarf: colors[isSecond ? 0 : 1], skin: SKIN[grain(i, row + 50) < 0.55 ? 0 : 1], hair: HAIR[grain(i, row + 90) < 0.18 ? 1 : 0] }
+  };
+}
+
 /** Lugares ocupados entre duas colunas, das fileiras de trás para as da frente da imagem. */
 function listSeats(from, to, crowd) {
   const seats = [];
@@ -121,13 +132,8 @@ function listSeats(from, to, crowd) {
       return;
     }
     const side = getSide(x, isSideways, crowd.isNeutral);
-    const { colors, fill } = crowd[side];
-    if (grain(i, row * 7 + 3) >= fill) return;
-    const isSecond = grain(i + 5, row + 31) < SECOND_COLOR;
-    seats.push({
-      x, y, isSideways, side, mood: grain(i + 3, row + 80), beat: grain(i + 7, row + 140),
-      fan: { shirt: colors[isSecond ? 1 : 0], scarf: colors[isSecond ? 0 : 1], skin: SKIN[grain(i, row + 50) < 0.55 ? 0 : 1], hair: HAIR[grain(i, row + 90) < 0.18 ? 1 : 0] }
-    });
+    const seat = createSeat(crowd, side, i, row, x, y, isSideways);
+    if (seat) seats.push(seat);
   };
   const first = Math.floor(from / SEAT_W) - 2;
   const last = Math.ceil(to / SEAT_W) + 1;
@@ -152,6 +158,30 @@ function listSeats(from, to, crowd) {
 
 /** A primeira fileira fica atrás da mureta: quem está nela não se mexe, para não aparecer por cima. */
 const isFrontRow = ({ x, y, isSideways }) => (isSideways ? y < getLeftEdge(x) + 30 + ROW_H - 2 : y > getFarEdge(x) - FAN_H - 20);
+
+/** Torcida vista de frente, atrás do gol dos pênaltis: visitantes à esquerda, em coluna ou, em campo neutro, na metade. */
+const FRONT_AWAY = [92, 190];
+export function paintFrontSeats(ctx, width, bottom, crowd) {
+  const seats = [];
+  const rows = Math.ceil(bottom / ROW_H) + 1;
+  for (let row = rows; row >= 0; row--) {
+    for (let i = -1; i <= width / SEAT_W; i++) {
+      const x = i * SEAT_W + (row & 1) * 7;
+      const middle = x + SEAT_W / 2;
+      const edges = crowd.isNeutral ? [width / 2] : FRONT_AWAY;
+      if (edges.some(edge => Math.abs(middle - edge) < SEAT_W * 0.6)) continue;
+      const side = crowd.isNeutral ? (middle < width / 2 ? 'away' : 'home') : middle > FRONT_AWAY[0] && middle < FRONT_AWAY[1] ? 'away' : 'home';
+      const seat = createSeat(crowd, side, i + 700, row, x, bottom - FAN_H - row * ROW_H - Math.floor(grain(i + 9, row) * 2), false);
+      if (seat) seats.push(seat);
+    }
+  }
+  seats.forEach(({ x, y, fan }) => {
+    ctx.fillStyle = y & 1 ? '#12162f' : '#0f1329';
+    ctx.fillRect(x, y + 7, SEAT_W, ROW_H);
+    drawFan(ctx, x, y, fan, 'still', false);
+  });
+  return seats.filter(seat => seat.y < bottom - FAN_H - 6);
+}
 
 /** Pinta os lugares de uma coluna do estádio e devolve quem está neles. */
 export function paintSeats(ctx, from, to, crowd) {
@@ -252,13 +282,13 @@ function weaveCloth([main, second], w, h, abbr) {
 }
 
 /** Bandeiras de uma partida. `party` agita as da torcida que comemora. */
-export function createFlags(crowd, kits) {
-  const banners = BANNERS.map(banner => {
-    const side = getSide(banner.x + banner.w / 2, banner.isSideways, crowd.isNeutral);
+export function createFlags(crowd, kits, bannerSpots = BANNERS, poleSpots = POLES) {
+  const banners = bannerSpots.map(banner => {
+    const side = banner.side ?? getSide(banner.x + banner.w / 2, banner.isSideways, crowd.isNeutral);
     return { ...banner, side, cloths: weaveCloth(crowd[side].colors, banner.w, banner.h, kits[side].abbr) };
   });
   const small = { home: weaveCloth(crowd.home.colors, ...POLE_CLOTH), away: weaveCloth(crowd.away.colors, ...POLE_CLOTH) };
-  const poles = POLES.map((pole, i) => ({ ...pole, i, side: getSide(pole.x, pole.isSideways, crowd.isNeutral) }));
+  const poles = poleSpots.map((pole, i) => ({ ...pole, i, side: pole.side ?? getSide(pole.x, pole.isSideways, crowd.isNeutral) }));
 
   /** Desenha o tecido em tiras: cada uma sobe ou desce com a onda, e o tom acompanha a dobra. */
   const drawCloth = (ctx, cloths, w, h, getTop, getBend, left) => {
@@ -270,18 +300,18 @@ export function createFlags(crowd, kits) {
   };
 
   return (ctx, view, tick, party) => {
-    banners.forEach(({ x, w, h, gap, isSideways, side, cloths }, n) => {
+    banners.forEach(({ x, y, w, h, gap, isSideways, side, cloths }, n) => {
       if (x - view.x > view.width || x + w < view.x) return;
       const isParty = party === side;
       const [swell, speed] = isParty ? [6, 0.34] : [1.6, 0.09];
       const lift = isParty ? Math.abs(Math.sin(tick * 0.3)) * 5 : 0;
       const phase = at => at * 0.075 - tick * speed + n;
-      const edge = isSideways ? at => getLeftEdge(x + at) + 30 + gap : at => getFarEdge(x + at) - gap - h;
+      const edge = y !== undefined ? () => y : isSideways ? at => getLeftEdge(x + at) + 30 + gap : at => getFarEdge(x + at) - gap - h;
       if (edge(0) - view.y > VIEW_H || edge(w) + h < view.y) return;
       drawCloth(ctx, cloths, w, h, at => edge(at) - view.y - lift + Math.sin(phase(at)) * swell, at => Math.cos(phase(at)), at => x + at - view.x);
     });
-    poles.forEach(({ x, row, isSideways, side, i }) => {
-      const base = (isSideways ? getLeftEdge(x) + 30 + row * ROW_H : getFarEdge(x) - 24 - row * ROW_H) - view.y;
+    poles.forEach(({ x, y, row, isSideways, side, i }) => {
+      const base = (y ?? (isSideways ? getLeftEdge(x) + 30 + row * ROW_H : getFarEdge(x) - 24 - row * ROW_H)) - view.y;
       const foot = x - view.x;
       if (foot < -60 || foot > view.width + 60 || base < -10 || base > VIEW_H + 60) return;
       const isParty = party === side;

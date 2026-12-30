@@ -95,7 +95,8 @@ import { GOAL_PLAYS } from './visor-goal-plays.js';
 import { createMatchPlay } from './visor-openplay.js';
 import { getPlay } from './visor-stage.js';
 import { findSheetProblems } from './visor-sprites.js';
-import { mapEventToVisorScene, mapPlayToClip } from './visor-plays.js';
+import { KICK_TIMES, mapEventToVisorScene, mapPlayToClip } from './visor-plays.js';
+import { getGloves, getKick, PENALTY_GOAL } from './visor-penalty.js';
 import {
   createNewUniverse,
   injectClubIntoExistingState,
@@ -1772,6 +1773,33 @@ function validateBreakPlays(errors) {
   });
 }
 
+/** Toda cobrança que o motor pode sortear: a bola entra, bate no ferro, para na luva ou passa por cima, conforme o resultado. */
+function validatePenaltyKicks(errors) {
+  const corners = ['left', 'center', 'right'];
+  const { half, height } = PENALTY_GOAL;
+  for (const outcome of ['goal', 'save', 'post', 'miss']) {
+    for (const targetCorner of corners) {
+      for (const keeperDive of outcome === 'save' ? [targetCorner] : corners) {
+        for (let index = 0; index < 3; index++) {
+          const kick = { outcome, targetCorner, keeperDive, index };
+          const { track, net } = getKick(kick, KICK_TIMES);
+          const name = `[Visor] Pênalti ${outcome}, bola ${targetCorner}, goleiro ${keeperDive}`;
+          const hit = track[Math.floor(KICK_TIMES.hitAt * 2)];
+          const gloves = getGloves(kick, KICK_TIMES.hitAt, KICK_TIMES);
+          const gap = Math.hypot(hit.x - gloves.x, hit.h - gloves.h);
+          if (track.some((spot, i) => i > 0 && !(Math.hypot(spot.x - track[i - 1].x, spot.h - track[i - 1].h) < 9 && Math.abs(spot.d - track[i - 1].d) < 0.06))) errors.push(`${name}: a bola salta.`);
+          if (Boolean(net) !== (outcome === 'goal')) errors.push(`${name}: a rede não combina com o resultado.`);
+          if (outcome === 'goal' && !(Math.abs(hit.x) < half - 9 && hit.h < height - 9)) errors.push(`${name}: a bola não passa entre as traves.`);
+          if (outcome === 'goal' && gap < 16) errors.push(`${name}: a bola atravessa as luvas.`);
+          if (outcome === 'save' && gap > 14) errors.push(`${name}: a bola não chega às luvas.`);
+          if (outcome === 'post' && Math.abs(Math.abs(hit.x) - half) > 6) errors.push(`${name}: a bola não bate na trave.`);
+          if (outcome === 'miss' && hit.h < height + 4) errors.push(`${name}: a bola não passa por cima.`);
+        }
+      }
+    }
+  }
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1885,6 +1913,7 @@ function validateVisorAndPenalties(state, errors) {
   validateGoalPlays(errors);
   validateChancePlays(errors);
   validateBreakPlays(errors);
+  validatePenaltyKicks(errors);
 
   // Teste de mapeamento de eventos para vinhetas do visor
   const mappedSamples = [

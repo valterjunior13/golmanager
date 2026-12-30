@@ -5,10 +5,10 @@
    ========================================================================== */
 
 import {
-  camera, cleanAscii, DEFAULT_SPONSORS, drawBall, drawOverlay, drawPlayer,
-  drawStadiumBackdrop, getSides, LOGICAL_W, PIXEL_SCALE, pxRect, pxText
+  camera, cleanAscii, DEFAULT_SPONSORS, drawOverlay, getSides, LOGICAL_H, LOGICAL_W, PIXEL_SCALE, pxRect, pxText
 } from './visor-draw.js';
 import { CARD_AT, CARD_PLAYS, WHISTLE_PLAYS } from './visor-break-plays.js';
+import { drawPenaltyStage } from './visor-penalty.js';
 import { drawStage } from './visor-stage.js';
 
 /** Duração das cenas de gol que fogem à de sempre. */
@@ -167,37 +167,17 @@ export function drawWhistleScene(ctx, progress, tick, kits, matchState, sponsors
 /* ==========================================================================
    DISPUTA DE PÊNALTIS COBRANÇA A COBRANÇA (CÂMERA CLÁSSICA ATRÁS DO BATEDOR)
    ========================================================================== */
+/** Momentos da cobrança na cena, de 0 a 1: js/main.js toca os sons nos mesmos pontos. */
+const KICK_AT = 0.34;
+const HIT_AT = 0.62;
+const KICK_FRAMES = PENALTY_CLIP_MS * 0.03;
+export const KICK_TIMES = { kickAt: KICK_FRAMES * KICK_AT, hitAt: KICK_FRAMES * HIT_AT, length: KICK_FRAMES };
+
 export function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer: penState.phase === 'result' && penState.lastKick?.scored });
-
-  // Trave frontal centralizada (câmera atrás do batedor)
-  const gx = 74;
-  const gy = 38;
-  const gw = 108;
-  const gh = 40;
-
-  // Rede frontal
-  pxRect(ctx, gx + 2, gy + 2, gw - 4, gh - 2, 'rgba(15, 23, 42, 0.38)');
-  for (let x = gx + 6; x < gx + gw - 4; x += 4) pxRect(ctx, x, gy + 2, 0.5, gh - 2, 'rgba(255,255,255,0.34)');
-  for (let y = gy + 6; y < gy + gh; y += 3) pxRect(ctx, gx + 2, y, gw - 4, 0.5, 'rgba(255,255,255,0.34)');
-
-  // Postes e travessão
-  const postShake = penState.phase === 'result' && penState.lastKick?.outcome === 'post' && penState.progress < 0.7
-    ? ((Math.floor(tick) % 2 === 0) ? 2 : -2)
-    : 0;
-  pxRect(ctx, gx + postShake, gy, 4, gh, '#f8fafc');
-  pxRect(ctx, gx + gw - 4 + postShake, gy, 4, gh, '#f8fafc');
-  pxRect(ctx, gx + postShake, gy, gw, 4, '#f8fafc');
-  pxRect(ctx, gx + 4 + postShake, gy + 3.5, gw - 8, 0.5, '#94a3b8');
-  pxRect(ctx, gx + 3.5 + postShake, gy + 4, 0.5, gh - 4, '#94a3b8');
-  pxRect(ctx, gx + gw - 0.5 + postShake, gy, 0.5, gh, '#94a3b8');
-
-  // Linha de gol e marca da cal
-  pxRect(ctx, 20, 78, 216, 1, 'rgba(255,255,255,0.75)');
-  pxRect(ctx, 125, 108, 6, 3, '#ffffff');
-
-  const kick = penState.activeKick;
+  const width = camera.width * PIXEL_SCALE;
+  const { activeKick: kick, progress: p, winner } = penState;
   if (!kick) {
+    drawPenaltyStage(ctx, { winner }, tick, width, kits, sponsors);
     // Tela de abertura ou encerramento dos pênaltis
     drawOverlay(ctx, 188, 128, 10, () => {
       pxRect(ctx, 34, 10, 188, 24, '#090f1d');
@@ -207,86 +187,19 @@ export function drawPenaltyShootoutScene(ctx, tick, kits, penState, sponsors) {
     });
     return;
   }
-
   const isHomeKick = kick.side === 'home';
   const kickerKit = isHomeKick ? kits.home : kits.away;
   const keeperKit = isHomeKick ? kits.away : kits.home;
-
-  const p = penState.progress; // 0..1 durante o chute
-  const kickT = 0.34;
-  const impactT = 0.62;
-
-  const cornerX = { left: 90, center: 128, right: 166 };
-  const targetX = cornerX[kick.targetCorner] || 128;
-  const diveX = cornerX[kick.keeperDive] || 128;
-
-  // Goleiro se movendo na linha antes do chute e saltando depois
-  let keeperX = 128 + Math.sin(tick * 0.25) * 8;
-  let keeperY = 77;
-  let keeperDive = 0;
-
-  if (p >= kickT) {
-    const t = Math.min(1, (p - kickT) / (impactT - kickT));
-    keeperX = 128 + (diveX - 128) * t;
-    if (kick.keeperDive === 'left') keeperDive = -1;
-    else if (kick.keeperDive === 'right') keeperDive = 1;
-    keeperY = 74;
-  }
-  drawPlayer(ctx, keeperX, keeperY, keeperKit, { isKeeper: true, dive: keeperDive, look: isHomeKick ? 2 : 4 });
-
-  // Batedor correndo até a marca da cal
-  const runT = Math.min(1, p / kickT);
-  const kickerX = 124 + runT * 2;
-  const kickerY = 126 - runT * 14;
-  drawPlayer(ctx, kickerX, kickerY, kickerKit, {
-    facing: 1,
-    look: kick.round + (isHomeKick ? 0 : 2),
-    step: p < kickT ? tick * 0.45 : 0,
-    armsUp: p >= impactT && kick.scored
-  });
-
-  // Bola
-  let bx = 128;
-  let by = 108;
-  let bScale = 1;
-  if (p >= kickT) {
-    const flightT = Math.min(1, (p - kickT) / (impactT - kickT));
-    bx = 128 + (targetX - 128) * flightT;
-    let endY = 56;
-    if (kick.outcome === 'miss') endY = 22;
-    else if (kick.outcome === 'post') {
-      bx = 128 + ((kick.targetCorner === 'left' ? gx + 2 : gx + gw - 2) - 128) * flightT;
-      endY = 46;
-    } else if (kick.outcome === 'save') {
-      endY = 66;
-    }
-    by = 108 + (endY - 108) * flightT;
-    bScale = flightT < 0.5 ? 1 : 1;
-
-    if (p >= impactT) {
-      const postT = (p - impactT) / (1 - impactT);
-      if (kick.outcome === 'save') {
-        bx += (kick.keeperDive === 'left' ? -22 : 22) * postT;
-        by += 10 * postT;
-      } else if (kick.outcome === 'post') {
-        bx += (kick.targetCorner === 'left' ? -18 : 18) * postT;
-        by += 22 * postT;
-      } else if (kick.outcome === 'miss') {
-        by -= 16 * postT;
-      } else {
-        by += 12 * postT;
-      }
-    }
-  }
-  drawBall(ctx, bx, by, tick * 0.7, bScale);
-  camera.focusX = LOGICAL_W / 2;
+  drawPenaltyStage(ctx, { kick, side: kick.side, t: p * KICK_FRAMES, times: KICK_TIMES }, tick, width, kits, sponsors);
+  // Entre duas cobranças, a imagem clareia do preto
+  if (p < 0.06) pxRect(ctx, 0, 0, LOGICAL_W, LOGICAL_H, `rgba(0, 0, 0, ${1 - p / 0.06})`);
 
   // Banner superior com cobrador e resultado
   drawOverlay(ctx, 220, 128, 5, () => {
     pxRect(ctx, 18, 5, 220, 18, 'rgba(5, 10, 20, 0.92)');
     pxRect(ctx, 18, 5, 220, 1, kickerKit.shirt);
     const kickLabel = kick.isSuddenDeath ? `ALT #${kick.round - 5}` : `${kick.round}a COBR.`;
-    if (p < impactT) {
+    if (p < HIT_AT) {
       pxText(ctx, `${kickLabel} • ${kickerKit.abbr}: ${cleanAscii(kick.scorer)}`, 128, 14, '#f8fafc', 7.5, 'center', false);
     } else {
       const resMap = {

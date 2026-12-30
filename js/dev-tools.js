@@ -789,6 +789,8 @@ function renderVisorTabHtml(state) {
       <div class="dev-btn-grid">
         <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="goal">Pênalti: Gol</button>
         <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="save">Pênalti: Defesa</button>
+        <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="save" data-target="center">Pênalti: Defesa no Meio</button>
+        <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="goal" data-dive="left">Pênalti: Goleiro Atrasado</button>
         <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="post">Pênalti: Trave</button>
         <button type="button" class="btn" data-dev-action="visor-pen" data-outcome="miss">Pênalti: Fora</button>
       </div>
@@ -1520,6 +1522,7 @@ function bindDevListeners() {
         if (!previewVisorCtrl) mountPreviewVisor();
         if (!previewVisorCtrl) break;
         const outcome = actBtn.dataset.outcome || 'goal';
+        const targetCorner = actBtn.dataset.target ?? 'left';
         previewInPenalties = true;
         previewVisorCtrl.startPenaltyShootout('TESTE DE PENALTI!');
         previewVisorCtrl.playPenaltyKick({
@@ -1530,8 +1533,8 @@ function bindDevListeners() {
           scorer: 'Rafael',
           scored: outcome === 'goal',
           outcome,
-          targetCorner: 'left',
-          keeperDive: outcome === 'save' ? 'left' : 'right',
+          targetCorner,
+          keeperDive: outcome === 'save' ? targetCorner : actBtn.dataset.dive ?? 'right',
           phAfter: outcome === 'goal' ? 1 : 0,
           paAfter: 0
         }, 2100);
