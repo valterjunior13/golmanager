@@ -14,7 +14,7 @@ import { drawStage } from './visor-stage.js';
 
 /** Confete e o letreiro da emissora. `hitT` é o ponto da cena em que a bola entra. */
 function drawGoalFestivity(ctx, progress, hitT, tick, atkKit, v) {
-  const confettiColors = [atkKit.shirt, atkKit.trim, '#facc15', '#ffffff'];
+  const confettiColors = [atkKit.shirt, atkKit.trim, '#ffffff'];
   for (let i = 0; i < 24; i++) {
     const x = (i * 19 + tick * 3) % LOGICAL_W;
     const y = (i * 13 + tick * 2) % 90;

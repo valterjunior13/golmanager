@@ -279,7 +279,7 @@ function destroyPreviewVisor() {
   previewInPenalties = false;
 }
 
-function mountPreviewVisor() {
+function mountPreviewVisor(isNeutral = false) {
   destroyPreviewVisor();
   if (!devState.enabled || devState.collapsed || devState.activeTab !== 'visor' || !bridge) return;
   const canvas = document.getElementById('devVisorCanvas');
@@ -295,7 +295,8 @@ function mountPreviewVisor() {
     awayClub: clubA,
     sponsorBoards: getVisorSponsorBoards(),
     broadcastLevel: devState.visor.level,
-    channel: devState.visor.channel
+    channel: devState.visor.channel,
+    isNeutral
   });
   previewVisorCtrl.setMatchState({
     minute: 32,
@@ -755,10 +756,12 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="counter">Gol Contra-Atq</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="penalty">Gol Pênalti</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error">Gol Frango</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-take="one_two" data-party="slide">Tabela + Peixinho</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-take="one_two" data-party="slide">Tabela + Joelhos</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-take="chip" data-party="pile">Cavadinha + Montinho</button>
         <button type="button" class="btn" data-dev-action="visor-goal" data-kind="header" data-take="corner" data-party="dance">Escanteio + Dancinha</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error" data-take="blunder" data-party="fence">Entre as Pernas + Alambrado</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error" data-take="blunder" data-party="fence">Entre as Pernas + Placas</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-party="fence" data-side="away">Gol do Visitante + Placas</button>
+        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="counter" data-party="slide" data-neutral="true">Gol em Campo Neutro</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="post">Bola na Trave</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="bar">No Travessão</button>
         <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="line">Trave e Linha</button>
@@ -773,7 +776,9 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="0" data-ag="1">Intervalo: Perdendo</button>
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="1" data-ag="1">Intervalo: Empate</button>
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="0" data-ag="0">Intervalo: 0 a 0</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime">Fim de Jogo</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime">Fim de Jogo: Empate</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime" data-hg="2">Fim de Jogo: Vitória da Casa</button>
+        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime" data-hg="0">Fim de Jogo: Vitória de Fora</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="goal">Rever Gol (Replay)</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="penalty">Rever Pênalti (Replay)</button>
       </div>
@@ -1455,10 +1460,11 @@ function bindDevListeners() {
       }
 
       case 'visor-goal': {
-        if (!readyPreviewForMatchEvent()) break;
+        mountPreviewVisor(Boolean(actBtn.dataset.neutral));
+        if (!previewVisorCtrl) break;
         previewVisorCtrl.triggerEvent({
           type: 'goal',
-          side: 'home',
+          side: actBtn.dataset.side ?? 'home',
           kind: actBtn.dataset.kind || 'placed',
           take: actBtn.dataset.take,
           party: actBtn.dataset.party,
@@ -1478,6 +1484,7 @@ function bindDevListeners() {
         } else if (kind === 'red') {
           previewVisorCtrl.triggerEvent({ type: 'red_card', side: 'away', actor: 'Caio', min: 74 });
         } else if (kind === 'fulltime') {
+          previewVisorCtrl.setMatchState({ hg: Number(actBtn.dataset.hg ?? 1), ag: 1 });
           previewVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
         }
         break;

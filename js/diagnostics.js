@@ -87,7 +87,9 @@ import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { resolveMatchKitColors } from './visor-draw.js';
-import { FIELD, GOAL, GROUND_TILT } from './visor-field.js';
+import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
+import { AWAY_PARTY_PLAYS, CARD_PLAYS, PARTY_PLAYS, WHISTLE_PLAYS } from './visor-break-plays.js';
+import { PARTY_MS } from './visor-parties.js';
 import { POST_PLAYS, SAVE_PLAYS, WIDE_PLAY } from './visor-chance-plays.js';
 import { GOAL_PLAYS } from './visor-goal-plays.js';
 import { createMatchPlay } from './visor-openplay.js';
@@ -1751,6 +1753,25 @@ function validateChancePlays(errors) {
   });
 }
 
+/** Cartões, apito e comemorações: roteiro com a duração da cena, e ninguém corre mais do que um jogador consegue. */
+function validateBreakPlays(errors) {
+  const getMs = event => mapEventToVisorScene(event).durationMs;
+  const scenes = [
+    ...Object.entries(CARD_PLAYS).flatMap(([color, scripts]) => scripts.map(script => ({ name: `cartão ${color}`, script, ms: getMs({ type: `${color}_card` }) }))),
+    ...Object.entries(WHISTLE_PLAYS).map(([name, script]) => ({ name: `apito ${name}`, script, ms: getMs({ type: 'fulltime' }) })),
+    ...SCENE_TAKES.party.flatMap(party => [PARTY_PLAYS, AWAY_PARTY_PLAYS].map(plays => ({ name: `comemoração ${party}`, script: plays[party], ms: PARTY_MS[party] })))
+  ];
+  scenes.forEach(({ name, script, ms }) => {
+    if (!script) {
+      errors.push(`[Visor] Cena sem roteiro: ${name}.`);
+      return;
+    }
+    if (Math.abs(script.length - ms * 0.03) > 0.01) errors.push(`[Visor] ${name}: roteiro e cena com durações diferentes.`);
+    const isTooFast = Object.values(getPlay(script).tracks).some(track => track.some((spot, i) => i > 0 && !(Math.hypot(spot.x - track[i - 1].x, spot.z - track[i - 1].z) < 3.2)));
+    if (isTooFast) errors.push(`[Visor] ${name}: um jogador corre rápido demais ou salta.`);
+  });
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1863,6 +1884,7 @@ function validateVisorAndPenalties(state, errors) {
   validateOpenPlay(errors);
   validateGoalPlays(errors);
   validateChancePlays(errors);
+  validateBreakPlays(errors);
 
   // Teste de mapeamento de eventos para vinhetas do visor
   const mappedSamples = [

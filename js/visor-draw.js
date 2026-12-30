@@ -186,9 +186,9 @@ const LIGHT = 'rgba(255,255,255,0.22)';
 const SHADE = 'rgba(8,12,28,0.24)';
 
 /**
- * Jogador ou juiz, com 2 pixels por unidade. (x, y) é o ponto entre os pés.
+ * Jogador, com 2 pixels por unidade. (x, y) é o ponto entre os pés.
  * options: facing (1 ou -1), step (fase da corrida), armsUp, dive (-1, 0 ou 1),
- * isKeeper, look (índice de LOOKS), card (cor do cartão erguido), kneel (de joelhos),
+ * isKeeper, look (índice de LOOKS), kneel (de joelhos),
  * arms ('head' mãos na cabeça, 'out' abertos, 'hold' segurando a bola no peito).
  */
 export function drawPlayer(ctx, x, y, side, options = {}) {
@@ -267,7 +267,7 @@ export function drawPlayer(ctx, x, y, side, options = {}) {
   } else {
     if (options.armsUp) armUp(-10, sleeves[0]);
     else armDown(-10, sleeves[0], stride > 0 ? 1 : 0);
-    if (options.armsUp || options.card) armUp(7, sleeves[1]);
+    if (options.armsUp) armUp(7, sleeves[1]);
     else armDown(7, sleeves[1], stride < 0 ? 1 : 0);
   }
 
@@ -298,12 +298,6 @@ export function drawPlayer(ctx, x, y, side, options = {}) {
   flip(0, -33 + bob, 1, 2, INK);
   flip(3, -33 + bob, 1, 2, INK);
   flip(1, -29 + bob, 3, 1, look.shade);
-
-  if (options.card) {
-    px(5, -49, 8, 12, INK);
-    px(6, -48, 6, 10, options.card);
-    px(7, -47, 1, 6, 'rgba(255,255,255,0.5)');
-  }
 }
 
 /** Braços fora da corrida, espelhados nos dois lados do corpo. */
@@ -368,10 +362,6 @@ function drawDivingKeeper(px, dir, { kit, sleeves, socks, shirt }, look) {
   to(9, -5, 2, 6, look.hair);
   to(13, -1, 1, 2, INK);
   to(16, -1, 1, 2, INK);
-}
-
-export function drawReferee(ctx, x, y, referee, card = null) {
-  drawPlayer(ctx, x, y, referee, { look: 2, facing: 1, card });
 }
 
 /* ==========================================================================

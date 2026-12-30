@@ -322,6 +322,7 @@ function mountMatchVisor(live) {
     awayClub: clubA,
     kitChoice: live.kitChoice,
     keeperDraw: live.keeperDraw,
+    isNeutral: s.isNeutral,
     sponsorBoards: getVisorSponsorBoards(),
     broadcastLevel: getBroadcastLevel(state),
     channel: uiState.commentatorStyle

@@ -251,7 +251,7 @@ export function createMatchVisorController(canvasEl) {
     } else if (vignette.scene === 'card') {
       drawCardScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'whistle') {
-      drawWhistleScene(ctx, tick, kits, matchState, sponsors);
+      drawWhistleScene(ctx, progress, tick, kits, matchState, sponsors);
     }
   }
 
@@ -382,7 +382,8 @@ export function createMatchVisorController(canvasEl) {
     },
 
     configure(cfg = {}) {
-      kits = resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice, cfg.keeperDraw);
+      // Em campo neutro, cada torcida fica com metade do estádio
+      kits = { ...resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice, cfg.keeperDraw), isNeutral: Boolean(cfg.isNeutral) };
       if (Array.isArray(cfg.sponsorBoards) && cfg.sponsorBoards.length > 0) {
         sponsors = cfg.sponsorBoards;
       }

@@ -5,9 +5,11 @@
    ========================================================================== */
 
 import {
-  camera, cleanAscii, DEFAULT_SPONSORS, drawBall, drawOverlay, drawPlayer, drawReferee,
-  drawStadiumBackdrop, LOGICAL_W, PIXEL_SCALE, pxRect, pxText
+  camera, cleanAscii, DEFAULT_SPONSORS, drawBall, drawOverlay, drawPlayer,
+  drawStadiumBackdrop, getSides, LOGICAL_W, PIXEL_SCALE, pxRect, pxText
 } from './visor-draw.js';
+import { CARD_AT, CARD_PLAYS, WHISTLE_PLAYS } from './visor-break-plays.js';
+import { drawStage } from './visor-stage.js';
 
 /** Duração das cenas de gol que fogem à de sempre. */
 const GOAL_TAKE_MS = { one_two: 3000, chip: 2900, corner: 3000, blunder: 3000 };
@@ -129,39 +131,28 @@ export function drawIdleMatchScene(ctx, tick, kits, matchState, sponsors, openPl
 }
 
 export function drawCardScene(ctx, progress, tick, kits, v, sponsors) {
-  const isHome = v.side === 'home';
-  const targetKit = isHome ? kits.home : kits.away;
+  const { atk, def } = getSides(kits, v);
   const isRed = v.subtype === 'red';
-
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false });
-
-  // Câmera fechada no gramado: árbitro avança e ergue o cartão
-  const refX = 86 + Math.min(1, progress * 2.1) * 32;
-  const raised = progress >= 0.36;
-  drawReferee(ctx, refX, 94, kits.referee, raised ? (isRed ? '#ef4444' : '#facc15') : null);
-  drawPlayer(ctx, 154, 94, targetKit, { facing: -1, step: 0 });
-
-  if (raised) {
-    camera.focusX = 144;
-    // Cartão ampliado em destaque à direita
-    pxRect(ctx, 196, 56, 24, 34, '#090f1d');
-    pxRect(ctx, 198, 58, 20, 30, isRed ? '#ef4444' : '#facc15');
-    pxRect(ctx, 200, 60, 5, 10, 'rgba(255,255,255,0.35)');
-
-    drawOverlay(ctx, 184, 128, 18, () => {
-      pxRect(ctx, 36, 18, 184, 26, '#090f1d');
-      pxRect(ctx, 38, 20, 180, 22, isRed ? '#b91c1c' : '#a16207');
-      pxText(ctx, isRed ? `EXPULSO! (${targetKit.abbr})` : `AMARELO (${targetKit.abbr})`, 128, 28, '#ffffff', 8.5, 'center');
-      if (v.actor) {
-        pxText(ctx, cleanAscii(v.actor), 128, 38, '#fef08a', 7, 'center');
-      }
-    });
-  }
+  // O lugar muda com o minuto, nos dois lados do campo
+  const script = CARD_PLAYS[isRed ? 'red' : 'yellow'][(v.min >> 1) % 2];
+  drawStage(ctx, script, progress, tick, camera.width * PIXEL_SCALE, { atk, def, kits, sponsors, isLeft: v.min % 2 === 1, card: isRed ? '#ef4444' : '#facc15' });
+  if (progress < CARD_AT) return;
+  drawOverlay(ctx, 184, 128, 18, () => {
+    pxRect(ctx, 36, 18, 184, 26, '#090f1d');
+    pxRect(ctx, 38, 20, 180, 22, isRed ? '#b91c1c' : '#a16207');
+    pxText(ctx, isRed ? `EXPULSO! (${atk.abbr})` : `AMARELO (${atk.abbr})`, 128, 28, '#ffffff', 8.5, 'center');
+    if (v.actor) pxText(ctx, cleanAscii(v.actor), 128, 38, '#fef08a', 7, 'center');
+  });
 }
 
-export function drawWhistleScene(ctx, tick, kits, matchState, sponsors) {
-  drawStadiumBackdrop(ctx, tick, kits, sponsors, { scrollBoards: false, cheer: true });
-  drawReferee(ctx, 128, 104, kits.referee);
+export function drawWhistleScene(ctx, progress, tick, kits, matchState, sponsors) {
+  const { hg, ag } = matchState;
+  const isDraw = hg === ag;
+  const winner = ag > hg ? 'away' : 'home';
+  const { atk, def } = getSides(kits, { side: winner });
+  drawStage(ctx, WHISTLE_PLAYS[isDraw ? 'draw' : 'win'], progress, tick, camera.width * PIXEL_SCALE, {
+    atk, def, kits, sponsors, isLeft: false, party: isDraw ? null : winner
+  });
 
   drawOverlay(ctx, 192, 128, 22, () => {
     pxRect(ctx, 32, 22, 192, 42, '#090f1d');

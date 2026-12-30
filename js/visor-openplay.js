@@ -10,8 +10,9 @@ import {
   drawBody, drawShadow, getFrameIndex, getSheet, loadSprites, PACES, prepareOutfit, prepareShadows, STRIDE
 } from './visor-sprites.js';
 import {
-  createFieldCamera, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, FIELD, followBall, GOAL, GROUND_TILT, toScreen
+  createFieldCamera, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, followBall, toScreen
 } from './visor-field.js';
+import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
 import { getSharedStadium } from './visor-stage.js';
 import { getBestTextColor } from './crests.js';
 

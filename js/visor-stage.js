@@ -8,9 +8,10 @@
    ========================================================================== */
 
 import {
-  createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, FIELD, FIELD_TOP, followBall,
-  getNetDepth, GOAL, GROUND_TILT, toScreen
+  createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, followBall, getNetDepth,
+  toScreen
 } from './visor-field.js';
+import { FIELD, FIELD_TOP, GOAL, GROUND_TILT } from './visor-ground.js';
 import { drawBody, drawShadow, getFrameIndex, getSheet, PACES, STRIDE } from './visor-sprites.js';
 import { getBestTextColor } from './crests.js';
 
@@ -39,6 +40,10 @@ const GLOVES = {
 const BOUNCE = 0.55;
 const WALL_GAP = 90;
 const WALL_TOP = 18;
+
+/** Mão do juiz em cada quadro do gesto do cartão, nas mesmas medidas, e o quadro em que o cartão sai do bolso. */
+const CARD_HAND = [[9.7,19.5,33.9],[11,17,35.3],[12.7,11.6,39],[12.7,6.3,42.9],[12.1,3.8,44.6],[12.1,3.8,44.6],[12.1,3.8,44.6],[13.7,4.2,47.4],[13.2,5.1,55.8],[6.3,6,62.9],[1.7,6.4,64.3]];
+const CARD_OUT = 7;
 
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -92,12 +97,14 @@ const findAct = (acts, t) => acts?.findLast?.(act => t >= act.at && (act.hold ||
 
 /** Percurso, pose e direção de um ator em cada meio quadro. */
 function trackActor(actor, count) {
-  const path = createPath(actor.path, actor.acts?.some(act => act.anim === 'cheer'));
+  const path = createPath(actor.path, actor.acts?.some(act => act.anim === 'cheer' && !act.stops));
   const goalYaw = Math.atan2(0, 1);
   let yaw = actor.face ?? null;
   let phase = actor.phase ?? 0;
   let previous = path(0);
   let speed = 0;
+  let toViewer = 0; // de 0 a 1: quanto o ator já se virou para quem assiste, em vez de girar com o campo
+  const viewerYaw = actor.acts?.find(act => act.toViewer)?.toViewer ?? 0;
   const track = [];
   for (let i = 0; i <= count; i++) {
     const t = i / SUB;
@@ -109,7 +116,9 @@ function trackActor(actor, count) {
     const act = findAct(actor.acts, t);
     const heading = speed > 0.5 ? Math.atan2(i ? dz : path(0.5).z - spot.z, i ? dx : path(0.5).x - spot.x) : null;
     yaw ??= heading ?? goalYaw;
-    if (act?.face !== undefined) yaw = turnTo(yaw, act.face, 0.3);
+    toViewer = clamp(toViewer + (act?.toViewer ? 0.12 : -0.12), 0, 1);
+    if (act?.toViewer) yaw = turnTo(yaw, act.toViewer, 0.3);
+    else if (act?.face !== undefined) yaw = turnTo(yaw, act.face, 0.3);
     else if (heading !== null) yaw = turnTo(yaw, heading, 0.2);
     else if (actor.rest !== undefined) yaw = turnTo(yaw, actor.rest, 0.1);
     let anim = actor.idle ?? 'stand';
@@ -128,7 +137,7 @@ function trackActor(actor, count) {
     } else if (act) {
       anim = 'hail';
     }
-    track.push({ x: spot.x, z: spot.z, yaw, anim, frame, lift, speed });
+    track.push({ x: spot.x, z: spot.z, yaw, anim, frame, lift, speed, unturn: toViewer * viewerYaw * 2, isHopping: Boolean(act?.hop) && speed <= 0.45 });
     previous = spot;
   }
   return track;
@@ -286,9 +295,20 @@ export function getPlay(script) {
 const CENTER = { x: FIELD.middle + FIELD.center, z: FIELD.center / GROUND_TILT };
 const place = (spot, isLeft) => (isLeft ? { ...spot, x: 2 * CENTER.x - spot.x, z: 2 * CENTER.z - spot.z, yaw: spot.yaw + Math.PI } : spot);
 
+/** Câmera das cenas sem jogada: olha para um ponto ou segue um ator. `base` é a altura da tela em que ele pisa. */
+function getLensViews(play, { follow, spot, base = 175 }, isLeft, width) {
+  const camera = createFieldCamera();
+  return play.track.map((_, i) => {
+    const target = place(follow ? play.tracks[follow][i] : toGround(spot), isLeft);
+    followBall(camera, { x: target.x, y: target.z * GROUND_TILT + 142 - base, h: 0 }, 0, width, 1 / SUB);
+    return { x: camera.x, y: camera.y, width };
+  });
+}
+
 /** Câmera de cada meio quadro: depende do lado e da largura da tela. */
 function getViews(play, script, isLeft, width) {
   const key = `${isLeft}|${width}`;
+  if (!play.views.has(key) && script.lens) play.views.set(key, getLensViews(play, script.lens, isLeft, width));
   if (!play.views.has(key)) {
     const camera = createFieldCamera();
     let lead = null;
@@ -328,7 +348,7 @@ function getStandSpot(script, isLeft) {
 /** O jogo corrido e as cenas usam o mesmo estádio, pintado uma vez só. */
 const stadiums = { key: '', stadium: null };
 export function getSharedStadium(kits, sponsors) {
-  const key = JSON.stringify([kits.home.kit, kits.away.kit, sponsors]);
+  const key = JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, Boolean(kits.isNeutral), sponsors]);
   if (stadiums.key !== key) Object.assign(stadiums, { key, stadium: createStadium(kits, sponsors) });
   return stadiums.stadium;
 }
@@ -341,13 +361,37 @@ function getBulge(hit, t, isLeft) {
   return size ? { size, v: isLeft ? 2 * FIELD.center - hit.v : hit.v, h: hit.h } : null;
 }
 
-/** Desenha o roteiro no ponto `progress` (0 a 1). `width` é a largura da tela em pixels do canvas. */
-export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, sponsors, isLeft }, paintOver) {
+/** Cartão na mão erguida do juiz, no mesmo ângulo do corpo dele: a face aponta para onde ele olha. */
+const CARD_SIZE = { width: 6, height: 7 };
+function drawCard(ctx, x, y, { yaw, frame }, color) {
+  const n = clamp(Math.floor(frame * CARD_HAND.length), 0, CARD_HAND.length - 1);
+  if (n < CARD_OUT) return;
+  const [ahead, side, height] = CARD_HAND[n];
+  const turn = Math.cos(yaw) > 0 ? Math.PI / 4 : Math.PI * 3 / 4; // as duas direções da folha
+  const handX = x + Math.cos(turn) * ahead - Math.sin(turn) * side;
+  const handY = y + (Math.sin(turn) * ahead + Math.cos(turn) * side) * GROUND_TILT - height * Math.cos(0.42);
+  const span = Math.round(CARD_SIZE.width * Math.sin(turn));
+  for (let i = 0; i < span; i++) {
+    const across = (i - (span - 1) / 2) / Math.sin(turn);
+    const left = Math.round(handX - (span - 1) / 2 + i);
+    const top = Math.round(handY - across * Math.cos(turn) * GROUND_TILT) - CARD_SIZE.height;
+    ctx.fillStyle = color;
+    ctx.fillRect(left, top, 1, CARD_SIZE.height);
+    ctx.fillStyle = i === span - 1 ? 'rgba(10,14,30,.4)' : 'rgba(255,255,255,.3)';
+    if (!i || i === span - 1) ctx.fillRect(left, top, 1, CARD_SIZE.height);
+  }
+}
+
+/**
+ * Desenha o roteiro no ponto `progress` (0 a 1). `width` é a largura da tela em pixels do canvas.
+ * `party` é a torcida em festa ('home' ou 'away') nas cenas sem gol; `card`, a cor do cartão.
+ */
+export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, sponsors, isLeft, party = null, card = null }, paintOver) {
   const play = getPlay(script);
   const i = clamp(Math.round(progress * play.count), 0, play.count);
   const t = i / SUB;
   const view = getViews(play, script, isLeft, width)[i];
-  const moment = (script.goal ?? script.hit).t;
+  const moment = (script.goal ?? script.hit)?.t ?? Infinity;
   const isIn = t >= moment;
   const side = isLeft ? 'left' : 'right';
   const bulge = getBulge(play.hit, t, isLeft);
@@ -357,7 +401,7 @@ export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, 
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  getSharedStadium(kits, sponsors).draw(ctx, view, tick, isIn && script.goal ? (atk === kits.home ? 'home' : 'away') : null, script.fan && t >= script.fan.from - 7 ? getStandSpot(script, isLeft) : null);
+  getSharedStadium(kits, sponsors).draw(ctx, view, tick, isIn && script.goal ? (atk === kits.home ? 'home' : 'away') : party, script.fan && t >= script.fan.from - 7 ? getStandSpot(script, isLeft) : null);
   drawCornerFlags(ctx, view, tick);
   paintGoalLayer('left', 'behind');
   paintGoalLayer('right', 'behind');
@@ -366,18 +410,21 @@ export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, 
   const ballV = ball.z * GROUND_TILT;
   // Atrás do gol e acima da rede, ou já na torcida, a bola fica por cima de tudo
   const depth = play.track[i].x - play.track[i].z * GROUND_TILT - FIELD.right;
-  const isOver = !script.goal && depth > 0 && (ball.h > GOAL.height || depth > GOAL.depth);
+  const isOver = script.hit && depth > 0 && (ball.h > GOAL.height || depth > GOAL.depth);
   const steps = [
     { v: GOAL.near + 1, draw: () => paintGoalLayer('left', 'front') },
     { v: isOver ? Infinity : ballV + (script.ballFront ?? 0), draw: () => drawFieldBall(ctx, view, { u: ball.x - ballV, v: ballV, h: ball.h, spin: (isLeft ? -1 : 1) * ball.spin }) }
   ];
   if (getSheet()) {
-    Object.entries(script.actors).forEach(([id, actor]) => {
-      const spot = place(play.tracks[id][i], isLeft);
+    Object.entries(script.actors).forEach(([id, actor], n) => {
+      const spot = { ...place(play.tracks[id][i], isLeft) };
+      // O campo gira, mas quem se vira para quem assiste continua de frente
+      if (isLeft) spot.yaw -= spot.unturn;
+      if (spot.isHopping) spot.lift += Math.abs(Math.sin(tick * 0.24 + n * 1.3)) * 9;
       const v = spot.z * GROUND_TILT;
       const [x, y] = toScreen(view, spot.x - v, v).map(Math.round);
       if (x < -60 || x > width + 60 || y < -20 || y > 340) return;
-      const team = actor.team === 'atk' ? atk : def;
+      const team = { atk, def, referee: kits.referee }[actor.team];
       const isKeeper = Boolean(actor.isKeeper);
       const index = getFrameIndex(spot.anim, spot.frame, spot.yaw);
       drawShadow(ctx, index, x + Math.round(spot.lift * 0.42), y + Math.round(spot.lift * 0.16));
@@ -385,7 +432,10 @@ export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, 
         sprite: isKeeper ? team.keeper : team, look: actor.look ?? 0, isKeeper,
         number: actor.number, numberColor: getBestTextColor(team.shirt)
       };
-      steps.push({ v, draw: () => drawBody(ctx, index, x, Math.round(y - spot.lift), outfit) });
+      steps.push({ v, draw: () => {
+        drawBody(ctx, index, x, Math.round(y - spot.lift), outfit);
+        if (card && spot.anim === 'card') drawCard(ctx, x, y, spot, card);
+      } });
     });
   }
   if (depth < WALL_GAP) drawBallShadow(ctx, view, { u: ball.x - ballV, v: ballV, h: ball.h });

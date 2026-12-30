@@ -4,7 +4,7 @@
    (js/visor-chance-plays.js) têm em comum. Tempo em quadros, 30 por segundo.
    ========================================================================== */
 
-import { GROUND_TILT } from './visor-field.js';
+import { GROUND_TILT } from './visor-ground.js';
 import { HEAD_AT, KICK_AT } from './visor-stage.js';
 
 export const LEFTWARD = Math.PI;
@@ -14,6 +14,8 @@ export function toward([s0, v0], [s1, v1]) {
 }
 export const kick = (t, from, to) => ({ anim: 'kick', at: t - KICK_AT, len: 16, face: toward(from, to) });
 export const cheer = at => ({ anim: 'cheer', at, len: 1, hold: true });
+/** Corre de braços erguidos até o fim do percurso e, lá, comemora pulando. */
+export const cheerTo = at => ({ ...cheer(at), stops: true, hop: true });
 export const lament = (at, face = LEFTWARD) => ({ anim: 'lament', at, len: 1, hold: true, face });
 
 /** Salto da cabeçada, com a mesma gravidade da bola: a testa encontra a bola no alto do pulo. */
