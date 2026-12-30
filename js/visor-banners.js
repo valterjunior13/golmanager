@@ -10,7 +10,7 @@ import { camera, cleanAscii, drawOverlay, INK, pxRect, pxText } from './visor-dr
 /** Quanto da tarja já entrou: ela passa inteira no primeiro sexto do tempo. */
 const getSlide = t => Math.max(0, Math.min(1, t * 6));
 
-export function drawBlobLogo(ctx, x, y) {
+function drawBlobLogo(ctx, x, y) {
   pxRect(ctx, x, y, 10, 10, '#f8fafc');
   pxRect(ctx, x + 2, y + 2, 6, 6, '#38bdf8');
   pxRect(ctx, x + 4, y + 4, 2, 2, '#facc15');

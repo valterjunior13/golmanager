@@ -220,6 +220,16 @@ export function getClubKits(club) {
   return normalizeClubKits(club?.kits) || deriveKitsFromCrest(club);
 }
 
+/** Cor de goleiro mais diferente da camisa do time. */
+export function pickKeeperColor(shirtHex) {
+  const { r, g, b } = hexToRgb(shirtHex);
+  const gap = hex => {
+    const other = hexToRgb(hex);
+    return Math.abs(other.r - r) + Math.abs(other.g - g) + Math.abs(other.b - b);
+  };
+  return KEEPER_COLORS.reduce((best, hex) => (gap(hex) > gap(best) ? hex : best));
+}
+
 /** A camisa do goleiro tem cor única, e o calção é preto. */
 export const getKeeperKit = hex => normalizeKit({ d: 's', c: [hex], sh: [BLACK] });
 

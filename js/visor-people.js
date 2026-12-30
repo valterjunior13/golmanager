@@ -1,191 +1,91 @@
 /* ==========================================================================
-   VISOR PIXEL-ART: PESSOAS DE MEIO CORPO (Sprint 16.4 — v1.24.0)
-   Narradores e entrevistados, na resolução inteira do visor.
+   VISOR PIXEL-ART: PESSOAS DE MEIO CORPO (refeito na Sprint 18.6)
+   Narradores, repórter, jogador e torcedores. Corpo, cabeça e braço da frente são desenhos separados da folha
+   img/visor/pessoas.*, todos com a mesma origem: a base do pescoço.
    ========================================================================== */
 
-import { drawBigShirt, INK, LOOKS, mix, pxRect } from './visor-draw.js';
+import { getColorRamp, peopleBook, ramp, SKINS } from './visor-sprites.js';
 
-/** Traço grosso em pixels, com contorno: braços e hastes. `ink` null tira o contorno. */
-export function drawLimb(ctx, x0, y0, x1, y1, width, color, ink = INK) {
-  const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
-  const layers = ink ? [[ink, width + 1], [color, width]] : [[color, width]];
-  for (const [hex, size] of layers) {
-    for (let i = 0; i <= steps; i++) pxRect(ctx, mix(x0, x1, i / steps) - size / 2, mix(y0, y1, i / steps) - size / 2, size, size, hex);
-  }
-}
+/** Expressões da folha, na ordem de pessoas.mjs. */
+const FACE = { shut: 0, half: 1, open: 2, loud: 3, smile: 4, asleep: 5 };
+/** Boca de quem fala: abre e fecha sem ritmo fixo. */
+const TALK = ['half', 'open', 'half', 'shut', 'open', 'open', 'half', 'shut', 'half', 'open', 'shut', 'half', 'open', 'half', 'shut', 'shut'];
+const SHOUT = ['loud', 'loud', 'open', 'loud', 'half', 'loud', 'loud', 'open', 'shut'];
 
-/** Microfone de mão, com o cubo na cor da emissora. (x, y) é a base da espuma. */
-export function drawHandMic(ctx, x, y, cubeColor) {
-  pxRect(ctx, x - 1.5, y, 3, 9, INK);
-  pxRect(ctx, x - 1, y, 2, 8.5, '#334155');
-  pxRect(ctx, x - 3, y - 6, 6, 6.5, INK);
-  pxRect(ctx, x - 2.5, y - 5.5, 5, 5.5, '#94a3b8');
-  pxRect(ctx, x - 2.5, y - 5.5, 2, 2, '#e2e8f0');
-  pxRect(ctx, x - 3.5, y + 0.5, 7, 4, INK);
-  pxRect(ctx, x - 3, y + 1, 6, 3, cubeColor);
-}
+const WHITE = ramp('#7d88a8', '#aab4cc', '#d5dcea', '#f1f5fb', '#ffffff');
+const DARK = ramp('#05060e', '#0d0f1c', '#181b2e', '#2c3150', '#4a5178');
+const METAL = ramp('#2b3350', '#4d587c', '#7f8bb0', '#b3bdd8', '#e6ecfa');
+const MOUTH = ramp('#4a1018', '#7a1f28', '#a8393f', '#cc5a5a', '#e88a84');
+const WOOD = ramp('#5c3a14', '#8a5c24', '#b98742', '#dcb26a', '#f6dba0');
+const HAIR = {
+  gray: ramp('#4a556e', '#6d7a96', '#94a1bc', '#bcc7dc', '#e8eef8'),
+  black: ramp('#0c090e', '#19131a', '#2a2129', '#42363f', '#625560'),
+  brown: ramp('#241008', '#40200f', '#633418', '#8a4c25', '#b57340'),
+  white: ramp('#6b7488', '#949db2', '#bfc7d8', '#e2e7f1', '#ffffff')
+};
+const TAN = ramp('#5e2f22', '#9a573b', '#cf885c', '#edb184', '#ffdcb4');
 
-const BODY_SHADE = 'rgba(8,12,28,0.25)';
-
-const OUTFITS = {
-  suit(px, [, shirt, tie]) {
-    px(-7, 4, 14, 22, shirt);
-    px(-5, 26, 10, 8, shirt);
-    px(-2, 6, 4, 24, tie);
-    px(-3, 5, 6, 4, tie);
-    px(-11, 4, 4, 14, 'rgba(255,255,255,0.14)');
-    px(7, 4, 4, 14, 'rgba(255,255,255,0.14)');
-    px(-9, 18, 3, 14, 'rgba(0,0,0,0.3)');
-    px(6, 18, 3, 14, 'rgba(0,0,0,0.3)');
-  },
-  hoodie(px, [, hood]) {
-    px(-13, 3, 26, 8, hood);
-    px(-9, 5, 18, 5, INK);
-    px(-6, 10, 2, 12, '#f8fafc');
-    px(4, 10, 2, 12, '#f8fafc');
-  },
-  shirt(px, [, collar]) {
-    px(-8, 4, 16, 4, collar);
-    px(-1, 8, 2, 40, collar);
-    px(-15, 20, 10, 10, 'rgba(0,0,0,0.12)');
-  }
+const dress = (skin, hair, colors) => ({
+  skin, hair, dark: DARK, white: WHITE, mouth: MOUTH, metal: METAL, wood: WOOD,
+  ...Object.fromEntries(Object.entries(colors).map(([part, hex]) => [part, getColorRamp(hex)]))
+});
+/** Cores de cada pessoa. Quem veste a camisa do clube recebe o uniforme na hora. */
+const CAST = {
+  narrator: dress(TAN, HAIR.gray, { main: '#2b3a5c', second: '#eef2f9', third: '#dc2626', gear: '#1d4ed8' }),
+  pundit: dress(SKINS[0], HAIR.black, { main: '#56627a', second: '#dbeafe', third: '#1d4ed8', gear: '#1d4ed8' }),
+  jose: dress(SKINS[0], HAIR.black, { main: '#7c3aed', second: '#5b21b6', gear: '#dc2626' }),
+  announcer: dress(SKINS[2], HAIR.black, { main: '#f0ac1c', second: '#f8fafc', gear: '#92400e' }),
+  reporter: dress(TAN, HAIR.brown, { main: '#1e40af', second: '#f1f5fb', third: '#facc15', gear: '#1d4ed8' }),
+  player: dress(SKINS[1], HAIR.black, {}),
+  fan: dress(SKINS[0], HAIR.black, {}),
+  veteran: dress(TAN, HAIR.white, { gear: '#b91c1c' }),
+  neighbor: dress(SKINS[2], HAIR.brown, {})
 };
 
-function drawBody(px, look, { outfit, colors }) {
-  const [main] = colors;
-  px(-27, 8, 54, 60, INK);
-  px(-24, 5, 48, 10, INK);
-  px(-18, 3, 36, 8, INK);
-  px(-25, 10, 50, 58, main);
-  px(-22, 7, 44, 8, main);
-  px(-16, 5, 32, 6, main);
-  px(17, 8, 8, 60, BODY_SHADE);
-  OUTFITS[outfit](px, colors);
-  px(-6, -5, 12, 11, look.shade);
+const outfits = new Map();
+/** Roupa pronta para o pintor: as cores da pessoa e, se houver, a camisa do clube. */
+function getOutfit(id, team, cap) {
+  const key = `${id}|${team ? JSON.stringify(team.kit) : ''}|${cap ?? ''}`;
+  if (!outfits.has(key)) {
+    if (outfits.size > 20) outfits.clear();
+    const parts = cap ? { ...CAST[id], gear: getColorRamp(cap) } : CAST[id];
+    outfits.set(key, { sprite: { ...team, key, parts }, look: 0, isKeeper: false });
+  }
+  return outfits.get(key);
 }
 
-function drawHair(px, { hair, hairColor, capColor, turn = 0 }) {
-  if (hair === 'cap') {
-    const brimX = turn >= 0 ? 2 : -20;
-    px(-13, -47, 26, 13, INK);
-    px(-12, -46, 24, 11, capColor);
-    px(-12, -46, 24, 2, 'rgba(255,255,255,0.3)');
-    px(brimX, -37, 18, 4, INK);
-    px(brimX + 1, -37, 16, 3, capColor);
-  } else if (hair === 'long') {
-    px(-15, -46, 30, 14, INK);
-    px(-16, -40, 7, 36, INK);
-    px(9, -40, 7, 36, INK);
-    px(-13, -45, 26, 10, hairColor);
-    px(-15, -39, 5, 34, hairColor);
-    px(10, -39, 5, 34, hairColor);
-    px(-8, -44, 9, 2, 'rgba(255,255,255,0.22)');
-  } else if (hair === 'bald') {
-    px(-13, -32, 3, 11, hairColor);
-    px(10, -32, 3, 11, hairColor);
-    px(-5, -42, 6, 2, 'rgba(255,255,255,0.4)');
-  } else {
-    px(-11, -47, 22, 8, INK);
-    px(-13, -44, 26, 10, INK);
-    px(-10, -46, 20, 9, hairColor);
-    px(-12, -43, 24, 8, hairColor);
-    px(-12, -36, 3, 9, hairColor);
-    px(9, -36, 3, 9, hairColor);
-    px(-7, -45, 8, 2, 'rgba(255,255,255,0.2)');
-  }
+function drawPart(ctx, name, frame, x, y, outfit) {
+  const sheet = peopleBook.getSheet();
+  if (!sheet) return;
+  const { len } = sheet.anims[name];
+  const index = peopleBook.getFrameIndex(name, (Math.max(0, Math.min(len - 1, frame)) + 0.5) / len, 0);
+  peopleBook.drawBody(ctx, index, Math.round(x), Math.round(y), outfit);
 }
 
-/** Olhos, nariz e boca; `shift` vira o rosto para o lado. */
-function drawFace(px, tick, shift, look, { hairColor, isTalking, mood, hasGlasses, hasMustache, isAsleep, isSweating }) {
-  const isBlinking = isAsleep || Math.floor(tick + LOOKS.indexOf(look) * 31) % 96 < 5;
-  const browLift = mood === 'loud' || mood === 'happy' ? -2 : 0;
-  for (const eyeX of [-8, 3]) {
-    if (isBlinking) {
-      px(eyeX + shift, -23, 5, 2, look.shade);
-    } else {
-      px(eyeX + shift, -26, 5, 6, '#f8fafc');
-      px(eyeX + 1 + shift + Math.sign(shift), -25, 3, 4, INK);
-    }
-    px(eyeX + shift, -30 + browLift, 6, 2, hairColor);
+/** Expressão do momento. `mood`: 'calm', 'happy' ou 'loud'. */
+function getFace(tick, seed, { mood = 'calm', isTalking = false, isAsleep = false }) {
+  if (isAsleep) return FACE.asleep;
+  if (isTalking) {
+    const list = mood === 'loud' ? SHOUT : TALK;
+    return FACE[list[Math.floor(tick / 2.7 + seed) % list.length]];
   }
-  px(-1 + shift, -21, 3, 6, look.shade);
-  if (hasGlasses) {
-    for (const lensX of [-10, 2]) {
-      px(lensX + shift, -28, 9, 1, INK);
-      px(lensX + shift, -19, 9, 1, INK);
-      px(lensX + shift, -28, 1, 10, INK);
-      px(lensX + 8 + shift, -28, 1, 10, INK);
-    }
-    px(-1 + shift, -24, 3, 1, INK);
-  }
-  if (hasMustache) px(-6 + shift, -14, 13, 3, hairColor);
-
-  if (isSweating) {
-    px(-10, -34, 2, 4, '#7dd3fc');
-    px(8, -30 + (Math.floor(tick / 4) % 12), 2, 4, '#7dd3fc');
-  }
-
-  const open = isTalking ? [1, 3, 2, 0][Math.floor(tick / 3) % 4] : mood === 'happy' ? 2 : 0;
-  if (mood === 'loud' && isTalking) {
-    px(-6 + shift, -13, 13, 9 + open, INK);
-    px(-5 + shift, -12, 11, 7 + open, '#7f1d1d');
-    px(-4 + shift, -12, 9, 2, '#f8fafc');
-    px(-3 + shift, -6 + open, 7, 2, '#f87171');
-  } else if (open > 0) {
-    px(-5 + shift, -11, 10, 2 + open, '#7f1d1d');
-    px(-4 + shift, -11, 8, 1, '#f8fafc');
-  } else {
-    px(-4 + shift, -10, 8, 2, '#7f1d1d');
-  }
+  if ((tick + seed * 37) % 104 < 4) return FACE.asleep;
+  return mood === 'calm' ? FACE.shut : FACE.smile;
 }
 
-function drawHeadset(px, color, hasBoom) {
-  px(-14, -50, 28, 4, INK);
-  px(-13, -49, 26, 2, '#64748b');
-  px(-16, -48, 4, 18, INK);
-  px(12, -48, 4, 18, INK);
-  px(-19, -32, 7, 14, INK);
-  px(12, -32, 7, 14, INK);
-  px(-18, -31, 5, 12, color);
-  px(13, -31, 5, 12, color);
-  if (!hasBoom) return;
-  px(-17, -18, 2, 9, INK);
-  px(-16, -10, 9, 2, INK);
-  px(-9, -12, 5, 5, INK);
+/** Corpo e cabeça. `turn` escolhe a direção (a ordem é a da folha); `team` veste a camisa do clube; `cap` muda o boné. */
+export function drawPerson(ctx, id, x, y, tick, { turn = 0, team = null, cap, ...mood }) {
+  const outfit = getOutfit(id, team, cap);
+  const seed = id.length;
+  drawPart(ctx, `${id}Body${turn}`, 0, x, y, outfit);
+  // Quem fala mexe a cabeça; quem ouve só respira
+  const nod = mood.isTalking ? Math.round(Math.sin(tick * 0.3 + seed) * 1.3) : Math.round(Math.sin(tick * 0.06 + seed) * 0.6);
+  const sway = mood.isTalking ? Math.round(Math.sin(tick * 0.11 + seed) * 1.4) : 0;
+  drawPart(ctx, `${id}Face${turn}`, getFace(tick, seed, mood), x + sway, y + nod, outfit);
 }
 
-/**
- * Pessoa de meio corpo. (x, y) é a base do pescoço, em unidades da cena.
- * person: look (índice de LOOKS), hair ('short', 'long', 'bald' ou 'cap', com capColor), hairColor,
- * turn (-1, 0 ou 1), mood ('calm', 'happy' ou 'loud'), isTalking, isAsleep, isSweating, hasGlasses, hasMustache,
- * headset (cor), hasBoom, e a roupa: `kit` (uniforme do clube) ou `outfit` e `colors`.
- */
-export function drawPerson(ctx, x, y, tick, person) {
-  const look = LOOKS[person.look];
-  const looks = { ...person, hairColor: person.hairColor || look.hair };
-  const px = (dx, dy, w, h, color) => pxRect(ctx, x + dx / 2, y + dy / 2, w / 2, h / 2, color);
-  if (person.kit) {
-    drawBigShirt(ctx, x, y + 1, person.kit);
-    px(-6, -5, 12, 9, look.shade);
-  } else {
-    drawBody(px, look, person);
-  }
-
-  // A cabeça balança de leve enquanto a pessoa fala
-  const nod = person.isTalking && Math.floor(tick / 6) % 4 === 0 ? -1 : 0;
-  const head = (dx, dy, w, h, color) => px(dx, dy + nod, w, h, color);
-  const turn = person.turn || 0;
-  head(-15, -27, 30, 9, INK);
-  head(-14, -26, 28, 7, look.shade);
-  head(-10, -45, 20, 45, INK);
-  head(-12, -43, 24, 41, INK);
-  head(-13, -40, 26, 34, INK);
-  head(-9, -44, 18, 43, look.skin);
-  head(-11, -42, 22, 39, look.skin);
-  head(-12, -39, 24, 32, look.skin);
-  head(turn >= 0 ? -12 : 8, -38, 4, 30, look.shade);
-  head(-9, -5, 18, 4, look.shade);
-  drawHair(head, looks);
-  drawFace(head, tick, turn * 3, look, looks);
-  if (person.headset) drawHeadset(head, person.headset, person.hasBoom);
+/** Braço da frente. `progress` vai de 0 a 1 no movimento gravado. `person` é o dono, para as cores. */
+export function drawArm(ctx, id, name, progress, x, y, team = null) {
+  const sheet = peopleBook.getSheet();
+  if (sheet) drawPart(ctx, name, Math.round(progress * (sheet.anims[name].len - 1)), x, y, getOutfit(id, team));
 }

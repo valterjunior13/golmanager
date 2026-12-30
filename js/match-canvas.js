@@ -8,25 +8,27 @@
    em visor-plays.js, visor-goals.js, visor-chances.js e visor-parties.js (comemorações),
    os letreiros, em visor-banners.js, as cabines, em visor-booths.js, o
    intervalo, em visor-halftime.js, e as pessoas de meio corpo, em visor-people.js.
+   A abertura do estádio está em visor-opening.js, e a festa do título, em visor-title.js.
    ========================================================================== */
 
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
-import { getClubKits } from './kits.js';
+import { getClubKits, getKeeperKit, pickKeeperColor } from './kits.js';
 import { drawPreMatchScene } from './visor-booths.js';
 import {
-  buildSprite, camera, cleanAscii, createCamera, DEFAULT_SPONSORS, drawCrowd, drawPlayer, getLum,
-  getStaticStadium, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
+  buildSprite, camera, createCamera, DEFAULT_SPONSORS, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
   pxRect, pxText, resolveMatchKitColors, SQUARE_W, useCamera
 } from './visor-draw.js';
 import { drawPostScene, drawSaveScene, drawWideScene } from './visor-chances.js';
 import { drawHalftimeScene } from './visor-halftime.js';
 import { drawGoalScene } from './visor-goals.js';
+import { drawOpening, OPENING_MS, prepareOpening } from './visor-opening.js';
 import { createOpenPlay } from './visor-openplay.js';
 import { drawPartyScene, PARTY_MS } from './visor-parties.js';
 import {
   drawCardScene, drawIdleMatchScene, drawPenaltyShootoutScene, drawWhistleScene,
   mapEventToVisorScene, mapPlayToClip
 } from './visor-plays.js';
+import { createTitleStage, drawTitleStage } from './visor-title.js';
 
 // O ritmo das animações é medido em "ticks" de tempo (30 por segundo). A tela é
 // desenhada em todos os quadros do monitor (60 em telas de 60 Hz) sem que a
@@ -237,7 +239,9 @@ export function createMatchVisorController(canvasEl) {
   /** Desenha a vinheta no ponto pedido, de 0 a 1. */
   function drawVignette(vignette, progress) {
     if (vignette.scene === 'prematch') {
-      drawPreMatchScene(ctx, tick, kits, vignette.caption, sponsors);
+      drawPreMatchScene(ctx, tick, kits, vignette.caption);
+    } else if (vignette.scene === 'opening') {
+      drawOpening(ctx, progress, tick, camera.width * PIXEL_SCALE, kits);
     } else if (vignette.scene === 'goal') {
       drawGoalScene(ctx, progress, tick, kits, vignette, sponsors);
     } else if (vignette.scene === 'party') {
@@ -269,10 +273,23 @@ export function createMatchVisorController(canvasEl) {
 
   /** Fim de uma vinheta: comemoração, próxima cena da fila ou jogo corrido, com o relógio liberado. */
   function endScene(now) {
+    if (activeVignette.scene === 'opening') {
+      endOpening();
+      return;
+    }
     activeVignette = getParty(activeVignette, now);
     if (activeVignette) return;
     if (heldScenes?.length) startScene(heldScenes.shift(), now);
     else heldScenes = null;
+  }
+
+  /** A abertura acabou ou foi pulada: o relógio anda, e a partida é avisada uma vez só. */
+  function endOpening() {
+    if (activeVignette?.scene !== 'opening') return false;
+    const { onEnd } = activeVignette;
+    activeVignette = null;
+    onEnd?.();
+    return true;
   }
 
   function triggerEvent(ev) {
@@ -360,11 +377,13 @@ export function createMatchVisorController(canvasEl) {
     rafId = window.requestAnimationFrame(loop);
     const ticks = nextTicks(ts);
     if (ticks === 0) return;
-    if (!matchState.paused || clip || penaltyMode || heldScenes || halftime || activeVignette?.scene === 'prematch' || activeVignette?.scene === 'whistle') {
+    if (!matchState.paused || clip || penaltyMode || heldScenes || halftime || ['prematch', 'opening', 'whistle'].includes(activeVignette?.scene)) {
       tick += ticks;
     }
     renderFrame(ts, ticks);
-    if (activeVignette?.scene === 'prematch') openPlay.prepare(kits, sponsors);
+    // Durante a cabine e a abertura, o que vem depois é pintado aos poucos
+    if (activeVignette?.scene === 'prematch' && prepareOpening(kits)) return;
+    if (['prematch', 'opening'].includes(activeVignette?.scene)) openPlay.prepare(kits, sponsors);
   }
 
   function ensureRunning() {
@@ -397,7 +416,10 @@ export function createMatchVisorController(canvasEl) {
       matchState = { ...matchState, ...next };
       if (next.isHalftime === false) halftime = null;
       // Acelerar ou encerrar a partida libera o relógio na hora
-      if (matchState.speed !== 1 || matchState.completed) heldScenes = null;
+      if (matchState.speed !== 1 || matchState.completed) {
+        heldScenes = null;
+        endOpening();
+      }
     },
 
     /** Cena do intervalo. Um gol aos 45 ainda termina antes; ela sai com isHalftime false em setMatchState. */
@@ -419,6 +441,15 @@ export function createMatchVisorController(canvasEl) {
       };
       ensureRunning();
     },
+
+    /** Abertura do estádio, só em 1x. `onEnd` avisa quando ela acaba ou é pulada. */
+    playOpening(onEnd) {
+      activeVignette = { scene: 'opening', priority: 60, startedAt: performance.now(), durationMs: OPENING_MS, onEnd };
+      ensureRunning();
+    },
+
+    /** Pula a abertura. Devolve false se ela não estava no ar. */
+    skipOpening: endOpening,
 
     skipPreMatch() {
       if (activeVignette && activeVignette.scene === 'prematch') {
@@ -443,8 +474,9 @@ export function createMatchVisorController(canvasEl) {
     isHoldingClock() {
       const now = performance.now();
       // Com a página em segundo plano nada é desenhado: a cena vence pelo tempo
-      if (heldScenes && !clip && now - activeVignette.startedAt > activeVignette.durationMs + 250) endScene(now);
-      return Boolean(heldScenes);
+      const isOpening = activeVignette?.scene === 'opening';
+      if ((heldScenes || isOpening) && !clip && now - activeVignette.startedAt > activeVignette.durationMs + 250) endScene(now);
+      return Boolean(heldScenes) || activeVignette?.scene === 'opening';
     },
 
     skipHeldScenes() {
@@ -533,166 +565,22 @@ export function createMatchVisorController(canvasEl) {
 }
 
 /* ==========================================================================
-   PALCO PIXEL-ART DE COMEMORAÇÃO DE TÍTULO (TODAS AS COMPETIÇÕES)
+   FESTA DO TÍTULO (TODAS AS COMPETIÇÕES): desenho em js/visor-title.js
    ========================================================================== */
-function drawPixelTrophy(ctx, cx, bottomY, titleKey) {
-  const paletteMap = {
-    serieA:   { main: '#facc15', hi: '#fef08a', dark: '#ca8a04', base: '#78350f', crown: false },
-    serieB:   { main: '#cbd5e1', hi: '#f8fafc', dark: '#64748b', base: '#334155', crown: false },
-    serieC:   { main: '#d97706', hi: '#fdba74', dark: '#92400e', base: '#451a03', crown: false },
-    serieD:   { main: '#94a3b8', hi: '#cbd5e1', dark: '#475569', base: '#1e293b', crown: false },
-    cup:      { main: '#f59e0b', hi: '#fef08a', dark: '#b45309', base: '#1e293b', crown: false, cupStyle: true },
-    supercup: { main: '#facc15', hi: '#ffffff', dark: '#b45309', base: '#451a03', crown: true }
-  };
-  const pal = paletteMap[titleKey] || paletteMap.serieA;
-
-  // Pedestal
-  pxRect(ctx, cx - 12, bottomY - 5, 24, 5, '#0f172a');
-  pxRect(ctx, cx - 11, bottomY - 4, 22, 3, pal.base);
-  pxRect(ctx, cx - 5, bottomY - 3, 10, 1, pal.main);
-
-  // Haste
-  pxRect(ctx, cx - 3, bottomY - 13, 6, 8, pal.dark);
-  pxRect(ctx, cx - 2, bottomY - 13, 3, 8, pal.main);
-
-  if (pal.crown) {
-    // Supercopa imponente com coroa no topo
-    pxRect(ctx, cx - 13, bottomY - 30, 26, 17, '#0f172a');
-    pxRect(ctx, cx - 12, bottomY - 29, 24, 15, pal.main);
-    pxRect(ctx, cx - 9, bottomY - 28, 5, 13, pal.hi);
-    pxRect(ctx, cx - 16, bottomY - 27, 4, 10, pal.dark);
-    pxRect(ctx, cx + 12, bottomY - 27, 4, 10, pal.dark);
-    // Coroa
-    pxRect(ctx, cx - 9, bottomY - 35, 18, 5, pal.main);
-    pxRect(ctx, cx - 9, bottomY - 38, 3, 3, pal.hi);
-    pxRect(ctx, cx - 1, bottomY - 39, 3, 4, pal.hi);
-    pxRect(ctx, cx + 6, bottomY - 38, 3, 3, pal.hi);
-  } else if (pal.cupStyle) {
-    // Copa Nacional (cálice dourado esguio com alças altas)
-    pxRect(ctx, cx - 10, bottomY - 31, 20, 18, '#0f172a');
-    pxRect(ctx, cx - 9, bottomY - 30, 18, 16, pal.main);
-    pxRect(ctx, cx - 6, bottomY - 29, 4, 14, pal.hi);
-    pxRect(ctx, cx - 14, bottomY - 29, 4, 11, pal.main);
-    pxRect(ctx, cx + 10, bottomY - 29, 4, 11, pal.main);
-    pxRect(ctx, cx - 12, bottomY - 32, 24, 3, pal.hi);
-  } else {
-    // Taças das Séries A, B, C e D (mesma silhueta mudando metal)
-    pxRect(ctx, cx - 11, bottomY - 29, 22, 16, '#0f172a');
-    pxRect(ctx, cx - 10, bottomY - 28, 20, 14, pal.main);
-    pxRect(ctx, cx - 7, bottomY - 27, 4, 12, pal.hi);
-    pxRect(ctx, cx - 15, bottomY - 26, 4, 8, pal.dark);
-    pxRect(ctx, cx + 11, bottomY - 26, 4, 8, pal.dark);
-    pxRect(ctx, cx - 11, bottomY - 30, 22, 2, pal.hi);
-  }
-}
-
 export function createTitleCelebrationController(canvasEl, config = {}) {
   const canvas = canvasEl;
   const ctx = canvas ? prepareCanvas(canvas) : null;
-
   const club = config.club || { name: 'Campeão', abbr: 'CMP', crest: { c1: '#10b981', c2: '#facc15', c3: '#ffffff' } };
-  const kit = buildSprite(getClubKits(club).k1);
-  const c1 = kit.shirt;
-  const c2 = kit.trim;
-  const c3 = kit.kit.c[2] || '#f8fafc';
-  const titleKey = config.titleKey || 'serieA';
-  const compLabel = cleanAscii(config.competitionName || 'CAMPEAO NACIONAL');
-  const clubLabel = cleanAscii(club.name || 'CAMPEAO').slice(0, 22);
-  const yearLabel = String(config.year || 2026);
-
-  const confetti = Array.from({ length: 48 }, (_, i) => ({
-    x: (i * 23) % LOGICAL_W,
-    y: (i * 17) % LOGICAL_H,
-    vy: 0.7 + (i % 4) * 0.35,
-    vx: ((i % 3) - 1) * 0.3,
-    col: [c1, c2, c3, '#facc15', '#ffffff'][i % 5]
-  }));
-
-  const fireworks = [
-    { x: 46, y: 26, phase: 0, col: '#facc15' },
-    { x: 210, y: 24, phase: 16, col: c1 },
-    { x: 128, y: 18, phase: 32, col: '#38bdf8' },
-    { x: 82, y: 30, phase: 48, col: c2 },
-    { x: 176, y: 30, phase: 60, col: '#4ade80' }
-  ];
+  const sprite = buildSprite(getClubKits(club).k1);
+  const team = {
+    ...sprite, keeper: buildSprite(getKeeperKit(pickKeeperColor(sprite.shirt))), abbr: (club.abbr || 'CMP').toUpperCase(), name: club.name || 'Campeão'
+  };
+  const stage = ctx && createTitleStage(team, { competition: config.competitionName || 'Campeonato Nacional', year: config.year || 2026 });
 
   let rafId = null;
   let nextTicks = createFrameClock();
   let tick = 0;
   let destroyed = false;
-
-  function draw(ticks) {
-    if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
-
-    // Céu festivo de estádio
-    pxRect(ctx, 0, 0, LOGICAL_W, 56, '#070d1f');
-    pxRect(ctx, 0, 40, LOGICAL_W, 16, '#0f1c3d');
-
-    // Fogos de artifício pixel-art
-    for (const fw of fireworks) {
-      const fTick = (tick + fw.phase) % 70;
-      if (fTick < 30) {
-        const radius = fTick * 0.85;
-        for (let a = 0; a < 8; a++) {
-          const ang = (a * Math.PI) / 4;
-          const fx = fw.x + Math.cos(ang) * radius;
-          const fy = fw.y + Math.sin(ang) * radius;
-          pxRect(ctx, fx, fy, 2, 2, fTick % 4 < 2 ? fw.col : '#ffffff');
-        }
-      }
-    }
-
-    // Arquibancada vibrando
-    pxRect(ctx, 0, 56, LOGICAL_W, 18, '#1e293b');
-    drawCrowd(ctx, tick, kit, kit, true, 57.5);
-
-    // Gramado
-    const grassTop = 74;
-    ctx.drawImage(getStaticStadium(), 0, grassTop * PIXEL_SCALE, LOGICAL_W * PIXEL_SCALE, (LOGICAL_H - grassTop) * PIXEL_SCALE, 0, grassTop, LOGICAL_W, LOGICAL_H - grassTop);
-
-    // Palco / Pódio retrô central
-    pxRect(ctx, 52, 82, 152, 20, '#090f1d');
-    pxRect(ctx, 54, 84, 148, 16, c1);
-    pxRect(ctx, 54, 84, 148, 3, '#facc15');
-    pxRect(ctx, 54, 97, 148, 3, c2);
-    pxText(ctx, `${cleanAscii(club.abbr)} • ${yearLabel}`, 128, 92, getLum(c1) > 165 ? '#0f172a' : '#ffffff', 8, 'center', getLum(c1) <= 165);
-
-    // Jogadores comemorando em cima do palco
-    const jumpA = (tick >> 2) % 2 === 0 ? -3 : 0;
-    const jumpB = ((tick >> 2) + 1) % 2 === 0 ? -3 : 0;
-    drawPlayer(ctx, 76, 84 + jumpA, kit, { armsUp: true, look: 0, facing: 1 });
-    drawPlayer(ctx, 98, 84 + jumpB, kit, { armsUp: true, look: 1, facing: 1 });
-    drawPlayer(ctx, 158, 84 + jumpB, kit, { armsUp: true, look: 2, facing: -1 });
-    drawPlayer(ctx, 180, 84 + jumpA, kit, { armsUp: true, look: 3, facing: -1 });
-
-    // Taça pixel-art oficial no centro do palco com brilho pulsando
-    const trophyLift = (tick >> 3) % 2 === 0 ? -1 : 0;
-    drawPixelTrophy(ctx, 128, 84 + trophyLift, titleKey);
-    if ((tick >> 2) % 3 === 0) {
-      pxRect(ctx, 114, 50, 2, 2, '#ffffff');
-      pxRect(ctx, 142, 54, 2, 2, '#fef08a');
-    }
-
-    // Chuva contínua de confetes
-    for (const cf of confetti) {
-      cf.y += cf.vy * ticks;
-      cf.x += (cf.vx + Math.sin(tick * 0.08 + cf.y * 0.1) * 0.25) * ticks;
-      if (cf.y > LOGICAL_H) {
-        cf.y = -2;
-        cf.x = Math.random() * LOGICAL_W;
-      }
-      if (cf.x < 0) cf.x = LOGICAL_W - 1;
-      if (cf.x >= LOGICAL_W) cf.x = 0;
-      pxRect(ctx, cf.x, cf.y, 2, 2, cf.col);
-    }
-
-    // Faixa inferior CAMPEÃO
-    pxRect(ctx, 0, 104, LOGICAL_W, 24, '#050a14');
-    pxRect(ctx, 0, 104, LOGICAL_W, 2, '#facc15');
-    pxText(ctx, `${compLabel} ${yearLabel}`, 128, 112, '#facc15', 7.5, 'center');
-    pxText(ctx, clubLabel, 128, 121, '#ffffff', 8.5, 'center');
-  }
 
   function loop(ts) {
     if (destroyed) return;
@@ -700,12 +588,13 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
     const ticks = nextTicks(ts);
     if (ticks === 0) return;
     tick += ticks;
-    draw(ticks);
+    ctx.imageSmoothingEnabled = false;
+    drawTitleStage(ctx, stage, tick, config.titleKey || 'serieA');
   }
 
   return {
     start() {
-      if (destroyed || !canvas || rafId !== null) return;
+      if (destroyed || !ctx || rafId !== null) return;
       nextTicks = createFrameClock();
       rafId = window.requestAnimationFrame(loop);
     },

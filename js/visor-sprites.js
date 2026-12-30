@@ -19,8 +19,8 @@ const toRgb = hex => {
   const { r, g, b } = hexToRgb(hex);
   return [r, g, b];
 };
-const ramp = (...hexes) => hexes.map(toRgb);
-const SKINS = [
+export const ramp = (...hexes) => hexes.map(toRgb);
+export const SKINS = [
   ramp('#5c2c20', '#94503a', '#c67e54', '#e8a878', '#fcd4a8'),
   ramp('#2a1410', '#4e2a1c', '#74452c', '#985f3e', '#bc8258'),
   ramp('#40201a', '#743e28', '#a4633c', '#c88654', '#e4ae7c')
@@ -49,6 +49,7 @@ export function getColorRamp(hex) {
 
 /** Cores de cada peça para um uniforme do visor (`buildSprite`) e uma aparência. */
 function buildPalette(sprite, look, isKeeper) {
+  if (!sprite.kit) return { parts: sprite.parts, print: [] };
   const { kit, sleeves, socks } = sprite;
   const [skin, hair] = LOOKS[look % LOOKS.length];
   const shirt = kit.c.map(getColorRamp);
@@ -63,7 +64,8 @@ function buildPalette(sprite, look, isKeeper) {
       collar: kit.col ? getColorRamp(kit.col) : shirt[0],
       shorts, stripe: kit.sh[1] ? getColorRamp(kit.sh[1]) : shorts,
       sock: getColorRamp(socks), band: getColorRamp(isKeeper ? kit.sh[0] : band),
-      arm: isKeeper ? shirt[0] : SKINS[skin], hand: isKeeper ? getColorRamp('#f8fafc') : SKINS[skin]
+      arm: isKeeper ? shirt[0] : SKINS[skin], hand: isKeeper ? getColorRamp('#f8fafc') : SKINS[skin],
+      ...sprite.parts // pessoas das cabines e do intervalo trazem cores próprias
     },
     // Estampa da camisa: 12 x 10 pontos, os mesmos do desenho antigo do visor
     print: buildPrint(sprite, kit, shirt)
@@ -252,10 +254,21 @@ const fieldBook = createSpriteBook(SHEET_URL);
 export const { getSheet, getFrameIndex, prepareOutfit, prepareShadows, drawShadow, drawBody } = fieldBook;
 /** Batedor e goleiro, na câmera atrás do batedor. */
 export const penaltyBook = createSpriteBook('img/visor/penaltis');
+/** Elenco campeão, de frente. Só é baixada na festa do título. */
+export const championBook = createSpriteBook('img/visor/campeoes');
+/** Pessoas de meio corpo das cabines e do intervalo. */
+export const peopleBook = createSpriteBook('img/visor/pessoas');
+
+/** Pessoas de meio corpo, com a quantidade de direções de cada uma, e os braços da frente. */
+const PEOPLE = { narrator: 2, pundit: 2, jose: 3, announcer: 2, reporter: 1, player: 1, fan: 1, veteran: 1, neighbor: 1 };
+const PEOPLE_PARTS = [
+  ...Object.entries(PEOPLE).flatMap(([id, turns]) => Array.from({ length: turns }, (_, n) => [`${id}Body${n}`, `${id}Face${n}`]).flat()),
+  'reporterArm', 'joseArm', 'joseCheer', 'announcerArm', 'fanArm', 'veteranArm'
+];
 
 /** Começa a baixar as folhas do visor. Pode ser chamada quantas vezes for. */
 export function loadSprites() {
-  penaltyBook.load();
+  [penaltyBook, peopleBook, championBook].forEach(book => book.load());
   return fieldBook.load();
 }
 
@@ -264,7 +277,7 @@ export function findSheetProblems() {
   const sheet = getSheet();
   if (!sheet) return fieldBook.hasFailed() ? ['As folhas de jogadores não carregaram.'] : [];
   const problems = [];
-  const { frames, anims, dirs, parts, stride, strides } = sheet;
+  const { frames, anims, dirs, stride, strides } = sheet;
   for (const [name, { at, len, turns }] of Object.entries(anims)) {
     if (at + len * (turns?.length ?? dirs) > frames.length) problems.push(`O movimento ${name} está incompleto.`);
   }
@@ -279,7 +292,14 @@ export function findSheetProblems() {
     .some(name => !penalties.anims[name] || penalties.anims[name].at + penalties.anims[name].len > penalties.frames.length)) {
     problems.push('Falta um movimento na folha dos pênaltis.');
   }
-  if ([sheet, penalties].some(book => book?.ink.some(value => value > parts.length * 5 && value !== 80))) problems.push('Há pixel sem peça definida.');
+  const champions = championBook.getSheet();
+  const people = peopleBook.getSheet();
+  if (championBook.hasFailed()) problems.push('A folha da festa do título não carregou.');
+  if (peopleBook.hasFailed()) problems.push('A folha das cabines e do intervalo não carregou.');
+  const isMissing = (book, names) => book && names.some(name => !book.anims[name] || book.anims[name].at + book.anims[name].len * book.anims[name].turns.length > book.frames.length);
+  if (isMissing(champions, ['raise', 'shake', 'wait', 'jump', 'fist', 'hug'])) problems.push('Falta um movimento na folha da festa do título.');
+  if (isMissing(people, PEOPLE_PARTS)) problems.push('Falta uma pessoa na folha das cabines e do intervalo.');
+  if ([sheet, penalties, champions, people].some(book => book?.ink.some(value => value > book.parts.length * 5 && value !== 80))) problems.push('Há pixel sem peça definida.');
   if (stride !== STRIDE || Object.values(PACES).some((pace, i) => pace !== strides[i])) problems.push('O passo das folhas não bate com o da corrida.');
   return problems;
 }

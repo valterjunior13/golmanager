@@ -1052,9 +1052,11 @@ function kickOffLiveMatch() {
   if (!live || !live.isPreMatch) return;
   live.isPreMatch = false;
   live.paused = false;
-  playWhistleSound();
   saveActiveMatchSnapshot();
   renderMatchScreenFromTop();
+  // Em 1x, a câmera desce do céu até a torcida, e o apito vem no fim; o relógio espera
+  if (live.speed === 1 && matchVisorCtrl) matchVisorCtrl.playOpening(playWhistleSound);
+  else playWhistleSound();
   restartLiveInterval();
 }
 
@@ -1840,6 +1842,7 @@ function setupEventListeners() {
       case 'visor-click':
         if (matchVisorCtrl) {
           matchVisorCtrl.skipPreMatch();
+          if (matchVisorCtrl.skipOpening()) break;
           if (uiState.live?.clipItem) matchVisorCtrl.stopClip();
           else matchVisorCtrl.skipHeldScenes();
         }
@@ -2421,7 +2424,8 @@ function setupEventListeners() {
         }
       } else if (evt.code === 'Space') {
         evt.preventDefault();
-        if (matchVisorCtrl) matchVisorCtrl.skipPreMatch();
+        if (matchVisorCtrl?.skipOpening()) return;
+        matchVisorCtrl?.skipPreMatch();
         toggleLivePause();
       }
       return;

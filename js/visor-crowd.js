@@ -43,13 +43,16 @@ const isAisle = (x, isSideways, isNeutral) => (isNeutral
   ? Math.abs(x - FIELD.middle - FIELD.center) < SEAT_W
   : !isSideways && [AWAY_SECTOR[0] - SEAT_W, AWAY_SECTOR[1]].some(edge => x + SEAT_W / 2 >= edge && x + SEAT_W / 2 < edge + SEAT_W));
 
-/** As duas torcidas de uma partida. */
+/** Quem comemora: 'home', 'away' ou, na abertura do jogo, 'all'. */
+const isCheering = (party, side) => party === side || party === 'all';
+
+/** As duas torcidas de uma partida. Com `isSolo`, na festa do título, só há a da casa. */
 export function createCrowd(kits) {
   const dress = ({ shirt, trim }) => {
     const colors = [lift(toRgb(shirt)), lift(toRgb(trim))];
     return { colors, paper: [WHITE, css(colors[0]), WHITE, css(colors[1])], fill: FULL };
   };
-  return { home: dress(kits.home), away: dress(kits.away), isNeutral: Boolean(kits.isNeutral) };
+  return { home: dress(kits.home), away: dress(kits.away), isNeutral: Boolean(kits.isNeutral), isSolo: Boolean(kits.isSolo) };
 }
 
 /**
@@ -168,9 +171,9 @@ export function paintFrontSeats(ctx, width, bottom, crowd) {
     for (let i = -1; i <= width / SEAT_W; i++) {
       const x = i * SEAT_W + (row & 1) * 7;
       const middle = x + SEAT_W / 2;
-      const edges = crowd.isNeutral ? [width / 2] : FRONT_AWAY;
+      const edges = crowd.isSolo ? [] : crowd.isNeutral ? [width / 2] : FRONT_AWAY;
       if (edges.some(edge => Math.abs(middle - edge) < SEAT_W * 0.6)) continue;
-      const side = crowd.isNeutral ? (middle < width / 2 ? 'away' : 'home') : middle > FRONT_AWAY[0] && middle < FRONT_AWAY[1] ? 'away' : 'home';
+      const side = crowd.isSolo ? 'home' : crowd.isNeutral ? (middle < width / 2 ? 'away' : 'home') : middle > FRONT_AWAY[0] && middle < FRONT_AWAY[1] ? 'away' : 'home';
       const seat = createSeat(crowd, side, i + 700, row, x, bottom - FAN_H - row * ROW_H - Math.floor(grain(i + 9, row) * 2), false);
       if (seat) seats.push(seat);
     }
@@ -199,7 +202,7 @@ export function paintSeats(ctx, from, to, crowd) {
  * a torcida de quem marcou pula inteira, e a outra leva as mãos à cabeça.
  */
 function getMove({ x, y, side, mood, beat }, tick, party) {
-  if (party === side) {
+  if (isCheering(party, side)) {
     const hop = Math.abs(Math.sin(tick * 0.3 + x * 0.012 + beat * 1.5));
     return [mood < 0.24 ? 'scarf' : mood < 0.84 ? 'up' : 'still', Math.round(hop * (4 + beat * 4))];
   }
@@ -302,7 +305,7 @@ export function createFlags(crowd, kits, bannerSpots = BANNERS, poleSpots = POLE
   return (ctx, view, tick, party) => {
     banners.forEach(({ x, y, w, h, gap, isSideways, side, cloths }, n) => {
       if (x - view.x > view.width || x + w < view.x) return;
-      const isParty = party === side;
+      const isParty = isCheering(party, side);
       const [swell, speed] = isParty ? [6, 0.34] : [1.6, 0.09];
       const lift = isParty ? Math.abs(Math.sin(tick * 0.3)) * 5 : 0;
       const phase = at => at * 0.075 - tick * speed + n;
@@ -314,7 +317,7 @@ export function createFlags(crowd, kits, bannerSpots = BANNERS, poleSpots = POLE
       const base = (y ?? (isSideways ? getLeftEdge(x) + 30 + row * ROW_H : getFarEdge(x) - 24 - row * ROW_H)) - view.y;
       const foot = x - view.x;
       if (foot < -60 || foot > view.width + 60 || base < -10 || base > VIEW_H + 60) return;
-      const isParty = party === side;
+      const isParty = isCheering(party, side);
       const swing = Math.sin(tick * (isParty ? 0.26 : 0.075) + i * 1.9);
       const tipX = foot + swing * (isParty ? 20 : 9);
       const tipY = base - 46 + Math.abs(swing) * (isParty ? 7 : 2);

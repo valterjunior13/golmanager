@@ -36,6 +36,23 @@ export const toRgb = hex => {
   return [r, g, b];
 };
 export const css = color => `rgb(${color.map(value => Math.max(0, Math.min(255, Math.round(value)))).join(',')})`;
+/** Pinta uma área ponto a ponto, de uma vez só. `getTone` devolve [r, g, b] de cada ponto. Só para fundo opaco. */
+export function paintPixels(ctx, left, top, width, height, getTone) {
+  const image = ctx.createImageData(width, height);
+  const { data } = image;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const tone = getTone(left + x, top + y);
+      const at = (y * width + x) * 4;
+      data[at] = tone[0];
+      data[at + 1] = tone[1];
+      data[at + 2] = tone[2];
+      data[at + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, left, top);
+}
+
 /** Onde a grama começa em cada coluna: reta no lado de lá e a 45 graus atrás do gol da direita. */
 export const getFarEdge = x => (x <= WALL_RIGHT ? FIELD_TOP : FIELD_TOP + x - WALL_RIGHT);
 /** Onde a grama termina atrás do gol da esquerda. */
@@ -51,8 +68,12 @@ const GLYPHS = {
   S: '0f10100e01011e', T: '1f040404040404', U: '1111111111110e', V: '11111111110a04', W: '11111115151b11', X: '11110a040a1111',
   Y: '11110a04040404', Z: '1f01020408101f', 0: '0e11131519110e', 1: '040c040404040e', 2: '0e11010204081f', 3: '1f02040201110e',
   4: '02060a121f0202', 5: '1f101e0101110e', 6: '0608101e11110e', 7: '1f010204080808', 8: '0e11110e11110e', 9: '0e11110f01020c',
-  '-': '0000001f000000', '.': '00000000000c0c', '&': '0c12140815120d', '!': '04040404040004', "'": '0c040800000000', '/': '01010204081010'
+  '-': '0000001f000000', '.': '00000000000c0c', '&': '0c12140815120d', '!': '04040404040004', "'": '0c040800000000', '/': '01010204081010',
+  '?': '0e110102040004', ',': '00000000000408', ':': '00040000000400'
 };
+
+/** Letras de um texto que a fonte do visor não tem. */
+export const findMissingGlyphs = text => [...text].filter(char => char !== ' ' && !GLYPHS[char]);
 
 /** Pontos acesos de um texto, em [x, y], e a largura dele. */
 export function getTextDots(text) {

@@ -86,8 +86,9 @@ import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
-import { resolveMatchKitColors } from './visor-draw.js';
-import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
+import { cleanAscii, resolveMatchKitColors } from './visor-draw.js';
+import { FIELD, findMissingGlyphs, GOAL, GROUND_TILT } from './visor-ground.js';
+import { splitName } from './visor-letters.js';
 import { AWAY_PARTY_PLAYS, CARD_PLAYS, PARTY_PLAYS, WHISTLE_PLAYS } from './visor-break-plays.js';
 import { PARTY_MS } from './visor-parties.js';
 import { POST_PLAYS, SAVE_PLAYS, WIDE_PLAY } from './visor-chance-plays.js';
@@ -1800,6 +1801,21 @@ function validatePenaltyKicks(errors) {
   }
 }
 
+/** Falas do intervalo e nomes dos clubes na abertura: só letras que o visor tem, e linhas que cabem na tela quadrada. */
+function validateVisorTexts(errors) {
+  const check = (text, max, label) => {
+    const clean = cleanAscii(text);
+    const missing = findMissingGlyphs(clean);
+    if (missing.length) errors.push(`[Visor] ${label} "${text}": o visor não tem ${missing.join(' ')}.`);
+    if (splitName(clean, max).some(line => line.length > max)) errors.push(`[Visor] ${label} "${text}": não cabe na TV de tela quadrada.`);
+  };
+  Object.values(HALFTIME_TALKS).forEach(style => Object.values(style).flat().forEach(({ ask, answer }) => {
+    check(ask, 27, 'Pergunta do intervalo');
+    check(answer, 27, 'Resposta do intervalo');
+  }));
+  INITIAL_CLUBS_DATA.forEach(({ name }) => check(name, 13, 'Nome'));
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1914,6 +1930,7 @@ function validateVisorAndPenalties(state, errors) {
   validateChancePlays(errors);
   validateBreakPlays(errors);
   validatePenaltyKicks(errors);
+  validateVisorTexts(errors);
 
   // Teste de mapeamento de eventos para vinhetas do visor
   const mappedSamples = [
