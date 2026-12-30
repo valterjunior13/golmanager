@@ -13,6 +13,7 @@
 
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
 import { getClubKits, getKeeperKit, pickKeeperColor } from './kits.js';
+import { EVEN_FLOW } from './match-flow.js';
 import { drawPreMatchScene } from './visor-booths.js';
 import {
   buildSprite, camera, createCamera, DEFAULT_SPONSORS, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
@@ -175,7 +176,8 @@ export function createMatchVisorController(canvasEl) {
     minute: 0,
     hg: 0,
     ag: 0,
-    momentum: 50,
+    flow: EVEN_FLOW,
+    pressure: 50,
     speed: 1,
     paused: false,
     isHalftime: false,
@@ -423,6 +425,9 @@ export function createMatchVisorController(canvasEl) {
         endOpening();
       }
     },
+
+    /** Pressão da casa lida do jogo corrido, ou undefined enquanto ele não começou. */
+    getPressure: () => openPlay.getPlay()?.getPressure(matchState.flow),
 
     /** Cena do intervalo. Um gol aos 45 ainda termina antes; ela sai com isHalftime false em setMatchState. */
     showHalftime(talk, side) {

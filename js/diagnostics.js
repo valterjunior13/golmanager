@@ -94,6 +94,7 @@ import { PARTY_MS } from './visor-parties.js';
 import { POST_PLAYS, SAVE_PLAYS, WIDE_PLAY } from './visor-chance-plays.js';
 import { GOAL_PLAYS } from './visor-goal-plays.js';
 import { createMatchPlay } from './visor-openplay.js';
+import { getMatchFlow } from './match-flow.js';
 import { getPlay } from './visor-stage.js';
 import { findSheetProblems } from './visor-sprites.js';
 import { KICK_TIMES, mapEventToVisorScene, mapPlayToClip } from './visor-plays.js';
@@ -1682,30 +1683,39 @@ function validateLiveScoreboard(errors) {
 function validateOpenPlay(errors) {
   findSheetProblems().forEach(problem => errors.push(`[Visor] ${problem}`));
   const getU = ({ x, z }) => x - z * GROUND_TILT;
-  const averages = [15, 85].map(share => {
-    let total = 0;
+  // As cinco posturas do time da casa, em jogo parelho: posse e território médios de cada uma
+  const readings = TACTICS_ORDER.map(tactic => {
+    const flow = getMatchFlow({ userSide: 'home', tactic, effH: 0, effA: 0 });
+    let owned = 0;
+    let territory = 0;
     let samples = 0;
-    for (let seed = 1; seed <= 4; seed++) {
+    for (let seed = 1; seed <= 6; seed++) {
       const play = createMatchPlay(seed);
       let last = { x: play.ball.x, z: play.ball.z };
-      for (let i = 0; i < 3000; i++) {
-        play.advance(1, side => (side === 'home' ? share : 100 - share));
+      for (let i = 0; i < 5000; i++) {
+        play.advance(1, flow);
         const { ball, players } = play;
         const width = ball.z * GROUND_TILT;
         const jump = Math.hypot(ball.x - last.x, ball.z - last.z);
         const isTrapped = players.some(p => p.n !== 0 && Math.min(getU(p) - FIELD.left, FIELD.right - getU(p)) < 66);
         if (!(jump < 16) || width < FIELD.far || width > FIELD.near || isTrapped) {
-          errors.push(`[Visor] Jogo corrido: ${isTrapped ? 'jogador de linha dentro do gol' : 'bola saltou ou saiu do campo'} (semente ${seed}).`);
+          errors.push(`[Visor] Jogo corrido (${tactic}): ${isTrapped ? 'jogador de linha dentro do gol' : 'bola saltou ou saiu do campo'} (semente ${seed}).`);
           break;
         }
         last = { x: ball.x, z: ball.z };
-        total += getU(ball);
+        if (play.getState().possession === 'home') owned += 1;
+        territory += (getU(ball) - FIELD.left) / (FIELD.right - FIELD.left);
         samples += 1;
       }
     }
-    return total / samples;
+    return { tactic, owned: owned / samples, territory: territory / samples, expected: flow.home.possession };
   });
-  if (!(averages[1] - averages[0] > 60)) errors.push('[Visor] Jogo corrido: a Pressão não muda onde se joga.');
+  readings.forEach(({ tactic, owned, expected }, i) => {
+    if (Math.abs(owned - expected) > 0.05) errors.push(`[Visor] Jogo corrido (${tactic}): posse de ${(owned * 100).toFixed(0)}%, esperada ${(expected * 100).toFixed(0)}%.`);
+    if (i > 0 && !(owned > readings[i - 1].owned && readings[i].territory > readings[i - 1].territory)) {
+      errors.push(`[Visor] Jogo corrido: ${tactic} não joga com mais bola e mais adiantado que ${readings[i - 1].tactic}.`);
+    }
+  });
 }
 
 /** Cada gol tem roteiro com a duração da cena, bola sem salto e entrada entre as traves. */

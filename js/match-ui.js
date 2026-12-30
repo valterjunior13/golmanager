@@ -28,6 +28,7 @@ import {
   generatePreMatchIntro,
   joinPhraseQueue
 } from './commentary.js';
+import { getPressure } from './match-flow.js';
 import { SQUARE_W, resolveMatchKitColors } from './visor-draw.js';
 import { BROADCAST_LEVELS, getBroadcastLevel } from './broadcast.js';
 import { getClubKits, renderShirtSvg, renderShortsSvg } from './kits.js';
@@ -745,7 +746,7 @@ export function renderInteractiveMatchScreen(state, live) {
   const channelIcon = getChannelIconKey(activeChannel.id);
   const barColors = resolveMomentumBarColors(clubH, clubA);
   const kits = resolveMatchKitColors(clubH, clubA, live.kitChoice);
-  const momH = Math.max(0, Math.min(100, s.momentum));
+  const momH = getPressure(live);
   const momA = 100 - momH;
   const isPreMatch = Boolean(live.isPreMatch);
   const fatigue = getFatigueDisplay(s.fatigue);
@@ -1005,7 +1006,7 @@ export function renderInteractiveMatchScreen(state, live) {
           ` : `
           <div class="match-meters">
             <div class="meter-block">
-              <div class="meter-header momentum-header">
+              <div class="meter-header momentum-header" title="Pressão: quem está com mais bola e mais perto do gol do outro, conforme as posturas e o que se viu nos últimos minutos.">
                 <span class="momentum-side-tag" title="${escapeHtml(clubH.name)}">
                   <span class="momentum-swatch" style="background:${barColors.home};"></span>
                   <strong>${escapeHtml(clubH.abbr)}</strong>
@@ -1206,7 +1207,7 @@ export function updateLiveView(state) {
     const miniSpeedBtn = document.getElementById('btnMiniSpeed');
     if (miniSpeedBtn) miniSpeedBtn.textContent = `${live.speed}x`;
 
-    const momH = Math.max(0, Math.min(100, s.momentum));
+    const momH = getPressure(live);
     const momA = 100 - momH;
     const momFillH = document.getElementById('matchMomentumFillHome');
     const momFillA = document.getElementById('matchMomentumFillAway');

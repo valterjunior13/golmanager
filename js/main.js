@@ -68,6 +68,7 @@ import {
   publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
+import { getMatchFlow, getPressure } from './match-flow.js';
 import { mapPlayToClip } from './visor-plays.js';
 import { loadSprites } from './visor-sprites.js';
 import { buyNextGear, chooseGear, getBroadcastLevel } from './broadcast.js';
@@ -281,12 +282,19 @@ function syncVisorMatchState(live) {
     minute: s.minute,
     hg: s.hg,
     ag: s.ag,
-    momentum: s.momentum,
+    flow: getMatchFlow(s),
+    pressure: getPressure(live),
     speed: live.speed,
     paused: Boolean(live.paused || live.isHalftime),
     isHalftime: Boolean(live.isHalftime),
     completed: Boolean(live.completed)
   });
+}
+
+/** Leva a postura ao campo e traz de volta a Pressão que se vê nele. */
+function readPressure(live) {
+  syncVisorMatchState(live);
+  live.pressure = matchVisorCtrl?.getPressure() ?? live.pressure;
 }
 
 /** Desenha a tela de partida do começo e religa o visor. */
@@ -483,6 +491,7 @@ function saveActiveMatchSnapshot() {
         matchSession: live.matchSession,
         kitChoice: live.kitChoice,
         keeperDraw: live.keeperDraw,
+        pressure: live.pressure,
         feed: live.feed,
         showOthers: Boolean(live.showOthers),
         matches: live.matches
@@ -975,7 +984,7 @@ function tickLiveSimulation() {
     matchVisorCtrl?.playMinute(plays);
 
     advanceParallelMatchesToMinute(live, live.minute);
-    syncVisorMatchState(live);
+    readPressure(live);
 
     if (userScored) playGoalSound(true);
     else if (oppScored) playGoalSound(false);
@@ -1121,6 +1130,8 @@ function applyLiveTacticChange(tacticId) {
   if (!res.changed) return;
 
   playTacticSound();
+  // O campo e a barra respondem na hora, sem esperar o minuto seguinte
+  readPressure(live);
   if (res.shouldLog) {
     const lines = narrateMatchEvent(
       {

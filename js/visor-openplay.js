@@ -15,6 +15,7 @@ import {
 import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
 import { getSharedStadium } from './visor-stage.js';
 import { getBestTextColor } from './crests.js';
+import { EVEN_FLOW } from './match-flow.js';
 
 const GRAVITY = 0.31; // pixels por quadro², a 30 quadros por segundo
 const ROLL_DRAG = 0.09;
@@ -36,6 +37,13 @@ const FORMATION = [[0.02, 0.5], [0.2, 0.27], [0.2, 0.73], [0.38, 0.5], [0.57, 0.
 const NUMBERS = [1, 3, 4, 8, 11, 9];
 /** Ninguém de linha chega mais perto que isso da linha de fundo: ali, a imagem o poria dentro do gol. */
 const GOAL_MARGIN = 96;
+/** Uma posse de cada lado, em quadros: cada time fica com a parte dele. */
+const POSSESSION_CYCLE = 230;
+/** Diferença entre a posse recente e a esperada que faz soltar a bola antes da hora. */
+const POSSESSION_SLACK = 0.05;
+/** Memória da posse recente e da leitura de Pressão, em quadros. */
+const RECENT = 1200;
+const READING = 360;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -61,8 +69,8 @@ const getAdvance = (side, point) => {
 const getEndGap = point => Math.min(getU(point) - FIELD.left, FIELD.right - getU(point));
 const getWidth = point => (getV(point) - FIELD.far) / DEPTH;
 
-/** Simulação do jogo corrido. `getShare(side)` diz quanto cada lado domina, de 0 a 100. */
-export function createMatchPlay(seed) {
+/** Simulação do jogo corrido. O ritmo de cada lado vem de getMatchFlow, em js/match-flow.js. */
+export function createMatchPlay(seed, startPressure = 50) {
   let randomState = seed;
   const random = () => {
     randomState = (randomState + 0x6d2b79f5) | 0;
@@ -90,21 +98,37 @@ export function createMatchPlay(seed) {
   let touchBase = 0; // fase da corrida no último toque de referência
   let pass = null; // { from, vx, vz, dirX, dirZ, v0, t, total, lift, target, dest }
   let presser = null;
-  let plan = { passes: 3, isLosing: false, carryUntil: 24 };
+  let plan = { since: 0, until: 90, isLosing: false, carryUntil: 24 };
+  let flow = EVEN_FLOW;
+  let held = null; // quadros recentes com a bola: { home, away }
+  let seen = null; // posse e território da casa vistos há pouco, de 0 a 100
   owner.x = ball.x - TOUCH;
   owner.z = ball.z;
 
   const rivalsOf = side => players.filter(p => p.side !== side);
   const matesOf = player => players.filter(p => p.side === player.side && p !== player);
 
-  function startPossession(player, share) {
+  /** Posse recente acima (+) ou abaixo (-) da esperada. */
+  const getSurplus = side => held[side] / (held.home + held.away) - flow[side].possession;
+
+  function startPossession(player) {
     const isSameTeam = possession === player.side;
     owner = player;
     possession = player.side;
-    // Quem domina a partida troca mais passes antes de perder a bola
-    if (!isSameTeam) plan = { passes: Math.round(random() * 1.5 + (share / 50) ** 2 * 2.6), isLosing: false, carryUntil: 0 };
+    // Quem deve ter mais a bola fica mais tempo com ela; quem ficou devendo, também
+    if (!isSameTeam) {
+      const balance = clamp(1 - getSurplus(player.side) * 5, 0.3, 2.2);
+      const length = POSSESSION_CYCLE * flow[player.side].possession * (0.6 + random() * 0.8) * balance;
+      plan = { since: time, until: time + length, isLosing: false, carryUntil: 0 };
+    }
     // Perto do próprio gol, sai jogando logo
     plan.carryUntil = time + (getAdvance(player.side, player) < 0.25 ? 3 + random() * 8 : 10 + random() * 26);
+  }
+
+  /** O tempo da posse acabou, ou o time já teve a bola muito mais do que o ritmo da partida pede. */
+  function mustLose(side) {
+    const surplus = getSurplus(side);
+    return (time > plan.until && surplus > -POSSESSION_SLACK / 2) || (surplus > POSSESSION_SLACK && time > plan.since + 40);
   }
 
   /** Percurso da bola até um ponto: rasteira, com atrito, ou pelo alto, numa curva só. */
@@ -142,8 +166,11 @@ export function createMatchPlay(seed) {
     return { dest, shot: aim(from, dest, shot.lift > 0) };
   }
 
-  function choosePass(share) {
+  function choosePass() {
     const from = { x: ball.x, z: ball.z };
+    const { line, urgency } = flow[owner.side];
+    // Já no ataque, quem não tem pressa roda a bola em vez de forçar
+    const wish = getAdvance(owner.side, owner) > 0.62 + line ? urgency * 0.7 - 0.45 : 0.2 + urgency * 0.5;
     const rivals = rivalsOf(owner.side);
     const push = owner.side === 'home' ? 1 : -1;
     let best = null;
@@ -158,7 +185,7 @@ export function createMatchPlay(seed) {
       });
       const marker = Math.min(...rivals.map(r => distance(r, dest)));
       const gain = shot.dirX * push * shot.length;
-      const score = gain * (0.2 + share / 160) + Math.min(marker, 140) * 0.9 - cutters.length * 130 - Math.max(0, turn - 0.9) * 110
+      const score = gain * wish + Math.min(marker, 140) * 0.9 - cutters.length * 130 - Math.max(0, turn - 0.9) * 110
         - Math.abs(shot.length - 230) * 0.25 - (getAdvance(owner.side, dest) > 0.8 ? 200 : 0) + random() * 90;
       if (!best || score > best.score) best = { score, mate, dest, shot };
     }
@@ -183,11 +210,11 @@ export function createMatchPlay(seed) {
     return best;
   }
 
-  function startKick(share) {
-    const choice = choosePass(share);
+  function startKick() {
+    const choice = choosePass();
     if (!choice) return false;
     const cutter = plan.isLosing ? findCutter(choice) : null;
-    if (plan.isLosing && !cutter && random() < 0.7) return false;
+    if (plan.isLosing && !cutter && random() < 0.45) return false;
     const speed = Math.hypot(ball.vx, ball.vz) * 0.55;
     const heading = owner.speed > 0.6 ? Math.atan2(owner.vz, owner.vx) : owner.yaw;
     const meet = { x: ball.x + Math.cos(heading) * speed * KICK_AT, z: ball.z + Math.sin(heading) * speed * KICK_AT };
@@ -222,13 +249,13 @@ export function createMatchPlay(seed) {
     presser = null;
   }
 
-  function takeBall(player, share) {
+  function takeBall(player) {
     settle = { dx: ball.x - player.x, dz: ball.z - player.z, at: time };
     ball.h = 0;
     pass = null;
     touchBase = Math.floor(player.phase * 2) / 2;
     player.turns = 0;
-    startPossession(player, share);
+    startPossession(player);
   }
 
   /** Anda na velocidade pedida, sem trocar de rumo de repente, e guarda a distância para a pose. */
@@ -249,7 +276,7 @@ export function createMatchPlay(seed) {
   /** Última garantia: quem é de linha não entra na faixa do gol. */
   function keepOut(player, ticks) {
     const u = getU(player);
-    player.x += clamp(clamp(u, FIELD.left + GOAL_MARGIN, FIELD.right - GOAL_MARGIN) - u, -2 * ticks, 2 * ticks);
+    player.x += clamp((clamp(u, FIELD.left + GOAL_MARGIN, FIELD.right - GOAL_MARGIN) - u) * 0.3, -6, 6) * ticks;
   }
 
   function pose(player, ticks) {
@@ -288,7 +315,8 @@ export function createMatchPlay(seed) {
     const danger = clamp((GOAL_MARGIN + 70 - getEndGap(owner)) / 70, 0, 1);
     if (danger) wantX = mix(wantX, inward * 1.3, danger);
     const yaw = turnTo(owner.yaw, Math.atan2(wantZ, wantX), (danger * 0.1 + 0.06 + edge * 0.5 + Math.max(0, -Math.cos(owner.yaw) * push) * 0.09) * ticks);
-    const pace = DRIBBLE;
+    // Quem vai perder a bola é alcançado: conduz mais devagar
+    const pace = DRIBBLE * (0.88 + flow[owner.side].urgency * 0.24) * (plan.isLosing ? 0.88 : 1);
     // Com a bola no pé, o corpo faz a curva inteira: a velocidade acompanha a direção
     owner.speed += (pace - owner.speed) * Math.min(1, 0.14 * ticks);
     owner.yaw = yaw;
@@ -327,7 +355,7 @@ export function createMatchPlay(seed) {
     return cycle;
   }
 
-  function moveKicker(player, ticks, share) {
+  function moveKicker(player, ticks) {
     const { kick } = player;
     const before = kick.t;
     kick.t += ticks;
@@ -342,20 +370,21 @@ export function createMatchPlay(seed) {
       player.z = nz;
       ball.x = mix(kick.ballFrom.x, kick.meet.x, t);
       ball.z = mix(kick.ballFrom.z, kick.meet.z, t);
-      if (kick.t >= KICK_AT) releaseBall(kick, share);
+      if (kick.t >= KICK_AT) releaseBall(kick);
     } else {
       const ease = 0.8 ** ticks;
       player.vx *= ease;
       player.vz *= ease;
       player.x += player.vx * ticks;
       player.z += player.vz * ticks;
+      keepOut(player, ticks);
     }
     player.speed = Math.hypot(player.vx, player.vz);
     if (kick.t >= KICK_LEN) player.kick = null;
   }
 
-  /** Quem domina (`share`) joga mais adiantado, e o outro, mais recuado. Lugar de quem está sem a bola: o bloco avança no ataque, recua na defesa e fecha para o lado da bola. */
-  function getStation(player, attacking, share) {
+  /** Lugar de quem está sem a bola: o bloco avança no ataque, recua na defesa e fecha para o lado da bola. A postura adianta ou recua o time todo. */
+  function getStation(player, attacking) {
     const [advance, width] = FORMATION[player.n];
     const progress = clamp(getAdvance(player.side, ball), 0, 1);
     const line = attacking
@@ -363,7 +392,7 @@ export function createMatchPlay(seed) {
       : advance * 0.62 + progress * 0.52 - 0.075;
     const sway = Math.sin(time * 0.021 + player.drift);
     const squeeze = attacking ? 0.16 : 0.32;
-    return fromPlan(player.side, clamp(line + (share - 50) * 0.0024 + sway * 0.014, 0.09, 0.88), clamp(mix(width, getWidth(ball), squeeze) + Math.cos(time * 0.017 + player.drift * 2) * 0.025, 0.04, 0.96));
+    return fromPlan(player.side, clamp(line + flow[player.side].line + sway * 0.014, 0.09, 0.88), clamp(mix(width, getWidth(ball), squeeze) + Math.cos(time * 0.017 + player.drift * 2) * 0.025, 0.04, 0.96));
   }
 
   function getKeeperStation(player) {
@@ -374,7 +403,7 @@ export function createMatchPlay(seed) {
     return { x: u + v, z: v / GROUND_TILT };
   }
 
-  function moveOffBall(player, ticks, attackingSide, share) {
+  function moveOffBall(player, ticks, attackingSide) {
     if (player.stun > 0) player.stun -= ticks;
     let target;
     let max = RUN;
@@ -402,10 +431,10 @@ export function createMatchPlay(seed) {
       // Marca entre a bola e o próprio gol; quando vai dar o bote, corre para a bola
       const back = player.side === 'home' ? -1 : 1;
       target = plan.isLosing ? { x: ball.x + ball.vx * 3, z: ball.z + ball.vz * 3 } : { x: ball.x + back * 40, z: mix(ball.z, FIELD.center / GROUND_TILT, 0.06) };
-      max = plan.isLosing ? 5.9 : 5.1;
+      max = plan.isLosing ? 6.3 : 5.1;
       gain = 0.12;
     } else {
-      target = getStation(player, player.side === attackingSide, share);
+      target = getStation(player, player.side === attackingSide);
     }
     const dx = target.x - player.x;
     const dz = target.z - player.z;
@@ -433,15 +462,42 @@ export function createMatchPlay(seed) {
     if (!presser || presser.side === owner.side || distance(nearest, ball) < distance(presser, ball) - 40) presser = nearest;
   }
 
-  function advance(ticks, getShare) {
+  /** Guarda quem teve a bola e onde ela esteve. */
+  function readPlay(ticks) {
+    held[possession] += ticks;
+    const fade = RECENT / Math.max(RECENT, held.home + held.away);
+    held.home *= fade;
+    held.away *= fade;
+    const now = (possession === 'home' ? 50 : 0) + clamp(getAdvance('home', ball), 0, 1) * 50;
+    seen ??= startPressure * 2 - flow.home.possession * 100;
+    seen += (now - seen) * (1 - Math.exp(-ticks / READING));
+  }
+
+  /** Pressão da casa. Poucos segundos de bola enganam: metade é o que se viu, e metade, o que as posturas pedem agora. */
+  const getPressure = now => {
+    const asked = now.home.possession * 100;
+    return Math.round(clamp(((seen ?? asked) + asked) / 2, 0, 100));
+  };
+
+  /** Mudou a postura: a conta da posse recomeça no novo ritmo, e quem passa a ter menos a bola logo a solta. */
+  function changeFlow(nextFlow) {
+    held = { home: RECENT / 2 * nextFlow.home.possession, away: RECENT / 2 * nextFlow.away.possession };
+    if (nextFlow[possession].possession < flow[possession].possession) plan.until = Math.min(plan.until, time + 30);
+  }
+
+  /** `nextFlow`: { home, away } de getMatchFlow. */
+  function advance(ticks, nextFlow) {
+    if (!held || nextFlow.home.possession !== flow.home.possession) changeFlow(nextFlow);
+    flow = nextFlow;
     time += ticks;
+    readPlay(ticks);
     const kicker = players.find(p => p.kick);
     if (owner) choosePresser();
     const attackingSide = owner?.side ?? (pass.target.side);
     if (owner && !owner.kick) steerCarrier(ticks);
     for (const player of players) {
-      if (player.kick) moveKicker(player, ticks, getShare(player.side));
-      else if (player !== owner) moveOffBall(player, ticks, attackingSide, getShare(player.side));
+      if (player.kick) moveKicker(player, ticks);
+      else if (player !== owner) moveOffBall(player, ticks, attackingSide);
       pose(player, ticks);
     }
     if (pass) {
@@ -454,28 +510,25 @@ export function createMatchPlay(seed) {
       ball.h = pass.lift ? Math.max(0, pass.lift * t - GRAVITY * t * t / 2) : 0;
       ball.vx = (ball.x - before.x) / ticks;
       ball.vz = (ball.z - before.z) / ticks;
-      if (pass.t >= pass.total) takeBall(pass.target, getShare(pass.target.side));
+      if (pass.t >= pass.total) takeBall(pass.target);
     } else if (owner && !owner.kick) {
       const cycle = dribble(ticks);
-      const share = getShare(owner.side);
-      const progress = getAdvance(owner.side, owner);
-      if (!plan.isLosing && (plan.passes <= 0 || progress > clamp(0.4 + share * 0.0065, 0.46, 0.74))) {
+      if (!plan.isLosing && mustLose(owner.side)) {
         plan.isLosing = true;
         plan.carryUntil = Math.min(plan.carryUntil, time + 20);
       }
-      if (plan.isLosing && !settle && presser && distance(presser, ball) < 15 && ball.h === 0) {
+      if (plan.isLosing && !settle && presser && distance(presser, ball) < 18 && ball.h === 0) {
         owner.stun = 26;
-        takeBall(presser, getShare(presser.side));
+        takeBall(presser);
         presser = null;
       } else if (time > plan.carryUntil && !settle && cycle > 0.72 && cycle < 0.9) {
-        if (startKick(share)) plan.passes -= 1;
-        else plan.carryUntil = time + 12;
+        if (!startKick()) plan.carryUntil = time + 12;
       }
     }
     ball.spin += (ball.vx * ticks) / 6;
   }
 
-  return { players, ball, advance, getState: () => ({ owner, pass, plan, presser, time }) };
+  return { players, ball, advance, getPressure, getState: () => ({ owner, pass, plan, presser, time, possession }) };
 }
 
 /** O que muda de uma partida para outra: movimento, estádio e câmera. */
@@ -502,13 +555,12 @@ export function createOpenPlay() {
     match.outfits = null;
   }
 
-  function step(ticks, momentum) {
-    const share = clamp(momentum ?? 50, 12, 88);
+  function step(ticks, flow) {
     // Passos curtos: a 60 quadros por segundo é um só, e aba lenta não faz ninguém saltar
     let left = Math.min(ticks, 4);
     while (left > 0.001) {
       const part = Math.min(1, left);
-      match.play.advance(part, side => (side === 'home' ? share : 100 - share));
+      match.play.advance(part, flow);
       left -= part;
     }
   }
@@ -540,11 +592,11 @@ export function createOpenPlay() {
     /** `width` é a largura da tela em pixels do canvas. */
     draw(ctx, tick, width, kits, matchState, sponsors) {
       sync(kits, sponsors);
-      if (getSheet()) match.play ??= createMatchPlay(getSeed());
+      if (getSheet()) match.play ??= createMatchPlay(getSeed(), matchState.pressure);
       const { play, view, stadium } = match;
       const ticks = lastTick === null ? 0 : Math.max(0, tick - lastTick);
       lastTick = tick;
-      if (play && ticks > 0) step(ticks, matchState.momentum);
+      if (play && ticks > 0) step(ticks, matchState.flow);
       const ball = play?.ball ?? { x: FIELD.middle + FIELD.center, z: FIELD.center / GROUND_TILT, h: 0, vx: 0 };
       match.lead += (clamp(ball.vx * 9, -46, 46) - match.lead) * (1 - 0.95 ** ticks);
       followBall(view, { x: ball.x, y: getV(ball), h: ball.h }, match.lead, width, ticks);
