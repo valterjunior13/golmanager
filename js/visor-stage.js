@@ -8,7 +8,7 @@
    ========================================================================== */
 
 import {
-  createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, FIELD, followBall,
+  createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, FIELD, FIELD_TOP, followBall,
   getNetDepth, GOAL, GROUND_TILT, toScreen
 } from './visor-field.js';
 import { drawBody, drawShadow, getFrameIndex, getSheet, PACES, STRIDE } from './visor-sprites.js';
@@ -22,6 +22,23 @@ const SUB = 2;
 const FOOT = 16;
 const KICK_AT = 5;
 const HEAD_AT = 7;
+
+/**
+ * Meio das luvas em cada quadro dos gestos do goleiro: [à frente, para o lado, altura], em pixels.
+ * Vem do gerador das folhas; refazer junto com elas.
+ */
+const GLOVES = {
+  diveL: [[17,0,35],[19,-1.7,40.5],[18.4,-8.6,49.8],[15.7,-13.8,52.9],[13.3,-20.3,52.9],[6,-32.1,47.4],[0.6,-36.7,41.6],[0.6,-36.7,41.6],[0.6,-36.7,41.6],[0.6,-36.7,41.6],[5.7,-34.2,36.7],[9.1,-30.4,32.1]],
+  diveR: [[17,0,35],[19,1.7,40.5],[18.4,8.6,49.8],[15.7,13.8,52.9],[13.3,20.3,52.9],[6,32.1,47.4],[0.6,36.7,41.6],[0.6,36.7,41.6],[0.6,36.7,41.6],[0.6,36.7,41.6],[5.7,34.2,36.7],[9.1,30.4,32.1]],
+  reach: [[17,0,35.3],[18.2,0,52.9],[3.1,0,66.6],[3.1,0,66.6],[3.1,0,66.6],[3.1,0,66.6],[18.2,0,52.9],[17,0,35]],
+  spill: [[17,0,35],[17.5,0,37],[17.9,0,41.1],[17.8,0,43.3],[17.8,0,43.3],[17.8,0,43.3],[16.5,0,48.3],[10.6,0,56.4],[5.9,0,59.5],[12.6,0,52.7],[11.2,-0.1,37.9],[5.3,-0.1,34.7]],
+  catch: [[17,0,35],[17.5,0,37],[17.9,0,41.1],[17.8,0,43.3],[17.8,0,43.3],[15.5,0,44.1],[12.7,0,44.5],[15.4,0,41.5],[19.7,0,31.6],[21.5,0,24.5],[21.5,0,24.5],[19.7,0,31.6],[15.4,0,41.5],[12.7,0,44.5]],
+  block: [[17,0,35],[16.2,0,32.8],[14.2,0,28.7],[12.8,0,26.6],[12.8,0,26.6]]
+};
+/** Rebote no gramado e nas placas atrás do gol, e a distância delas até a linha de gol. */
+const BOUNCE = 0.55;
+const WALL_GAP = 90;
+const WALL_TOP = 18;
 
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -128,15 +145,54 @@ function trackBall(script, tracks, count) {
   const getTouch = touch => {
     if (Array.isArray(touch)) return { ...toGround(touch), h: touch[2] ?? 0 };
     const body = at(touch.by, touch.t);
+    if (touch.gloves) {
+      // A bola fica encostada nas luvas daquele quadro, na direção em que o goleiro foi desenhado
+      const frames = GLOVES[body.anim];
+      const [ahead, side, height] = frames[clamp(Math.floor(body.frame * frames.length), 0, frames.length - 1)];
+      const yaw = Math.round(body.yaw / (Math.PI / 8)) * (Math.PI / 8);
+      const [front, reach] = [ahead + (touch.gap ?? 4), side * (1 + 4 / Math.max(20, Math.abs(side)))];
+      return { x: body.x + Math.cos(yaw) * front - Math.sin(yaw) * reach, z: body.z + Math.sin(yaw) * front + Math.cos(yaw) * reach, h: height + body.lift };
+    }
     const reach = touch.reach ?? FOOT;
     return { x: body.x + Math.cos(touch.yaw ?? body.yaw) * reach, z: body.z + Math.sin(touch.yaw ?? body.yaw) * reach, h: touch.h ?? 0 };
+  };
+  /** Bola solta depois de um toque: gravidade, quique, atrito e as placas atrás do gol. */
+  const fly = (leg, t) => {
+    const [s, v, h] = leg.push;
+    const before = legs[legs.indexOf(leg) - 1];
+    const free = leg.free ??= { ...getTouch(before.to ?? { ...before.hold, t: leg.t0 }), vx: v - s, vz: v / GROUND_TILT, vh: h };
+    if (t === leg.t0) return { x: free.x, z: free.z, h: free.h };
+    free.x += free.vx / SUB;
+    free.z += free.vz / SUB;
+    if (free.vx || free.vz || free.vh) free.vh -= GRAVITY / SUB;
+    free.h += free.vh / SUB;
+    if (free.h < 0) {
+      free.h = 0;
+      free.vh = free.vh < -0.8 ? -free.vh * BOUNCE : 0;
+    }
+    if (free.h === 0) {
+      free.vx *= 0.99;
+      free.vz *= 0.99;
+    }
+    const width = free.z * GROUND_TILT;
+    const over = free.x - width - FIELD.right - WALL_GAP;
+    if (over > 0 && free.h < WALL_TOP) {
+      // Passou por cima das placas: alguém da torcida fica com ela. Bateu nelas: volta para o campo
+      if (free.isOver) free.vx = free.vz = free.vh = 0;
+      else {
+        free.x -= over;
+        free.vx = free.vz * GROUND_TILT - Math.abs(free.vx - free.vz * GROUND_TILT) * 0.35;
+      }
+    }
+    free.isOver = over > 0;
+    return { x: free.x, z: free.z, h: free.h };
   };
   const net = { vx: 0, vz: 0, vh: 0, x: 0, z: 0, h: 0, hit: null };
   for (let i = 0; i <= count; i++) {
     const t = i / SUB;
     const leg = legs.findLast(item => t >= item.t0) ?? legs[0];
     let spot;
-    if (t > goal.t && goal.t < Infinity) {
+    if (goal && t > goal.t) {
       if (!net.isLive) {
         // Entrou: segue a mesma curva até a rede, que segura a bola
         const [a, b] = [track[i - 3], track[i - 1]];
@@ -167,6 +223,8 @@ function trackBall(script, tracks, count) {
         net.vz *= -0.2;
       }
       spot = { x: net.x, z: net.z, h: net.h };
+    } else if (leg.push) {
+      spot = fly(leg, t);
     } else if (leg.dribble) {
       const body = at(leg.dribble, t);
       const cycle = (((body.frame - (leg.base ?? 0)) / 1.5) % 1 + 1) % 1;
@@ -234,22 +292,37 @@ function getViews(play, script, isLeft, width) {
   if (!play.views.has(key)) {
     const camera = createFieldCamera();
     let lead = null;
-    const goalAt = script.goal.t * SUB;
+    const goalAt = (script.goal ?? script.hit).t * SUB;
     // No voo do chute, a câmera já procura a altura do gol: ele entra em cena abaixo do letreiro
-    const shotAt = script.ball.at(-1).t0 * SUB;
+    const shotAt = (script.shot ?? script.ball.at(-1).t0) * SUB;
     const entry = place(play.track[Math.min(play.count, goalAt)], isLeft).z * GROUND_TILT;
     play.views.set(key, play.track.map((spot, i) => {
       const ball = place(spot, isLeft);
       const next = place(play.track[Math.min(play.count, i + 2)], isLeft);
       const isIn = i > goalAt + 4;
-      const want = isIn ? (isLeft ? 70 : -70) : clamp((next.x - ball.x) * 9, -56, 56);
+      // Sem gol, a câmera fica no lance: acompanha o rebote só em parte
+      const follow = !script.goal && i > goalAt ? script.follow ?? 0.35 : 1;
+      const focus = follow < 1 ? place(play.track[goalAt], isLeft).x : 0;
+      const want = isIn && script.goal ? (isLeft ? 70 : -70) : clamp((next.x - ball.x) * 9, -56, 56);
       lead = lead === null ? want : lead + (want - lead) * 0.04;
       const isShot = i > shotAt;
-      followBall(camera, { x: ball.x, y: isShot ? Math.min(entry, FIELD.center + 10) - 40 : ball.z * GROUND_TILT, h: isShot ? 0 : ball.h }, lead, width, (isShot ? 1.5 : 1) / SUB);
+      followBall(camera, { x: mix(focus, ball.x, follow), y: isShot ? script.aim ?? Math.min(entry, FIELD.center + 10) - 40 : ball.z * GROUND_TILT, h: isShot ? 0 : ball.h }, lead, width, (isShot ? 1.5 : 1) / SUB);
       return { x: camera.x, y: camera.y, width };
     }));
   }
   return play.views.get(key);
+}
+
+/** Onde o lance se decide, já no lado certo do campo: { u, v, h }. */
+export function getHitSpot(script, isLeft) {
+  const spot = place(getPlay(script).track[script.hit.t * SUB], isLeft);
+  return { u: spot.x - spot.z * GROUND_TILT, v: spot.z * GROUND_TILT, h: spot.h };
+}
+
+/** Onde a bola cai na torcida, na imagem do estádio: [x, y]. */
+function getStandSpot(script, isLeft) {
+  const { u, v, h } = getHitSpot(script, isLeft);
+  return [u + v, FIELD_TOP + v - h];
 }
 
 /** O jogo corrido e as cenas usam o mesmo estádio, pintado uma vez só. */
@@ -269,28 +342,34 @@ function getBulge(hit, t, isLeft) {
 }
 
 /** Desenha o roteiro no ponto `progress` (0 a 1). `width` é a largura da tela em pixels do canvas. */
-export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, sponsors, isLeft }) {
+export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, sponsors, isLeft }, paintOver) {
   const play = getPlay(script);
   const i = clamp(Math.round(progress * play.count), 0, play.count);
   const t = i / SUB;
   const view = getViews(play, script, isLeft, width)[i];
-  const isIn = t >= script.goal.t;
+  const moment = (script.goal ?? script.hit).t;
+  const isIn = t >= moment;
   const side = isLeft ? 'left' : 'right';
   const bulge = getBulge(play.hit, t, isLeft);
-  const paintGoalLayer = (which, layer) => drawGoal(ctx, view, which, layer, which === side ? bulge : null);
+  // A trave treme quando a bola bate nela
+  const quake = script.shake && isIn && t < moment + 12 ? Math.round(3 * Math.cos((t - moment) * 2.4) * (1 - (t - moment) / 12)) : 0;
+  const paintGoalLayer = (which, layer) => drawGoal(ctx, which === side && quake ? { ...view, x: view.x + quake } : view, which, layer, which === side ? bulge : null);
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  getSharedStadium(kits, sponsors).draw(ctx, view, tick, isIn ? (atk === kits.home ? 'home' : 'away') : null);
+  getSharedStadium(kits, sponsors).draw(ctx, view, tick, isIn && script.goal ? (atk === kits.home ? 'home' : 'away') : null, script.fan && t >= script.fan.from - 7 ? getStandSpot(script, isLeft) : null);
   drawCornerFlags(ctx, view, tick);
   paintGoalLayer('left', 'behind');
   paintGoalLayer('right', 'behind');
 
   const ball = place(play.track[i], isLeft);
   const ballV = ball.z * GROUND_TILT;
+  // Atrás do gol e acima da rede, ou já na torcida, a bola fica por cima de tudo
+  const depth = play.track[i].x - play.track[i].z * GROUND_TILT - FIELD.right;
+  const isOver = !script.goal && depth > 0 && (ball.h > GOAL.height || depth > GOAL.depth);
   const steps = [
     { v: GOAL.near + 1, draw: () => paintGoalLayer('left', 'front') },
-    { v: ballV + (script.ballFront ?? 0), draw: () => drawFieldBall(ctx, view, { u: ball.x - ballV, v: ballV, h: ball.h, spin: (isLeft ? -1 : 1) * ball.spin }) }
+    { v: isOver ? Infinity : ballV + (script.ballFront ?? 0), draw: () => drawFieldBall(ctx, view, { u: ball.x - ballV, v: ballV, h: ball.h, spin: (isLeft ? -1 : 1) * ball.spin }) }
   ];
   if (getSheet()) {
     Object.entries(script.actors).forEach(([id, actor]) => {
@@ -309,7 +388,8 @@ export function drawStage(ctx, script, progress, tick, width, { atk, def, kits, 
       steps.push({ v, draw: () => drawBody(ctx, index, x, Math.round(y - spot.lift), outfit) });
     });
   }
-  drawBallShadow(ctx, view, { u: ball.x - ballV, v: ballV, h: ball.h });
+  if (depth < WALL_GAP) drawBallShadow(ctx, view, { u: ball.x - ballV, v: ballV, h: ball.h });
+  if (paintOver) steps.push({ v: Infinity, draw: () => paintOver({ ctx, view, t, isLeft, moment }) });
   steps.sort((a, b) => a.v - b.v).forEach(step => step.draw());
   ctx.restore();
   return isIn;

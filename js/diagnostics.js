@@ -88,6 +88,7 @@ import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { resolveMatchKitColors } from './visor-draw.js';
 import { FIELD, GOAL, GROUND_TILT } from './visor-field.js';
+import { POST_PLAYS, SAVE_PLAYS, WIDE_PLAY } from './visor-chance-plays.js';
 import { GOAL_PLAYS } from './visor-goal-plays.js';
 import { createMatchPlay } from './visor-openplay.js';
 import { getPlay } from './visor-stage.js';
@@ -1724,6 +1725,32 @@ function validateGoalPlays(errors) {
   });
 }
 
+/** Defesa, trave e chute para fora: roteiro com a duração da cena, bola sem salto e que nunca entra no gol. */
+function validateChancePlays(errors) {
+  const scenes = [
+    ...SCENE_TAKES.save.map(take => ({ kind: 'save', take, script: SAVE_PLAYS[take] })),
+    ...SCENE_TAKES.woodwork.map(take => ({ kind: 'woodwork', take, script: POST_PLAYS[take] })),
+    { kind: 'wide', take: undefined, script: WIDE_PLAY }
+  ];
+  scenes.forEach(({ kind, take, script }) => {
+    const name = take ?? kind;
+    if (!script) {
+      errors.push(`[Visor] Lance sem roteiro: ${name}.`);
+      return;
+    }
+    const { track } = getPlay(script);
+    const seconds = mapEventToVisorScene({ type: 'chance', kind, take }).durationMs / 1000;
+    if (Math.abs(script.length - seconds * 30) > 0.01) errors.push(`[Visor] Lance ${name}: roteiro e cena com durações diferentes.`);
+    if (track.some((spot, i) => i > 0 && !(Math.hypot(spot.x - track[i - 1].x, spot.z - track[i - 1].z) < 24))) errors.push(`[Visor] Lance ${name}: a bola salta.`);
+    const isGoal = track.some(({ x, z, h }) => {
+      const width = z * GROUND_TILT;
+      const depth = x - width - FIELD.right;
+      return depth > 0 && depth < GOAL.depth && width > GOAL.far && width < GOAL.near && h < GOAL.height;
+    });
+    if (isGoal) errors.push(`[Visor] Lance ${name}: a bola entra no gol.`);
+  });
+}
+
 function validateVisorAndPenalties(state, errors) {
   const iconSet = new Set(ICON_KEYS);
   const shootouts = 5000;
@@ -1835,6 +1862,7 @@ function validateVisorAndPenalties(state, errors) {
   validateMatchUniforms(errors);
   validateOpenPlay(errors);
   validateGoalPlays(errors);
+  validateChancePlays(errors);
 
   // Teste de mapeamento de eventos para vinhetas do visor
   const mappedSamples = [
