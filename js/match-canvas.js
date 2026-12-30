@@ -127,9 +127,11 @@ function applyOldTv(ctx, tick, { isGray, hasNoise, hasTube }) {
 /** Super Transmissão: cores mais vivas e placar com tempo. */
 function applySuperBroadcast(ctx, kits, { minute, hg, ag }, hasScorebug) {
   ctx.save();
+  // A imagem somada a ela mesma reforça a cor e deixa o branco branco
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'soft-light';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+  ctx.globalAlpha = 0.6;
+  ctx.drawImage(ctx.canvas, 0, 0);
   ctx.restore();
   if (!hasScorebug) return;
   pxRect(ctx, 5, 4, 104, 13, '#0b1220');

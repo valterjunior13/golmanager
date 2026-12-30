@@ -93,17 +93,42 @@ export function drawBlobMark(ctx, x, y) {
 /* ==========================================================================
    REDE BLOB: estúdio de vidro no alto do estádio, com telão e bancada
    ========================================================================== */
+/** Largura das paredes que fecham as pontas do estúdio. */
+const WALL = 30;
 const SCREEN = { x: 178, y: 38, w: 156, h: 96 };
 
 function paintBlobStudio(ctx, { home, away }) {
   ctx.clearRect(0, 0, WIDTH, 256);
   // Colunas de metal e reflexos no vidro
-  for (let i = 0; i < 5; i++) {
+  for (let i = 1; i < 4; i++) {
     const x = i * 126 + 4;
     [['#0c1a40', 0, 10], ['#2b4a94', 1, 8], ['#5c84d6', 2, 2], ['#1b3270', 7, 2]].forEach(([color, dx, w]) => rect(ctx, color, x - 5 + dx, 28, w, 150));
   }
   for (let y = 28; y < 170; y++) {
     for (const from of [60, 82, 420]) rect(ctx, 'rgba(255,255,255,.10)', from - (y - 28) * 0.5, y, from === 82 ? 6 : 15, 1);
+  }
+  // Mureta sob as janelas: é nela que as colunas se apoiam
+  rect(ctx, '#0c1a40', 0, 171, WIDTH, 25);
+  rect(ctx, '#7ea2ea', 0, 172, WIDTH, 2);
+  rect(ctx, '#3a5cae', 0, 174, WIDTH, 3);
+  rect(ctx, '#1b3270', 0, 178, WIDTH, 18);
+  for (let x = 28; x < WIDTH - 28; x += 38) rect(ctx, '#14265a', x, 181, 34, 12);
+  // Paredes das pontas: fecham a cabine onde as janelas começam
+  for (const isRight of [false, true]) {
+    const side = (color, x, y, w, h) => rect(ctx, color, isRight ? WIDTH - x - w : x, y, w, h);
+    side('#1b3270', 0, 28, WALL, 168);
+    side('#243f88', 0, 28, WALL - 8, 168);
+    for (const y of [40, 92, 144]) {
+      side('#14265a', 3, y, WALL - 14, 44);
+      side('#2f4f9e', 4, y + 1, WALL - 16, 42);
+      side('#4468ba', 4, y + 1, WALL - 16, 1);
+    }
+    // Batente da primeira janela, do teto ao rodapé
+    side('#0c1a40', WALL - 8, 28, 10, 168);
+    side('#2b4a94', WALL - 7, 28, 8, 168);
+    side('#5c84d6', WALL - 6, 28, 2, 168);
+    side('#0c1a40', 0, 191, WALL + 2, 5);
+    side('#3a5cae', 0, 191, WALL + 2, 1);
   }
   // Teto com calhas de luz
   rect(ctx, '#0c1a40', 0, 28, WIDTH, 5);

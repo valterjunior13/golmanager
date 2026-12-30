@@ -7,7 +7,7 @@
 import { CAREER_CONFIG } from './config.js';
 
 export const FIRST_TV_LEVEL = 0;
-/** O visor de sempre, no campo inteiro: é o do modo Só Futebol e o de quem já jogava antes da v1.14.0. */
+/** O visor de sempre, em tela larga: é o do modo Só Futebol e o de quem já jogava antes da v1.14.0. */
 export const MODERN_TV_LEVEL = 3;
 export const SUPER_LEVEL = 4;
 
@@ -15,7 +15,7 @@ export const BROADCAST_LEVELS = [
   { name: 'TV preto e branco', iconKey: 'crt', isSquare: true, isGray: true, hasNoise: true, desc: 'Tela quadrada, sem cor e com muito chuvisco.' },
   { name: 'TV em cores com chuvisco', iconKey: 'crt', isSquare: true, hasNoise: true, desc: 'As cores chegaram. A antena continua ruim.' },
   { name: 'TV de tubo', iconKey: 'crt', isSquare: true, hasTube: true, desc: 'Imagem firme na tela quadrada, com as linhas e a curva do tubo.' },
-  { name: 'TV widescreen', iconKey: 'tv', desc: 'Tela larga: o campo aparece inteiro, em imagem limpa.' },
+  { name: 'TV widescreen', iconKey: 'tv', desc: 'Tela larga: mostra mais do campo, em imagem limpa.' },
   { name: 'Super Transmissão', iconKey: 'live', desc: 'Cores mais vivas, placar e tempo na tela e luz do time que marca em volta da TV.' }
 ];
 
