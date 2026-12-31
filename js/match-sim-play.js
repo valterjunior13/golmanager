@@ -426,7 +426,9 @@ function hitPost(m) {
   m.stats.posts += 1;
   m.quake = { side: shot.side, at: m.time, u: getU(ball), v: getV(ball), h: ball.h };
   report(m, 'post', shot.side, { by: shot.by, take: isBar ? 'bar' : 'post' });
-  const isOut = draw() < 0.45;
+  // Num chute quase paralelo à linha, a bola pode tocar longe da trave: aí ela só volta para o campo
+  const isBeside = isBar || Math.abs(getV(ball) - shot.v) < 14;
+  const isOut = draw() < 0.45 && isBeside;
   ball.x = getU(ball) + getV(ball) - direction * 5;
   const speedU = isOut ? direction * 5 : -direction * (4 + draw() * 5);
   const speedV = (shot.v < CENTER ? -1 : 1) * (isOut ? 3 : draw() * 3 - 1);

@@ -149,13 +149,21 @@ function scoreGoal(m, side) {
   m.phase.isParty = true;
 }
 
+/** Até que distância da trave a bola perdida ainda sai raspando nela. */
+const POST_SCRAPE = 12;
+
 /** A bola passou da linha de fundo do gol que `side` ataca. */
 function crossGoalLine(m, side) {
   const { ball } = m;
   const v = getV(ball);
   const goalLine = getGoalLine(m, side);
   const direction = getDirection(m, side);
-  const isInMouth = v > GOAL.far && v < GOAL.near && ball.h < GOAL.height;
+  const isAcross = v > GOAL.far && v < GOAL.near;
+  // Por cima do travessão, caindo a prumo: raspa a rede por cima, sem entrar
+  if (isAcross && m.shot?.side === side && m.shot.outcome === 'wide' && m.shot.h > GOAL.height) {
+    ball.h = Math.max(ball.h, GOAL.height + 1);
+  }
+  const isInMouth = isAcross && ball.h < GOAL.height;
   if (isInMouth && m.shot?.outcome === 'goal' && m.shot.side === side) {
     scoreGoal(m, side);
     return;
@@ -171,7 +179,7 @@ function crossGoalLine(m, side) {
     // Bola perdida que não era finalização: volta para o campo ou raspa no poste e sai
     const post = v < CENTER ? GOAL.far : GOAL.near;
     const sign = v < CENTER ? -1 : 1;
-    if (Math.abs(v - post) > 26) {
+    if (Math.abs(v - post) > POST_SCRAPE) {
       ball.x = goalLine - direction * 5 + v;
       ball.vx *= -0.4;
       m.shot = null;
@@ -588,7 +596,8 @@ function runLooseBall(m, phase) {
   // Do lado de cá, ela para logo depois da linha
   const near = FIELD.near + 6;
   if (v > near && ball.h < 30) {
-    v = near;
+    // Se já passou da linha pelo alto, volta rolando até ela
+    v = Math.max(near, Math.min(v, before.v - 5));
     speedV *= -0.25;
     speedU *= 0.6;
     apply();
