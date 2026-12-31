@@ -26,9 +26,10 @@ const MIN_POSSESSION = 0.25;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 /** { home, away }, cada um com `possession` (as duas somam 1), `line`, `urgency` e `stall`. */
-export function getMatchFlow({ userSide, tactic, effH, effA, redHome = 0, redAway = 0 }) {
-  const homeShape = SHAPES[userSide === 'home' ? tactic : 'equilibrado'];
-  const awayShape = SHAPES[userSide === 'away' ? tactic : 'equilibrado'];
+export function getMatchFlow({ userSide, tactic, rival, effH, effA, redHome = 0, redAway = 0 }) {
+  const getShape = side => SHAPES[(userSide === side ? tactic : userSide && rival?.tactic) || 'equilibrado'];
+  const homeShape = getShape('home');
+  const awayShape = getShape('away');
   const gap = effH - effA;
   const wanted = 0.5 + homeShape.possession - awayShape.possession
     + gap * POSSESSION_PER_POINT + (redAway - redHome) * POSSESSION_PER_EXPULSION;

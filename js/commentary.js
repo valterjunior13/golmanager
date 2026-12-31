@@ -440,6 +440,11 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
     return out;
   }
 
+  if (ev.type === 'rival_tactic') {
+    out.push({ min: ev.min, type: 'tactic', side: ev.side, tone: 'info', icon: 'clipboard', text: say(`rival.${ev.tacticId}`) });
+    return out;
+  }
+
   if (ev.type === 'tactical_hint') {
     if (BROADCAST_TEXTS[style].hint[ev.code]) {
       out.push({ min: ev.min, type: 'hint', side: ev.side, tone: 'hint', icon: 'bulb', text: say(`hint.${ev.code}`) });

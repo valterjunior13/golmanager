@@ -24,7 +24,8 @@ import {
   setMatchKitChoice,
   getFatigueDisplay,
   splitOtherGames,
-  getClubStanding
+  getClubStanding,
+  findFollowedMatchOnDate
 } from './match-ui.js';
 import {
   CREST_SHAPES,
@@ -81,6 +82,8 @@ import {
   buildRoundGazette
 } from './commentary.js';
 import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
+import { describeRival, getRivalContext } from './rival-context.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
@@ -1048,6 +1051,58 @@ function validateTacticsBalance(errors) {
   return rows;
 }
 
+const RIVAL_STYLE_IDS = Object.keys(RIVAL_STYLES);
+/** Quanto os pontos de quem fica no Equilibrado podem mudar com o rival que pensa. */
+const RIVAL_POINTS_TOLERANCE = 0.1;
+
+/** Pontos por jogo no Equilibrado, com o rival parado ou pensando. Confere também o ritmo das trocas. */
+function playAgainstRival(edge, isThinking, matches, errors) {
+  let points = 0;
+  for (let i = 0; i < matches; i++) {
+    const userSide = i % 2 ? 'home' : 'away';
+    const [user, opp] = [{ id: 911, name: 'Teste', abbr: 'TST', str: 75 + edge / 2, div: 0 }, { id: 912, name: 'Rival', abbr: 'RIV', str: 75 - edge / 2, div: 0 }];
+    const session = createLiveMatchSession(...(userSide === 'home' ? [user, opp] : [opp, user]), { userSide });
+    if (isThinking) addRival(session, { style: RIVAL_STYLE_IDS[i % RIVAL_STYLE_IDS.length], need: i % 10 === 0 ? -1 : i % 10 < 7 ? 0 : i % 10 < 9 ? 1 : 2, seed: i });
+    let changedAt = 0;
+    while (session.minute < 90) {
+      const change = stepLiveMatchMinute(session).find(ev => ev.type === 'rival_tactic');
+      if (!change) continue;
+      if (change.min - changedAt < MIN_BETWEEN_CHANGES || change.side === userSide || !TACTICS_CONFIG[change.tacticId]) {
+        errors.push(`[Rival] Troca de postura fora da regra no minuto ${change.min}.`);
+      }
+      changedAt = change.min;
+    }
+    const lead = userSide === 'home' ? session.hg - session.ag : session.ag - session.hg;
+    points += lead > 0 ? 3 : lead === 0 ? 1 : 0;
+  }
+  return points / matches;
+}
+
+/** Rival que pensa: estilos dos 80 clubes, trocas dentro da regra, a mesma dificuldade e a leitura do campeonato. */
+function validateRival(errors) {
+  for (const style of RIVAL_STYLE_IDS) {
+    const counts = [0, 1, 2, 3].map(div => Array.from({ length: 20 }, (_, i) => getRivalStyle(div * 20 + i)).filter(id => id === style).length);
+    if (counts.some(count => count === 0)) errors.push(`[Rival] Nenhum clube de alguma série joga no estilo ${style}.`);
+  }
+  for (const edge of [-8, 0, 8]) {
+    const [still, thinking] = [false, true].map(isThinking => playAgainstRival(edge, isThinking, 9000, errors));
+    if (Math.abs(still - thinking) > RIVAL_POINTS_TOLERANCE) {
+      errors.push(`[Rival] A dificuldade mudou com ${edge} de força: ${still.toFixed(2)} e ${thinking.toFixed(2)} pontos por jogo.`);
+    }
+  }
+  const state = createNewUniverse(null, { needsClubSelection: false });
+  state.followedClubId = state.clubs[25].id;
+  while (state.dateIndex < state.calendar.length) {
+    const match = findFollowedMatchOnDate(state, state.calendar[state.dateIndex]);
+    if (match) {
+      const context = getRivalContext(state, match);
+      const text = describeRival(getClubById(state, match.userSide === 'home' ? match.awayId : match.homeId), context);
+      if (![-1, 0, 1, 2].includes(context.need) || text.includes('undefined')) errors.push(`[Rival] Leitura do campeonato inválida: ${text}`);
+    }
+    executeCurrentDate(state);
+  }
+}
+
 /** Uniformes do pré-jogo: as quatro combinações valem para os dois times e o automático volta. */
 function validatePreMatchKits(state, live, errors) {
   const [home, away] = [live.matchSession.homeId, live.matchSession.awayId].map(id => getClubById(state, id));
@@ -1677,6 +1732,8 @@ function validateLiveScoreboard(errors) {
 function playFieldMatch(tactic, seed, errors) {
   const user = { id: 911, name: 'Clube Teste', abbr: 'TST', str: 70, div: 0 };
   const session = createLiveMatchSession(user, { ...user, id: 912 }, { userSide: 'home', initialTactic: tactic, isNeutral: true });
+  // Metade das partidas tem um rival que pensa
+  if (seed % 2 === 0) addRival(session, { style: RIVAL_STYLE_IDS[seed % RIVAL_STYLE_IDS.length], need: seed % 3, seed });
   const field = createMatchField(session, { seed });
   const events = [];
   const label = `[Campo] ${tactic}, semente ${seed}`;
@@ -1731,6 +1788,7 @@ function validateMatchField(errors) {
   if (!(owned.at(-1) > owned[0] + 0.1)) errors.push('[Campo] Tudo ou Nada não fica mais com a bola que a Retranca.');
 
   const session = createLiveMatchSession({ id: 911, name: 'Teste', abbr: 'TST', str: 74, div: 0 }, { id: 912, name: 'Rival', abbr: 'RIV', str: 68, div: 0 }, { userSide: 'home' });
+  addRival(session, { style: 'imprevisivel', need: 1, seed: 7 });
   const field = createMatchField(session, { seed: 2026 });
   const play = until => {
     while (session.minute < until) {
@@ -2016,6 +2074,7 @@ function validateCommentaryAndGazette(state, errors) {
     { type: 'yellow_card', side: 'away', min: 41, actor: 'Diego' },
     { type: 'red_card', side: 'away', min: 58, actor: 'Bruno' },
     { type: 'tactic_change', side: 'home', min: 60, tacticId: 'contra_ataque' },
+    ...TACTICS_ORDER.map(tacticId => ({ type: 'rival_tactic', side: 'away', min: 62, tacticId })),
     { type: 'tactical_hint', side: 'home', min: 65, code: 'early_all_out' },
     { type: 'halftime', min: 45 },
     { type: 'penalties_start', min: 90 },
@@ -2412,6 +2471,7 @@ export function runDiagnostics(seasons = 50) {
   const careerStats = validateCareerSystem(errors);
   const liveStats = validateLiveEngineAndTactics(errors);
   const tacticsBenchmark = validateTacticsBalance(errors);
+  validateRival(errors);
   const preMatchOk = validatePreMatch(errors);
   const liveScoreboardOk = validateLiveScoreboard(errors);
   const brazilMapOk = validateBrazilMap(simState, errors);

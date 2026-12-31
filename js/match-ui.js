@@ -41,6 +41,8 @@ import {
   getCupCampaign
 } from './engine.js';
 import { getCareerMatchModifiers, isPureMode } from './career.js';
+import { addRival } from './rival-brain.js';
+import { describeRival, getRivalContext } from './rival-context.js';
 import {
   renderMatchCareerStripHtml,
   renderPreMatchCardsHtml
@@ -196,6 +198,7 @@ function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibra
       careerMods: getCareerMatchModifiers(state, state.followedClubId)
     }
   );
+  addRival(session, getRivalContext(state, matchInfo));
   joinPhraseQueue(session, state.dateIndex);
   return session;
 }
@@ -737,6 +740,22 @@ function renderKickoffButtonHtml(extraClass = '') {
   return `<button type="button" class="btn btn-primary ${extraClass}" data-action="live-kickoff" title="Começar partida (Espaço)">${renderIcon('play', { size: 16 })} Começar Partida</button>`;
 }
 
+/** A linha do pré-jogo sobre o adversário. */
+function getRivalNote(state, live) {
+  const matchInfo = findFollowedMatchOnDate(state, live.dateObj);
+  if (!matchInfo || !live.matchSession.rival) return '';
+  const rival = getClubById(state, matchInfo.userSide === 'home' ? matchInfo.awayId : matchInfo.homeId);
+  return describeRival(rival, getRivalContext(state, matchInfo));
+}
+
+/** Etiqueta com a postura do rival, ao lado do nome dele. Só com a bola rolando: antes do apito, ninguém sabe. */
+function renderRivalTacticTag(live, side) {
+  const { rival, userSide } = live.matchSession;
+  if (!rival || live.isPreMatch || side === userSide) return '';
+  const { name } = TACTICS_CONFIG[rival.tactic];
+  return `<span class="rival-tactic-tag" title="Postura do rival agora">${renderIcon(getTacticIconKey(rival.tactic), { size: 13 })} ${name}</span>`;
+}
+
 export function renderInteractiveMatchScreen(state, live) {
   const s = live.matchSession;
   const clubH = getClubById(state, s.homeId);
@@ -852,6 +871,7 @@ export function renderInteractiveMatchScreen(state, live) {
         <div>
           <div class="match-halftime-title">${renderIcon('clipboard', { size: 18 })} Pré-jogo: defina sua postura</div>
           <div class="match-halftime-sub">A partida só começa quando você apertar Começar Partida.</div>
+          <div class="match-halftime-sub" id="matchRivalNote">${renderIcon('search', { size: 14 })} ${escapeHtml(getRivalNote(state, live))}</div>
         </div>
         <div class="match-prematch-actions">
           <button type="button" class="btn btn-sm" data-action="live-leave-prematch">Voltar à Central</button>
@@ -924,6 +944,7 @@ export function renderInteractiveMatchScreen(state, live) {
               <span>F${clubH.str}</span>
               <span id="matchStandingHome">${renderClubStandingHtml(state, live, clubH.id)}</span>
               ${s.userSide === 'home' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
+              <span id="matchRivalHome">${renderRivalTacticTag(live, 'home')}</span>
               <span id="matchCardsHome">${renderMatchCardsTags(s.yellowHome, s.redHome)}</span>
             </div>
           </div>
@@ -948,6 +969,7 @@ export function renderInteractiveMatchScreen(state, live) {
               <span>F${clubA.str}</span>
               <span id="matchStandingAway">${renderClubStandingHtml(state, live, clubA.id)}</span>
               ${s.userSide === 'away' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
+              <span id="matchRivalAway">${renderRivalTacticTag(live, 'away')}</span>
               <span id="matchCardsAway">${renderMatchCardsTags(s.yellowAway, s.redAway)}</span>
             </div>
           </div>
@@ -1170,6 +1192,8 @@ export function updateLiveView(state) {
     const cardsA = document.getElementById('matchCardsAway');
     if (cardsH) cardsH.innerHTML = renderMatchCardsTags(s.yellowHome, s.redHome);
     if (cardsA) cardsA.innerHTML = renderMatchCardsTags(s.yellowAway, s.redAway);
+    setHtmlIfChanged('matchRivalHome', renderRivalTacticTag(live, 'home'));
+    setHtmlIfChanged('matchRivalAway', renderRivalTacticTag(live, 'away'));
 
     const scorersEl = document.getElementById('matchScorersRow');
     if (scorersEl) {

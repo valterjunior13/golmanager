@@ -148,7 +148,7 @@ export const TACTICS_CONFIG = {
     icon: '⚡',
     hotkey: '2',
     badge: 'DEF ▲ | Contra ▲',
-    summary: 'Linhas compactas e saída em velocidade. Pune rival mais forte ou que corre atrás do placar; fora disso, ataca menos.',
+    summary: 'Linhas compactas e saída em velocidade. Pune rival mais forte, que joga aberto ou que corre atrás do placar; fora disso, ataca menos.',
     atkMult: 0.84,
     oppAtkMult: 0.88,
     counterBonus: 0.20,

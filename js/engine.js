@@ -18,6 +18,7 @@ import {
   SCORER_NAMES,
   SPECIAL_WEEKS
 } from './config.js';
+import { isOpenTactic, thinkRival } from './rival-brain.js';
 
 // Cache O(1) para busca de clube por ID (sem mutar o objeto state)
 const clubMapCache = new WeakMap();
@@ -930,6 +931,18 @@ function pickChanceKind() {
 }
 
 /** Gols por partida que cada lado faria no ritmo de agora: força, postura, cansaço e expulsões. */
+/** Quanto a postura e o cansaço de um time mudam o ataque dele (`own`) e o do adversário (`other`). */
+function getTacticEffect(tactic, fatigue, isCounterTime) {
+  let own = tactic.atkMult + (isCounterTime ? tactic.counterBonus : 0);
+  let other = tactic.oppAtkMult;
+  if (fatigue > ENGINE_CONFIG.liveFatigueThreshold) {
+    const excess = (fatigue - ENGINE_CONFIG.liveFatigueThreshold) / (100 - ENGINE_CONFIG.liveFatigueThreshold);
+    own *= 1 - excess * ENGINE_CONFIG.liveFatigueAtkPenaltyMax;
+    other *= 1 + excess * ENGINE_CONFIG.liveFatigueDefPenaltyMax;
+  }
+  return { own, other };
+}
+
 export function computeMinuteLambdas(session) {
   let lH = session.baseLambdaH;
   let lA = session.baseLambdaA;
@@ -944,17 +957,16 @@ export function computeMinuteLambdas(session) {
     const userStr = isHome ? session.homeStr : session.awayStr;
     const oppStr = isHome ? session.awayStr : session.homeStr;
 
-    let userAtkMult = tac.atkMult;
-    let oppAtkMult = tac.oppAtkMult;
+    const { rival } = session;
+    const user = getTacticEffect(tac, session.fatigue, oppStr >= userStr + 3 || userGoals > oppGoals || isOpenTactic(rival?.tactic));
+    let userAtkMult = user.own;
+    let oppAtkMult = user.other;
 
-    if (tac.counterBonus > 0 && (oppStr >= userStr + 3 || userGoals > oppGoals)) {
-      userAtkMult += tac.counterBonus;
-    }
-
-    if (session.fatigue > ENGINE_CONFIG.liveFatigueThreshold) {
-      const excess = (session.fatigue - ENGINE_CONFIG.liveFatigueThreshold) / (100 - ENGINE_CONFIG.liveFatigueThreshold);
-      userAtkMult *= (1 - excess * ENGINE_CONFIG.liveFatigueAtkPenaltyMax);
-      oppAtkMult *= (1 + excess * ENGINE_CONFIG.liveFatigueDefPenaltyMax);
+    if (rival) {
+      const isCounterTime = userStr >= oppStr + 3 || oppGoals > userGoals || isOpenTactic(tac.id);
+      const opp = getTacticEffect(TACTICS_CONFIG[rival.tactic], rival.fatigue, isCounterTime);
+      userAtkMult *= opp.other * (1 + rival.compensation);
+      oppAtkMult *= opp.own * (1 - rival.compensation);
     }
 
     if (isHome) {
@@ -1017,14 +1029,17 @@ export function maybeEmitTacticalHint(session) {
   };
 }
 
-/** Um minuto a mais no relógio da sessão, com o desgaste da postura do jogador. */
+/** Um minuto a mais no relógio da sessão, com o desgaste das posturas. Devolve a troca de postura do rival, se houver. */
 export function advanceSessionMinute(session) {
   session.minute += 1;
-  if (!session.userSide) return;
+  if (!session.userSide) return null;
   const { id, fatiguePerMin } = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
   session.tacticMinutes[id] = (session.tacticMinutes[id] || 0) + 1;
   const fatigueDelta = fatiguePerMin > 0 ? fatiguePerMin * (session.fatigueMult ?? 1) : fatiguePerMin;
   session.fatigue = Math.max(0, Math.min(100, session.fatigue + fatigueDelta));
+  const tacticId = session.rival && thinkRival(session);
+  if (!tacticId) return null;
+  return { type: 'rival_tactic', side: session.userSide === 'home' ? 'away' : 'home', min: session.minute, tacticId };
 }
 
 /**
@@ -1034,9 +1049,9 @@ export function advanceSessionMinute(session) {
 export function stepLiveMatchMinute(session) {
   if (!session || session.finished || session.inPenalties || session.minute >= 90) return [];
 
-  advanceSessionMinute(session);
+  const rivalChange = advanceSessionMinute(session);
   const min = session.minute;
-  const minuteEvents = [];
+  const minuteEvents = rivalChange ? [rivalChange] : [];
 
   const { lH, lA } = computeMinuteLambdas(session);
   const pGoalH = 1 - Math.exp(-lH / 90);

@@ -2616,6 +2616,17 @@ initDevTools({
   syncTableRound: () => syncTableRoundToLatest(state),
   findFollowedMatch: dateObj => findFollowedMatchOnDate(state, dateObj),
   showToast,
+  /** Troca a postura do rival na partida em andamento, com a frase e a etiqueta de sempre. */
+  forceRivalTactic: tacticId => {
+    const live = uiState.live;
+    const session = live?.matchSession;
+    if (!session?.rival || !live.field || live.completed || session.inPenalties || session.rival.tactic === tacticId) return false;
+    Object.assign(session.rival, { tactic: tacticId, changedAt: session.minute });
+    narrateToFeed(live, { type: 'rival_tactic', side: session.userSide === 'home' ? 'away' : 'home', min: session.minute, tacticId });
+    live.pressure = live.field.getPressure();
+    updateLiveView(state);
+    return true;
+  },
   openPreMatch: () => {
     skipToNextFollowedClubMatch();
     if (findFollowedMatchOnDate(state, state.calendar[state.dateIndex])) startWatchLive();

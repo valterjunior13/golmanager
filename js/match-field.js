@@ -193,7 +193,8 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
     const lastMinute = state.isSecondHalf ? 90 : 45;
     const minute = Math.min(lastMinute, Math.floor(state.minute) + 1);
     if (session.minute < minute) {
-      advanceSessionMinute(session);
+      const rivalChange = advanceSessionMinute(session);
+      if (rivalChange) events.push(rivalChange);
       const hint = maybeEmitTacticalHint(session);
       if (hint) events.push(hint);
     }
@@ -268,7 +269,8 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
   return { ...field, adopt };
 }
 
-const isSameMoment = (a, b) => ['minute', 'hg', 'ag', 'redHome', 'redAway', 'tactic'].every(key => a[key] === b[key]);
+const isSameMoment = (a, b) => ['minute', 'hg', 'ag', 'redHome', 'redAway', 'tactic'].every(key => a[key] === b[key])
+  && a.rival?.tactic === b.rival?.tactic;
 
 /**
  * Refaz a partida depois do F5, repetindo as mesmas trocas de postura nos mesmos passos. Devolve null se o

@@ -199,6 +199,29 @@ export const BROADCAST_TEXTS = {
       'O treinador do [clube] redesenha a equipe: agora, [tática].',
       'Novas instruções no [clube]. A postura passa a ser [tática].'
     ],
+    // O time do computador trocou de postura (js/rival-brain.js)
+    rival: {
+      retranca: [
+        'O [clube] recolhe as linhas e passa a proteger a própria área.',
+        'Todos atrás da linha da bola: o [clube] agora joga para não sofrer.'
+      ],
+      contra_ataque: [
+        'O [clube] cede campo e aposta na saída em velocidade.',
+        'O treinador do [clube] pede linhas compactas e contra-ataque.'
+      ],
+      equilibrado: [
+        'O [clube] reorganiza o meio-campo e volta a jogar em equilíbrio.',
+        'Postura mais equilibrada no [clube] a partir de agora.'
+      ],
+      ofensivo: [
+        'O [clube] adianta a marcação e passa a pressionar.',
+        'Sinal claro do banco do [clube]: o time vai mais ao ataque.'
+      ],
+      tudo_ou_nada: [
+        'O [clube] se lança inteiro ao ataque. É tudo ou nada.',
+        'O [clube] abandona a cautela e manda todos para a frente.'
+      ]
+    },
     hint: {
       early_all_out: [
         'Análise da cabine: [clube] se lança inteiro no ataque muito cedo e já oferece um corredor perigoso nas costas da zaga.',
@@ -455,6 +478,29 @@ export const BROADCAST_TEXTS = {
       'O professor do [clube] riscou a prancheta toda e escreveu [tática] em cima.',
       'Plano novo no [clube]: [tática]. O plano velho não quis dar entrevista.'
     ],
+    // O time do computador trocou de postura (js/rival-brain.js)
+    rival: {
+      retranca: [
+        'O [clube] estacionou o ônibus, puxou o freio de mão e jogou a chave fora.',
+        'Reunião de condomínio na área do [clube]: compareceram todos.'
+      ],
+      contra_ataque: [
+        'O [clube] recuou com cara de quem não quer nada. Cuidado com essa cara.',
+        'O [clube] armou a arapuca: chama para dentro e sai correndo.'
+      ],
+      equilibrado: [
+        'O [clube] respirou fundo e voltou para o arroz com feijão.',
+        'Nem lá, nem cá: o [clube] arrumou a casa e o time voltou para o meio.'
+      ],
+      ofensivo: [
+        'O [clube] cansou de esperar e veio tocar a campainha.',
+        'O professor do [clube] apontou para o gol. O time entendeu de primeira.'
+      ],
+      tudo_ou_nada: [
+        'O [clube] mandou até o roupeiro para a área. É tudo ou nada!',
+        'A zaga do [clube] foi vista pela última vez correndo para o ataque.'
+      ]
+    },
     hint: {
       early_all_out: [
         'Corajoso (ou imprudente?): o [clube] ligou o modo "seja o que Deus quiser" antes do intervalo e a defesa ficou no mano a mano.',
@@ -710,6 +756,29 @@ export const BROADCAST_TEXTS = {
       'MUDOU TUDO, OUVINTE! O [clube] agora vem de [tática], e quem estava anotando joga o papel fora!',
       'TEM RECADO NOVO DO BANCO! O treinador do [clube] grita, assobia e pede [tática]!'
     ],
+    // O time do computador trocou de postura (js/rival-brain.js)
+    rival: {
+      retranca: [
+        'FECHOU A PORTA, OUVINTE! O [clube] põe todo mundo atrás e não quer mais conversa!',
+        'OLHA A MURALHA! O [clube] recua inteiro para segurar o que tem!'
+      ],
+      contra_ataque: [
+        'ATENÇÃO, TORCIDA! O [clube] recua de propósito e espera a hora do bote!',
+        'O [clube] JOGA A ISCA! Dá o campo e fica de olho no contra-ataque!'
+      ],
+      equilibrado: [
+        'ACALMOU O JOGO! O [clube] volta a se arrumar no meio-campo!',
+        'O BANCO DO [CLUBE] PEDE CALMA, e o time volta ao plano original!'
+      ],
+      ofensivo: [
+        'LÁ VEM O [CLUBE]! O time sobe a marcação e quer o gol agora!',
+        'MUDOU O VENTO, OUVINTE! O [clube] solta o time e parte para cima!'
+      ],
+      tudo_ou_nada: [
+        'É TUDO OU NADA! O [clube] manda todo mundo para a área!',
+        'LOUCURA NO BANCO DO [CLUBE]! Não ficou ninguém para trás!'
+      ]
+    },
     hint: {
       early_all_out: [
         'OLHA O PERIGO NA RETAGUARDA! O [clube] adiantou todo mundo muito cedo, o fôlego vai cobrar a conta e o [rival] já fareja o contragolpe!',

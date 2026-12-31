@@ -1963,6 +1963,19 @@ button, select, input {
 .scoreboard-side.home .scoreboard-sub {
   justify-content: flex-end;
 }
+.rival-tactic-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--blue);
+  background: var(--blue-bg);
+  border: 1.5px solid var(--blue);
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.scoreboard-sub > span:empty {
+  display: none;
+}
 .user-star-tag {
   font-size: 10.5px;
   font-weight: 800;
@@ -4334,6 +4347,7 @@ select.input-select.input-select-sm {
 .dossier-svg-pill,
 .dossier-status-pill,
 .gazette-kicker,
+.rival-tactic-tag,
 .user-star-tag,
 .card-pill,
 .next-match-kicker,
