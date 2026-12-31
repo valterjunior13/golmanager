@@ -282,8 +282,8 @@ export function findSheetProblems() {
     if (at + len * (turns?.length ?? dirs) > frames.length) problems.push(`O movimento ${name} está incompleto.`);
   }
   if (['walk', 'jog', 'run', 'kick', 'stand', 'ready', 'head', 'diveL', 'diveR', 'reach', 'spill', 'bend', 'lament', 'slide', 'cheer', 'hail', 'catch', 'block', 'riseL', 'riseR',
-    'signal', 'card', 'whistle', 'hips', 'fist', 'knees', 'leap', 'dance'].some(name => !anims[name])) problems.push('Falta um movimento nas folhas.');
-  if (frames.some(([x, y, w, h, , , sx, sy, sw, sh]) => w < 8 || h < 12 || x + w > sheet.width || y + h > sheet.height || sx + sw > sheet.width || sy + sh > sheet.height)) {
+    'signal', 'card', 'whistle', 'hips', 'fist', 'knees', 'leap', 'dance', 'volley', 'dive', 'bike', 'complain', 'shield', 'hurt', 'lie', 'carry', 'tend', 'advantage', 'stretcher'].some(name => !anims[name])) problems.push('Falta um movimento nas folhas.');
+  if (frames.some(([x, y, w, h, , , sx, sy, sw, sh]) => w < 8 || h < 6 || x + w > sheet.width || y + h > sheet.height || sx + sw > sheet.width || sy + sh > sheet.height)) {
     problems.push('Há desenho fora da folha.');
   }
   const penalties = penaltyBook.getSheet();

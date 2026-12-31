@@ -6,6 +6,7 @@
 
 import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
 import { pickStyle, prepareKeeper } from './match-sim-keeper.js';
+import { findOwnScorer, isGoalOpen, pickFinish, startFinish } from './match-sim-rare.js';
 import {
   CENTER, clamp, drawSpread, fromPlan, getAdvance, getAngle, getDirection, getDistance, getFunds, getGoalGap, getGoalLine,
   getHunger, getJump, getKeeper, getLastLine, getOutfielders, getRival, getSurplus, getTeam, getU, getUp, getV, getWidth,
@@ -112,6 +113,9 @@ export function grabBall(m, keeper) {
 
 /* ---------- passe ---------- */
 
+/** Logo depois da saída de bola, o time toca curto em vez de lançar. */
+const isCalm = (m, side) => m.calm?.side === side && m.time < m.calm.until;
+
 /** Passe comum: o companheiro mais bem colocado, com a linha de passe limpa. */
 function findShortPass(m, p, { isFree, isByHand }) {
   const { ball } = m;
@@ -121,6 +125,7 @@ function findShortPass(m, p, { isFree, isByHand }) {
   const { urgency, line: height } = m.flow[side];
   const isDeep = getAdvance(m, side, p) > 0.62 + height;
   const haste = urgency + getHunger(m, side) * 1.5;
+  const lob = isCalm(m, side) ? 200 : 40;
   let best = null;
   for (const mate of getOutfielders(m, side)) {
     if (mate === p) continue;
@@ -146,7 +151,7 @@ function findShortPass(m, p, { isFree, isByHand }) {
     const space = Math.min(...rivals.map(r => getDistance(r, to)));
     const gain = getGoalGap(m, side, ball) - getGoalGap(m, side, to);
     const score = gain * (isDeep ? haste * 0.6 : 0.25 + haste * 0.6) + Math.min(space, 130) * 0.9 - cuts * 85
-      - Math.max(0, turn - 1) * 90 - Math.abs(distance - 210) * 0.2 - (isHigh ? 40 : 0) + m.draw() * 90;
+      - Math.max(0, turn - 1) * 90 - Math.abs(distance - 210) * 0.2 - (isHigh ? lob : 0) + m.draw() * 90;
     if (!best || score > best.score) best = { score, mate, to, isHigh, distance, turn };
   }
   return best;
@@ -183,7 +188,7 @@ function findThroughBall(m, p, isFree, best) {
 /** `isFree`: bola parada, sem ninguém para virar o corpo; `isThrowIn` e `isByHand`: com as mãos. Devolve null sem opção. */
 export function pickPass(m, p, { isFree = false, isThrowIn = false, isByHand = false } = {}) {
   const best = findShortPass(m, p, { isFree, isByHand });
-  return isThrowIn || isByHand ? best : findThroughBall(m, p, isFree, best);
+  return isThrowIn || isByHand || isCalm(m, p.side) ? best : findThroughBall(m, p, isFree, best);
 }
 
 /** `pressure`, de 0 a 1, é o aperto em quem passa: quanto maior, mais a bola sai torta. */
@@ -247,27 +252,33 @@ function aimShot(m, outcome, keeperV) {
   return [sign < 0 ? GOAL.far - 9 - draw() * 34 : GOAL.near + 9 + draw() * 34, draw() * 40];
 }
 
-export function shoot(m, p, { isHeader = false, isPenalty = false } = {}) {
+/** `finish`: voleio, peixinho ou bicicleta; `rival`: zagueiro que, se for gol, é quem empurra a bola para dentro. */
+export function shoot(m, p, { isHeader = false, isPenalty = false, finish = null, rival = null } = {}) {
   const { ball } = m;
   const { side } = p;
   const keeper = getKeeper(m, getRival(side));
-  const outcome = decideShot(m, p, { isHeader, isPenalty });
+  const isOpen = isGoalOpen(m, side);
+  const decided = decideShot(m, p, { isHeader, isPenalty });
+  const outcome = isOpen && decided === 'save' ? 'wide' : decided;
+  const own = outcome === 'goal' ? rival : null;
   const gap = getGoalGap(m, side, ball);
   const [aimV, aimH] = aimShot(m, outcome, getV(keeper));
   const reach = getDistance(ball, toSpot(getGoalLine(m, side), aimV));
   const { style = null, v = aimV, h = aimH, time: styleTime, saver = null } =
-    pickStyle(m, keeper, { side, outcome, isHeader, isPenalty, distance: reach }) ?? {};
+    (own || isOpen ? null : pickStyle(m, keeper, { side, outcome, isHeader, isPenalty, distance: reach })) ?? {};
   // Nos pés do goleiro, a bola vai até ele, e não até a linha
   const to = style === 'smother' ? { x: keeper.x, z: keeper.z } : toSpot(getGoalLine(m, side), v);
   const distance = getDistance(ball, to);
-  const power = isHeader ? 10.5 : (style === 'tunnel' ? 11 : 15) + Math.min(3, distance / 150);
+  const power = isHeader ? (finish && finish !== 'dive' ? 13 : 10.5) : (style === 'tunnel' ? 11 : 15) + Math.min(3, distance / 150);
   const time = styleTime ?? Math.max(style === 'smother' ? 3 : 7, distance / power);
-  launch(m, p, to, { isHigh: true, total: time, height: h });
+  launch(m, own ?? p, to, { isHigh: true, total: time, height: h });
   const how = m.build?.side === side && m.time < m.build.until ? m.build.how : null;
-  m.shot = { by: p, side, outcome, style, how, saver, v, h, gap, isHeader, isPenalty, at: m.time + time, passed: new Set() };
+  m.shot = {
+    by: p, side, outcome, style, how, saver, own, finish, v, h, gap, isHeader, isPenalty, at: m.time + time, passed: new Set()
+  };
   m.stats.shots[side] += 1;
   report(m, isHeader ? 'header' : 'shot', side, { outcome, by: p });
-  prepareKeeper(m, keeper, time);
+  if (!isOpen) prepareKeeper(m, keeper, time);
 }
 
 /* ---------- bola alta na área ---------- */
@@ -277,7 +288,8 @@ export function cross(m, p) {
   const { ball, draw } = m;
   const { side } = p;
   const getOrder = mate => Math.abs(getV(mate) - CENTER) + getGoalGap(m, side, mate) * 0.4;
-  const attacker = getOutfielders(m, side)
+  const isKeeperUp = m.keeperUpAt !== null && m.time - m.keeperUpAt < 60;
+  const attacker = [...getOutfielders(m, side), ...(isKeeperUp ? [getKeeper(m, side)] : [])]
     .filter(mate => mate !== p && getGoalGap(m, side, mate) < 300)
     .sort((a, b) => getOrder(a) - getOrder(b) + (draw() - 0.5) * 50)[0];
   if (!attacker) return false;
@@ -286,8 +298,6 @@ export function cross(m, p) {
   const spot = toSpot(getGoalLine(m, side) - getDirection(m, side) * gap, CENTER + (draw() - 0.5) * 84);
   const time = 32 + getDistance(ball, spot) * 0.03;
   const [defender] = sortByDistance(getOutfielders(m, getRival(side)).filter(rival => rival.stun <= 0), spot);
-  launch(m, p, spot, { isHigh: true, total: time, height: 56 });
-
   const getArrival = player => Math.exp(-Math.max(0, getDistance(player, spot) - 5.6 * time) / 25);
   const attack = getArrival(attacker) * AERIAL_ATTACK;
   const defense = defender ? getArrival(defender) * AERIAL_DEFENSE : 0;
@@ -298,17 +308,20 @@ export function cross(m, p) {
   if (luck < attack) winner = attacker;
   else if (luck < attack + defense) winner = defender;
   else if (luck < attack + defense + keeping) winner = keeper;
-  m.aerial = { spot, at: m.time + time, attacker, defender, keeper, winner, isUp: false };
+  const finish = winner === attacker ? pickFinish(m, attacker) : null;
+  launch(m, p, spot, { isHigh: true, total: time, height: finish?.height ?? 56 });
+  m.aerial = { spot, at: m.time + time, attacker, defender, keeper, winner, finish, isUp: false };
   m.target = null;
+  m.keeperUpAt = null;
   report(m, 'cross', side);
   return true;
 }
 
-function jumpForBall(m, { attacker, defender, keeper, winner, spot }) {
+function jumpForBall(m, { attacker, defender, keeper, winner, finish, spot }) {
   const goal = { x: getGoalLine(m, attacker.side) + CENTER, z: CENTER / GROUND_TILT };
   const face = getAngle(spot, goal);
-  if (getDistance(attacker, spot) < 75) startAct(attacker, 'head', 16, { speed: 0.66, face, lift: getJump(14) });
-  if (defender && getDistance(defender, spot) < 75) {
+  if (!finish && getDistance(attacker, spot) < 75) startAct(attacker, 'head', 16, { speed: 0.66, face, lift: getJump(14) });
+  if (defender && !(finish?.height < 40) && getDistance(defender, spot) < 75) {
     startAct(defender, 'head', 16, { speed: 0.66, face: face + Math.PI, lift: getJump(14) });
   }
   if (winner === keeper) startAct(keeper, 'reach', 8, { speed: 0.6, until: 20, lift: getJump(12) });
@@ -323,18 +336,23 @@ export function runAerial(m) {
     aerial.isUp = true;
     jumpForBall(m, aerial);
   }
+  if (aerial.finish && !aerial.hasFinish && left <= aerial.finish.lead) {
+    aerial.hasFinish = true;
+    startFinish(m, aerial);
+  }
   if (left > 0) return;
 
   m.aerial = null;
-  const { attacker, keeper, winner, spot } = aerial;
-  if (!winner || getDistance(winner, spot) > 42) return;
+  const { attacker, defender, finish, keeper, winner, spot } = aerial;
+  if (!winner || getDistance(winner, spot) > (finish ? 62 : 42)) return;
   if (winner === keeper) {
     ball.h = 40;
     grabBall(m, keeper);
     return;
   }
   if (winner === attacker) {
-    shoot(m, attacker, { isHeader: true });
+    const rival = !finish && defender ? findOwnScorer(m, attacker.side, spot, true) : null;
+    shoot(m, attacker, { isHeader: true, finish: finish?.name ?? null, rival });
     return;
   }
   if (draw() < WEAK_HEADER) {

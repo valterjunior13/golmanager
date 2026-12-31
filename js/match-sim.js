@@ -3,7 +3,8 @@
    O jogo inteiro, do apito ao apito, sem lance pronto: gol, falta, escanteio e lateral nascem da jogada.
    Módulo puro, sem DOM. A mesma semente com as mesmas posturas dá sempre a mesma partida.
    Campo e corpo ficam em js/match-sim-core.js; a bola, em match-sim-ball.js; as regras, em match-sim-rules.js;
-   as jogadas de ataque, em match-sim-skills.js; o goleiro, em match-sim-keeper.js; e o jogo com a bola
+   as jogadas de ataque, em match-sim-skills.js; as raras, em match-sim-rare.js; vantagem, reclamação e atendimento, em
+   match-sim-mood.js; o goleiro, em match-sim-keeper.js; e o jogo com a bola
    rolando, em match-sim-play.js. Quem a liga à partida do motor é js/match-field.js.
    ========================================================================== */
 
@@ -13,9 +14,10 @@ import {
   getV, goTo, GRAVITY, pose, poseCheer, runKick, toSpot
 } from './match-sim-core.js';
 import { takeBall } from './match-sim-ball.js';
+import { getStaff } from './match-sim-mood.js';
 import { runPlay } from './match-sim-play.js';
 import {
-  canEndHalf, isWaitingSecondHalf, kickOff, removePlayers, runFulltime, runHalftime, runPhase, runReferee, startFulltime,
+  canEndHalf, isAboutToKick, isWaitingSecondHalf, kickOff, removePlayers, runFulltime, runHalftime, runPhase, runReferee, startFulltime,
   startHalftime, startSecondHalf
 } from './match-sim-rules.js';
 
@@ -82,10 +84,10 @@ function addCredit(m) {
  * partida que o motor calcula para cada lado agora. Os dois são lidos a cada passo.
  */
 export function createMatchSim(seed, {
-  seconds = MATCH_SECONDS, getFlow, getPace, maxGoals = Infinity, maxReds = Infinity, redChance = createPair(1), start = null
+  seconds = MATCH_SECONDS, getFlow, getPace, maxGoals = Infinity, maxReds = Infinity, redChance = createPair(1), start = null, wish = null
 }) {
   const m = {
-    options: { maxGoals, maxReds, redChance },
+    options: { maxGoals, maxReds, redChance, wish },
     draw: createDraw(seed),
     length: seconds * TICKS_PER_SECOND,
     time: 0, clock: 0, minute: 0,
@@ -97,7 +99,8 @@ export function createMatchSim(seed, {
     owner: null, last: null, lastTouch: 'home', possession: 'home', target: null, settle: null, spell: null, carryUntil: 0,
     presser: null, hold: null, shot: null, aerial: null, phase: null, card: null, stand: null, net: null, party: null,
     partySpot: null, scorer: null, won: null, quake: null, cutAt: null, inPlayAt: 0, origin: 'open', originUntil: 0,
-    firstTouch: null, runner: null, build: null, scramble: null, rush: null, // jogadas de js/match-sim-skills.js e match-sim-keeper.js
+    firstTouch: null, runner: null, build: null, scramble: null, rush: null,
+    calm: null, stall: null, stallSpell: null, keeperUpAt: null, cards: [], waitingCards: [], protest: null, care: null, // jogadas raras e clima
     stats: createStats(), log: []
   };
   for (const side of ['home', 'away']) FORMATION.forEach((_, n) => m.players.push(createPlayer(m, side, n)));
@@ -126,7 +129,7 @@ export function createMatchSim(seed, {
 
   function poseAll() {
     for (const p of m.players) {
-      if (p.isCheering && !p.act?.isParty) {
+      if (p.isCheering && !p.act?.isParty && !p.act?.isDown) {
         poseCheer(m, p);
       } else if (p.isSad && !p.act) {
         p.anim = 'lament';
@@ -173,7 +176,7 @@ export function createMatchSim(seed, {
       return distance > 30;
     });
     if (!m.isSecondHalf && m.minute >= 45 && canEndHalf(m)) startHalftime(m);
-    else if (m.minute >= 90 && !m.shot && !m.aerial && (!m.phase || m.phase.type === 'kickOff')) startFulltime(m);
+    else if (m.minute >= 90 && !m.shot && !m.aerial && !isAboutToKick(m) && (!m.phase || m.phase.type === 'kickOff')) startFulltime(m);
   }
 
   return {
@@ -197,11 +200,11 @@ function resumeFrom(m, { minute, score, reds }) {
 /** O que se vê num instante. O visor desenha só a partir disto, ao vivo e no replay. */
 export function getFrame(m) {
   const { ball, referee, card, net, party, scorer, phase } = m;
-  const copy = ({ side, n, look, x, z, yaw, anim, frame, lift, isReferee }) =>
-    ({ side, n, look, x, z, yaw, anim, frame, lift, isReferee });
+  const copy = ({ side, n, look, x, z, yaw, anim, frame, lift, isReferee, outfit }) =>
+    ({ side, n, look, x, z, yaw, anim, frame, lift, isReferee, outfit });
   return {
     time: m.time, cutAt: m.cutAt,
-    actors: [...m.players, ...m.leaving, referee].map(copy),
+    actors: [...m.players, ...m.leaving, referee, ...getStaff(m)].map(copy),
     ball: { x: ball.x, z: ball.z, h: ball.h, vx: ball.vx, spin: ball.spin, isInStand: Boolean(m.stand) },
     homeDirection: m.homeDirection, attacking: phase?.side ?? m.possession,
     card: card?.shown ?? null, net: net && { side: net.side, hit: net.hit },

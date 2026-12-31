@@ -7,10 +7,14 @@
 import { FIELD, GOAL, GROUND_TILT, WALL_LEFT, WALL_RIGHT } from './visor-ground.js';
 import {
   CENTER, clamp, FORMATION, fromPlan, getAngle, getDirection, getDistance, getGoalGap, getGoalLine, getJump,
-  getKeeper, getKeeperSpot, getOutfielders, getRival, getStation, getU, getUp, getV, goTo, GRAVITY, HOLD_HANDS, isInBox,
+  getKeeper, getKeeperSpot, getOutfielders, getRival, getStation, getU, getUp, getV, goTo, GRAVITY, HOLD_HANDS, isInBox, isKicking,
   mix, move, pose, poseCheer, putInHands, report, runKick, sortByDistance, startAct, startKick, toSpot
 } from './match-sim-core.js';
 import { cross, grabBall, launch, pickPass, playPass, shoot } from './match-sim-ball.js';
+import {
+  findAdvantage, isCaring, isListening, isProtesting, playAdvantage, runCare, runProtester, startCare, startProtest
+} from './match-sim-mood.js';
+import { getKeeperUpSpot, getShortSpot, planCorner, playShortCorner } from './match-sim-rare.js';
 
 /** Meio das mãos em cada quadro do lateral: à frente, para o lado e de altura. Sai do gerador das folhas. */
 const THROW_HANDS = [
@@ -47,12 +51,15 @@ const RESTARTS = {
   penalty: { origin: 'penalty', wait: 50 }
 };
 
+/** Quanto dura a calma de quem sai jogando, em passos. */
+const CALM_TICKS = 100;
+
 /* ---------- parar o jogo ---------- */
 
 /** Para o jogo. A bola é de `side`, em (u, v). `victim` não cobra a falta que sofreu. */
 export function stopPlay(m, type, side, u, v, { victim = null } = {}) {
   if (m.phase) return;
-  m.owner = m.target = m.aerial = m.presser = m.hold = m.spell = m.stand = null;
+  m.owner = m.target = m.aerial = m.presser = m.hold = m.spell = m.stand = m.stall = null;
   m.firstTouch = m.runner = m.scramble = m.rush = null;
   if (!m.shot?.isGoal) m.shot = null;
   m.possession = side;
@@ -67,6 +74,43 @@ export function stopPlay(m, type, side, u, v, { victim = null } = {}) {
   const { stat } = RESTARTS[type];
   if (stat) m.stats[stat][side] += 1;
   if (type !== 'kickOff') report(m, type, side);
+  if (type === 'corner') planCorner(m, m.phase);
+  if (type === 'kickOff') planKickOff(m, m.phase);
+  m.waitingCards.splice(0).forEach(card => raiseCard(m, card));
+}
+
+/** Lugar de cada um na saída de bola, no próprio campo. */
+const getKickOffSpot = (m, p) => {
+  const [advance, width] = FORMATION[p.n];
+  return fromPlan(m, p.side, clamp(advance * 0.8, 0.09, 0.44), width);
+};
+
+/** Saída de bola: um atacante rola para trás, para o meio ou a defesa, e às vezes para o companheiro ao lado. */
+function planKickOff(m, phase) {
+  const players = getOutfielders(m, phase.side);
+  phase.kicker = players.find(p => p.n === (m.draw() < 0.5 ? 4 : 5)) ?? phase.kicker;
+  const mates = players.filter(p => p !== phase.kicker);
+  const middle = mates.filter(p => p.n === 3);
+  const backs = mates.filter(p => p.n < 3);
+  const beside = mates.filter(p => p.n > 3);
+  const luck = m.draw();
+  const order = luck < 0.6 ? [middle, backs, beside] : luck < 0.88 ? [backs, middle, beside] : [beside, middle, backs];
+  const group = order.find(list => list.length) ?? [];
+  phase.mate = group[Math.floor(m.draw() * group.length)] ?? null;
+}
+
+/** A bola vai no pé do companheiro, e o time sai jogando: por um tempo, ninguém rifa a bola. */
+function playKickOff(m, kicker, mate) {
+  m.calm = { side: kicker.side, until: m.time + CALM_TICKS };
+  playPass(m, kicker, { to: { x: mate.x, z: mate.z }, distance: getDistance(m.ball, mate), isHigh: false, mate }, 0);
+}
+
+/** Um cartão de cada vez: o que chega com outro em andamento espera. */
+function raiseCard(m, { by, color }) {
+  if (!m.players.includes(by)) return;
+  const card = { by, color: color === 'yellow' && by.isBooked ? 'second' : color, shown: null, from: m.time + 30, doneAt: null };
+  if (m.card) m.cards.push(card);
+  else m.card = card;
 }
 
 /** O expulso pode sair? Cada lado tem o seu limite, e as cartas da carreira diminuem a chance. */
@@ -77,7 +121,7 @@ function canSendOff(m, side) {
 }
 
 /** `by` derruba `on`. A dureza sai do jeito da entrada: por trás, em velocidade e perto do gol pesam mais. */
-export function callFoul(m, by, on) {
+export function callFoul(m, by, on, { isStall = false } = {}) {
   const { side } = on;
   const gap = getGoalGap(m, side, on);
   const isPenalty = isInBox(m, side, on);
@@ -104,18 +148,25 @@ export function callFoul(m, by, on) {
     on.stun = 30;
   }
   by.stun = 45;
-  whistle(m);
 
   let color = null;
   if (isBrutal) color = 'red';
   else if (isHard && m.draw() < YELLOW_CHANCE) color = by.isBooked ? 'second' : 'yellow';
   if (['red', 'second'].includes(color) && !canSendOff(m, by.side)) color = by.isBooked ? null : 'yellow';
 
+  const mate = isPenalty || isBrutal || isStall ? null : findAdvantage(m, by, on);
+  if (mate) {
+    playAdvantage(m, on, mate, color && { by, color });
+    return;
+  }
+  whistle(m);
   const spot = isPenalty
     ? [getGoalLine(m, side) - getDirection(m, side) * FIELD.spot, CENTER]
     : [clamp(getU(on), FIELD.left + 24, FIELD.right - 24), clamp(getV(on), FIELD.far + 12, FIELD.near - 12)];
   stopPlay(m, isPenalty ? 'penalty' : 'freeKick', side, ...spot, { victim: on });
-  if (color) m.card = { by, color, shown: null, from: m.time + 30, doneAt: null };
+  if (color) raiseCard(m, { by, color });
+  if (isHard && !isPenalty) startCare(m, on);
+  if (color || isPenalty) startProtest(m, by, Boolean(color));
 }
 
 const whistle = m => startAct(m.referee, 'whistle', 10, { speed: 0.6, until: 26 });
@@ -136,11 +187,12 @@ function scoreGoal(m, side) {
   m.score[side] += 1;
   m.net = { side, hit: null };
   m.shot.isGoal = true;
-  m.scorer = m.last?.side === side ? m.last : getOutfielders(m, side).at(-2);
+  const { own, by } = m.shot;
+  m.scorer = own ? by : m.last?.side === side ? m.last : getOutfielders(m, side).at(-2);
   m.party = { side, from: m.time, until: m.time + PARTY_TICKS, style: PARTY_STYLES[Math.floor(m.draw() * PARTY_STYLES.length)] };
   const { won } = m;
   const isCounter = m.origin === 'open' && won.side === side && won.advance < 0.45 && m.time - won.at < COUNTER_TICKS;
-  report(m, 'goal', side, { by: m.scorer, origin: m.origin, shot: m.shot, isCounter });
+  report(m, 'goal', side, { by: own ?? m.scorer, isOwn: Boolean(own), origin: m.origin, shot: m.shot, isCounter });
   // No alambrado, o artilheiro vai até as placas atrás do gol
   const outward = m.party.style === 'fence' ? -62 : 60;
   m.partySpot = toSpot(getGoalLine(m, side) - getDirection(m, side) * outward, getV(m.scorer) < CENTER ? 40 : 330);
@@ -212,12 +264,13 @@ export function checkOut(m) {
 /* ---------- reposição ---------- */
 
 /** Para onde o cobrador olha, e o lugar dele atrás da bola. */
-function placeKicker(m, { type, side, spot }) {
+function placeKicker(m, { type, side, spot, mate }) {
   const direction = getDirection(m, side);
   const v = getV(spot);
   let face = direction > 0 ? 0 : Math.PI;
   if (type === 'throwIn') face = v < CENTER ? Math.PI / 2 : -Math.PI / 2;
   else if (type === 'corner') face = Math.atan2((CENTER - v) / GROUND_TILT, -direction * 90 + CENTER - v);
+  else if (type === 'kickOff' && mate) face = getAngle(spot, getKickOffSpot(m, mate));
   else if (type === 'freeKick' || type === 'penalty') {
     face = Math.atan2((CENTER - v) / GROUND_TILT, getGoalLine(m, side) + CENTER - spot.x);
   }
@@ -233,7 +286,7 @@ function placePlayer(m, p, phase) {
     phase.face = place.face;
     return place;
   }
-  if (!p.n) return getKeeperSpot(m, p);
+  if (!p.n) return phase.isKeeperUp && p.side === side ? getKeeperUpSpot(m, phase) : getKeeperSpot(m, p);
 
   const isMine = p.side === side;
   const direction = getDirection(m, side);
@@ -242,12 +295,10 @@ function placePlayer(m, p, phase) {
   const isNear = gap < DIRECT_RANGE;
   const i = getOutfielders(m, p.side).filter(mate => mate !== kicker).indexOf(p);
 
-  if (type === 'kickOff') {
-    const [advance, width] = FORMATION[p.n];
-    return fromPlan(m, p.side, clamp(advance * 0.8, 0.09, 0.44), width);
-  }
+  if (type === 'kickOff') return getKickOffSpot(m, p);
   if (type === 'corner' || (type === 'freeKick' && isNear && isLifted)) {
     const near = getV(spot) < CENTER ? -1 : 1;
+    if (isMine && i === 3 && phase.isShort) return getShortSpot(m, phase);
     if (isMine && i === 3) return toSpot(goalLine - direction * 330, CENTER);
     if (isMine) return toSpot(goalLine - direction * [62, 95, 150][i % 3], CENTER + near * [38, -12, 14][i % 3] + (i > 2 ? 30 : 0));
     return toSpot(goalLine - direction * [44, 78, 128, 58, 190][i % 5], CENTER + near * [40, -6, 18, 10, -20][i % 5]);
@@ -286,8 +337,10 @@ function cutToRestart(m, phase) {
   const { ball, draw, referee } = m;
   const { kicker, spot, side, type } = phase;
   m.net = m.shot = m.party = m.stand = null;
+  const carried = m.care?.isStretcher ? m.care.p : null;
   m.leaving = [];
   m.cutAt = m.time;
+  m.care = m.protest = null;
   Object.assign(phase, { stage: 'set', isPlaced: true, wasCut: true, since: m.time, setAt: m.time });
   Object.assign(ball, spot, { h: 0, vx: 0, vz: 0, vh: 0 });
   for (const p of [kicker, ...m.players.filter(other => other !== kicker)]) {
@@ -299,6 +352,8 @@ function cutToRestart(m, phase) {
     });
     p.yaw = place.face ?? getAngle(p, ball);
   }
+  // Quem saiu de maca já está bem: volta pela lateral de cá
+  if (carried) Object.assign(carried, toSpot(clamp(getU(carried), FIELD.left + 60, FIELD.right - 60), FIELD.near - 6));
   Object.assign(referee, getRefereeSpot(spot, getDirection(m, side)), { vx: 0, vz: 0, speed: 0, act: null });
   if (type === 'throwIn') putInHands(m, kicker, HOLD_HANDS);
 }
@@ -315,7 +370,7 @@ function runDead(m, phase) {
   const isThrowNear = type === 'throwIn' && getDistance(ball, spot) < 150;
   const isFetching = isThrowNear && !phase.wasInStand && isResting && getDistance(kicker, ball) < 330;
   for (const p of m.players) {
-    if (p.act || p.kick) continue;
+    if (p.act || p.kick || runProtester(m, p)) continue;
     if (p === kicker && (isFoul || isThrowNear)) {
       goTo(m, p, { x: ball.x - Math.cos(p.yaw) * 6, z: ball.z - Math.sin(p.yaw) * 6 }, 4.4, 0.08);
     } else if (!p.n) {
@@ -337,7 +392,7 @@ function runDead(m, phase) {
     return;
   }
   const isOver = phase.stillFor > (isFetching ? 60 : 12) || wait > 190;
-  if (isOver && wait > 28 && !m.card) cutToRestart(m, phase);
+  if (isOver && wait > 28 && !m.card && !isProtesting(m)) cutToRestart(m, phase);
 }
 
 function runThrowIn(m, phase) {
@@ -391,6 +446,7 @@ function runCelebration(m) {
   const fans = [m.scorer, ...getOutfielders(m, side).filter(p => p !== m.scorer)];
   for (const p of m.players) {
     if (p.act && p.n === 0 && p.side !== side) continue;
+    if (p.act?.isDown) continue; // ainda no chão, depois do peixinho ou da bicicleta
     if (p.kick) {
       runKick(m, p);
     } else if (p.side !== side) {
@@ -418,6 +474,11 @@ function runCelebration(m) {
 /** Bola parada: do apito até a cobrança. */
 export function runPhase(m) {
   const { phase } = m;
+  runCare(m);
+  if (m.care?.isStretcher && !isCaring(m)) {
+    if (!m.card) cutToRestart(m, phase);
+    return;
+  }
   const { type, side, kicker } = phase;
   if (phase.isParty) {
     if (m.time < phase.since) {
@@ -438,7 +499,7 @@ export function runPhase(m) {
   }
   let late = 0;
   for (const p of m.players) {
-    if (p.act || p.kick) continue;
+    if (p.act || p.kick || runProtester(m, p)) continue;
     const place = placePlayer(m, p, phase);
     const pace = p === kicker ? (phase.pickedAt ? 3.4 : 5.2) : 4.9;
     const distance = goTo(m, p, place, pace, 0.08, place.face ?? null);
@@ -454,7 +515,7 @@ export function runPhase(m) {
   const minWait = isDirect ? 84 : RESTARTS[type].wait;
   const maxWait = isDirect ? 170 : RESTARTS[type].maxWait ?? 120;
   const isWaitingOthers = late > (isDirect ? 0 : 2) && wait < maxWait;
-  if (!phase.isReady || m.card || m.time - phase.setAt < 20 || wait < minWait || isWaitingOthers) return;
+  if (isCaring(m) || !phase.isReady || m.card || m.time - phase.setAt < 20 || wait < minWait || isWaitingOthers) return;
   restart(m, phase);
 }
 
@@ -485,7 +546,7 @@ function shootFreeKick(m, kicker) {
 function restart(m, phase) {
   const { type, side, kicker, spot } = phase;
   m.phase = null;
-  m.owner = null;
+  m.owner = m.protest = null;
   m.origin = RESTARTS[type].origin;
   m.originUntil = m.time + 130;
   if (type === 'throwIn') {
@@ -500,8 +561,12 @@ function restart(m, phase) {
   let strike = () => passLong(
     () => ({ to: fromPlan(m, side, 0.5, m.draw()), distance: 420 }), pass => (type === 'goalKick' && pass.isHigh ? 0.6 : 0)
   );
+  const mate = phase.isShort ? getOutfielders(m, side).filter(p => p !== kicker)[3] : null;
   if (type === 'penalty') strike = () => shoot(m, kicker, { isPenalty: true });
+  else if (type === 'kickOff' && phase.mate) strike = () => playKickOff(m, kicker, phase.mate);
+  else if (mate) strike = () => playShortCorner(m, kicker, mate);
   else if (type === 'corner' || phase.isLifted) {
+    if (phase.isKeeperUp) m.keeperUpAt = m.time;
     strike = () => cross(m, kicker) || passLong(() => ({ to: toSpot(FIELD.middle, CENTER), distance: 300 }), () => 0);
   } else if (type === 'freeKick' && isNear && Math.abs(getV(spot) - CENTER) < DIRECT_WIDTH) {
     strike = () => shootFreeKick(m, kicker);
@@ -666,7 +731,8 @@ function runCard(m) {
     card.shown = 'red';
     showCard(40);
   } else if (m.time > card.doneAt + (isSecond ? 84 : 46)) {
-    m.card = null;
+    m.card = m.cards.shift() ?? null;
+    if (m.card) m.card.from = m.time + 10;
     if (card.color !== 'yellow') sendOff(m, card.by);
   }
 }
@@ -674,15 +740,20 @@ function runCard(m) {
 export function runReferee(m) {
   const { referee } = m;
   if (m.card) runCard(m);
+  else if (isListening(m)) move(referee, 0, 0);
   else if (!referee.act) goTo(m, referee, getRefereeSpot(m.phase?.spot ?? m.ball, getDirection(m, m.possession)), 5, 0.04);
   pose(m, referee);
 }
 
 /* ---------- intervalo ---------- */
 
-/** O 45 só fecha quando não há lance de perigo, cartão nem festa em andamento. */
-export function canEndHalf({ shot, aerial, card, party, phase }) {
-  return !shot && !aerial && !card && !party && (!phase || ['throwIn', 'goalKick', 'kickOff'].includes(phase.type));
+/** O pé já armou o chute, ou o escanteio curto ainda vai virar cruzamento: o juiz espera a bola sair. */
+export const isAboutToKick = m => m.players.some(isKicking) || m.target?.plan === 'shortCorner';
+
+/** O 45 só fecha quando não há lance de perigo, cobrança, cartão nem festa em andamento. */
+export function canEndHalf(m) {
+  const { shot, aerial, card, party, phase } = m;
+  return !shot && !aerial && !isAboutToKick(m) && !card && !party && (!phase || ['throwIn', 'goalKick', 'kickOff'].includes(phase.type));
 }
 
 export function startHalftime(m) {
@@ -710,9 +781,13 @@ export function runHalftime(m) {
 
 /** Fim de jogo: quem venceu comemora no meio do campo, e quem perdeu lamenta. */
 export function startFulltime(m) {
+  // Cartão de uma vantagem que não teve parada depois: o juiz o anota no apito final
+  m.waitingCards.splice(0).forEach(({ by, color }) => {
+    report(m, color === 'yellow' && by.isBooked ? 'second' : color, by.side, { by });
+  });
   const { home, away } = m.score;
   m.fulltime = { winner: home === away ? null : home > away ? 'home' : 'away', t: 0 };
-  m.phase = m.hold = m.card = null;
+  m.phase = m.hold = m.card = m.care = m.protest = null;
   startAct(m.referee, 'whistle', 10, { speed: 0.55, until: 60, face: Math.PI / 2 });
 }
 
@@ -747,7 +822,7 @@ export const isWaitingSecondHalf = m => Boolean(m.halftime && m.halftime.t >= HA
 export function startSecondHalf(m) {
   m.homeDirection = -1;
   m.isSecondHalf = true;
-  m.halftime = m.phase = m.net = m.shot = m.party = m.card = null;
+  m.halftime = m.phase = m.net = m.shot = m.party = m.card = m.care = m.protest = null;
   m.leaving = [];
   kickOff(m, 'away');
   m.cutAt = m.time;
@@ -763,6 +838,9 @@ export function kickOff(m, side) {
   });
   Object.assign(m.ball, toSpot(FIELD.middle, CENTER), { h: 0, vx: 0, vz: 0, vh: 0 });
   stopPlay(m, 'kickOff', side, FIELD.middle, CENTER);
+  const { kicker } = m.phase;
+  const { x, z, face } = placePlayer(m, kicker, m.phase);
+  Object.assign(kicker, { x, z, yaw: face });
 }
 
 /** Time com menos gente, quando a partida recomeça no meio (js/match-field.js). */

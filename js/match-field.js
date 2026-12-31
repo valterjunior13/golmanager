@@ -24,7 +24,8 @@ const NOTES = {
   save: { length: 48, rank: 1 }, woodwork: { length: 48, rank: 1 }, line: { length: 52, rank: 1 },
   wide: { length: 45, rank: 1 },
   corner: { length: 50, rank: 0 }, throwIn: { length: 45, rank: 0 }, goalKick: { length: 45, rank: 0 },
-  freeKick: { length: 50, rank: 0 }, penalty: { length: 70, rank: 2 },
+  freeKick: { length: 50, rank: 0 }, penalty: { length: 70, rank: 2 }, advantage: { length: 50, rank: 1 },
+  stall: { length: 70, rank: 1 }, keeper_up: { length: 80, rank: 1 }, care: { length: 80, rank: 1 },
   fulltime: { length: Infinity, rank: 9 }
 };
 const MAX_BEFORE = Math.max(...Object.values(CLIPS).map(({ before }) => before));
@@ -41,11 +42,17 @@ function drawNames(seed) {
 
 /** Jeitos que valem mais que o lugar do chute, e o tipo de gol que cada um narra. */
 const STYLE_KINDS = { chip: 'chip', tunnel: 'keeper_error', slip: 'keeper_error' };
+const FINISH_KINDS = { volley: 'volley', dive: 'diving_header', bike: 'bicycle' };
 const BUILD_KINDS = { cutback: 'cutback', oneTwo: 'one_two', scramble: 'scramble' };
 
-function getGoalKind({ shot, origin, isCounter }) {
+/** Cenas que não são chance, mas que a emissora comenta e o letreiro anuncia. */
+const SCENES = { advantage: 'advantage', stall: 'stall', keeperUp: 'keeper_up' };
+
+function getGoalKind({ shot, origin, isCounter, isOwn }) {
+  if (isOwn) return { kind: 'own_goal' };
   if (shot.isPenalty) return { kind: 'penalty' };
   if (STYLE_KINDS[shot.style]) return { kind: STYLE_KINDS[shot.style], take: shot.style };
+  if (FINISH_KINDS[shot.finish]) return { kind: FINISH_KINDS[shot.finish] };
   if (shot.isHeader) return { kind: 'header', take: origin === 'corner' ? 'corner' : 'cross' };
   if (BUILD_KINDS[shot.how]) return { kind: BUILD_KINDS[shot.how] };
   if (isCounter) return { kind: 'counter' };
@@ -55,7 +62,7 @@ function getGoalKind({ shot, origin, isCounter }) {
 /** Letreiro do lance: o do evento ou o da reposição. */
 function getNoteName({ type }, event) {
   if (!event) return type;
-  return event.type === 'chance' ? event.kind : event.type;
+  return ['chance', 'scene'].includes(event.type) ? event.kind : event.type;
 }
 
 const pickStart = ({ minute, hg, ag, redHome, redAway }) => ({
@@ -64,9 +71,10 @@ const pickStart = ({ minute, hg, ag, redHome, redAway }) => ({
 
 /**
  * Partida em campo de uma sessão. Começa do minuto e do placar em que a sessão estiver.
- * `changes` são trocas de postura já feitas, [passo, postura]: só restoreMatchField as usa.
+ * `changes` são trocas de postura já feitas, [passo, postura]: só restoreMatchField as usa. `wish`: lance raro que o Painel
+ * Dev quer ver.
  */
-export function createMatchField(session, { seed = Math.floor(Math.random() * 2 ** 31), changes = [] } = {}) {
+export function createMatchField(session, { seed = Math.floor(Math.random() * 2 ** 31), changes = [], wish = null } = {}) {
   const origin = structuredClone(session);
   const names = drawNames(seed);
   const history = [];
@@ -84,7 +92,7 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
   if (session.userSide) redChance[session.userSide] = session.redCardMult ?? 1;
 
   const sim = createMatchSim(seed, {
-    maxGoals: ENGINE_CONFIG.maxGoalsPerTeam, maxReds: MAX_REDS, redChance,
+    maxGoals: ENGINE_CONFIG.maxGoalsPerTeam, maxReds: MAX_REDS, redChance, wish,
     start: session.minute > 0 ? pickStart(session) : null,
     getFlow: () => getMatchFlow(session),
     getPace: () => {
@@ -111,10 +119,11 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
     const min = session.minute;
     const suffix = side === 'home' ? 'Home' : 'Away';
     if (type === 'goal') {
-      const scorer = getName(by);
+      const actor = getName(by);
+      const scorer = entry.isOwn ? `${actor} (contra)` : actor;
       session[side === 'home' ? 'hg' : 'ag'] += 1;
       session.events.push({ side, min, scorer });
-      return { type: 'goal', side, min, scorer, hg: session.hg, ag: session.ag, ...getGoalKind(entry) };
+      return { type: 'goal', side, min, scorer, actor, hg: session.hg, ag: session.ag, ...getGoalKind(entry) };
     }
     const chance = { save: 'save', post: 'woodwork', wide: 'wide', lineClearance: 'line' }[type];
     if (chance) {
@@ -131,6 +140,8 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
       session[`red${suffix}`] += 1;
       return { type: 'red_card', side, min, actor: getName(by), isSecondYellow: type === 'second' };
     }
+    if (type === 'care') return { type: 'scene', kind: 'care', side, min, actor: getName(by), take: entry.take };
+    if (SCENES[type]) return { type: 'scene', kind: SCENES[type], side, min, actor: by && getName(by) };
     return type === 'halftime' ? { type: 'halftime', min: 45 } : null;
   }
 
@@ -197,7 +208,10 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
         events.push(event);
       }
       const name = getNoteName(entry, event);
-      if (NOTES[name]) showNote(name, { side: event?.side ?? entry.side, actor: event?.scorer ?? event?.actor, min: session.minute, take: entry.take, kind: event?.kind });
+      if (!NOTES[name]) continue;
+      showNote(name, {
+        side: event?.side ?? entry.side, actor: event?.scorer ?? event?.actor, min: session.minute, take: entry.take, kind: event?.kind
+      });
     }
     if (state.fulltime && note?.name !== 'fulltime') showNote('fulltime', { hg: session.hg, ag: session.ag });
     keepFrame();

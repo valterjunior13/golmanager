@@ -6,7 +6,8 @@
 
 import { getBestTextColor } from './crests.js';
 import { drawGoalBanner, drawPlayBanner } from './visor-banners.js';
-import { camera, cleanAscii, DEFAULT_SPONSORS, drawOverlay, INK, LOGICAL_W, PIXEL_SCALE, pxRect, pxText } from './visor-draw.js';
+import { normalizeKit } from './kits.js';
+import { buildSprite, camera, cleanAscii, DEFAULT_SPONSORS, drawOverlay, INK, LOGICAL_W, PIXEL_SCALE, pxRect, pxText } from './visor-draw.js';
 import {
   createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, followBall, toScreen
 } from './visor-field.js';
@@ -26,8 +27,13 @@ const SAVE_TEXTS = { fumble: 'QUASE UM FRANGO!', tip: 'NA PONTA DOS DEDOS!', blo
 const POST_TEXTS = { post: 'NA TRAVE!!', bar: 'NO TRAVESSAO!' };
 const TAG_TEXTS = {
   wide: 'PRA FORA!', corner: 'ESCANTEIO', throwIn: 'LATERAL', goalKick: 'TIRO DE META', freeKick: 'FALTA',
-  penalty: 'PENALTI!'
+  penalty: 'PENALTI!', advantage: 'SEGUE O JOGO!', stall: 'BOLA PRESA NO CANTO:', keeper_up: 'GOLEIRO NA AREA:', care: 'ATENDIMENTO:'
 };
+/** Uniformes de quem não é jogador nem juiz. A maca usa a cor do calção. */
+const STAFF_KITS = { medic: ['#f8fafc', '#1e3a8a'], stretcher: ['#f8fafc', '#f97316'] };
+const staffSprites = Object.fromEntries(Object.entries(STAFF_KITS).map(
+  ([name, [shirt, shorts]]) => [name, buildSprite(normalizeKit({ d: 's', c: [shirt], sh: [shorts] }))]
+));
 
 /** Mão do juiz em cada quadro do gesto do cartão, e o quadro em que o cartão sai do bolso. Vem do gerador das folhas. */
 const CARD_HAND = [
@@ -171,7 +177,8 @@ function drawCard(ctx, x, y, { yaw, frame }, color) {
   }
 }
 
-function getOutfit(kits, { side, n, look, isReferee }) {
+function getOutfit(kits, { side, n, look, isReferee, outfit }) {
+  if (outfit) return { sprite: staffSprites[outfit], look, number: '', isKeeper: false };
   if (isReferee) return { sprite: kits.referee, look: 0, number: '', isKeeper: false };
   const isKeeper = n === 0;
   const team = kits[side];
@@ -261,7 +268,7 @@ function drawFulltimePlate(ctx, { hg, ag }, kits) {
 
 /** Tarja pequena: a bola saiu, ou o juiz parou o jogo. A sigla é de quem vai cobrar. */
 function drawTag(ctx, { name, side }, { abbr }) {
-  const text = name === 'wide' ? TAG_TEXTS[name] : `${TAG_TEXTS[name]} ${abbr}`;
+  const text = ['wide', 'advantage'].includes(name) ? TAG_TEXTS[name] : `${TAG_TEXTS[name]} ${abbr}`;
   const width = Math.max(104, text.length * 6 + 16);
   drawOverlay(ctx, width, 128, 22, () => {
     pxRect(ctx, 128 - width / 2, 22, width, 15, INK);
@@ -331,7 +338,7 @@ export function createMatchPreparer() {
     if (getStadium(kits, sponsors).prepare() || !getSheet()) return;
     const players = ['home', 'away'].flatMap(side => FORMATION.map((_, n) => ({ side, n, look: getLook(side, n) })));
     queue ??= [
-      prepareShadows, ...[...players, { isReferee: true }].map(actor => () => prepareOutfit(getOutfit(kits, actor)))
+      prepareShadows, ...[...players, { isReferee: true }, ...[0, 1, 2].map(look => ({ outfit: 'medic', look })), { outfit: 'stretcher', look: 0 }].map(actor => () => prepareOutfit(getOutfit(kits, actor)))
     ];
     queue.shift()?.();
   };

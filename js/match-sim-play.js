@@ -14,6 +14,7 @@ import {
   cross, foresee, getShotQuality, grabBall, launch, pickPass, playPass, runAerial, shoot, takeBall
 } from './match-sim-ball.js';
 import { isFacingKeeper, runKeeper, runLineSaver, runRush, watchRush } from './match-sim-keeper.js';
+import { getFinishSpot, getStallSpot, runStall } from './match-sim-rare.js';
 import { ARM_SPEED, callFoul, checkOut, RELEASE } from './match-sim-rules.js';
 import {
   canDodge, dodge, getDodgeTurn, isDodging, playScramble, runFirstTouch, runRunner, runScramble, runSupport, startScramble,
@@ -141,6 +142,7 @@ function clearDanger(m, p) {
 }
 
 function runCarrier(m, p) {
+  if (!p.kick && runStall(m, p, rollBall)) return;
   const { ball, draw } = m;
   const { side } = p;
   const direction = getDirection(m, side);
@@ -275,6 +277,7 @@ function runShoulders(m) {
 /** O bote: pode dar em falta, bola espirrada, roubada ou drible. */
 function runTackle(m) {
   const { ball, draw, owner, presser } = m;
+  if (m.stall?.since) return; // no canto, quem decide é endStall
   // Na área, o zagueiro evita o pênalti quando o ataque ainda não pesa
   if (isInBox(m, owner.side, owner) && getFunds(m, owner.side) < 0.6 && draw() < 0.75) return;
   if (!presser || owner.kick || m.settle || presser.stun > 0 || presser.act || isDodging(m, owner)) return;
@@ -427,7 +430,7 @@ function hitPost(m) {
   m.quake = { side: shot.side, at: m.time, u: getU(ball), v: getV(ball), h: ball.h };
   report(m, 'post', shot.side, { by: shot.by, take: isBar ? 'bar' : 'post' });
   // Num chute quase paralelo à linha, a bola pode tocar longe da trave: aí ela só volta para o campo
-  const isBeside = isBar || Math.abs(getV(ball) - shot.v) < 14;
+  const isBeside = isBar || Math.abs(getV(ball) - shot.v) < 10;
   const isOut = draw() < 0.45 && isBeside;
   ball.x = getU(ball) + getV(ball) - direction * 5;
   const speedU = isOut ? direction * 5 : -direction * (4 + draw() * 5);
@@ -439,9 +442,16 @@ function hitPost(m) {
   m.shot = null;
 }
 
+/** Passos depois da hora prevista em que a finalização deixa de valer. */
+const SHOT_LIMIT = 45;
+
 /** Finalização no ar. */
 function runShot(m) {
   const { ball, shot } = m;
+  if (m.time > shot.at + SHOT_LIMIT) {
+    m.shot = null; // desviada no caminho: vira bola solta
+    return;
+  }
   if (tryBlock(m)) return;
   const { outcome, side, style } = shot;
   const direction = getDirection(m, side);
@@ -524,10 +534,9 @@ function moveFreeBall({ ball }) {
 
 /** Bola solta: finalização no ar, bola alta na área ou disputa. */
 function runFreeBall(m) {
-  const { shot } = m;
   runAerial(m);
   if (m.owner || m.phase) return;
-  if (shot) runShot(m);
+  if (m.shot) runShot(m);
   else if (!m.aerial) contestBall(m);
 }
 
@@ -561,12 +570,14 @@ function movePlayer(m, p, chasers) {
   } else if (aerial && (p === aerial.attacker || p === aerial.defender)) {
     const { spot, attacker, at } = aerial;
     const left = Math.max(1, at - time - 4);
-    const place = { x: spot.x - getDirection(m, attacker.side) * 12, z: spot.z + (p === attacker ? -10 : 12) };
+    let place = { x: spot.x - getDirection(m, attacker.side) * 12, z: spot.z + (p === attacker ? -10 : 12) };
+    if (aerial.finish) place = p === attacker ? getFinishSpot(m, aerial) : { x: place.x - getDirection(m, p.side) * 34, z: spot.z + 52 };
     goTo(m, p, place, clamp((getDistance(p, spot) / left) * 1.15, 2, 6.2), 0.4);
   } else if (chasers.has(p)) {
     goTo(m, p, chasers.get(p), p.burstUntil > time ? 7.4 : 6, 0.5);
   } else if (!p.n) {
-    goTo(m, p, getKeeperSpot(m, p), 3.6, 0.08);
+    const spot = getKeeperSpot(m, p);
+    goTo(m, p, spot, getDistance(p, spot) > 170 ? 6.6 : 3.6, 0.08); // quem subiu à área volta correndo
   } else if (hold && p.side !== hold.keeper.side && getDistance(p, hold.keeper) < 150) {
     // Abre espaço para o goleiro repor
     const { keeper } = hold;
@@ -576,6 +587,8 @@ function movePlayer(m, p, chasers) {
     const { keeper } = hold;
     const sign = getV(p) < CENTER ? -1 : 1;
     goTo(m, p, toSpot(getU(keeper) + direction * 170, CENTER + sign * 110), 4.2, 0.08);
+  } else if (m.stall && getStallSpot(m, p)) {
+    goTo(m, p, getStallSpot(m, p), 5.4, 0.12, getAngle(p, m.stall.p));
   } else if (p === presser && owner) {
     const isNear = getDistance(p, ball) < 90;
     const spot = isNear
@@ -593,6 +606,7 @@ function movePlayer(m, p, chasers) {
 export function runPlay(m) {
   if (m.owner && m.hold) runHold(m);
   watchRush(m);
+  if (m.stall && m.stall.p !== m.owner) m.stall = null;
   const isFree = !m.owner && !m.players.some(isKicking) && !m.shot;
   const chasers = isFree ? getChasers(m) : new Map();
   if (m.owner && !m.hold) choosePresser(m);

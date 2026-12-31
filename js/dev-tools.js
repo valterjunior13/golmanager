@@ -312,12 +312,17 @@ function mountPreviewVisor(isNeutral = false) {
   startPreviewField();
 }
 
-/** Lances que a bancada procura numa partida: o letreiro de js/match-field.js e, depois dos dois-pontos, o tipo de gol. */
+/** Lances que a bancada procura numa partida: o letreiro de js/match-field.js e, depois dos dois-pontos, o tipo
+ * de gol ou de cena e o lance raro que a partida deve provocar (`wish`, em js/match-sim-core.js). */
 const FIELD_MOMENTS = [
   ['goal', 'Gol'], ['goal:chip', 'Gol de Cavadinha'], ['goal:keeper_error', 'Frango'], ['goal:cutback', 'Gol: Passe p/ Trás'],
   ['goal:one_two', 'Gol: Tabela'], ['goal:scramble', 'Gol: Bate-Rebate'],
   ['save', 'Defesa'], ['woodwork', 'Bola na Trave'], ['line', 'Tirada na Linha'], ['wide', 'Chute p/ Fora'],
   ['corner', 'Escanteio'], ['throwIn', 'Lateral'], ['goalKick', 'Tiro de Meta'], ['freeKick', 'Falta'], ['penalty', 'Pênalti'],
+  ['goal:volley:volley', 'Gol de Voleio'], ['goal:diving_header:dive', 'Gol de Peixinho'],
+  ['goal:bicycle:bike', 'Gol de Bicicleta'], ['goal:own_goal:own', 'Gol Contra'], ['corner::shortCorner', 'Escanteio Curto'],
+  ['keeper_up::keeperUp', 'Goleiro na Área'], ['stall::stall', 'Bola Presa no Canto'], ['advantage::advantage', 'Lei da Vantagem'],
+  ['yellow_card::protest', 'Cartão com Reclamação'], ['care:medic:medic', 'Atendimento'], ['care:stretcher:stretcher', 'Maca'],
   ['yellow_card', 'Cartão Amarelo'], ['red_card', 'Expulsão'], ['fulltime', 'Fim de Jogo']
 ];
 const MAX_SEEK_MATCHES = 120;
@@ -325,11 +330,11 @@ const MAX_SEEK_MATCHES = 120;
 const SEEK_LEAD = 150;
 let previewLastPlay = null;
 
-function createPreviewField(tactic, seed) {
+function createPreviewField(tactic, seed, wish = null) {
   const st = bridge.getState();
   const [home, away] = [devState.visor.homeId, devState.visor.awayId].map(id => getClubById(st, Number(id)));
   const session = createLiveMatchSession(home ?? st.clubs[0], away ?? st.clubs[1], { userSide: 'home', initialTactic: tactic });
-  return { session, field: createMatchField(session, { seed }) };
+  return { session, field: createMatchField(session, { seed, wish }) };
 }
 
 /** Faz o campo andar no visor da bancada, sem parar no intervalo. */
@@ -349,12 +354,13 @@ function startPreviewField(tactic = 'equilibrado') {
 
 /** Procura o lance em partidas seguidas e mostra a primeira que o tem, pouco antes dele. */
 function showPreviewMoment(id) {
-  const [name, kind] = id.split(':');
-  const isFound = ({ note } = {}) => note?.name === name && (!kind || note.kind === kind);
+  const [name, kind, wish] = id.split(':');
+  const isFound = ({ note } = {}) => note?.name === name && (!kind || [note.kind, note.take].includes(kind));
   previewLastPlay = null;
   const start = Math.floor(Math.random() * 1e9);
   for (let i = 0; i < MAX_SEEK_MATCHES; i++) {
-    const { field } = createPreviewField('equilibrado', start + i);
+    const { field } = createPreviewField('equilibrado', start + i, wish);
+    const { origin } = field.save(); // a sessão sorteia uma variação ao nascer: a segunda volta precisa da mesma
     let ticks = 0;
     while (!field.isOver()) {
       if (field.isHalftime()) field.startSecondHalf();
@@ -363,7 +369,8 @@ function showPreviewMoment(id) {
       if (isFound(field.getMoment().to)) break;
     }
     if (!isFound(field.getMoment().to)) continue;
-    const found = createPreviewField('equilibrado', start + i);
+    const session = structuredClone(origin);
+    const found = { session, field: createMatchField(session, { seed: start + i, wish }) };
     for (let left = ticks - SEEK_LEAD; left > 0; left--) {
       if (found.field.isHalftime()) found.field.startSecondHalf();
       found.field.advance(1);

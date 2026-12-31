@@ -348,6 +348,12 @@ const CHANCE_LOOKS = {
   wide: { tone: 'neutral', icon: 'chance' }
 };
 
+/** Cenas do campo que não são chance de gol. */
+const SCENE_LOOKS = {
+  advantage: { tone: 'info', icon: 'whistle' }, stall: { tone: 'warn', icon: 'clock' },
+  keeper_up: { tone: 'warn', icon: 'glove' }, care: { tone: 'info', icon: 'warning' }
+};
+
 /** Complemento do gol: fim de jogo, empate ou goleada. Nos demais gols, nenhum. */
 function getGoalExtraKey(min, { hg, ag }) {
   const isBlowout = Math.abs(hg - ag) >= 3;
@@ -370,7 +376,9 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
 
   if (ev.type === 'goal') {
     const kind = BROADCAST_TEXTS[style].goalKind[ev.kind] ? ev.kind : 'placed';
-    const text = say('goal', { lance: say(`goalKind.${kind}`) });
+    const text = ev.kind === 'own_goal'
+      ? say('ownGoal', { jogador: ev.actor })
+      : say('goal', { lance: say(`goalKind.${kind}`) });
     const extraKey = getGoalExtraKey(ev.min, { hg, ag });
     out.push({
       min: ev.min,
@@ -407,6 +415,11 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
       keepDrawSequence();
       out.push({ min: ev.min, type: 'flavor', tone: 'muted', icon: 'radio', text: say('booth') });
     }
+    return out;
+  }
+
+  if (ev.type === 'scene') {
+    out.push({ min: ev.min, type: 'scene', side: ev.side, ...SCENE_LOOKS[ev.kind], text: say(`scene.${ev.kind}`) });
     return out;
   }
 

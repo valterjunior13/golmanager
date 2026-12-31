@@ -41,8 +41,8 @@ function isThrough(m, p) {
 /** Decide se o goleiro do outro lado sai do gol. Uma vez fora, ele só volta quando a jogada acaba. */
 export function watchRush(m) {
   const { owner, hold, rush } = m;
-  if (!owner || hold || (rush && rush.on !== owner)) m.rush = null;
-  if (!owner || hold || m.rush || !isThrough(m, owner)) return;
+  if (!owner || hold || m.stall || (rush && rush.on !== owner)) m.rush = null;
+  if (!owner || hold || m.stall || m.rush || !isThrough(m, owner)) return; // no canto, ele fica no gol
   const keeper = getKeeper(m, getRival(owner.side));
   if (!keeper.act) m.rush = { keeper, on: owner };
 }

@@ -1682,7 +1682,10 @@ function playFieldMatch(tactic, seed, errors) {
   const label = `[Campo] ${tactic}, semente ${seed}`;
   let owned = 0;
   let steps = 0;
+  let isBreakSeen = false;
+  let sinceKickOff = 0;
   let last = field.getMoment().to;
+  const { ball: start, homeDirection } = last;
   while (!field.isOver() && steps < 9000) {
     if (field.isHalftime()) field.startSecondHalf();
     events.push(...field.advance(1));
@@ -1690,6 +1693,20 @@ function playFieldMatch(tactic, seed, errors) {
     const jump = Math.hypot(now.ball.x - last.ball.x, now.ball.z - last.ball.z);
     if (now.cutAt === last.cutAt && !(jump < 60)) errors.push(`${label}: a bola saltou ${Math.round(jump)} pixels no minuto ${session.minute}.`);
     if (now.attacking === 'home') owned += 1;
+    // Saída de bola: um passe rasteiro, que não vai para o ataque
+    if (sinceKickOff < 20 && Math.hypot(now.ball.x - start.x, now.ball.z - start.z) > 4) {
+      sinceKickOff += 1;
+      if (now.ball.h > 14 || (now.ball.x - start.x) * homeDirection > 60) {
+        errors.push(`${label}: a saída de bola foi um chute para a frente.`);
+        sinceKickOff = 20;
+      }
+    }
+    // Antes de 0.3 do movimento, o pé ainda não encontrou a bola
+    const isWhistled = field.isOver() || (!isBreakSeen && events.some(ev => ev.type === 'halftime'));
+    if (isWhistled && now.actors.some(actor => actor.anim === 'kick' && actor.frame < 0.3)) {
+      errors.push(`${label}: o juiz apitou com um chute armado no minuto ${session.minute}.`);
+    }
+    isBreakSeen = events.some(ev => ev.type === 'halftime');
     last = now;
     steps += 1;
   }
@@ -1897,10 +1914,14 @@ function validateVisorAndPenalties(state, errors) {
 /** Jeitos de cada lance que js/match-field.js sabe dizer. */
 const FIELD_TAKES = {
   save: ['fly', 'tip', 'block', 'catch', 'fumble'], woodwork: ['post', 'bar'], header: ['corner', 'cross'],
-  keeper_error: ['tunnel', 'slip']
+  keeper_error: ['tunnel', 'slip'], care: ['medic', 'stretcher']
 };
 /** Tipos de gol e de chance que js/match-field.js conta: cada emissora precisa de frase para todos. */
-const FIELD_GOALS = ['placed', 'long_shot', 'counter', 'header', 'penalty', 'keeper_error', 'chip', 'cutback', 'one_two', 'scramble'];
+const FIELD_GOALS = [
+  'placed', 'long_shot', 'counter', 'header', 'penalty', 'keeper_error', 'chip', 'cutback', 'one_two', 'scramble', 'volley',
+  'diving_header', 'bicycle'
+];
+const FIELD_SCENES = ['advantage', 'stall', 'keeper_up', 'care'];
 const FIELD_CHANCES = ['save', 'woodwork', 'line', 'wide'];
 
 /** Toda frase das três emissoras tem de sair inteira e a primeira de cada fila tem de valer sempre. */
@@ -1924,7 +1945,7 @@ function validateBroadcastTexts(errors) {
   walk(BROADCAST_TEXTS, 'emissoras');
   for (const style of COMMENTATOR_ORDER) {
     const texts = BROADCAST_TEXTS[style];
-    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...FIELD_CHANCES.filter(kind => !texts[kind])];
+    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind])];
     if (missing.length) errors.push(`[Narração] ${style} sem frase para: ${missing.join(', ')}.`);
   }
   validateHalftimeTalks(errors);

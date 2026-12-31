@@ -6,14 +6,15 @@
 
 /**
  * `possession`: quanto a postura soma à posse; `line`: bloco adiantado (+) ou recuado (-), em parte do campo;
- * `urgency`: de 0 a 1, quanto o time procura o gol em vez de trocar passes.
+ * `urgency`: de 0 a 1, quanto o time procura o gol em vez de trocar passes; `stall`: chance, por posse, de prender a bola no
+ * canto quando vence por um gol no fim.
  */
 const SHAPES = {
-  retranca: { possession: -0.13, line: -0.12, urgency: 0.35 },
-  contra_ataque: { possession: -0.07, line: -0.06, urgency: 1 },
-  equilibrado: { possession: 0, line: 0, urgency: 0.5 },
-  ofensivo: { possession: 0.06, line: 0.07, urgency: 0.6 },
-  tudo_ou_nada: { possession: 0.11, line: 0.14, urgency: 0.95 }
+  retranca: { possession: -0.13, line: -0.12, urgency: 0.35, stall: 0.9 },
+  contra_ataque: { possession: -0.07, line: -0.06, urgency: 1, stall: 0.75 },
+  equilibrado: { possession: 0, line: 0, urgency: 0.5, stall: 0.35 },
+  ofensivo: { possession: 0.06, line: 0.07, urgency: 0.6, stall: 0 },
+  tudo_ou_nada: { possession: 0.11, line: 0.14, urgency: 0.95, stall: 0 }
 };
 /** Quanto um time avança no espaço que o outro cede, e o peso de cada ponto de força. */
 const YIELDED_SPACE = 0.6;
@@ -24,7 +25,7 @@ const MIN_POSSESSION = 0.25;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-/** { home, away }, cada um com `possession` (as duas somam 1), `line` e `urgency`. */
+/** { home, away }, cada um com `possession` (as duas somam 1), `line`, `urgency` e `stall`. */
 export function getMatchFlow({ userSide, tactic, effH, effA, redHome = 0, redAway = 0 }) {
   const homeShape = SHAPES[userSide === 'home' ? tactic : 'equilibrado'];
   const awayShape = SHAPES[userSide === 'away' ? tactic : 'equilibrado'];
@@ -34,8 +35,10 @@ export function getMatchFlow({ userSide, tactic, effH, effA, redHome = 0, redAwa
   const possession = clamp(wanted, MIN_POSSESSION, 1 - MIN_POSSESSION);
   const getLine = (own, other, edge) => own.line - other.line * YIELDED_SPACE + edge * LINE_PER_POINT;
   return {
-    home: { possession, line: getLine(homeShape, awayShape, gap), urgency: homeShape.urgency },
-    away: { possession: 1 - possession, line: getLine(awayShape, homeShape, -gap), urgency: awayShape.urgency }
+    home: { possession, line: getLine(homeShape, awayShape, gap), urgency: homeShape.urgency, stall: homeShape.stall },
+    away: {
+      possession: 1 - possession, line: getLine(awayShape, homeShape, -gap), urgency: awayShape.urgency, stall: awayShape.stall
+    }
   };
 }
 

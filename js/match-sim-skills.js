@@ -9,7 +9,8 @@ import {
   CENTER, clamp, fromPlan, getAdvance, getAngle, getDirection, getDistance, getGoalGap, getGoalLine, getOutfielders, getRival,
   getTeam, getV, getWidth, goTo, isInBox, LENGTH, mix, report, sortByDistance, startAct, startKick, toSpot
 } from './match-sim-core.js';
-import { launch, shoot, takeBall } from './match-sim-ball.js';
+import { cross, launch, shoot, takeBall } from './match-sim-ball.js';
+import { crossFirstTime, findOwnScorer } from './match-sim-rare.js';
 
 /** Por quanto tempo um gol ainda é creditado à jogada, em passos. */
 const BUILD_TICKS = 70;
@@ -137,9 +138,18 @@ export function runFirstTouch(m, p) {
     returnPass(m, p, from);
     return true;
   }
+  if (plan === 'shortCorner') {
+    crossFirstTime(m, p, cross, shoot);
+    return true;
+  }
   m.build = { side: p.side, how: plan, until: m.time + BUILD_TICKS };
   const goal = { x: getGoalLine(m, p.side) + CENTER, z: CENTER / GROUND_TILT };
-  startKick(m, p, () => shoot(m, p), getAngle(ball, goal));
+  const strike = () => {
+    const rival = findOwnScorer(m, p.side, ball, false);
+    shoot(m, p, { rival });
+    if (m.shot.own) startAct(rival, 'block', 5, { speed: 5 / 12, until: 16 });
+  };
+  startKick(m, p, strike, getAngle(ball, goal));
   return true;
 }
 

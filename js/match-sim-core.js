@@ -77,6 +77,9 @@ export const getOutfielders = (m, side) => m.players.filter(p => p.side === side
 export const getKeeper = (m, side) => m.players.find(p => p.side === side && !p.n);
 export const sortByDistance = (list, point) => list.sort((a, b) => getDistance(a, point) - getDistance(b, point));
 
+/** O Painel Dev pediu para ver este lance? Aí ele acontece sempre que a jogada permite. */
+export const isWished = (m, name) => m.options.wish === name;
+
 /** Anota um lance da partida. js/match-field.js lê a lista, na ordem. */
 export function report(m, type, side, details = {}) {
   m.log.push({ type, side, tick: m.time, ...details });
@@ -116,7 +119,7 @@ export function createPlayer(m, side, n) {
     vx: 0, vz: 0, speed: 0, yaw: side === 'home' ? 0 : Math.PI, phase: m.draw(), anim: 'stand', frame: 0, lift: 0,
     act: null, kick: null, stun: 0, drift: m.draw() * 6, isIdle: false, isBooked: false, duel: null, dodge: null,
     freeAt: 0, // até quando não disputa a bola que acabou de soltar
-    burstUntil: -Infinity, wallUntil: -Infinity, holdingUntil: -Infinity
+    burstUntil: -Infinity, wallUntil: -Infinity, holdingUntil: -Infinity, shieldUntil: -Infinity
   };
 }
 
@@ -164,7 +167,7 @@ export function goTo(m, p, target, max = 5.4, gain = 0.06, face = null) {
 
 /**
  * Começa um gesto de `len` quadros. `speed`: quadros por passo; `until`: quando acaba; `face`: para onde olha;
- * `step` e `lift`: quadro e altura do corpo em cada passo; `then`: o que vem depois.
+ * `step` e `lift`: quadro e altura do corpo em cada passo; `then`: o que vem depois; `isDown`: está no chão, e nada o tira dali.
  */
 export function startAct(p, anim, len, options = {}) {
   p.act = { anim, len, t: 0, speed: 1, ...options };
@@ -216,6 +219,11 @@ export function pose(m, p) {
   if (p.kick) {
     p.anim = 'kick';
     p.frame = (Math.min(KICK_LEN - 1, Math.floor(p.kick.t)) + 0.5) / KICK_LEN;
+    return;
+  }
+  if (p.shieldUntil > m.time) {
+    p.anim = 'shield';
+    p.frame = (m.time * 0.03) % 1;
     return;
   }
   const isPosed = p.holdingUntil > m.time || p.wallUntil > m.time;

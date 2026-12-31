@@ -64,6 +64,21 @@ export const BROADCAST_TEXTS = {
         'uma sobra na área, depois de várias opiniões divergentes',
         'uma conclusão no meio da confusão, a única pessoa calma nela'
       ],
+      volley: [
+        'um voleio de primeira, sem deixar a bola tocar o chão',
+        'um voleio que o manual ilustra e quase ninguém executa',
+        'uma bola pega no ar, com o corpo na horizontal da elegância'
+      ],
+      diving_header: [
+        'um peixinho rasante, na altura do joelho dos outros',
+        'um mergulho de cabeça que dispensou a piscina',
+        'uma cabeçada em voo, com aterrissagem de peito'
+      ],
+      bicycle: [
+        'uma bicicleta, sem capacete e sem hesitação',
+        'um gol de bicicleta, de costas para o gol e de frente para a história',
+        'uma bicicleta executada com rigor geométrico'
+      ],
       keeper_error: [
         'um chute defensável, segundo todos, menos o goleiro',
         'uma bola que o goleiro acompanhou com educação até a rede',
@@ -98,6 +113,32 @@ export const BROADCAST_TEXTS = {
         'Goleada se desenhando em campo!',
         'O placar se alonga, e a nossa arte já pede mais espaço na tela.',
         'A vantagem é confortável para um lado e longa para o outro.'
+      ]
+    },
+    ownGoal: [
+      'Gol contra. [jogador] desvia para a própria rede, e o [clube] agradece por escrito. [placar].',
+      '[jogador], do [rival], acerta o gol errado com uma precisão rara. [placar].',
+      'Infelicidade de [jogador]: a bola bate nele e entra. Gol para o [clube]. [placar].'
+    ],
+    scene: {
+      advantage: [
+        'O árbitro viu a falta e mandou seguir. Vantagem para o [clube].',
+        'Lei da vantagem aplicada: o [clube] segue com a bola.',
+        'Falta no [clube], mas a jogada continua. O cartão, se houver, fica para depois.'
+      ],
+      stall: [
+        '[jogador] leva a bola ao canto e administra o resultado, que é o nome educado da cera.',
+        'O [clube] descobre a bandeirinha de escanteio e se apaixona por ela.',
+        '[jogador] protege a bola no canto. O relógio joga pelo [clube].'
+      ],
+      keeper_up: [
+        'O goleiro do [clube] sobe para o escanteio. É a matemática do desespero.',
+        'Todos na área, inclusive o goleiro do [clube]. O gol dele ficou sem ninguém.'
+      ],
+      care: [
+        '[jogador] fica no chão, e o atendimento é autorizado.',
+        { take: 'medic', text: 'O médico atende [jogador], que por enquanto conversa com o joelho.' },
+        { take: 'stretcher', text: 'A maca entra para buscar [jogador]. Ele volta em seguida, segundo a tradição.' }
       ]
     },
     save: [
@@ -279,6 +320,21 @@ export const BROADCAST_TEXTS = {
         'bate, rebate, bate, e alguém lembrou de chutar',
         'confusão digna de fila de estacionamento, e a bola entrou'
       ],
+      volley: [
+        'voleio de comercial de chuteira, sem precisar de dublê',
+        'pegou no ar igual quem salva copo caindo da mesa',
+        'voleio tão bonito que o zagueiro pediu o link'
+      ],
+      diving_header: [
+        'peixinho com nota dez dos jurados e zero respingo',
+        'se jogou de cabeça na oportunidade, literalmente',
+        'mergulho digno de quem viu promoção no fundo da piscina'
+      ],
+      bicycle: [
+        'BICICLETA, chat! Sem rodinha e sem as mãos',
+        'bicicleta parcelada em doze vezes de puro talento',
+        'deu uma pedalada no ar, e a entrega chegou no ângulo'
+      ],
       keeper_error: [
         'frangaço histórico — a bola pediu licença e entrou mansa',
         'bola que passou por um goleiro em modo avião',
@@ -313,6 +369,32 @@ export const BROADCAST_TEXTS = {
         'Já virou passeio — pode chamar o intervalo técnico!',
         'Alguém confere se o outro time ainda está conectado.',
         'O placar pediu para sair no print sozinho.'
+      ]
+    },
+    ownGoal: [
+      'GOL CONTRA! [jogador] fez questão de participar da festa do [clube]. [placar].',
+      '[jogador] errou de lado no aplicativo, e o [clube] ganhou frete grátis. [placar].',
+      'Artilheiro improvável: [jogador], do [rival], marca a favor do [clube]. [placar].'
+    ],
+    scene: {
+      advantage: [
+        'Falta? Teve. Mas o juiz deslizou para cima e mandou seguir. Bola do [clube].',
+        'Vantagem para o [clube]: o juiz visualizou e não respondeu.',
+        'Segue o baile! O cartão ficou salvo nos rascunhos.'
+      ],
+      stall: [
+        '[jogador] estacionou a bola no canto e foi buscar o tíquete.',
+        'CERA PREMIUM: o [clube] alugou a bandeirinha até o fim do jogo.',
+        '[jogador] abraçou o cantinho. O chat do [rival] está em chamas.'
+      ],
+      keeper_up: [
+        'O goleiro do [clube] largou o posto e foi para a área! Alguém tranca o gol dele!',
+        'GOLEIRO NA ÁREA, chat! O [clube] ativou o modo tudo ou print.'
+      ],
+      care: [
+        '[jogador] caiu e abriu chamado no suporte técnico.',
+        { take: 'medic', text: 'O médico chegou em [jogador] e já perguntou se tentou desligar e ligar de novo.' },
+        { take: 'stretcher', text: '[jogador] pediu carro por aplicativo, e veio a maca. Daqui a pouco ele volta correndo.' }
       ]
     },
     save: [
@@ -493,6 +575,21 @@ export const BROADCAST_TEXTS = {
         'A ÁREA VIROU LIQUIDAÇÃO, E ELE SAIU COM A MELHOR PEÇA',
         'BATEU NUM, BATEU NOUTRO, SOBROU E ESTUFOU'
       ],
+      volley: [
+        'PEGOU NO AR, DE VOLEIO, ANTES QUE A BOLA PENSASSE EM CAIR',
+        'VOLEIO DE FAZER POEIRA LEVANTAR NO RADINHO',
+        'SOLTOU A PERNA NO VENTO E A BOLA FOI JUNTO'
+      ],
+      diving_header: [
+        'VOOU DE PEIXINHO, MERGULHOU NO VERDE E SAIU COM O GOL NA BOCA',
+        'DE PEIXINHO, OUVINTE, RASPANDO O NARIZ NA GRAMA',
+        'SE ATIROU FEITO MANJUBA NA REDE'
+      ],
+      bicycle: [
+        'DE BICICLETA, MEU POVO, SUBIU NA GARUPA DO VENTO',
+        'BICICLETOU NO AR E DESCEU A LADEIRA DA GLÓRIA',
+        'PEDALOU NAS NUVENS E ENTREGOU A ENCOMENDA NA REDE'
+      ],
       keeper_error: [
         'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO',
         'A BOLA PASSOU DEVAGAR, DEU BOA NOITE AO GOLEIRO E ENTROU',
@@ -527,6 +624,32 @@ export const BROADCAST_TEXTS = {
         'Goleada se desenhando em campo!',
         'O PLACAR NÃO CABE MAIS NO MEU PAPEL! MANDA OUTRO CADERNO!',
         'É GOL ATRÁS DE GOL, E O OPERADOR JÁ GASTOU A VINHETA!'
+      ]
+    },
+    ownGoal: [
+      'GOL CONTRA, OUVINTE! [JOGADOR] MANDOU PARA A PRÓPRIA REDE, E QUEM GRITA É O [CLUBE]! [placar]!',
+      'ENTROU! E FOI [JOGADOR], DO [RIVAL], QUEM EMPURROU! O [clube] recebe de presente! [placar]!',
+      'TROCOU O ENDEREÇO DA ENCOMENDA! [JOGADOR] entrega o gol ao [clube]! [placar]!'
+    ],
+    scene: {
+      advantage: [
+        'TEVE FALTA, MAS O HOMEM DE PRETO ABRIU OS BRAÇOS! Segue o [clube]!',
+        'VANTAGEM, VANTAGEM, VANTAGEM! O [clube] continua com a bola, ouvinte!',
+        'O JUIZ MANDOU TOCAR O BARCO! O cartão ficou no bolso, esperando a parada.'
+      ],
+      stall: [
+        '[JOGADOR] ESCONDEU A BOLA NO CANTINHO E SENTOU EM CIMA DO RELÓGIO!',
+        'É CERA, É CERA, É CERA DE DAR BRILHO EM ASSOALHO! O [clube] prende a bola no canto!',
+        '[JOGADOR] FEZ DA BANDEIRINHA A SUA CASA, E NÃO ABRE A PORTA!'
+      ],
+      keeper_up: [
+        'LÁ VEM O GOLEIRO DO [CLUBE] PARA A ÁREA! SEGURA O CORAÇÃO, OUVINTE!',
+        'ABANDONOU A CASA! O goleiro do [clube] atravessou o campo para cabecear!'
+      ],
+      care: [
+        '[JOGADOR] FICOU NO CHÃO, E A TORCIDA PRENDEU A RESPIRAÇÃO!',
+        { take: 'medic', text: 'ENTRA O DOUTOR COM A MALETA! [JOGADOR] recebe o atendimento.' },
+        { take: 'stretcher', text: 'LÁ VEM A MACA, OUVINTE! [JOGADOR] sai carregado, mas já avisou que volta.' }
       ]
     },
     save: [
