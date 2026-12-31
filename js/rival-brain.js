@@ -62,7 +62,7 @@ const [CLOSED, COUNTER, EVEN, OPEN, ALL_OUT] = TACTICS_ORDER.map((_, level) => l
 export const isOpenTactic = tacticId => LEVEL[tacticId] >= OPEN;
 
 /** Número de 0 a 1 que depende só da partida e do assunto. */
-function getChance(seed, topic) {
+export function getChance(seed, topic) {
   let n = (Math.imul(seed + 1, 374761393) + Math.imul(topic + 7, 668265263)) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;

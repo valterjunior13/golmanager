@@ -85,6 +85,7 @@ import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-
 import { ALL_IN, ALL_IN_RULES, isAllInSpent } from './all-in.js';
 import { createMatchSim } from './match-sim.js';
 import { EVEN_FLOW } from './match-flow.js';
+import { ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, getShownAttributes } from './attributes.js';
 import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
@@ -451,10 +452,45 @@ function validateClubReplacementStrength(errors) {
     const st = structuredClone(base);
     const res = injectClubIntoExistingState(st, payload, 5, { newStrength });
     const club = st.clubs.find(c => c.id === 5);
+    validateClubAttributes([club], errors, 'Oficina');
     if (!res.ok || club.name !== 'Clube Trocado' || club.str !== expected || club.baseStr !== expected || others(st) !== others(base)) {
       errors.push(`[Oficina] Trocar clube com nova força ${newStrength} deixou força ${club.str} (esperado ${expected}) ou mexeu em outro clube.`);
     }
   });
+}
+
+/** Em todo clube, os cinco atributos existem, ficam de 1 a 99 e têm média igual à força, também como aparecem na tela. */
+function validateClubAttributes(clubs, errors, label) {
+  const hasStrengthMean = (values, str) => values.length === ATTRIBUTES.length && values.every(value => value >= 1 && value <= 99) &&
+    Math.abs(values.reduce((sum, value) => sum + value, 0) / values.length - str) < 1e-6;
+  clubs.forEach(club => {
+    if (!hasStrengthMean(club.attrs || [], club.str) || !hasStrengthMean(getShownAttributes(club).map(({ value }) => value), club.str)) {
+      errors.push(`[Atributos] ${label}: ${club.name} tem [${club.attrs}] e força ${club.str}.`);
+    }
+  });
+}
+
+function validateAttributeRules(errors) {
+  Object.entries(TACTIC_PULL).forEach(([id, pull]) => {
+    if (pull.length !== ATTRIBUTES.length || pull.reduce((sum, value) => sum + value, 0) !== 0) errors.push(`[Atributos] A postura ${id} não soma zero.`);
+  });
+  Object.keys(RIVAL_STYLES).forEach(id => {
+    const total = Object.values(STYLE_TACTICS[id] || {}).reduce((sum, share) => sum + share, 0);
+    if (Math.abs(total - 1) > 1e-9) errors.push(`[Atributos] O estilo ${id} usa ${total} das posturas, e não 1.`);
+  });
+
+  // Save da v18, sem atributos, e save com atributos defeituosos ou fora da média
+  const base = createNewUniverse(null, { needsClubSelection: false });
+  const old = structuredClone(base);
+  old.saveVersion = 18;
+  old.clubs.forEach(club => delete club.attrs);
+  const migrated = migrateState(old);
+  if (JSON.stringify(migrated.clubs.map(({ str, attrs }) => [str, attrs])) !== JSON.stringify(base.clubs.map(({ str, attrs }) => [str, attrs]))) {
+    errors.push('[Atributos] Migrar um save da v18 mudou a força ou não deu os atributos de nascença.');
+  }
+  const broken = structuredClone(base);
+  [[1, 2], 'x', [NaN, 1, 1, 1, 1], [99, 99, 99, 99, 99], [500, -80, 0, 0, 0], null].forEach((attrs, i) => { broken.clubs[i].attrs = attrs; });
+  validateClubAttributes(migrateState(broken).clubs, errors, 'save com defeito');
 }
 
 function validateCustomSvgAndLeagueUpload(errors) {
@@ -2503,6 +2539,8 @@ export function runDiagnostics(seasons = 50) {
   validateRetiredCrestOptions(errors);
   validateClubKits(simState, errors);
   validateClubReplacementStrength(errors);
+  validateAttributeRules(errors);
+  validateClubAttributes(simState.clubs, errors, 'universo novo');
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
   const careerStats = validateCareerSystem(errors);
@@ -2550,6 +2588,7 @@ export function runDiagnostics(seasons = 50) {
     advanceToNextSeason(simState);
     validateDivisionsIntegrity(simState, errors, `${s}->${s + 1}`);
     validateClubBadges(simState, errors, `${s}->${s + 1}`);
+    validateClubAttributes(simState.clubs, errors, `virada ${s}->${s + 1}`);
   }
 
   const finalAvgStr = getAverageStrengthsByDiv(simState);

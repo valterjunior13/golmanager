@@ -26,6 +26,7 @@ import {
   compactCareerForStorage
 } from './career.js';
 import { convertOldGear } from './broadcast.js';
+import { createAttributes, normalizeAttributes, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
 let unreadableSaveDetected = false;
@@ -157,6 +158,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
       div: c.div,
       str: c.str,
       baseStr: c.str,
+      attrs: createAttributes({ id: idx, str: c.str }),
       rankPoints: (DIVISIONS_CONFIG.length - 1 - c.div) * 180 + (c.str - 45) * 4,
       prevRankPos: idx + 1,
 
@@ -258,7 +260,7 @@ export function injectClubIntoExistingState(state, clubPayload, targetClubId, op
   else delete target.kits;
 
   if (hasNewStrength) {
-    target.str = clean.str;
+    setClubStrength(target, clean.str);
     target.baseStr = clean.str;
   }
 
@@ -831,13 +833,21 @@ export function migrateState(raw) {
   if (version < 18) {
     migrated.gazetteStories = { current: null, log: [] };
     version = 18;
+    migrated.saveVersion = 18;
+  }
+
+  // Migração v18 -> v19 (Sprint 20.1 — v1.38.0: cinco atributos por clube, com média igual à força)
+  if (version < 19) {
+    // Nada a converter aqui: normalizeAttributes, logo abaixo, dá a cada clube os atributos do estilo dele
+    version = 19;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
-  // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza state.career em qualquer importação
+  // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos e state.career em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
     migrated.clubs = migrated.clubs.map(({ kits, ...c }) => ({
       ...c,
+      attrs: normalizeAttributes(c),
       crest: sanitizeCrestObject(c.crest),
       ...pickClubKits({ kits })
     }));

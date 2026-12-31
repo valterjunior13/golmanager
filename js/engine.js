@@ -19,6 +19,7 @@ import {
   SPECIAL_WEEKS
 } from './config.js';
 import { ALL_IN, getAllInEffect, isAllInSpent, updateAllIn } from './all-in.js';
+import { setClubStrength } from './attributes.js';
 import { isOpenTactic, thinkRival } from './rival-brain.js';
 
 // Cache O(1) para busca de clube por ID (sem mutar o objeto state)
@@ -1846,10 +1847,10 @@ export function advanceToNextSeason(state) {
     }
 
     nextStr += (Math.random() - ENGINE_CONFIG.annualNoiseOffset) * ENGINE_CONFIG.annualNoiseSpread;
-    club.str = Math.max(
+    setClubStrength(club, Math.max(
       ENGINE_CONFIG.minStrength,
       Math.min(ENGINE_CONFIG.maxStrength, Math.round(nextStr))
-    );
+    ));
   }
 
   state.year += 1;

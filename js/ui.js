@@ -20,6 +20,7 @@ import {
   renderTextWithIcons
 } from './icons.js';
 import { renderManualModalHtml } from './manuals.js';
+import { getShownAttributes } from './attributes.js';
 import {
   COMMENTATOR_STYLES,
   COMMENTATOR_ORDER
@@ -2025,6 +2026,26 @@ export function setProfileGamesFilter(state, clubId, filter) {
   if (section && club) section.innerHTML = renderClubSeasonHtml(state, club);
 }
 
+/** Os cinco atributos do clube no Perfil; o risco na barra marca a força, que é a média deles. */
+function renderClubAttributesHtml(club) {
+  return `
+    <section class="club-attributes" style="--club-strength:${club.str}%">
+      <div class="club-attributes-head">
+        <h3 class="card-title">Atributos</h3>
+        <span>A força <strong class="num">${club.str}</strong> é a média dos cinco</span>
+      </div>
+      <div class="club-attributes-list">
+        ${getShownAttributes(club).map(({ name, summary, value }) => `
+          <div class="club-attribute" title="${summary}">
+            <span>${name}</span>
+            <div class="club-attribute-bar ${value > club.str ? 'is-high' : ''}"><i style="width:${value}%"></i></div>
+            <strong class="num">${value}</strong>
+          </div>`).join('')}
+      </div>
+      <p>Por enquanto, só para ver: o efeito nas partidas chega na próxima versão.</p>
+    </section>`;
+}
+
 export function openClubModal(state, clubId) {
   const club = getClubById(state, clubId);
   if (!club) return;
@@ -2075,6 +2096,8 @@ export function openClubModal(state, clubId) {
         <span>${uf ? BRAZIL_STATES[uf].name : 'Sem estado'}</span>
       </div>
     </div>
+
+    ${renderClubAttributesHtml(club)}
 
     <section class="club-season" id="clubSeasonSection">${renderClubSeasonHtml(state, club)}</section>
 
