@@ -115,7 +115,7 @@ export function createPlayer(m, side, n) {
   const [advance, width] = FORMATION[n];
   return {
     ...fromPlan(m, side, clamp(advance * 0.8, 0.02, 0.46), width),
-    side, n, look: getLook(side, n),
+    side, n, look: getLook(side, n), role: n, // `role`: lugar no time, que muda quando ele cobre um expulso
     vx: 0, vz: 0, speed: 0, yaw: side === 'home' ? 0 : Math.PI, phase: m.draw(), anim: 'stand', frame: 0, lift: 0,
     act: null, kick: null, stun: 0, drift: m.draw() * 6, isIdle: false, isBooked: false, duel: null, dodge: null,
     freeAt: 0, // até quando não disputa a bola que acabou de soltar
@@ -148,7 +148,8 @@ export function goTo(m, p, target, max = 5.4, gain = 0.06, face = null) {
   const dz = target.z - p.z;
   const distance = Math.hypot(dx, dz);
   p.isIdle = p.isIdle ? distance < 26 : distance < 9;
-  let pace = p.isIdle ? 0 : clamp(distance * gain, 0.9, max);
+  const top = max * (m.flow?.[p.side]?.legs ?? 1);
+  let pace = p.isIdle ? 0 : clamp(distance * gain, 0.9, top);
   if (p.stun > 0) pace *= 0.35;
   let wantedX = distance ? (dx / distance) * pace : 0;
   let wantedZ = distance ? (dz / distance) * pace : 0;
@@ -318,10 +319,10 @@ export function getKeeperSpot(m, { side }) {
 /** Onde o jogador de linha se coloca, com e sem a bola, a partir da formação, da postura e do lugar da bola. */
 export function getStation(m, p, isAttacking, ball = m.ball) {
   const { side } = p;
-  const [baseAdvance, baseWidth] = FORMATION[p.n];
+  const [baseAdvance, baseWidth] = FORMATION[p.role];
   const progress = clamp(getAdvance(m, side, ball), 0, 1);
   const { line } = m.flow[side];
-  const isForward = p.n > 3;
+  const isForward = p.role > 3;
   const place = isAttacking ? baseAdvance * 0.78 + progress * 0.64 - 0.06 : baseAdvance * 0.6 + progress * 0.52 - 0.08;
   let eager = 0;
   if (isAttacking) eager = getHunger(m, side) * 0.16;
@@ -333,8 +334,9 @@ export function getStation(m, p, isAttacking, ball = m.ball) {
     mix(baseWidth, getWidth(ball), isAttacking ? 0.14 : 0.34) + Math.cos(m.time * 0.017 + p.drift * 2) * 0.03, 0.05, 0.95
   );
   if (isAttacking && isForward && progress > 0.7) {
-    advance = Math.max(advance, 0.86 + (p.n - 4) * 0.03);
-    width = p.n === 4 ? 0.4 : 0.6;
+    const isAlone = !getOutfielders(m, side).some(mate => mate !== p && mate.role > 3);
+    advance = Math.max(advance, 0.86 + (p.role - 4) * 0.03);
+    width = isAlone ? 0.5 : p.role === 4 ? 0.4 : 0.6;
   }
   if (isAttacking) {
     // O ataque espera na altura da zaga, em vez de acampar na frente do goleiro

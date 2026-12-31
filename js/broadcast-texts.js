@@ -199,6 +199,21 @@ export const BROADCAST_TEXTS = {
       'O treinador do [clube] redesenha a equipe: agora, [tática].',
       'Novas instruções no [clube]. A postura passa a ser [tática].'
     ],
+    // No que deu o Tudo ou Nada (js/all-in.js)
+    allIn: {
+      fire: [
+        'A aposta deu certo: o [clube] encontrou o ritmo e sufoca o adversário.',
+        'O [clube] está em chamas. O [rival] não consegue sair do próprio campo.'
+      ],
+      bust: [
+        'O [clube] se desorganizou. O tudo virou quase nada, e sobra espaço para o [rival].',
+        'A ousadia cobra o preço: o [clube] perdeu a forma e se expõe a cada bola perdida.'
+      ],
+      over: [
+        'O abafa do [clube] terminou. O time volta ao plano original, com as pernas pesadas.',
+        'Fim do tudo ou nada do [clube]. Agora é administrar o que sobrou.'
+      ]
+    },
     // O time do computador trocou de postura (js/rival-brain.js)
     rival: {
       retranca: [
@@ -478,6 +493,21 @@ export const BROADCAST_TEXTS = {
       'O professor do [clube] riscou a prancheta toda e escreveu [tática] em cima.',
       'Plano novo no [clube]: [tática]. O plano velho não quis dar entrevista.'
     ],
+    // No que deu o Tudo ou Nada (js/all-in.js)
+    allIn: {
+      fire: [
+        'O [clube] ligou o turbo, e a chave quebrou dentro! Ninguém segura!',
+        'Alguém deixou o [clube] perto do fogão: o time pegou fogo!'
+      ],
+      bust: [
+        'O [clube] foi com tudo e esqueceu o resto em casa. O [rival] agradece.',
+        'Deu ruim no [clube]: metade do time atacou, a outra metade também.'
+      ],
+      over: [
+        'Acabou a pilha do [clube]. O carregador ficou no vestiário.',
+        'O [clube] desceu da montanha-russa e agora procura onde sentar.'
+      ]
+    },
     // O time do computador trocou de postura (js/rival-brain.js)
     rival: {
       retranca: [
@@ -756,6 +786,21 @@ export const BROADCAST_TEXTS = {
       'MUDOU TUDO, OUVINTE! O [clube] agora vem de [tática], e quem estava anotando joga o papel fora!',
       'TEM RECADO NOVO DO BANCO! O treinador do [clube] grita, assobia e pede [tática]!'
     ],
+    // No que deu o Tudo ou Nada (js/all-in.js)
+    allIn: {
+      fire: [
+        'PEGOU FOGO, OUVINTE! O [clube] virou um caminhão sem freio na descida!',
+        'QUE BLITZ! O [clube] não deixa o [rival] respirar!'
+      ],
+      bust: [
+        'DESANDOU! O [clube] se jogou para a frente e deixou a porta dos fundos escancarada!',
+        'AI, MEU CORAÇÃO! O [clube] se perdeu na própria correria, e o [rival] vem com campo livre!'
+      ],
+      over: [
+        'ACABOU O GÁS! O [clube] volta para o seu campo com a língua de fora!',
+        'TERMINOU A BLITZ! O [clube] agora joga com o que sobrou no tanque!'
+      ]
+    },
     // O time do computador trocou de postura (js/rival-brain.js)
     rival: {
       retranca: [

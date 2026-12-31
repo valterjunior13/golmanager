@@ -5,6 +5,7 @@
    tem sempre as mesmas decisões, e o F5 a refaz igual.
    ========================================================================== */
 
+import { isAllInActive, isAllInSpent } from './all-in.js';
 import { TACTICS_CONFIG, TACTICS_ORDER } from './config.js';
 
 /**
@@ -67,9 +68,11 @@ function getChance(seed, topic) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
+const getRivalSide = ({ userSide }) => (userSide === 'home' ? 'away' : 'home');
+
 /** A partida vista do banco do rival. */
 function readMatch(session) {
-  const isHome = session.userSide === 'away';
+  const isHome = getRivalSide(session) === 'home';
   const pick = (home, away) => (isHome ? home - away : away - home);
   return {
     lead: pick(session.hg, session.ag), edge: pick(session.homeStr, session.awayStr),
@@ -120,6 +123,7 @@ function pickLevel(session) {
   const hasNoticed = minute - seen.since >= NOTICE_MINUTES && getChance(seed, 3) < RIVAL_STYLES[style].reads;
   if (hasNoticed && isOpenTactic(seen.tactic) && lead >= 0) level = Math.min(level, COUNTER);
   if (hasNoticed && LEVEL[seen.tactic] === CLOSED && lead <= 0) level = Math.max(level, OPEN);
+  if (level === ALL_OUT && isAllInSpent(session, getRivalSide(session))) level = OPEN;
   return isShort && lead >= 0 ? Math.min(level, COUNTER) : level;
 }
 
@@ -146,6 +150,8 @@ export function thinkRival(session) {
   rival.fatigue = Math.min(100, rival.fatigue + TACTICS_CONFIG[rival.tactic].fatiguePerMin);
   if (rival.seen.tactic !== session.tactic) rival.seen = { tactic: session.tactic, since: minute };
   if (minute - rival.changedAt < MIN_BETWEEN_CHANGES || minute >= 90) return null;
+  // Aposta feita vai até o fim, a não ser que o empate já tenha vindo
+  if (isAllInActive(session, getRivalSide(session)) && readMatch(session).lead < 0) return null;
   const wanted = TACTICS_ORDER[pickLevel(session)];
   if (wanted === rival.tactic) return null;
   rival.tactic = wanted;

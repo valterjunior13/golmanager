@@ -41,6 +41,7 @@ import {
   getCupCampaign
 } from './engine.js';
 import { getCareerMatchModifiers, isPureMode } from './career.js';
+import { ALL_IN, getAllInMinutesLeft, isAllInActive, isAllInSpent } from './all-in.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import {
@@ -740,6 +741,16 @@ function renderKickoffButtonHtml(extraClass = '') {
   return `<button type="button" class="btn btn-primary ${extraClass}" data-action="live-kickoff" title="Começar partida (Espaço)">${renderIcon('play', { size: 16 })} Começar Partida</button>`;
 }
 
+/** Texto pequeno do botão da postura: o resumo dela ou, no Tudo ou Nada, quanto falta e se já foi usado. */
+function getTacticBadge(session, tacticId) {
+  const side = session.userSide;
+  if (tacticId === ALL_IN && isAllInActive(session, side)) return `Faltam ${getAllInMinutesLeft(session, side)} min`;
+  if (tacticId === ALL_IN && isAllInSpent(session, side)) return 'Já usado neste jogo';
+  return TACTICS_CONFIG[tacticId].badge;
+}
+
+const isTacticSpent = (session, tacticId) => tacticId === ALL_IN && isAllInSpent(session, session.userSide);
+
 /** A linha do pré-jogo sobre o adversário. */
 function getRivalNote(state, live) {
   const matchInfo = findFollowedMatchOnDate(state, live.dateObj);
@@ -797,7 +808,7 @@ export function renderInteractiveMatchScreen(state, live) {
         class="tactic-btn ${s.tactic === tid ? 'active' : ''} ${isVetoed ? 'is-vetoed' : ''}"
         data-action="set-live-tactic"
         data-tactic="${tid}"
-        ${tacticsDisabled || isVetoed ? 'disabled' : ''}
+        ${tacticsDisabled || isVetoed || isTacticSpent(s, tid) ? 'disabled' : ''}
         title="${isVetoed ? 'Postura vetada temporariamente por evento da temporada.' : escapeHtml(t.summary)}"
       >
         <div class="tactic-btn-top">
@@ -805,7 +816,7 @@ export function renderInteractiveMatchScreen(state, live) {
           <span class="tactic-name">${t.shortName}</span>
           ${isVetoed ? '<span class="tactic-veto-tag">Vetada</span>' : `<span class="tactic-key">${t.hotkey}</span>`}
         </div>
-        <div class="tactic-badge">${isVetoed ? 'Bloqueada neste jogo' : t.badge}</div>
+        <div class="tactic-badge">${isVetoed ? 'Bloqueada neste jogo' : getTacticBadge(s, tid)}</div>
       </button>`;
   }).join('');
 
@@ -1267,7 +1278,8 @@ export function updateLiveView(state) {
       const isVetoed = Boolean(s.vetoedTactic && s.vetoedTactic === btn.dataset.tactic);
       btn.classList.toggle('active', btn.dataset.tactic === s.tactic);
       btn.classList.toggle('is-vetoed', isVetoed);
-      btn.disabled = tacticsDisabled || isVetoed;
+      btn.disabled = tacticsDisabled || isVetoed || isTacticSpent(s, btn.dataset.tactic);
+      if (btn.dataset.tactic === ALL_IN && !isVetoed) btn.querySelector('.tactic-badge').textContent = getTacticBadge(s, ALL_IN);
     });
 
     const tacSummaryEl = document.getElementById('activeTacticSummary');

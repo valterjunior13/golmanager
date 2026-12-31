@@ -82,6 +82,9 @@ import {
   buildRoundGazette
 } from './commentary.js';
 import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { ALL_IN, ALL_IN_RULES, isAllInSpent } from './all-in.js';
+import { createMatchSim } from './match-sim.js';
+import { EVEN_FLOW } from './match-flow.js';
 import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
@@ -1043,7 +1046,8 @@ function validateTacticsBalance(errors) {
   if (eq.endFatigue > ENGINE_CONFIG.liveFatigueThreshold) {
     errors.push(`[Cansaço] Equilibrado termina acima do limite sem punição (${eq.endFatigue.toFixed(1)}%).`);
   }
-  for (let i = 0; i < rows.length; i++) {
+  // O Tudo ou Nada dura só 20 minutos, e por isso fica fora da escada
+  for (let i = 0; i < rows.length - 1; i++) {
     if (rows[i].endFatigue <= (i > 0 ? rows[i - 1].endFatigue : 0)) {
       errors.push(`[Cansaço] ${rows[i].tacticId} deveria cansar mais que a postura anterior (${rows[i].endFatigue.toFixed(1)}%).`);
     }
@@ -1101,6 +1105,35 @@ function validateRival(errors) {
     }
     executeCurrentDate(state);
   }
+}
+
+/** Tudo ou Nada: uma vez por jogo, pelo tempo certo, com a sorte combinada; e o time que cobre o expulso. */
+function validateAllIn(errors) {
+  const [home, away] = [911, 912].map(id => ({ id, name: `Clube ${id}`, abbr: 'TST', str: 74, div: 0 }));
+  const matches = 4000;
+  let fires = 0;
+  for (let i = 0; i < matches; i++) {
+    const session = createLiveMatchSession(home, away, { userSide: i % 2 ? 'home' : 'away' });
+    while (session.minute < 40) stepLiveMatchMinute(session);
+    setLiveMatchTactic(session, ALL_IN);
+    const kinds = [];
+    while (session.minute < 90) kinds.push(...stepLiveMatchMinute(session).filter(ev => ev.type === 'all_in').map(ev => ev.kind));
+    const run = session.allIn[session.userSide];
+    fires += run.isFire;
+    const isRight = run.endedAt - run.from === ALL_IN_RULES.minutes && session.tactic === 'equilibrado' && isAllInSpent(session, session.userSide)
+      && kinds.join() === `${run.isFire ? 'fire' : 'bust'},over` && setLiveMatchTactic(session, ALL_IN).blocked;
+    if (!isRight) {
+      errors.push('[Tudo ou Nada] A aposta não seguiu a regra de uma vez por jogo, pelo tempo certo.');
+      break;
+    }
+  }
+  if (Math.abs(fires / matches - ALL_IN_RULES.chance) > 0.04) errors.push(`[Tudo ou Nada] Pegou fogo em ${(100 * fires / matches).toFixed(1)}% das vezes.`);
+
+  const { state } = createMatchSim(5, {
+    getFlow: () => EVEN_FLOW, getPace: () => ({ home: 1.2, away: 1.2 }), start: { minute: 50, score: { home: 0, away: 0 }, reds: { home: 1, away: 0 } }
+  });
+  const roles = state.players.filter(p => p.side === 'home' && p.n).map(p => p.role);
+  if (![1, 2, 3].every(role => roles.includes(role))) errors.push('[Campo] Ninguém cobriu o lugar do expulso.');
 }
 
 /** Uniformes do pré-jogo: as quatro combinações valem para os dois times e o automático volta. */
@@ -1785,7 +1818,7 @@ function validateMatchField(errors) {
     return matches.reduce((sum, match) => sum + match.owned, 0) / matches.length;
   });
   // Só os extremos: com poucas partidas, posturas vizinhas se confundem
-  if (!(owned.at(-1) > owned[0] + 0.1)) errors.push('[Campo] Tudo ou Nada não fica mais com a bola que a Retranca.');
+  if (!(owned.at(-2) > owned[0] + 0.1)) errors.push('[Campo] O Ofensivo não fica mais com a bola que a Retranca.');
 
   const session = createLiveMatchSession({ id: 911, name: 'Teste', abbr: 'TST', str: 74, div: 0 }, { id: 912, name: 'Rival', abbr: 'RIV', str: 68, div: 0 }, { userSide: 'home' });
   addRival(session, { style: 'imprevisivel', need: 1, seed: 7 });
@@ -1798,6 +1831,8 @@ function validateMatchField(errors) {
   };
   play(20);
   setLiveMatchTactic(session, 'ofensivo');
+  play(50);
+  setLiveMatchTactic(session, ALL_IN);
   play(63);
   const [savedSession, savedField] = JSON.parse(JSON.stringify([session, field.save()]));
   const restored = restoreMatchField(savedSession, savedField);
@@ -2059,7 +2094,8 @@ function validateCommentaryAndGazette(state, errors) {
   });
   sess.hg = 2;
   sess.ag = 1;
-  sess.tacticMinutes.tudo_ou_nada = 35;
+  sess.tacticMinutes.tudo_ou_nada = 20;
+  sess.allIn = { home: { from: 60, isFire: true, endedAt: 80 }, away: null };
   sess.winnerId = clubA.id;
   sess.anomaly = evaluateMatchAnomaly(sess);
 
@@ -2074,6 +2110,7 @@ function validateCommentaryAndGazette(state, errors) {
     { type: 'yellow_card', side: 'away', min: 41, actor: 'Diego' },
     { type: 'red_card', side: 'away', min: 58, actor: 'Bruno' },
     { type: 'tactic_change', side: 'home', min: 60, tacticId: 'contra_ataque' },
+    ...['fire', 'bust', 'over'].map(kind => ({ type: 'all_in', kind, side: 'home', min: 62 })),
     ...TACTICS_ORDER.map(tacticId => ({ type: 'rival_tactic', side: 'away', min: 62, tacticId })),
     { type: 'tactical_hint', side: 'home', min: 65, code: 'early_all_out' },
     { type: 'halftime', min: 45 },
@@ -2472,6 +2509,7 @@ export function runDiagnostics(seasons = 50) {
   const liveStats = validateLiveEngineAndTactics(errors);
   const tacticsBenchmark = validateTacticsBalance(errors);
   validateRival(errors);
+  validateAllIn(errors);
   const preMatchOk = validatePreMatch(errors);
   const liveScoreboardOk = validateLiveScoreboard(errors);
   const brazilMapOk = validateBrazilMap(simState, errors);

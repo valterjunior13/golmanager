@@ -303,7 +303,7 @@ export function evaluateMatchAnomaly(session) {
   const userEliminated = Boolean(session.isKnockout) && !userWon;
   const tm = session.tacticMinutes || {};
 
-  if ((tm.tudo_ou_nada || 0) >= 28 && userWon) {
+  if (session.allIn?.[session.userSide]?.isFire && (tm.tudo_ou_nada || 0) >= 12 && userWon) {
     return {
       code: 'suicidal_genius',
       label: 'Loucura Genial',
@@ -352,6 +352,10 @@ const CHANCE_LOOKS = {
 const SCENE_LOOKS = {
   advantage: { tone: 'info', icon: 'whistle' }, stall: { tone: 'warn', icon: 'clock' },
   keeper_up: { tone: 'warn', icon: 'glove' }, care: { tone: 'info', icon: 'warning' }
+};
+
+const ALL_IN_LOOKS = {
+  fire: { tone: 'warn', icon: 'tactic-allout' }, bust: { tone: 'danger', icon: 'warning' }, over: { tone: 'info', icon: 'clock' }
 };
 
 /** Complemento do gol: fim de jogo, empate ou goleada. Nos demais gols, nenhum. */
@@ -437,6 +441,11 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
     const tac = TACTICS_CONFIG[ev.tacticId] || TACTICS_CONFIG.equilibrado;
     const text = say('tactic', { 'tática': tac.name });
     out.push({ min: ev.min, type: 'tactic', side: ev.side, tone: 'info', icon: 'clipboard', text });
+    return out;
+  }
+
+  if (ev.type === 'all_in') {
+    out.push({ min: ev.min, type: 'tactic', side: ev.side, ...ALL_IN_LOOKS[ev.kind], text: say(`allIn.${ev.kind}`) });
     return out;
   }
 

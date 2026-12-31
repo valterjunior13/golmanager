@@ -27,7 +27,8 @@ const SAVE_TEXTS = { fumble: 'QUASE UM FRANGO!', tip: 'NA PONTA DOS DEDOS!', blo
 const POST_TEXTS = { post: 'NA TRAVE!!', bar: 'NO TRAVESSAO!' };
 const TAG_TEXTS = {
   wide: 'PRA FORA!', corner: 'ESCANTEIO', throwIn: 'LATERAL', goalKick: 'TIRO DE META', freeKick: 'FALTA',
-  penalty: 'PENALTI!', advantage: 'SEGUE O JOGO!', stall: 'BOLA PRESA NO CANTO:', keeper_up: 'GOLEIRO NA AREA:', care: 'ATENDIMENTO:'
+  penalty: 'PENALTI!', advantage: 'SEGUE O JOGO!', stall: 'BOLA PRESA NO CANTO:', keeper_up: 'GOLEIRO NA AREA:', care: 'ATENDIMENTO:',
+  fire: 'PEGOU FOGO:', bust: 'DESANDOU:'
 };
 /** Uniformes de quem não é jogador nem juiz. A maca usa a cor do calção. */
 const STAFF_KITS = { medic: ['#f8fafc', '#1e3a8a'], stretcher: ['#f8fafc', '#f97316'] };

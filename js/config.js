@@ -189,12 +189,13 @@ export const TACTICS_CONFIG = {
     shortName: 'Tudo ou Nada',
     icon: '🔥',
     hotkey: '5',
-    badge: 'ATA ▲▲ | DEF ▼▼ | Fôlego ▼',
-    summary: 'Abafa total! Dispara o volume ofensivo, mas cansa rápido e escancara a defesa. Arma para o fim do jogo.',
-    atkMult: 1.75,
-    oppAtkMult: 1.70,
+    badge: '1 vez por jogo | 20 min',
+    summary: 'Faca de dois gumes, uma vez por jogo e por 20 minutos: o time pode pegar fogo e virar, ou desandar e levar uma goleada. Depois, joga exposto até o fim.',
+    // Média dos dois desfechos, para a calculadora. Em jogo, valem os números de js/all-in.js
+    atkMult: 2.52,
+    oppAtkMult: 2.58,
     counterBonus: 0,
-    fatiguePerMin: 2.00,
+    fatiguePerMin: 1.20,
     riskLevel: 5
   }
 };
@@ -224,8 +225,8 @@ export const ENGINE_CONFIG = {
 
   // Motor minuto a minuto (Tela de Partida do clube acompanhado)
   liveFatigueThreshold: 45,
-  liveFatigueAtkPenaltyMax: 0.28,
-  liveFatigueDefPenaltyMax: 0.25,
+  liveFatigueAtkPenaltyMax: 0.14,
+  liveFatigueDefPenaltyMax: 0.125,
   liveChanceMultiplier: 3.1,
   liveYellowCardProbPerMin: 0.014,
   liveRedCardProbPerMin: 0.0005,

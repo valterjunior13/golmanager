@@ -6,7 +6,7 @@
 
 import { FIELD, GOAL, GROUND_TILT, WALL_LEFT, WALL_RIGHT } from './visor-ground.js';
 import {
-  CENTER, clamp, FORMATION, fromPlan, getAngle, getDirection, getDistance, getGoalGap, getGoalLine, getJump,
+  CENTER, clamp, FORMATION, fromPlan, getAdvance, getAngle, getDirection, getDistance, getGoalGap, getGoalLine, getJump,
   getKeeper, getKeeperSpot, getOutfielders, getRival, getStation, getU, getUp, getV, goTo, GRAVITY, HOLD_HANDS, isInBox, isKicking,
   mix, move, pose, poseCheer, putInHands, report, runKick, sortByDistance, startAct, startKick, toSpot
 } from './match-sim-core.js';
@@ -81,18 +81,18 @@ export function stopPlay(m, type, side, u, v, { victim = null } = {}) {
 
 /** Lugar de cada um na saída de bola, no próprio campo. */
 const getKickOffSpot = (m, p) => {
-  const [advance, width] = FORMATION[p.n];
+  const [advance, width] = FORMATION[p.role];
   return fromPlan(m, p.side, clamp(advance * 0.8, 0.09, 0.44), width);
 };
 
 /** Saída de bola: um atacante rola para trás, para o meio ou a defesa, e às vezes para o companheiro ao lado. */
 function planKickOff(m, phase) {
   const players = getOutfielders(m, phase.side);
-  phase.kicker = players.find(p => p.n === (m.draw() < 0.5 ? 4 : 5)) ?? phase.kicker;
+  phase.kicker = players.find(p => p.role === (m.draw() < 0.5 ? 4 : 5)) ?? players.find(p => p.role > 3) ?? phase.kicker;
   const mates = players.filter(p => p !== phase.kicker);
-  const middle = mates.filter(p => p.n === 3);
-  const backs = mates.filter(p => p.n < 3);
-  const beside = mates.filter(p => p.n > 3);
+  const middle = mates.filter(p => p.role === 3);
+  const backs = mates.filter(p => p.role < 3);
+  const beside = mates.filter(p => p.role > 3);
   const luck = m.draw();
   const order = luck < 0.6 ? [middle, backs, beside] : luck < 0.88 ? [backs, middle, beside] : [beside, middle, backs];
   const group = order.find(list => list.length) ?? [];
@@ -171,6 +171,13 @@ export function callFoul(m, by, on, { isStall = false } = {}) {
 
 const whistle = m => startAct(m.referee, 'whistle', 10, { speed: 0.6, until: 26 });
 
+/** Com um a menos, um atacante recua para o lugar do zagueiro ou do meio-campista que saiu. */
+function coverFor(m, { side, role }) {
+  if (role > 3) return;
+  const [forward] = getOutfielders(m, side).filter(p => p.role > 3).sort((a, b) => getAdvance(m, side, a) - getAdvance(m, side, b));
+  if (forward) forward.role = role;
+}
+
 /** O expulso sai andando pela lateral mais perto, e o time segue com um a menos. */
 function sendOff(m, p) {
   if (!m.players.includes(p)) return;
@@ -181,6 +188,7 @@ function sendOff(m, p) {
   p.exit = toSpot(clamp(getU(p), FIELD.left + 80, FIELD.right - 80), getV(p) < CENTER ? FIELD.far - 30 : FIELD.near + 60);
   m.leaving.push(p);
   if (m.presser === p) m.presser = null;
+  coverFor(m, p);
 }
 
 function scoreGoal(m, side) {
@@ -831,7 +839,7 @@ export function startSecondHalf(m) {
 /** Todos nos seus lugares, com a bola no meio. */
 export function kickOff(m, side) {
   m.players.forEach(p => {
-    const [advance, width] = FORMATION[p.n];
+    const [advance, width] = FORMATION[p.role];
     Object.assign(p, fromPlan(m, p.side, clamp(advance * 0.8, 0.02, 0.46), width), {
       vx: 0, vz: 0, speed: 0, stun: 0, freeAt: 0, act: null, kick: null, yaw: getDirection(m, p.side) > 0 ? 0 : Math.PI
     });
@@ -848,4 +856,5 @@ export function removePlayers(m, side, count) {
   const leaving = getOutfielders(m, side).slice(0, count);
   m.players = m.players.filter(p => !leaving.includes(p));
   m.reds[side] = count;
+  leaving.forEach(p => coverFor(m, p));
 }

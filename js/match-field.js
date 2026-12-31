@@ -26,6 +26,7 @@ const NOTES = {
   corner: { length: 50, rank: 0 }, throwIn: { length: 45, rank: 0 }, goalKick: { length: 45, rank: 0 },
   freeKick: { length: 50, rank: 0 }, penalty: { length: 70, rank: 2 }, advantage: { length: 50, rank: 1 },
   stall: { length: 70, rank: 1 }, keeper_up: { length: 80, rank: 1 }, care: { length: 80, rank: 1 },
+  fire: { length: 80, rank: 2 }, bust: { length: 80, rank: 2 },
   fulltime: { length: Infinity, rank: 9 }
 };
 const MAX_BEFORE = Math.max(...Object.values(CLIPS).map(({ before }) => before));
@@ -193,8 +194,10 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
     const lastMinute = state.isSecondHalf ? 90 : 45;
     const minute = Math.min(lastMinute, Math.floor(state.minute) + 1);
     if (session.minute < minute) {
-      const rivalChange = advanceSessionMinute(session);
-      if (rivalChange) events.push(rivalChange);
+      for (const event of advanceSessionMinute(session)) {
+        events.push(event);
+        if (event.type === 'all_in' && event.kind !== 'over') showNote(event.kind, { side: event.side, min: event.min });
+      }
       const hint = maybeEmitTacticalHint(session);
       if (hint) events.push(hint);
     }

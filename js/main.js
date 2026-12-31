@@ -67,6 +67,7 @@ import {
   publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
+import { ALL_IN } from './all-in.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { TICKS_PER_SECOND } from './match-sim.js';
 import { loadSprites } from './visor-sprites.js';
@@ -2616,6 +2617,14 @@ initDevTools({
   syncTableRound: () => syncTableRoundToLatest(state),
   findFollowedMatch: dateObj => findFollowedMatchOnDate(state, dateObj),
   showToast,
+  /** Liga o Tudo ou Nada do jogador com o destino escolhido. */
+  forceAllIn: fate => {
+    const session = uiState.live?.matchSession;
+    if (!uiState.live?.field || session.allIn?.[session.userSide] || session.tactic === ALL_IN) return false;
+    session.allInWish = fate;
+    applyLiveTacticChange(ALL_IN);
+    return true;
+  },
   /** Troca a postura do rival na partida em andamento, com a frase e a etiqueta de sempre. */
   forceRivalTactic: tacticId => {
     const live = uiState.live;

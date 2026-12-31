@@ -75,7 +75,7 @@ function getCreditScale(possession, pace, rivalLine) {
 function addCredit(m) {
   for (const side of ['home', 'away']) {
     const pace = m.pace[side];
-    m.credit[side] += (pace * getCreditScale(m.flow[side].possession, pace, m.flow[getRival(side)].line)) / m.length;
+    m.credit[side] += (pace * getCreditScale(m.flow[side].possession, pace, m.flow[getRival(side)].line) * (m.flow.clock ?? 1)) / m.length;
   }
 }
 
@@ -153,7 +153,7 @@ export function createMatchSim(seed, {
       runHalftime(m);
       return;
     }
-    m.clock += 1;
+    m.clock += m.flow.clock ?? 1; // no Tudo ou Nada, o relógio anda mais devagar
     m.minute = (m.clock / m.length) * 90;
     m.flow = getFlow(m);
     m.pace = getPace(m);

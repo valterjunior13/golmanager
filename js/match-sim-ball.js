@@ -135,7 +135,7 @@ function findShortPass(m, p, { isFree, isByHand }) {
       const reach = getDistance(ball, to);
       isHigh = reach > 430;
       const time = isHigh ? 34 + reach * 0.024 : reach / 8;
-      const run = getAdvance(m, side, mate) < 0.82 ? 26 + (mate.n > 3 ? getHunger(m, side) * 60 : 0) : 4;
+      const run = getAdvance(m, side, mate) < 0.82 ? 26 + (mate.role > 3 ? getHunger(m, side) * 60 : 0) : 4;
       to = { x: mate.x + mate.vx * time * 0.6 + direction * run, z: mate.z + mate.vz * time * 0.6 };
       to = toSpot(clamp(getU(to), FIELD.left + 40, FIELD.right - 40), clamp(getV(to), FIELD.far + 16, FIELD.near - 16));
     }
@@ -166,7 +166,7 @@ function findThroughBall(m, p, isFree, best) {
   const line = getLastLine(m, side);
   const rivals = getOutfielders(m, getRival(side));
   for (const mate of getOutfielders(m, side)) {
-    if (mate === p || mate.n < 4 || mate.stun > 0) continue;
+    if (mate === p || mate.role < 4 || mate.stun > 0) continue;
     let to = null;
     let time = 30;
     for (let i = 0; i < 3; i++) {

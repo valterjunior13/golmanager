@@ -4,6 +4,8 @@
    Módulo puro, sem DOM e sem sorteio: só lê a sessão e não muda nenhum resultado.
    ========================================================================== */
 
+import { ALL_IN_RULES, getAllIn, isAllInActive } from './all-in.js';
+
 /**
  * `possession`: quanto a postura soma à posse; `line`: bloco adiantado (+) ou recuado (-), em parte do campo;
  * `urgency`: de 0 a 1, quanto o time procura o gol em vez de trocar passes; `stall`: chance, por posse, de prender a bola no
@@ -16,6 +18,14 @@ const SHAPES = {
   ofensivo: { possession: 0.06, line: 0.07, urgency: 0.6, stall: 0 },
   tudo_ou_nada: { possession: 0.11, line: 0.14, urgency: 0.95, stall: 0 }
 };
+/**
+ * O Tudo ou Nada em andamento. `legs`: velocidade. O time que pegou fogo corre mais, e o rival se desarruma e fica para
+ * trás; o que desandou vai à frente sem ordem.
+ */
+const FIRE_SHAPE = { possession: 0, line: 0.06, urgency: 1, stall: 0 };
+const FIRE_LEGS = 1.18;
+const BURNED = { line: 0.1, legs: 0.87 };
+const BUST_SHAPE = { possession: 0, line: 0.14, urgency: 1, stall: 0 };
 /** Quanto um time avança no espaço que o outro cede, e o peso de cada ponto de força. */
 const YIELDED_SPACE = 0.6;
 const POSSESSION_PER_POINT = 0.008;
@@ -25,20 +35,35 @@ const MIN_POSSESSION = 0.25;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-/** { home, away }, cada um com `possession` (as duas somam 1), `line`, `urgency` e `stall`. */
-export function getMatchFlow({ userSide, tactic, rival, effH, effA, redHome = 0, redAway = 0 }) {
-  const getShape = side => SHAPES[(userSide === side ? tactic : userSide && rival?.tactic) || 'equilibrado'];
+/**
+ * { home, away }, cada um com `possession` (as duas somam 1), `line`, `urgency` e `stall`, e `clock`, o ritmo do relógio.
+ * Recebe a sessão da partida.
+ */
+export function getMatchFlow(session) {
+  const { userSide, tactic, rival, effH, effA, redHome = 0, redAway = 0 } = session;
+  const isBetting = side => isAllInActive(session, side);
+  const getShape = side => {
+    if (isBetting(side)) return getAllIn(session, side).isFire ? FIRE_SHAPE : BUST_SHAPE;
+    return SHAPES[(userSide === side ? tactic : userSide && rival?.tactic) || 'equilibrado'];
+  };
   const homeShape = getShape('home');
   const awayShape = getShape('away');
   const gap = effH - effA;
   const wanted = 0.5 + homeShape.possession - awayShape.possession
     + gap * POSSESSION_PER_POINT + (redAway - redHome) * POSSESSION_PER_EXPULSION;
-  const possession = clamp(wanted, MIN_POSSESSION, 1 - MIN_POSSESSION);
+  const isOnFire = side => isBetting(side) && getAllIn(session, side).isFire;
+  // Com um time pegando fogo, o domínio vem da correria: posse de referência alta descontaria o ataque dele (getFunds)
+  const possession = isOnFire('home') || isOnFire('away') ? 0.5 : clamp(wanted, MIN_POSSESSION, 1 - MIN_POSSESSION);
   const getLine = (own, other, edge) => own.line - other.line * YIELDED_SPACE + edge * LINE_PER_POINT;
+  const getSide = (side, other, line) => ({
+    line: isOnFire(other) && !isOnFire(side) ? BURNED.line : line,
+    legs: (isOnFire(side) ? FIRE_LEGS : 1) * (isOnFire(other) ? BURNED.legs : 1)
+  });
   return {
-    home: { possession, line: getLine(homeShape, awayShape, gap), urgency: homeShape.urgency, stall: homeShape.stall },
+    clock: isBetting('home') || isBetting('away') ? ALL_IN_RULES.clock : 1,
+    home: { possession, ...getSide('home', 'away', getLine(homeShape, awayShape, gap)), urgency: homeShape.urgency, stall: homeShape.stall },
     away: {
-      possession: 1 - possession, line: getLine(awayShape, homeShape, -gap), urgency: awayShape.urgency, stall: awayShape.stall
+      possession: 1 - possession, ...getSide('away', 'home', getLine(awayShape, homeShape, -gap)), urgency: awayShape.urgency, stall: awayShape.stall
     }
   };
 }
