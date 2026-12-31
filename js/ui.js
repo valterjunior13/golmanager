@@ -2035,14 +2035,15 @@ function renderClubAttributesHtml(club) {
         <span>A força <strong class="num">${club.str}</strong> é a média dos cinco</span>
       </div>
       <div class="club-attributes-list">
-        ${getShownAttributes(club).map(({ name, summary, value }) => `
+        ${getShownAttributes(club).map(({ name, summary, value, change }) => `
           <div class="club-attribute" title="${summary}">
             <span>${name}</span>
             <div class="club-attribute-bar ${value > club.str ? 'is-high' : ''}"><i style="width:${value}%"></i></div>
             <strong class="num">${value}</strong>
+            <span class="club-attribute-change num ${change > 0 ? 'is-up' : 'is-down'}">${change ? `${change > 0 ? '▲' : '▼'}${Math.abs(change)}` : ''}</span>
           </div>`).join('')}
       </div>
-      <p>Por enquanto, só para ver: o efeito nas partidas chega na próxima versão.</p>
+      <p>Cada jogo aprimora o atributo da tática usada: Ofensivo, Pontaria; Retranca, Defesa; Contra-ataque, Velocidade; Equilibrado, Psicológico; Tudo ou Nada, Garra. As setas mostram o que já mudou em relação à característica natural do clube.</p>
     </section>`;
 }
 

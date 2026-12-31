@@ -841,7 +841,8 @@ function finishLiveSimulation(options = {}) {
       ph: finalRes.ph,
       pa: finalRes.pa,
       winnerId: finalRes.winnerId,
-      events: finalRes.events
+      events: finalRes.events,
+      tacticMinutes: finalRes.tacticMinutes
     };
 
     const dateRes = executeCurrentDate(state, live.precomputed, careerMods);
@@ -1119,8 +1120,8 @@ function applyLiveTacticChange(tacticId) {
   if (!res.changed) return;
 
   playTacticSound();
-  // A barra responde na hora, sem esperar o minuto seguinte
-  live.pressure = live.field.getPressure();
+  // A barra responde na hora, sem esperar o minuto seguinte. No pré-jogo, ainda não há campo
+  if (live.field) live.pressure = live.field.getPressure();
   if (res.shouldLog) {
     const lines = narrateMatchEvent(
       {

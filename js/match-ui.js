@@ -42,6 +42,7 @@ import {
 } from './engine.js';
 import { getCareerMatchModifiers, isPureMode } from './career.js';
 import { ALL_IN, getAllInMinutesLeft, isAllInActive, isAllInSpent } from './all-in.js';
+import { getShownAttributes } from './attributes.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import {
@@ -759,6 +760,17 @@ function getRivalNote(state, live) {
   return describeRival(rival, getRivalContext(state, matchInfo));
 }
 
+/** Os cinco atributos dos dois times no pré-jogo, na ordem do placar, com o maior em destaque. */
+function renderAttributesDuelHtml(clubH, clubA) {
+  const away = getShownAttributes(clubA);
+  const pick = (own, other) => (own >= other ? `<strong class="num">${own}</strong>` : `<span class="num">${own}</span>`);
+  return `
+    <div class="prematch-attributes" id="matchAttributes">
+      ${getShownAttributes(clubH).map(({ name, summary, value }, i) => `
+        <div title="${summary}">${name}<p>${pick(value, away[i].value)}<span>×</span>${pick(away[i].value, value)}</p></div>`).join('')}
+    </div>`;
+}
+
 /** Etiqueta com a postura do rival, ao lado do nome dele. Só com a bola rolando: antes do apito, ninguém sabe. */
 function renderRivalTacticTag(live, side) {
   const { rival, userSide } = live.matchSession;
@@ -991,6 +1003,8 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="events-home">${homeEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(homeEv)}` : ''}</div>
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>
       </div>
+
+      ${isPreMatch ? renderAttributesDuelHtml(clubH, clubA) : ''}
 
       ${roundStripHtml ? `<div class="card round-strip" id="matchRoundStrip">${roundStripHtml}</div>` : ''}
 

@@ -7,6 +7,7 @@
 
 import { isAllInActive, isAllInSpent } from './all-in.js';
 import { TACTICS_CONFIG, TACTICS_ORDER } from './config.js';
+import { getSideTraits, getTacticFatigue } from './match-traits.js';
 
 /**
  * `start`: postura de saída; `risk`: minuto em que se arrisca perdendo; `close`: minuto em que se fecha vencendo;
@@ -147,7 +148,8 @@ export function addRival(session, { style, need = 0, seed = 0 }) {
 /** Um minuto do banco do rival: cansaço e, se for o caso, troca de postura. Devolve a postura nova ou null. */
 export function thinkRival(session) {
   const { rival, minute } = session;
-  rival.fatigue = Math.min(100, rival.fatigue + TACTICS_CONFIG[rival.tactic].fatiguePerMin);
+  const traits = getSideTraits(session, getRivalSide(session));
+  rival.fatigue = Math.min(100, rival.fatigue + getTacticFatigue(traits, rival.tactic, TACTICS_CONFIG[rival.tactic].fatiguePerMin));
   if (rival.seen.tactic !== session.tactic) rival.seen = { tactic: session.tactic, since: minute };
   if (minute - rival.changedAt < MIN_BETWEEN_CHANGES || minute >= 90) return null;
   // Aposta feita vai até o fim, a não ser que o empate já tenha vindo

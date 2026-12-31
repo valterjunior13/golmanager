@@ -4,6 +4,7 @@
    define com quais ele nasce. Módulo puro, sem DOM e sem Math.random.
    ========================================================================== */
 
+import { TACTICS_ORDER } from './config.js';
 import { getChance, getRivalStyle } from './rival-brain.js';
 
 /** Na ordem em que ficam em `club.attrs`. */
@@ -19,6 +20,14 @@ const MIN_VALUE = 1;
 const MAX_VALUE = 99;
 /** Diferença máxima entre dois clubes do mesmo estilo, para mais ou para menos, em cada atributo. */
 const BIRTH_SPREAD = 3;
+/** Quanto do caminho até a característica da postura o time anda em cada jogo. */
+const TRAINING_RATE = 0.04;
+/** Quanto o time volta à característica natural na virada do ano. */
+const YEAR_RETURN = 0.3;
+/** Um minuto de Tudo ou Nada, que só dura 20, vale por três das outras posturas. */
+const BET_MINUTE = 3;
+/** Quanto do uso das posturas ainda conta depois de mais um jogo ao vivo. */
+const USE_MEMORY = 0.9;
 
 /** Para onde cada postura leva os atributos, em pontos acima ou abaixo da força. Cada linha soma zero. */
 export const TACTIC_PULL = {
@@ -65,7 +74,7 @@ function roundKeepingSum(values) {
   return rounded;
 }
 
-/** Atributos de nascença: os do estilo do clube, com uma variação que depende só do `id`. */
+/** Característica natural do clube: a do estilo dele, com uma variação que depende só do `id`. É com ela que ele nasce. */
 export function createAttributes({ id, str }) {
   const tactics = Object.entries(STYLE_TACTICS[getRivalStyle(id)]);
   const values = ATTRIBUTES.map((_, i) =>
@@ -87,6 +96,49 @@ export function setClubStrength(club, strength) {
   club.attrs = normalizeAttributes(club);
 }
 
-/** Os cinco como aparecem na tela: inteiros, com a média igual à força. */
-export const getShownAttributes = club =>
-  roundKeepingSum(club.attrs).map((value, i) => ({ ...ATTRIBUTES[i], value }));
+/** Leva os atributos uma parte do caminho até o alvo, sem mudar a força. Guarda duas casas. */
+function moveAttributes(club, target, share) {
+  const moved = fitToStrength(club.attrs.map((value, i) => value + (target[i] - value) * share), club.str);
+  club.attrs = roundKeepingSum(moved.map(value => value * 100)).map(value => value / 100);
+}
+
+/** Atributos a que leva um jogo com estes minutos em cada postura. */
+function getTarget({ str }, minutes) {
+  const parts = Object.entries(minutes).map(([id, amount]) => ({ id, weight: amount * (id === 'tudo_ou_nada' ? BET_MINUTE : 1) }));
+  const total = parts.reduce((sum, { weight }) => sum + weight, 0) || 1;
+  return ATTRIBUTES.map((_, i) => str + parts.reduce((sum, { id, weight }) => sum + TACTIC_PULL[id][i] * weight, 0) / total);
+}
+
+/** A postura que o jogador mais usa no clube, ou null se ele ainda não o comandou ao vivo. `tacticUse` segue TACTICS_ORDER. */
+export function getFavoriteTactic({ tacticUse }) {
+  return tacticUse ? TACTICS_ORDER[tacticUse.indexOf(Math.max(...tacticUse))] : null;
+}
+
+/**
+ * O que um jogo ensina ao time. `minutes`: minutos em cada postura, do clube do jogador ao vivo. No jogo simulado, ele
+ * aprimora a postura que mais usa; sem histórico, e nos clubes do computador, a característica natural.
+ */
+export function trainClub(club, { minutes = null, isUser = false } = {}) {
+  if (minutes) {
+    club.tacticUse = TACTICS_ORDER.map((id, i) => Math.round((club.tacticUse?.[i] ?? 0) * USE_MEMORY + (minutes[id] ?? 0)));
+  }
+  const favorite = isUser ? getFavoriteTactic(club) : null;
+  const played = minutes ?? (favorite && { [favorite]: 1 });
+  moveAttributes(club, played ? getTarget(club, played) : createAttributes(club), TRAINING_RATE);
+}
+
+/** Virada do ano: força nova, e parte do que a tática mudou se perde. */
+export function startClubYear(club, strength) {
+  setClubStrength(club, strength);
+  moveAttributes(club, createAttributes(club), YEAR_RETURN);
+}
+
+/** Os cinco como aparecem na tela: inteiros, com a média igual à força. `change`: diferença para a característica natural. */
+export function getShownAttributes(club) {
+  const natural = createAttributes(club);
+  return roundKeepingSum(club.attrs).map((value, i) => ({ ...ATTRIBUTES[i], value, change: value - natural[i] }));
+}
+
+/** Uso das posturas vindo de um save: { tacticUse } ou {}. */
+export const pickTacticUse = ({ tacticUse }) =>
+  (Array.isArray(tacticUse) && tacticUse.length === TACTICS_ORDER.length && tacticUse.every(value => Number.isFinite(value) && value >= 0) ? { tacticUse } : {});

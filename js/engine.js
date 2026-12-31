@@ -19,7 +19,10 @@ import {
   SPECIAL_WEEKS
 } from './config.js';
 import { ALL_IN, getAllInEffect, isAllInSpent, updateAllIn } from './all-in.js';
-import { setClubStrength } from './attributes.js';
+import { startClubYear, trainClub } from './attributes.js';
+import {
+  getCounterBonus, getGritGap, getPenaltyChance, getSideTraits, getTacticFatigue, getTraitGaps, getTraits
+} from './match-traits.js';
 import { isOpenTactic, thinkRival } from './rival-brain.js';
 
 // Cache O(1) para busca de clube por ID (sem mutar o objeto state)
@@ -649,8 +652,10 @@ function buildPenaltyKickDetail(index, round, isSuddenDeath, side, scored, phAft
  * Disputa de pênaltis (5 cobranças com encerramento matemático antecipado + alternadas).
  * Mantém exatamente a calibração 76% regulares / 75% alternadas e retorna a sequência
  * cobrança a cobrança em `kicks` para reprodução no visor retrô (sem gravar no state).
+ * `traits`: atributos de cada lado; a Garra muda um pouco o acerto.
  */
-export function simulatePenalties() {
+export function simulatePenalties(traits = null) {
+  const getChance = (side, chance) => (traits ? getPenaltyChance(traits[side], chance) : chance);
   let ph = 0;
   let pa = 0;
   const kicks = [];
@@ -660,12 +665,12 @@ export function simulatePenalties() {
     const remH = 5 - i;
     const remA = 5 - i;
 
-    const scoredH = Math.random() < ENGINE_CONFIG.penaltyRegularProb;
+    const scoredH = Math.random() < getChance('home', ENGINE_CONFIG.penaltyRegularProb);
     if (scoredH) ph++;
     kicks.push(buildPenaltyKickDetail(kickIndex++, i + 1, false, 'home', scoredH, ph, pa));
     if (ph > pa + remA || pa > ph + (remH - 1)) break;
 
-    const scoredA = Math.random() < ENGINE_CONFIG.penaltyRegularProb;
+    const scoredA = Math.random() < getChance('away', ENGINE_CONFIG.penaltyRegularProb);
     if (scoredA) pa++;
     kicks.push(buildPenaltyKickDetail(kickIndex++, i + 1, false, 'away', scoredA, ph, pa));
     if (ph > pa + (remA - 1) || pa > ph + (remH - 1)) break;
@@ -673,11 +678,11 @@ export function simulatePenalties() {
 
   let round = 6;
   while (ph === pa) {
-    const scoredH = Math.random() < ENGINE_CONFIG.penaltySuddenDeathProb;
+    const scoredH = Math.random() < getChance('home', ENGINE_CONFIG.penaltySuddenDeathProb);
     if (scoredH) ph++;
     kicks.push(buildPenaltyKickDetail(kickIndex++, round, true, 'home', scoredH, ph, pa));
 
-    const scoredA = Math.random() < ENGINE_CONFIG.penaltySuddenDeathProb;
+    const scoredA = Math.random() < getChance('away', ENGINE_CONFIG.penaltySuddenDeathProb);
     if (scoredA) pa++;
     kicks.push(buildPenaltyKickDetail(kickIndex++, round, true, 'away', scoredA, ph, pa));
     round++;
@@ -686,10 +691,23 @@ export function simulatePenalties() {
   return { ph, pa, winnerSide: ph > pa ? 'home' : 'away', kicks };
 }
 
+/** Gols por ponto de força de cada lado, em casa e fora ou em campo neutro. */
+const getGoalsPerPoint = isNeutral => (isNeutral
+  ? { home: ENGINE_CONFIG.diffMultiplierNeutral, away: ENGINE_CONFIG.diffMultiplierNeutral }
+  : { home: ENGINE_CONFIG.diffMultiplierHome, away: ENGINE_CONFIG.diffMultiplierAway });
+
+/** Gols a mais ou a menos que os atributos dão a cada lado. `hasGrit`: a Garra média; ao vivo, ela entra minuto a minuto. */
+function getTraitGoals(home, away, isNeutral, hasGrit) {
+  const perPoint = getGoalsPerPoint(isNeutral);
+  const gaps = getTraitGaps(home, away, isNeutral);
+  const grit = hasGrit ? getGritGap(home, away) : 0;
+  return { home: (gaps.home + grit) * perPoint.home, away: (gaps.away - grit) * perPoint.away };
+}
+
 /**
  * Calcula as expectativas base de gols (lambdaH, lambdaA) para uma partida.
  * Compartilhado entre simulação instantânea e motor minuto a minuto.
- * Aceita `careerMods` opcional (aplicado exclusivamente ao clube comandado).
+ * Aceita `careerMods` opcional (aplicado exclusivamente ao clube comandado). `isLive`: a Garra fica para depois.
  */
 export function computeMatchBaseLambdas(
   homeClub,
@@ -697,7 +715,8 @@ export function computeMatchBaseLambdas(
   isNeutral = false,
   homeLeague = null,
   awayLeague = null,
-  careerMods = null
+  careerMods = null,
+  isLive = false
 ) {
   const formH = getClubFormBonus(homeClub.id, homeLeague);
   const formA = getClubFormBonus(awayClub.id, awayLeague || homeLeague);
@@ -733,6 +752,10 @@ export function computeMatchBaseLambdas(
       ENGINE_CONFIG.awayBaseLambda - diff * ENGINE_CONFIG.diffMultiplierAway - randNoise * ENGINE_CONFIG.awayNoiseFactor
     );
   }
+
+  const traitGoals = getTraitGoals(getTraits(homeClub), getTraits(awayClub), isNeutral, !isLive);
+  lambdaH = Math.max(ENGINE_CONFIG.minLambdaAway, lambdaH + traitGoals.home);
+  lambdaA = Math.max(ENGINE_CONFIG.minLambdaAway, lambdaA + traitGoals.away);
 
   if (modH) {
     lambdaH = Math.max(0.18, lambdaH * (Number(modH.atkMult) || 1));
@@ -781,7 +804,7 @@ export function simulateMatchResult(
     } else if (ag > hg) {
       winnerId = awayClub.id;
     } else {
-      const pens = simulatePenalties();
+      const pens = simulatePenalties({ home: getTraits(homeClub), away: getTraits(awayClub) });
       ph = pens.ph;
       pa = pens.pa;
       winnerId = pens.winnerSide === 'home' ? homeClub.id : awayClub.id;
@@ -806,7 +829,8 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
     isNeutral,
     options.homeLeague || null,
     options.awayLeague || null,
-    careerMods
+    careerMods,
+    true
   );
 
   const vetoedTactic = careerMods &&
@@ -837,6 +861,7 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
     isNeutral,
     isKnockout,
     userSide: options.userSide === 'home' || options.userSide === 'away' ? options.userSide : null,
+    traits: { home: getTraits(homeClub), away: getTraits(awayClub) },
     baseLambdaH: lambdaH,
     baseLambdaA: lambdaA,
     effH,
@@ -941,7 +966,8 @@ function getTacticEffect(session, side, tacticId, fatigue, isCounterTime) {
   // A aposta tem números próprios. Antes de o minuto virar, ela ainda não começou
   const tactic = TACTICS_CONFIG[tacticId === ALL_IN ? 'equilibrado' : tacticId] || TACTICS_CONFIG.equilibrado;
   const bet = getAllInEffect(session, side);
-  let own = (tactic.atkMult + (isCounterTime ? tactic.counterBonus : 0)) * (bet?.own ?? 1);
+  const bonus = isCounterTime ? getCounterBonus(getSideTraits(session, side), tactic.counterBonus) : 0;
+  let own = (tactic.atkMult + bonus) * (bet?.own ?? 1);
   let other = tactic.oppAtkMult * (bet?.other ?? 1);
   if (fatigue > ENGINE_CONFIG.liveFatigueThreshold) {
     const excess = (fatigue - ENGINE_CONFIG.liveFatigueThreshold) / (100 - ENGINE_CONFIG.liveFatigueThreshold);
@@ -951,10 +977,12 @@ function getTacticEffect(session, side, tacticId, fatigue, isCounterTime) {
   return { own, other };
 }
 
-/** Gols por partida que cada lado faria no ritmo de agora: força, postura, cansaço e expulsões. */
+/** Gols por partida que cada lado faria no ritmo de agora: força, atributos, postura, cansaço e expulsões. */
 export function computeMinuteLambdas(session) {
-  let lH = session.baseLambdaH;
-  let lA = session.baseLambdaA;
+  const perPoint = getGoalsPerPoint(session.isNeutral);
+  const grit = getGritGap(getSideTraits(session, 'home'), getSideTraits(session, 'away'), session);
+  let lH = session.baseLambdaH + grit * perPoint.home;
+  let lA = session.baseLambdaA - grit * perPoint.away;
 
   const { userSide } = session;
 
@@ -1045,7 +1073,7 @@ export function advanceSessionMinute(session) {
   if (!session.userSide) return [];
   const { id, fatiguePerMin } = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
   session.tacticMinutes[id] = (session.tacticMinutes[id] || 0) + 1;
-  const fatigueDelta = fatiguePerMin > 0 ? fatiguePerMin * (session.fatigueMult ?? 1) : fatiguePerMin;
+  const fatigueDelta = getTacticFatigue(getSideTraits(session, session.userSide), id, fatiguePerMin) * (session.fatigueMult ?? 1);
   session.fatigue = Math.max(0, Math.min(100, session.fatigue + fatigueDelta));
   const events = updateAllIn(session);
   const tacticId = session.rival && thinkRival(session);
@@ -1177,7 +1205,7 @@ export function resolveLiveMatchPenalties(session) {
   }
 
   if (!Array.isArray(session.penaltyKicks) || session.penaltyKicks.length === 0) {
-    const pens = simulatePenalties();
+    const pens = simulatePenalties(session.traits);
     session.ph = pens.ph;
     session.pa = pens.pa;
     session.winnerId = pens.winnerSide === 'home' ? session.homeId : session.awayId;
@@ -1234,6 +1262,7 @@ export function finalizeLiveMatch(session) {
     ph: session.ph,
     pa: session.pa,
     winnerId: session.winnerId,
+    tacticMinutes: session.userSide ? { ...session.tacticMinutes } : null,
     penaltyKicks: session.penaltyKicks ? session.penaltyKicks.map(k => ({ ...k })) : null,
     events: session.events.map(e => ({ ...e })),
     extraEvents
@@ -1523,6 +1552,7 @@ export function executeCurrentDate(state, precomputedResults = null, careerMods 
         m.played = true;
 
         applyLeagueMatchToTable(state, league, m);
+        trainClubs(state, [clubH, clubA], res);
 
         if (league.div === 0 && Math.abs(m.hg - m.ag) >= 4) {
           const w = m.hg > m.ag ? clubH : clubA;
@@ -1591,6 +1621,7 @@ export function executeCurrentDate(state, precomputedResults = null, careerMods 
       addStats(clubA.allTime, m.ag, m.hg);
       addStats(clubH.cupStats, m.hg, m.ag);
       addStats(clubA.cupStats, m.ag, m.hg);
+      trainClubs(state, [clubH, clubA], res);
 
       if (m.hg > m.ag) checkBiggestWinRecord(state, m.homeId, m.awayId, m.hg, m.ag, `Copa (${stage.name})`);
       else if (m.ag > m.hg) checkBiggestWinRecord(state, m.awayId, m.homeId, m.ag, m.hg, `Copa (${stage.name})`);
@@ -1672,6 +1703,7 @@ export function executeCurrentDate(state, precomputedResults = null, careerMods 
 
     addStats(clubH.allTime, sc.hg, sc.ag);
     addStats(clubA.allTime, sc.ag, sc.hg);
+    trainClubs(state, [clubH, clubA], res);
 
     const winner = getClubById(state, sc.winnerId);
     pushHeadline(state, `🏆 ${winner.name} levanta a SUPERCOPA NACIONAL ${state.year}!`, 'gold');
@@ -1681,6 +1713,14 @@ export function executeCurrentDate(state, precomputedResults = null, careerMods 
   }
 
   return null;
+}
+
+/** O jogo muda um pouco os atributos dos dois times. `result.tacticMinutes`: posturas do clube do jogador, se foi ao vivo. */
+function trainClubs(state, clubs, result) {
+  for (const club of clubs) {
+    const isUser = club.id === state.followedClubId;
+    trainClub(club, { isUser, minutes: isUser ? result.tacticMinutes : null });
+  }
 }
 
 /**
@@ -1847,7 +1887,7 @@ export function advanceToNextSeason(state) {
     }
 
     nextStr += (Math.random() - ENGINE_CONFIG.annualNoiseOffset) * ENGINE_CONFIG.annualNoiseSpread;
-    setClubStrength(club, Math.max(
+    startClubYear(club, Math.max(
       ENGINE_CONFIG.minStrength,
       Math.min(ENGINE_CONFIG.maxStrength, Math.round(nextStr))
     ));
@@ -1924,7 +1964,7 @@ export function inspectMatchProbabilities(homeClub, awayClub, options = {}) {
     let oppAtkMult = tac.oppAtkMult;
 
     if (tac.counterBonus > 0 && oppStr >= userStr + 3) {
-      userAtkMult += tac.counterBonus;
+      userAtkMult += getCounterBonus(getTraits(isHomeTac ? homeClub : awayClub), tac.counterBonus);
       counterBonusApplied = true;
     }
 
@@ -1945,6 +1985,8 @@ export function inspectMatchProbabilities(homeClub, awayClub, options = {}) {
     }
   }
 
+  const traitGoals = getTraitGoals(getTraits(homeClub), getTraits(awayClub), isNeutral, true);
+
   const evalLambdasForU = u => {
     const noise = u * ENGINE_CONFIG.noiseAmplitude;
     let baseH;
@@ -1956,6 +1998,8 @@ export function inspectMatchProbabilities(homeClub, awayClub, options = {}) {
       baseH = Math.max(ENGINE_CONFIG.minLambdaHome, ENGINE_CONFIG.homeBaseLambda + diff * ENGINE_CONFIG.diffMultiplierHome + noise);
       baseA = Math.max(ENGINE_CONFIG.minLambdaAway, ENGINE_CONFIG.awayBaseLambda - diff * ENGINE_CONFIG.diffMultiplierAway - noise * ENGINE_CONFIG.awayNoiseFactor);
     }
+    baseH = Math.max(ENGINE_CONFIG.minLambdaAway, baseH + traitGoals.home);
+    baseA = Math.max(ENGINE_CONFIG.minLambdaAway, baseA + traitGoals.away);
     return {
       baseH,
       baseA,

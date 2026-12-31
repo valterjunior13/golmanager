@@ -26,7 +26,7 @@ import {
   compactCareerForStorage
 } from './career.js';
 import { convertOldGear } from './broadcast.js';
-import { createAttributes, normalizeAttributes, setClubStrength } from './attributes.js';
+import { createAttributes, normalizeAttributes, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
 let unreadableSaveDetected = false;
@@ -840,14 +840,22 @@ export function migrateState(raw) {
   if (version < 19) {
     // Nada a converter aqui: normalizeAttributes, logo abaixo, dá a cada clube os atributos do estilo dele
     version = 19;
+    migrated.saveVersion = 19;
+  }
+
+  // Migração v19 -> v20 (Sprint 20.2 — v1.39.0: posturas que o jogador usa em cada clube, em tacticUse)
+  if (version < 20) {
+    // Nada a converter: o campo aparece no primeiro jogo ao vivo
+    version = 20;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
   // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos e state.career em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
-    migrated.clubs = migrated.clubs.map(({ kits, ...c }) => ({
+    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, ...c }) => ({
       ...c,
       attrs: normalizeAttributes(c),
+      ...pickTacticUse({ tacticUse }),
       crest: sanitizeCrestObject(c.crest),
       ...pickClubKits({ kits })
     }));

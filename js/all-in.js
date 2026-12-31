@@ -5,6 +5,8 @@
    destino de cada aposta sai dos números da partida, e o F5 não o muda.
    ========================================================================== */
 
+import { getFireChance, getSideTraits } from './match-traits.js';
+
 export const ALL_IN = 'tudo_ou_nada';
 
 /**
@@ -61,7 +63,7 @@ export function updateAllIn(session) {
     if (getTactic(session, side) !== ALL_IN) {
       if (run?.endedAt === null) run.endedAt = minute; // desistiu no meio
     } else if (!run) {
-      const isFire = session.allInWish ? session.allInWish === 'fire' : getFate(session, side) < ALL_IN_RULES.chance;
+      const isFire = session.allInWish ? session.allInWish === 'fire' : getFate(session, side) < getFireChance(getSideTraits(session, side), ALL_IN_RULES.chance);
       session.allIn[side] = { from: minute, isFire, endedAt: null };
     } else if (run.endedAt !== null || minute - run.from >= ALL_IN_RULES.minutes) {
       run.endedAt ??= minute;

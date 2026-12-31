@@ -5,6 +5,7 @@
    ========================================================================== */
 
 import { ALL_IN_RULES, getAllIn, isAllInActive } from './all-in.js';
+import { getLegs, getSideTraits } from './match-traits.js';
 
 /**
  * `possession`: quanto a postura soma à posse; `line`: bloco adiantado (+) ou recuado (-), em parte do campo;
@@ -57,7 +58,7 @@ export function getMatchFlow(session) {
   const getLine = (own, other, edge) => own.line - other.line * YIELDED_SPACE + edge * LINE_PER_POINT;
   const getSide = (side, other, line) => ({
     line: isOnFire(other) && !isOnFire(side) ? BURNED.line : line,
-    legs: (isOnFire(side) ? FIRE_LEGS : 1) * (isOnFire(other) ? BURNED.legs : 1)
+    legs: getLegs(getSideTraits(session, side)) * (isOnFire(side) ? FIRE_LEGS : 1) * (isOnFire(other) ? BURNED.legs : 1)
   });
   return {
     clock: isBetting('home') || isBetting('away') ? ALL_IN_RULES.clock : 1,

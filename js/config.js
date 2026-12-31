@@ -10,7 +10,7 @@ export const STORAGE_KEY = 'golmanager_save_v1';
 // O modo Só Futebol tem campeonato próprio, separado do modo Completo
 export const PURE_STORAGE_KEY = 'golmanager_save_futebol_v1';
 export const ACTIVE_MODE_KEY = 'golmanager_modo_v1';
-export const CURRENT_SAVE_VERSION = 19;
+export const CURRENT_SAVE_VERSION = 20;
 export const INITIAL_YEAR = 2027;
 
 // Divisões orientadas a dados — 4 Séries de 20 clubes, G4/Z4

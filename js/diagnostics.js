@@ -85,7 +85,10 @@ import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-
 import { ALL_IN, ALL_IN_RULES, isAllInSpent } from './all-in.js';
 import { createMatchSim } from './match-sim.js';
 import { EVEN_FLOW } from './match-flow.js';
-import { ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, getShownAttributes } from './attributes.js';
+import {
+  ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, createAttributes, getFavoriteTactic, getShownAttributes, startClubYear, trainClub
+} from './attributes.js';
+import { TACTIC_TRAIT, getFireChance, getTacticFatigue } from './match-traits.js';
 import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
@@ -473,6 +476,7 @@ function validateClubAttributes(clubs, errors, label) {
 function validateAttributeRules(errors) {
   Object.entries(TACTIC_PULL).forEach(([id, pull]) => {
     if (pull.length !== ATTRIBUTES.length || pull.reduce((sum, value) => sum + value, 0) !== 0) errors.push(`[Atributos] A postura ${id} não soma zero.`);
+    if (pull.indexOf(Math.max(...pull)) !== TACTIC_TRAIT[id]) errors.push(`[Atributos] A postura ${id} não aprimora o atributo dela.`);
   });
   Object.keys(RIVAL_STYLES).forEach(id => {
     const total = Object.values(STYLE_TACTICS[id] || {}).reduce((sum, share) => sum + share, 0);
@@ -491,6 +495,60 @@ function validateAttributeRules(errors) {
   const broken = structuredClone(base);
   [[1, 2], 'x', [NaN, 1, 1, 1, 1], [99, 99, 99, 99, 99], [500, -80, 0, 0, 0], null].forEach((attrs, i) => { broken.clubs[i].attrs = attrs; });
   validateClubAttributes(migrateState(broken).clubs, errors, 'save com defeito');
+}
+
+/** O que os jogos ensinam: a postura usada puxa o atributo dela, a força não muda, e o clube do computador fica como é. */
+function validateTraining(errors) {
+  const makeClub = () => {
+    const club = { id: 7, name: 'Clube em Treino', str: 75 };
+    return { ...club, attrs: createAttributes(club) };
+  };
+  Object.keys(TACTIC_PULL).forEach(id => {
+    const club = makeClub();
+    const trait = TACTIC_TRAIT[id];
+    const goal = club.str + TACTIC_PULL[id][trait];
+    const before = Math.abs(goal - club.attrs[trait]);
+    for (let i = 0; i < 38; i++) trainClub(club, { minutes: { [id]: 90 }, isUser: true });
+    if (Math.abs(goal - club.attrs[trait]) > before * 0.25 + 0.1 || getFavoriteTactic(club) !== id) errors.push(`[Atributos] Uma temporada em ${id} não aprimorou o time: [${club.attrs}].`);
+    const ahead = [...club.attrs];
+    trainClub(club, { isUser: true });
+    if (Math.abs(goal - club.attrs[trait]) > Math.abs(goal - ahead[trait]) + 0.02) errors.push(`[Atributos] O jogo simulado não seguiu a postura mais usada (${id}).`);
+    startClubYear(club, 78);
+    validateClubAttributes([club], errors, `ano novo depois de ${id}`);
+  });
+  const rival = makeClub();
+  for (let i = 0; i < 38; i++) trainClub(rival);
+  if (rival.attrs.some((value, i) => Math.abs(value - makeClub().attrs[i]) > 0.1)) errors.push('[Atributos] O clube do computador perdeu a característica natural.');
+
+  if (getTacticFatigue([10, 0, 0, 0, 0], 'ofensivo', 0.9) !== 0.5 || getTacticFatigue([-10, 0, 0, 0, 0], 'ofensivo', 0.9) !== 0.9) errors.push('[Atributos] O costume com o Ofensivo não mudou o cansaço como devia.');
+  if (!(getFireChance([0, 0, 0, 0, 5], 0.4) > 0.4) || getFireChance([0, 0, 0, 0, 90], 0.4) > 0.6) errors.push('[Atributos] A Garra não mudou a sorte do Tudo ou Nada como devia.');
+
+  const saved = createNewUniverse(null, { needsClubSelection: false });
+  saved.clubs[0].tacticUse = [0, 0, 10, 80, 0];
+  saved.clubs[1].tacticUse = [1, 'x'];
+  const [good, bad] = migrateState(saved).clubs;
+  if (getFavoriteTactic(good) !== 'ofensivo' || 'tacticUse' in bad) errors.push('[Atributos] O uso das posturas não passou direito pelo save.');
+}
+
+/** Pontos em 38 jogos, metade em casa, de um clube com 8 pontos a mais num atributo: nenhum pode valer bem mais que outro. */
+function validateTraitBalance(errors) {
+  const opp = { id: 912, name: 'Rival', abbr: 'RIV', str: 75, div: 0 };
+  const getPoints = trait => {
+    const user = { id: 911, name: 'Teste', abbr: 'TST', str: 75, div: 0, attrs: ATTRIBUTES.map((_, i) => (trait === null ? 75 : i === trait ? 83 : 73)) };
+    let points = 0;
+    const matches = 12000;
+    for (let i = 0; i < matches; i++) {
+      const isHome = i % 2 === 0;
+      const { result: { hg, ag } } = simulateLiveMatchFull(isHome ? user : opp, isHome ? opp : user, { userSide: isHome ? 'home' : 'away' });
+      points += hg === ag ? 1 : (hg > ag) === isHome ? 3 : 0;
+    }
+    return (points / matches) * 38;
+  };
+  const flat = getPoints(null);
+  ATTRIBUTES.forEach(({ name }, i) => {
+    const points = getPoints(i);
+    if (Math.abs(points - flat) > 3) errors.push(`[Atributos] ${name} pesa demais: ${points.toFixed(1)} pontos, contra ${flat.toFixed(1)} do time liso.`);
+  });
 }
 
 function validateCustomSvgAndLeagueUpload(errors) {
@@ -2540,6 +2598,8 @@ export function runDiagnostics(seasons = 50) {
   validateClubKits(simState, errors);
   validateClubReplacementStrength(errors);
   validateAttributeRules(errors);
+  validateTraining(errors);
+  validateTraitBalance(errors);
   validateClubAttributes(simState.clubs, errors, 'universo novo');
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
