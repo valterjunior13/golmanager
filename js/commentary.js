@@ -7,7 +7,7 @@
    Demissões e Dança das Cadeiras no jornal Jogada! e na cabine pré-jogo.
    ========================================================================== */
 
-import { BROADCAST_TEXTS, HALFTIME_TALKS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
 import {
   getClubById,
@@ -93,33 +93,11 @@ function getSponsor() {
 const PHRASES_PER_MATCH = { save: 4, wide: 3, goal: 3, woodwork: 2 };
 
 let lastPhraseTurns = null;
-let lastTakeOrder = null;
 
 /** Liga a partida à fila do jogo anterior ou, com a página recém-aberta, a um ponto que muda a cada data. */
 export function joinPhraseQueue(session, dateIndex) {
   session.phraseTurns ??= lastPhraseTurns ?? { matchNumber: dateIndex };
   lastPhraseTurns = session.phraseTurns;
-  session.takeOrder ??= lastTakeOrder ?? buildTakeOrder(dateIndex);
-  lastTakeOrder = session.takeOrder;
-}
-
-/** Cenas de cada lance, da vista há mais tempo à mais recente. O começo muda a cada data. */
-function buildTakeOrder(dateIndex) {
-  return Object.fromEntries(Object.entries(SCENE_TAKES).map(([kind, takes]) => {
-    const start = dateIndex % takes.length;
-    return [kind, [...takes.slice(start), ...takes.slice(0, start)]];
-  }));
-}
-
-/** Cena do visor para o lance: a que a frase descreve ou, se ela não descreve nenhuma, a vista há mais tempo. */
-function pickTake(session, kind, phraseTake) {
-  if (!SCENE_TAKES[kind]) return undefined;
-  // A partida salva pelo anti-F5 numa versão anterior não tem as cenas novas
-  const order = (session.takeOrder ??= buildTakeOrder(0))[kind] ??= [...SCENE_TAKES[kind]];
-  const take = phraseTake ?? order[0];
-  order.splice(order.indexOf(take), 1);
-  order.push(take);
-  return take;
 }
 
 /** Placar do intervalo, do ponto de vista do clube do jogador. */
@@ -143,19 +121,21 @@ export function getHalftimeTalk(session, styleId = 'classico') {
   return session.halftimeTalk;
 }
 
-/** Próxima frase da fila que combina com o lance, como { text } e, se houver, `take`. `path` é o caminho em BROADCAST_TEXTS, como "goalKind.header". */
-function takeTaggedPhrase(session, style, path, moment = {}) {
+/** A frase serve para este lance? `when` é uma condição; `take`, o jeito da jogada que ela descreve. */
+const fitsMoment = ({ when, take }, moment) =>
+  (!when || PHRASE_CONDITIONS[when](moment)) && (!take || !moment.take || take === moment.take);
+
+/** Próxima frase da fila que combina com o lance. `path` é o caminho em BROADCAST_TEXTS, como "goalKind.header". */
+function takePhrase(session, style, path, moment = {}) {
   const list = path.split('.').reduce((node, key) => node[key], BROADCAST_TEXTS[style]);
   const turns = session.phraseTurns ??= { matchNumber: 0 };
   let turn = turns[path] ?? turns.matchNumber * (PHRASES_PER_MATCH[path] ?? 1);
-  while (list[turn % list.length].when && !PHRASE_CONDITIONS[list[turn % list.length].when](moment)) turn += 1;
+  while (!fitsMoment(list[turn % list.length], moment)) turn += 1;
   turns[path] = turn + 1;
 
   const phrase = list[turn % list.length];
-  return phrase.text ? phrase : { text: phrase };
+  return phrase.text ?? phrase;
 }
-
-const takePhrase = (...args) => takeTaggedPhrase(...args).text;
 
 /** Preenche [clube] e afins; a marca em maiúsculas, como [CLUBE], sai em maiúsculas. */
 function fillPhrase(text, values) {
@@ -331,7 +311,7 @@ export function evaluateMatchAnomaly(session) {
     };
   }
 
-  if ((tm.retranca || 0) >= 32 && (userWon || (userDrew && !userEliminated && oppStr >= userStr + 5)) && oppChances >= 3) {
+  if ((tm.retranca || 0) >= 32 && (userWon || (userDrew && !userEliminated && oppStr >= userStr + 5)) && oppChances >= 6) {
     return {
       code: 'bus_parked_heroics',
       label: 'Muralha Improvável',
@@ -377,29 +357,27 @@ function getGoalExtraKey(min, { hg, ag }) {
 
 export function narrateMatchEvent(ev, session, styleId = 'classico') {
   const style = getStyleKey(styleId);
+  const { hg, ag } = { ...session, ...ev }; // o gol traz o placar daquele momento
   const out = [];
   const values = {
     clube: ev.side === 'home' ? session.homeName : session.awayName,
     rival: ev.side === 'home' ? session.awayName : session.homeName,
     jogador: ev.scorer ?? ev.actor,
-    placar: `${session.homeAbbr} ${session.hg} x ${session.ag} ${session.awayAbbr}`
+    placar: `${session.homeAbbr} ${hg} x ${ag} ${session.awayAbbr}`
   };
   const say = (path, extraValues) => fillPhrase(takePhrase(session, style, path, ev), { ...values, ...extraValues });
 
   if (ev.type === 'goal') {
     const kind = BROADCAST_TEXTS[style].goalKind[ev.kind] ? ev.kind : 'placed';
-    const detail = takeTaggedPhrase(session, style, `goalKind.${kind}`, ev);
-    const text = say('goal', { lance: fillPhrase(detail.text, values) });
-    const extraKey = getGoalExtraKey(ev.min, session);
+    const text = say('goal', { lance: say(`goalKind.${kind}`) });
+    const extraKey = getGoalExtraKey(ev.min, { hg, ag });
     out.push({
       min: ev.min,
       type: 'goal',
       side: ev.side,
       tone: 'goal',
       icon: 'goal',
-      text: extraKey ? `${text} ${say(`goalExtra.${extraKey}`)}` : text,
-      take: pickTake(session, kind, detail.take),
-      party: pickTake(session, 'party')
+      text: extraKey ? `${text} ${say(`goalExtra.${extraKey}`)}` : text
     });
     if (style === 'radio' && Math.random() < 0.35) {
       const sp = getSponsor();
@@ -416,14 +394,12 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
 
   if (ev.type === 'chance') {
     const kind = CHANCE_LOOKS[ev.kind] ? ev.kind : 'wide';
-    const { text, take } = takeTaggedPhrase(session, style, kind, ev);
     out.push({
       min: ev.min,
       type: 'chance',
       side: ev.side,
       ...CHANCE_LOOKS[kind],
-      text: fillPhrase(text, values),
-      take: pickTake(session, kind, take)
+      text: say(kind)
     });
 
     if (style === 'radio' && Math.random() < 0.14) {

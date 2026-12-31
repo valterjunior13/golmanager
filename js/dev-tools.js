@@ -24,7 +24,8 @@ import {
   executeCurrentDate,
   getDateTag,
   isMatchDate,
-  usesWeekCalendar
+  usesWeekCalendar,
+  createLiveMatchSession
 } from './engine.js';
 import { buildSeasonGoals } from './board-goals.js';
 import { getStateStorageStats } from './state.js';
@@ -56,7 +57,7 @@ import {
   publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
-import { getMatchFlow } from './match-flow.js';
+import { createMatchField } from './match-field.js';
 import {
   runDiagnostics,
   runTacticsBenchmark,
@@ -308,13 +309,64 @@ function mountPreviewVisor(isNeutral = false) {
     isHalftime: false,
     completed: false
   });
+  startPreviewField();
 }
 
-/** Prepara o visor para um lance de jogo (fora do modo pênaltis, que ignora lances). */
-function readyPreviewForMatchEvent() {
-  if (!previewVisorCtrl || previewInPenalties) mountPreviewVisor();
-  previewVisorCtrl?.setMatchState({ paused: false, isHalftime: false });
-  return Boolean(previewVisorCtrl);
+/** Lances que a bancada procura numa partida, pelo nome do letreiro em js/match-field.js. */
+const FIELD_MOMENTS = [
+  ['goal', 'Gol'], ['save', 'Defesa'], ['woodwork', 'Bola na Trave'], ['wide', 'Chute p/ Fora'], ['corner', 'Escanteio'],
+  ['throwIn', 'Lateral'], ['goalKick', 'Tiro de Meta'], ['freeKick', 'Falta'], ['penalty', 'Pênalti'],
+  ['yellow_card', 'Cartão Amarelo'], ['red_card', 'Expulsão'], ['fulltime', 'Fim de Jogo']
+];
+const MAX_SEEK_MATCHES = 60;
+/** Quanto antes do lance a bancada começa a mostrar, em passos. */
+const SEEK_LEAD = 150;
+let previewLastPlay = null;
+
+function createPreviewField(tactic, seed) {
+  const st = bridge.getState();
+  const [home, away] = [devState.visor.homeId, devState.visor.awayId].map(id => getClubById(st, Number(id)));
+  const session = createLiveMatchSession(home ?? st.clubs[0], away ?? st.clubs[1], { userSide: 'home', initialTactic: tactic });
+  return { session, field: createMatchField(session, { seed }) };
+}
+
+/** Faz o campo andar no visor da bancada, sem parar no intervalo. */
+function showPreviewField({ session, field }) {
+  previewVisorCtrl?.setField(field, ticks => {
+    const events = field.advance(ticks);
+    if (field.isHalftime()) field.startSecondHalf();
+    previewLastPlay = events.findLast(ev => ev.clip !== undefined) ?? previewLastPlay;
+    previewVisorCtrl?.setMatchState({ minute: session.minute, hg: session.hg, ag: session.ag });
+  });
+}
+
+function startPreviewField(tactic = 'equilibrado') {
+  previewLastPlay = null;
+  showPreviewField(createPreviewField(tactic, Math.floor(Math.random() * 1e9)));
+}
+
+/** Procura o lance em partidas seguidas e mostra a primeira que o tem, pouco antes dele. */
+function showPreviewMoment(name) {
+  previewLastPlay = null;
+  const start = Math.floor(Math.random() * 1e9);
+  for (let i = 0; i < MAX_SEEK_MATCHES; i++) {
+    const { field } = createPreviewField('equilibrado', start + i);
+    let ticks = 0;
+    while (!field.isOver()) {
+      if (field.isHalftime()) field.startSecondHalf();
+      field.advance(1);
+      ticks += 1;
+      if (field.getMoment().to.note?.name === name) break;
+    }
+    if (field.getMoment().to.note?.name !== name) continue;
+    const found = createPreviewField('equilibrado', start + i);
+    for (let left = ticks - SEEK_LEAD; left > 0; left--) {
+      if (found.field.isHalftime()) found.field.startSecondHalf();
+      found.field.advance(1);
+    }
+    showPreviewField(found);
+    return;
+  }
 }
 
 /* ==========================================================================
@@ -749,37 +801,13 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn btn-primary" data-dev-action="visor-prematch">Cabine Pré-Jogo</button>
         <button type="button" class="btn" data-dev-action="visor-opening">Abertura do Estádio</button>
         <button type="button" class="btn" data-dev-action="visor-opening" data-neutral="true">Abertura em Campo Neutro</button>
-        ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="visor-openplay" data-tactic="${id}">Corrido: Casa ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed">Gol Colocado</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="long_shot">Golaço Longe</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="header">Gol Cabeça</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="counter">Gol Contra-Atq</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="penalty">Gol Pênalti</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error">Gol Frango</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-take="one_two" data-party="slide">Tabela + Joelhos</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-take="chip" data-party="pile">Cavadinha + Montinho</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="header" data-take="corner" data-party="dance">Escanteio + Dancinha</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="keeper_error" data-take="blunder" data-party="fence">Entre as Pernas + Placas</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="placed" data-party="fence" data-side="away">Gol do Visitante + Placas</button>
-        <button type="button" class="btn" data-dev-action="visor-goal" data-kind="counter" data-party="slide" data-neutral="true">Gol em Campo Neutro</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="post">Bola na Trave</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="bar">No Travessão</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="woodwork" data-take="line">Trave e Linha</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="fly">Defesaça</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="tip">Ponta dos Dedos</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="block">Cara a Cara</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="save" data-take="catch">Segura Firme</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="wide">Chute p/ Fora</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="yellow">Cartão Amarelo</button>
-        <button type="button" class="btn btn-danger" data-dev-action="visor-event" data-ev="red">Expulsão</button>
+        ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="visor-field" data-tactic="${id}">Partida: Casa ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
+        ${FIELD_MOMENTS.map(([id, label]) => `<button type="button" class="btn" data-dev-action="visor-moment" data-moment="${id}">${label}</button>`).join('\n        ')}
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="1" data-ag="0">Intervalo: Vencendo</button>
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="0" data-ag="1">Intervalo: Perdendo</button>
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="1" data-ag="1">Intervalo: Empate</button>
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="0" data-ag="0">Intervalo: 0 a 0</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime">Fim de Jogo: Empate</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime" data-hg="2">Fim de Jogo: Vitória da Casa</button>
-        <button type="button" class="btn" data-dev-action="visor-event" data-ev="fulltime" data-hg="0">Fim de Jogo: Vitória de Fora</button>
-        <button type="button" class="btn" data-dev-action="visor-clip" data-clip="goal">Rever Gol (Replay)</button>
+        <button type="button" class="btn" data-dev-action="visor-clip" data-clip="goal">Rever Último Lance (Replay)</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="penalty">Rever Pênalti (Replay)</button>
       </div>
     </div>
@@ -1467,42 +1495,15 @@ function bindDevListeners() {
         break;
       }
 
-      case 'visor-goal': {
-        mountPreviewVisor(Boolean(actBtn.dataset.neutral));
-        if (!previewVisorCtrl) break;
-        previewVisorCtrl.triggerEvent({
-          type: 'goal',
-          side: actBtn.dataset.side ?? 'home',
-          kind: actBtn.dataset.kind || 'placed',
-          take: actBtn.dataset.take,
-          party: actBtn.dataset.party,
-          scorer: 'Gabriel',
-          min: 38
-        });
-        break;
-      }
-
-      case 'visor-event': {
-        if (!readyPreviewForMatchEvent()) break;
-        const { ev: kind, take } = actBtn.dataset;
-        if (['woodwork', 'save', 'wide'].includes(kind)) {
-          previewVisorCtrl.triggerEvent({ type: 'chance', side: kind === 'save' ? 'away' : 'home', kind, take, actor: 'Pedro', min: 44 });
-        } else if (kind === 'yellow') {
-          previewVisorCtrl.triggerEvent({ type: 'yellow_card', side: 'home', actor: 'Bruno', min: 62 });
-        } else if (kind === 'red') {
-          previewVisorCtrl.triggerEvent({ type: 'red_card', side: 'away', actor: 'Caio', min: 74 });
-        } else if (kind === 'fulltime') {
-          previewVisorCtrl.setMatchState({ hg: Number(actBtn.dataset.hg ?? 1), ag: 1 });
-          previewVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
-        }
-        break;
-      }
-
-      case 'visor-openplay': {
+      case 'visor-field':
         mountPreviewVisor();
-        previewVisorCtrl?.setMatchState({ flow: getMatchFlow({ userSide: 'home', tactic: actBtn.dataset.tactic, effH: 0, effA: 0 }) });
+        startPreviewField(actBtn.dataset.tactic);
         break;
-      }
+
+      case 'visor-moment':
+        mountPreviewVisor();
+        showPreviewMoment(actBtn.dataset.moment);
+        break;
 
       case 'visor-halftime': {
         // Cada clique mostra a conversa seguinte da fila
@@ -1518,9 +1519,8 @@ function bindDevListeners() {
       case 'visor-clip': {
         if (!previewVisorCtrl) mountPreviewVisor();
         const kick = { round: 1, side: 'home', scorer: 'Rafael', scored: true, outcome: 'goal', targetCorner: 'left', keeperDive: 'right', phAfter: 1, paAfter: 0 };
-        previewVisorCtrl?.playClip(actBtn.dataset.clip === 'penalty'
-          ? { type: 'penalty_kick', kick }
-          : { type: 'goal', side: 'home', kind: 'header', scorer: 'Gabriel', min: 38 });
+        if (actBtn.dataset.clip === 'penalty') previewVisorCtrl?.playClip({ kick });
+        else if (previewLastPlay) previewVisorCtrl?.playClip(previewLastPlay);
         break;
       }
 

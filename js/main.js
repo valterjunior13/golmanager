@@ -25,7 +25,6 @@ import {
   getClubById,
   getSortedStandings,
   setLiveMatchTactic,
-  stepLiveMatchMinute,
   resolveLiveMatchPenalties,
   finalizeLiveMatch,
   isMatchDate,
@@ -68,8 +67,8 @@ import {
   publishRoundGazette
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
-import { getMatchFlow, getPressure } from './match-flow.js';
-import { mapPlayToClip } from './visor-plays.js';
+import { createMatchField, restoreMatchField } from './match-field.js';
+import { TICKS_PER_SECOND } from './match-sim.js';
 import { loadSprites } from './visor-sprites.js';
 import { buyNextGear, chooseGear, getBroadcastLevel } from './broadcast.js';
 import { downloadTextFile } from './download.js';
@@ -282,19 +281,11 @@ function syncVisorMatchState(live) {
     minute: s.minute,
     hg: s.hg,
     ag: s.ag,
-    flow: getMatchFlow(s),
-    pressure: getPressure(live),
     speed: live.speed,
     paused: Boolean(live.paused || live.isHalftime),
     isHalftime: Boolean(live.isHalftime),
     completed: Boolean(live.completed)
   });
-}
-
-/** Leva a postura ao campo e traz de volta a Pressão que se vê nele. */
-function readPressure(live) {
-  syncVisorMatchState(live);
-  live.pressure = matchVisorCtrl?.getPressure() ?? live.pressure;
 }
 
 /** Desenha a tela de partida do começo e religa o visor. */
@@ -335,6 +326,7 @@ function mountMatchVisor(live) {
     broadcastLevel: getBroadcastLevel(state),
     channel: uiState.commentatorStyle
   });
+  matchVisorCtrl.setField(live.field, ticks => advanceLiveField(live, ticks * live.speed));
   syncVisorMatchState(live);
 
   if (s.inPenalties) {
@@ -345,8 +337,6 @@ function mountMatchVisor(live) {
     if (s.ph != null && s.pa != null) {
       const winAbbr = s.winnerId === s.homeId ? s.homeAbbr : s.awayAbbr;
       matchVisorCtrl.finishPenaltyShootout(winAbbr, s.ph, s.pa);
-    } else {
-      matchVisorCtrl.triggerEvent({ type: 'fulltime', min: 90 });
     }
   } else if (live.isPreMatch) {
     // A cabine fica no ar até o jogador começar a partida (ou clicar no visor)
@@ -485,10 +475,10 @@ function saveActiveMatchSnapshot() {
         minute: live.minute,
         paused: Boolean(live.paused),
         isHalftime: Boolean(live.isHalftime),
-        isHalfClosing: Boolean(live.isHalfClosing),
         speed: live.speed,
         precomputed: live.precomputed,
         matchSession: live.matchSession,
+        field: live.field.save(),
         kitChoice: live.kitChoice,
         keeperDraw: live.keeperDraw,
         pressure: live.pressure,
@@ -528,9 +518,19 @@ function restoreActiveMatchSnapshot() {
       clearActiveMatchSnapshot();
       return null;
     }
-    joinPhraseQueue(parsed.live.matchSession, state.dateIndex);
+    const { matchSession } = parsed.live;
+    joinPhraseQueue(matchSession, state.dateIndex);
+    let field = restoreMatchField(matchSession, parsed.live.field);
+    if (!field) {
+      // O campo não pôde ser refeito igual: segue do mesmo minuto e placar, sem os replays de antes
+      field = createMatchField(matchSession);
+      parsed.live.feed.forEach(item => {
+        if (item.play?.type !== 'penalty_kick') delete item.play;
+      });
+    }
     return {
       ...parsed.live,
+      field,
       paused: true,
       timerId: null,
       feedDirty: true,
@@ -752,25 +752,14 @@ function pushFeedLines(live, lines) {
   live.feedDirty = true;
 }
 
-/**
- * Narra o lance na lista e devolve o que o visor deve mostrar: o lance, com a cena que combina com a
- * frase. A linha principal guarda o mesmo lance, para revê-lo igual.
- */
+/** Narra o lance na lista. A linha principal guarda o trecho do campo, para revê-lo. */
 function narrateToFeed(live, ev) {
   const lines = narrateMatchEvent(ev, live.matchSession, uiState.commentatorStyle);
-  const { take, party } = lines[0] ?? {};
-  const play = take || party ? { ...ev, take, party } : ev;
-  if (lines.length > 0 && mapPlayToClip(play)) lines[0].play = play;
+  if (lines.length > 0 && ev.clip !== undefined) lines[0].play = ev;
   pushFeedLines(live, lines);
-  return play;
 }
 
-/** O relógio espera um lance revisto a pedido e, em 1x, a cena de gol ou cartão. */
-function isClockWaiting(live) {
-  return Boolean(live.clipItem || matchVisorCtrl?.isHoldingClock());
-}
-
-/** Revê no visor um lance da lista. O relógio espera: tickLiveSimulation não anda enquanto houver `clipItem`. */
+/** Revê no visor um lance da lista. O campo espera até o fim dele. */
 function watchFeedPlay(index) {
   const live = uiState.live;
   const item = live?.feed[index];
@@ -826,12 +815,13 @@ function finishLiveSimulation(options = {}) {
 
   if (live.isMatchScreen && live.matchSession) {
     const s = live.matchSession;
-    const wasSkipped = s.minute < 90 || (s.inPenalties && !options.fromPenaltyComplete);
+    const wasSkipped = !live.field.isOver() || (s.inPenalties && !options.fromPenaltyComplete);
+    const fieldEvents = live.field.finish();
     const finalRes = finalizeLiveMatch(s);
     s.anomaly = evaluateMatchAnomaly(s);
 
     const importantTypes = new Set(['goal', 'red_card', 'penalties', 'fulltime']);
-    for (const ev of finalRes.extraEvents) {
+    for (const ev of [...fieldEvents, ...finalRes.extraEvents]) {
       if (!wasSkipped || importantTypes.has(ev.type)) {
         narrateToFeed(live, ev);
       }
@@ -918,114 +908,110 @@ function finishLiveSimulation(options = {}) {
   openPendingCareerModalIfAny();
 }
 
-/** Fecha o minuto 45 (intervalo) ou 90 (pênaltis ou apito final). */
-function closeHalf(live) {
-  live.isHalfClosing = false;
-  if (live.minute < 90) {
-    live.paused = true;
-    live.isHalftime = true;
-    playWhistleSound();
-    syncVisorMatchState(live);
-    showHalftimeOnVisor(live);
-    saveActiveMatchSnapshot();
-    updateLiveView(state);
-    showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');
-    return;
-  }
+/** O juiz apitou o intervalo: a partida espera o jogador. */
+function startHalftime(live) {
+  live.paused = true;
+  live.isHalftime = true;
+  playWhistleSound();
+  syncVisorMatchState(live);
+  showHalftimeOnVisor(live);
+  saveActiveMatchSnapshot();
+  updateLiveView(state);
+  showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');
+}
 
-  const { isKnockout, hg, ag } = live.matchSession;
+/** Fim dos 90 minutos: pênaltis, no mata-mata empatado, ou apito final. */
+function endNormalTime({ matchSession: { isKnockout, hg, ag } }) {
   if (isKnockout && hg === ag) startInteractivePenaltyShootout();
   else finishLiveSimulation();
 }
 
-function tickLiveSimulation() {
-  const live = uiState.live;
-  if (!live || live.paused || live.completed || isClockWaiting(live)) return;
-  if (live.matchSession?.inPenalties) return;
-  if (live.isHalfClosing) {
-    closeHalf(live);
-    return;
-  }
+/** Som do que aconteceu em campo. Só o mais importante, quando há mais de um. */
+function playEventSound(events, userSide) {
+  const find = (type, kind) => events.find(ev => ev.type === type && (!kind || ev.kind === kind));
+  const goal = find('goal');
+  if (goal) playGoalSound(goal.side === userSide);
+  else if (find('red_card')) playCardSound(true);
+  else if (find('chance', 'woodwork')) playPostSound();
+  else if (find('chance', 'save')) playSaveSound();
+  else if (find('yellow_card')) playCardSound(false);
+}
 
-  live.minute += 1;
-
-  if (live.isMatchScreen && live.matchSession) {
+/** Leva os outros jogos da rodada até o minuto do campo. */
+function followFieldMinute(live) {
+  while (live.minute < live.matchSession.minute) {
+    live.minute += 1;
     live.goalFlash = false;
-    const s = live.matchSession;
-    const stepEvs = stepLiveMatchMinute(s);
-
-    let userScored = false;
-    let oppScored = false;
-    let hadPost = false;
-    let hadSave = false;
-    let hadYellow = false;
-    let hadRed = false;
-    let isHalftime = false;
-    const plays = [];
-
-    for (const ev of stepEvs) {
-      if (ev.type === 'goal') {
-        live.goalFlash = true;
-        if (ev.side === s.userSide) userScored = true;
-        else oppScored = true;
-      } else if (ev.type === 'chance') {
-        if (ev.kind === 'woodwork') hadPost = true;
-        else if (ev.kind === 'save') hadSave = true;
-      } else if (ev.type === 'red_card') {
-        hadRed = true;
-      } else if (ev.type === 'yellow_card') {
-        hadYellow = true;
-      } else if (ev.type === 'halftime') {
-        isHalftime = true;
-      }
-
-      plays.push(narrateToFeed(live, ev));
-    }
-    matchVisorCtrl?.playMinute(plays);
-
     advanceParallelMatchesToMinute(live, live.minute);
-    readPressure(live);
+  }
+}
 
-    if (userScored) playGoalSound(true);
-    else if (oppScored) playGoalSound(false);
-    else if (hadRed) playCardSound(true);
-    else if (hadPost) playPostSound();
-    else if (hadSave) playSaveSound();
-    else if (hadYellow) playCardSound(false);
-
-    if (isHalftime || live.minute >= 90) {
-      // Com gol ou cartão na tela, o apito espera a cena; a marca vai no snapshot, para o F5 não pular o intervalo
-      live.isHalfClosing = true;
-      if (!isClockWaiting(live)) {
-        closeHalf(live);
-        return;
-      }
-    }
-
-    saveActiveMatchSnapshot();
-    updateLiveView(state);
+/** Faz o campo andar e leva à tela o que aconteceu nele. */
+function advanceLiveField(live, ticks) {
+  const { field, matchSession } = live;
+  if (live.completed) {
+    field.advance(ticks); // só a festa de fim de jogo
     return;
   }
+  // Espera a abertura do estádio e o lance revisto a pedido
+  if (live.paused || matchSession.inPenalties || live.clipItem || matchVisorCtrl?.isInOpening()) return;
 
-  // Ao Vivo da rodada (data em que o clube do jogador não atua)
-  const anyGoal = advanceParallelMatchesToMinute(live, live.minute);
-  if (anyGoal) playGoalSound(true);
+  const events = field.advance(ticks);
+  const isNewMinute = matchSession.minute > live.minute;
+  if (!isNewMinute && !events.length && !field.isHalftime() && !field.isOver()) return;
 
-  if (live.minute >= 90) {
-    finishLiveSimulation();
+  followFieldMinute(live);
+  if (events.some(({ type }) => type === 'goal')) live.goalFlash = true;
+  events.forEach(ev => narrateToFeed(live, ev));
+  playEventSound(events, matchSession.userSide);
+  live.pressure = field.getPressure();
+  syncVisorMatchState(live);
+  if (field.isOver()) {
+    endNormalTime(live);
     return;
   }
-
+  if (field.isHalftime()) {
+    startHalftime(live);
+    return;
+  }
+  saveActiveMatchSnapshot();
   updateLiveView(state);
 }
 
+/** Com a página em segundo plano, o navegador não desenha: o campo anda por aqui. */
+function tickHiddenField(live, elapsedMs) {
+  if (document.hidden) advanceLiveField(live, (elapsedMs / 1000) * TICKS_PER_SECOND * live.speed);
+}
+
+/** Um minuto da rodada, na data em que o clube do jogador não atua. */
+function tickLiveSimulation() {
+  const live = uiState.live;
+  if (!live || live.paused || live.completed) return;
+  live.minute += 1;
+  if (advanceParallelMatchesToMinute(live, live.minute)) playGoalSound(true);
+  if (live.minute >= 90) finishLiveSimulation();
+  else updateLiveView(state);
+}
+
+/** Tempo entre dois minutos da rodada, em 1x, e entre duas conferidas da página em segundo plano. */
+const ROUND_MINUTE_MS = 160;
+const HIDDEN_CHECK_MS = 500;
+
 function restartLiveInterval() {
   stopLiveTimer();
-  if (!uiState.live || uiState.live.completed) return;
-  if (uiState.live.matchSession?.inPenalties) return;
-  const baseMs = uiState.live.isMatchScreen ? 420 : 160;
-  const ms = Math.round(baseMs / uiState.live.speed);
-  uiState.live.timerId = setInterval(tickLiveSimulation, ms);
+  const { live } = uiState;
+  if (!live || live.completed || live.matchSession?.inPenalties) return;
+  if (!live.isMatchScreen) {
+    live.timerId = setInterval(tickLiveSimulation, Math.round(ROUND_MINUTE_MS / live.speed));
+    return;
+  }
+  let last = performance.now();
+  live.timerId = setInterval(() => {
+    const now = performance.now();
+    const elapsed = now - last;
+    last = now;
+    tickHiddenField(live, elapsed);
+  }, HIDDEN_CHECK_MS);
 }
 
 function startWatchLive() {
@@ -1061,6 +1047,7 @@ function kickOffLiveMatch() {
   if (!live || !live.isPreMatch) return;
   live.isPreMatch = false;
   live.paused = false;
+  live.field = createMatchField(live.matchSession); // só agora: até aqui, cartas e postura ainda mudam a sessão
   saveActiveMatchSnapshot();
   renderMatchScreenFromTop();
   // Em 1x, a câmera desce do céu até a torcida, e o apito vem no fim; o relógio espera
@@ -1105,6 +1092,7 @@ function toggleLivePause() {
   if (live.isHalftime) {
     live.isHalftime = false;
     live.paused = false;
+    live.field.startSecondHalf();
     playWhistleSound();
   } else {
     live.paused = !live.paused;
@@ -1130,8 +1118,8 @@ function applyLiveTacticChange(tacticId) {
   if (!res.changed) return;
 
   playTacticSound();
-  // O campo e a barra respondem na hora, sem esperar o minuto seguinte
-  readPressure(live);
+  // A barra responde na hora, sem esperar o minuto seguinte
+  live.pressure = live.field.getPressure();
   if (res.shouldLog) {
     const lines = narrateMatchEvent(
       {
@@ -1855,7 +1843,6 @@ function setupEventListeners() {
           matchVisorCtrl.skipPreMatch();
           if (matchVisorCtrl.skipOpening()) break;
           if (uiState.live?.clipItem) matchVisorCtrl.stopClip();
-          else matchVisorCtrl.skipHeldScenes();
         }
         break;
 

@@ -929,7 +929,8 @@ function pickChanceKind() {
   return 'wide';
 }
 
-function computeMinuteLambdas(session) {
+/** Gols por partida que cada lado faria no ritmo de agora: força, postura, cansaço e expulsões. */
+export function computeMinuteLambdas(session) {
   let lH = session.baseLambdaH;
   let lA = session.baseLambdaA;
 
@@ -980,7 +981,7 @@ function computeMinuteLambdas(session) {
   };
 }
 
-function maybeEmitTacticalHint(session) {
+export function maybeEmitTacticalHint(session) {
   if (!session.userSide) return null;
   if (session.minute - session.lastHintMinute < 12) return null;
 
@@ -1016,23 +1017,26 @@ function maybeEmitTacticalHint(session) {
   };
 }
 
+/** Um minuto a mais no relógio da sessão, com o desgaste da postura do jogador. */
+export function advanceSessionMinute(session) {
+  session.minute += 1;
+  if (!session.userSide) return;
+  const { id, fatiguePerMin } = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
+  session.tacticMinutes[id] = (session.tacticMinutes[id] || 0) + 1;
+  const fatigueDelta = fatiguePerMin > 0 ? fatiguePerMin * (session.fatigueMult ?? 1) : fatiguePerMin;
+  session.fatigue = Math.max(0, Math.min(100, session.fatigue + fatigueDelta));
+}
+
 /**
- * Avança 1 minuto no motor ao vivo (1' até 90') e retorna os eventos estruturados do minuto.
+ * Avança 1 minuto só com os números do motor (1' até 90') e retorna os eventos do minuto. A partida do jogador
+ * é decidida em campo, em js/match-field.js; esta conta é a régua que calibra o campo e que o diagnóstico mede.
  */
 export function stepLiveMatchMinute(session) {
   if (!session || session.finished || session.inPenalties || session.minute >= 90) return [];
 
-  session.minute += 1;
+  advanceSessionMinute(session);
   const min = session.minute;
   const minuteEvents = [];
-
-  if (session.userSide) {
-    const tac = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
-    session.tacticMinutes[tac.id] = (session.tacticMinutes[tac.id] || 0) + 1;
-    const rawDelta = tac.fatiguePerMin;
-    const fatigueDelta = rawDelta > 0 ? rawDelta * (session.fatigueMult ?? 1) : rawDelta;
-    session.fatigue = Math.max(0, Math.min(100, session.fatigue + fatigueDelta));
-  }
 
   const { lH, lA } = computeMinuteLambdas(session);
   const pGoalH = 1 - Math.exp(-lH / 90);

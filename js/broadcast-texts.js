@@ -8,7 +8,8 @@
    Na abertura, [clube] é o mandante, e [rival], o visitante.
 
    Frase que só vale em certo lance vem como { when, text }; as condições ficam em PHRASE_CONDITIONS.
-   Frase de defesa, trave ou gol que descreve uma cena do visor vem como { take, text }; as cenas ficam em SCENE_TAKES.
+   Frase que descreve um jeito da jogada vem como { take, text } e só sai quando o campo mostra aquilo: defesa
+   (fly, tip, block, catch), trave (post, bar) e gol de cabeça (corner, cross). Quem diz é js/match-field.js.
    ========================================================================== */
 
 export const BROADCAST_TEXTS = {
@@ -44,7 +45,7 @@ export const BROADCAST_TEXTS = {
         'uma transição rápida, concluída antes do replay da jogada anterior'
       ],
       keeper_error: [
-        { take: 'blunder', text: 'chute rasteiro que passou por baixo do goleiro' },
+        'chute rasteiro que passou por baixo do goleiro',
         'um chute defensável, segundo todos, menos o goleiro',
         'uma bola que o goleiro acompanhou com educação até a rede'
       ],
@@ -54,10 +55,10 @@ export const BROADCAST_TEXTS = {
         'um pênalti batido com a serenidade de um cartório'
       ],
       placed: [
-        { take: 'one_two', text: 'chute colocado sem nenhuma chance de defesa' },
-        { take: 'chip', text: 'um toque preciso, longe do alcance do goleiro' },
-        { take: 'place', text: 'um chute no canto, com endereço completo' },
-        { take: 'chip', text: 'uma finalização de rara elegância' }
+        'chute colocado sem nenhuma chance de defesa',
+        'um toque preciso, longe do alcance do goleiro',
+        'um chute no canto, com endereço completo',
+        'uma finalização de rara elegância'
       ]
     },
     goalExtra: {
@@ -94,10 +95,10 @@ export const BROADCAST_TEXTS = {
       'Finalização para fora. [jogador] lamenta, e o banco do [clube] também.',
       'Sai pela linha de fundo o chute de [jogador]. Era boa a oportunidade.',
       '[jogador] tenta de primeira e erra o alvo. Tiro de meta para o [rival].',
-      'A bola de [jogador] sobe mais do que o recomendado.',
+      { when: 'over', text: 'A bola de [jogador] sobe mais do que o recomendado.' },
       'Faltou direção a [jogador]. A intenção constará em ata.',
       'O [clube] chega bem, mas [jogador] conclui sem precisão.',
-      '[jogador] arrisca, e a bola passa ao lado. O goleiro do [rival] acompanhou com os olhos.',
+      { when: 'beside', text: '[jogador] arrisca, e a bola passa ao lado. O goleiro do [rival] acompanhou com os olhos.' },
       'Tentativa ousada de [jogador]. A arquibancada devolve a bola.',
       'Por muito pouco! [jogador] bate cruzado, e ninguém do [clube] completa.'
     ],
@@ -119,8 +120,8 @@ export const BROADCAST_TEXTS = {
       '[jogador] chega depois da bola e antes do bom senso. Cartão amarelo.'
     ],
     red: [
-      'EXPULSO! [jogador] ([clube]) recebe o cartão vermelho direto! [clube] fica com 10 em campo.',
       'Vermelho para [jogador]! O [clube] terá de se reorganizar com um a menos.',
+      { when: 'straightRed', text: 'EXPULSO! [jogador] ([clube]) recebe o cartão vermelho direto! [clube] fica com 10 em campo.' },
       'A arbitragem expulsa [jogador]. O caminho até o vestiário é longo e silencioso.',
       'Está fora da partida [jogador], do [clube]. O lance não deixou margem a debate.'
     ],
@@ -231,8 +232,8 @@ export const BROADCAST_TEXTS = {
         'arrancada com a zaga adversária ainda procurando o capacete'
       ],
       keeper_error: [
-        { take: 'blunder', text: 'frangaço histórico — a bola pediu licença e entrou mansa' },
-        { take: 'daze', text: 'bola que passou por um goleiro em modo avião' },
+        'frangaço histórico — a bola pediu licença e entrou mansa',
+        'bola que passou por um goleiro em modo avião',
         'frango com farofa, e ainda sobrou para viagem'
       ],
       penalty: [
@@ -241,10 +242,10 @@ export const BROADCAST_TEXTS = {
         'cobrança no canto, e o goleiro foi buscar um lanche do outro lado'
       ],
       placed: [
-        { take: 'place', text: 'tapinha estiloso no canto, com direito a pose pra câmera' },
-        { take: 'one_two', text: 'tapa no cantinho, sem fazer barulho para não acordar a zaga' },
-        { take: 'chip', text: 'chutinho com GPS' },
-        { take: 'one_two', text: 'finalização tão bonita que o goleiro quase aplaudiu' }
+        'tapinha estiloso no canto, com direito a pose pra câmera',
+        'tapa no cantinho, sem fazer barulho para não acordar a zaga',
+        'chutinho com GPS',
+        'finalização tão bonita que o goleiro quase aplaudiu'
       ]
     },
     goalExtra: {
@@ -417,8 +418,8 @@ export const BROADCAST_TEXTS = {
         'FOI NA VENTANIA, NO EMBALO, NA DESCIDA SEM FREIO'
       ],
       keeper_error: [
-        { take: 'daze', text: 'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO' },
-        { take: 'blunder', text: 'A BOLA PASSOU DEVAGAR, DEU BOA NOITE AO GOLEIRO E ENTROU' },
+        'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO',
+        'A BOLA PASSOU DEVAGAR, DEU BOA NOITE AO GOLEIRO E ENTROU',
         'ESCORREGOU FEITO SABONETE, E O GOLEIRO FICOU COM A ESPUMA'
       ],
       penalty: [
@@ -427,10 +428,10 @@ export const BROADCAST_TEXTS = {
         'OLHOU PARA UM LADO, BATEU NO OUTRO E DEIXOU O GOLEIRO FALANDO SOZINHO'
       ],
       placed: [
-        { take: 'place', text: 'CHAPA COM AÇÚCAR NO CANTINHO, UMA PINTURA DE QUADRO PARA A HISTÓRIA DO RÁDIO' },
-        { take: 'chip', text: 'PÔS COM A MÃO, SÓ QUE COM O PÉ' },
-        { take: 'place', text: 'FOI NO CANTINHO, ONDE NEM A VASSOURA ALCANÇA' },
-        { take: 'one_two', text: 'TIROU DO GOLEIRO COM RÉGUA, ESQUADRO E COMPASSO' }
+        'CHAPA COM AÇÚCAR NO CANTINHO, UMA PINTURA DE QUADRO PARA A HISTÓRIA DO RÁDIO',
+        'PÔS COM A MÃO, SÓ QUE COM O PÉ',
+        'FOI NO CANTINHO, ONDE NEM A VASSOURA ALCANÇA',
+        'TIROU DO GOLEIRO COM RÉGUA, ESQUADRO E COMPASSO'
       ]
     },
     goalExtra: {
@@ -463,12 +464,12 @@ export const BROADCAST_TEXTS = {
       { take: 'catch', text: 'MUITA CALMA NESSA HORA! O goleiro do [rival] abraçou o chute de [jogador] e não larga mais!' }
     ],
     wide: [
-      'RASPANDO A FORQUILHA! [clube] chega em bloco, [jogador] solta o pé e a bola passa tirando tinta do travessão!',
       'PASSOU PERTO! Perto do estacionamento, mas passou perto! Era [jogador]!',
+      { when: 'over', text: 'RASPANDO A FORQUILHA! [clube] chega em bloco, [jogador] solta o pé e a bola passa tirando tinta do travessão!' },
       'PARA FORAAA! [jogador] mandou a bola visitar a família no interior!',
-      'SUBIU, SUBIU, SUBIU! Avisa a torre de controle que o chute de [jogador] está sem rota!',
+      { when: 'over', text: 'SUBIU, SUBIU, SUBIU! Avisa a torre de controle que o chute de [jogador] está sem rota!' },
       'Bateu cruzado [jogador], e a bola ATRAVESSOU A ÁREA SEM CUMPRIMENTAR NINGUÉM!',
-      'TIROU A POEIRA DO POSTE! [jogador] assusta o goleiro do [rival]!',
+      { when: 'beside', text: 'TIROU A POEIRA DO POSTE! [jogador] assusta o goleiro do [rival]!' },
       'FOI POR UM FIO DE CABELO, OUVINTE! E olha que [jogador] caprichou!',
       'O [clube] veio em bando, a bola sobrou para [jogador], E ELE CHUTOU O VENTO JUNTO!',
       'NÃO ERA HOJE, NÃO ERA AGORA! [jogador] erra o alvo, e o gandula já está correndo!',
@@ -492,8 +493,8 @@ export const BROADCAST_TEXTS = {
       'PENDUROU! [jogador], do [clube], agora joga na ponta dos pés!'
     ],
     red: [
-      'VERMELHO DIRETO! CONFUSÃO NO GRAMADO! [jogador] ([clube]) está fora do combate — drama total para o [clube] com 10 jogadores!',
       'É VERMELHO, É VERMELHO! [jogador] VAI MAIS CEDO PARA O CHUVEIRO, E O [CLUBE] QUE SE VIRE!',
+      { when: 'straightRed', text: 'VERMELHO DIRETO! CONFUSÃO NO GRAMADO! [jogador] ([clube]) está fora do combate — drama total para o [clube] com 10 jogadores!' },
       'ACABOU PARA ELE! [jogador] está fora, e o banco do [clube] está de pé, sentado e de pé de novo!',
       'SUBIU O VERMELHO! O [clube] perde [jogador], e eu perco a voz!'
     ],
@@ -581,16 +582,6 @@ export const BROADCAST_TEXTS = {
       'Tem gente ouvindo a Transatlântica dentro do estádio para saber o que está vendo!'
     ]
   }
-};
-
-/** Cenas do visor que se revezam em cada lance (js/visor-chances.js, js/visor-goals.js e js/visor-parties.js). */
-export const SCENE_TAKES = {
-  save: ['fly', 'tip', 'block', 'catch'],
-  woodwork: ['post', 'bar', 'line'],
-  placed: ['place', 'one_two', 'chip'],
-  header: ['cross', 'corner'],
-  keeper_error: ['daze', 'blunder'],
-  party: ['slide', 'pile', 'dance', 'fence']
 };
 
 /** Conversas do intervalo no visor (Sprint 16.5): uma por jogo, conforme o placar do clube do jogador. Até 40 letras por fala. */
@@ -689,6 +680,9 @@ export const HALFTIME_TALKS = {
 
 /** Lances em que uma frase { when, text } vale. Recebe o evento da partida ou a cobrança de pênalti. */
 export const PHRASE_CONDITIONS = {
+  over: ({ isOver }) => Boolean(isOver),
+  beside: ({ isOver }) => !isOver,
+  straightRed: ({ isSecondYellow }) => !isSecondYellow,
   secondHalf: ({ min }) => min > 45,
   keeperWrongSide: ({ targetCorner, keeperDive }) => targetCorner !== keeperDive,
   keeperRightSide: ({ targetCorner, keeperDive }) => targetCorner === keeperDive

@@ -80,24 +80,18 @@ import {
   evaluateMatchAnomaly,
   buildRoundGazette
 } from './commentary.js';
-import { BROADCAST_TEXTS, HALFTIME_TALKS, SCENE_TAKES, PHRASE_CONDITIONS } from './broadcast-texts.js';
+import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { cleanAscii, resolveMatchKitColors } from './visor-draw.js';
-import { FIELD, findMissingGlyphs, GOAL, GROUND_TILT } from './visor-ground.js';
+import { findMissingGlyphs } from './visor-ground.js';
 import { splitName } from './visor-letters.js';
-import { AWAY_PARTY_PLAYS, CARD_PLAYS, PARTY_PLAYS, WHISTLE_PLAYS } from './visor-break-plays.js';
-import { PARTY_MS } from './visor-parties.js';
-import { POST_PLAYS, SAVE_PLAYS, WIDE_PLAY } from './visor-chance-plays.js';
-import { GOAL_PLAYS } from './visor-goal-plays.js';
-import { createMatchPlay } from './visor-openplay.js';
-import { getMatchFlow } from './match-flow.js';
-import { getPlay } from './visor-stage.js';
+import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
-import { KICK_TIMES, mapEventToVisorScene, mapPlayToClip } from './visor-plays.js';
+import { KICK_TIMES } from './visor-shootout.js';
 import { getGloves, getKick, PENALTY_GOAL } from './visor-penalty.js';
 import {
   createNewUniverse,
@@ -1679,109 +1673,63 @@ function validateLiveScoreboard(errors) {
   return true;
 }
 
-/** Jogo corrido do visor: a bola não salta nem sai do campo, ninguém de linha entra no gol, e quem pressiona joga mais à frente. */
-function validateOpenPlay(errors) {
+/** Partida inteira em campo, passo a passo: { session, field, events, owned }, com os problemas anotados em `errors`. */
+function playFieldMatch(tactic, seed, errors) {
+  const user = { id: 911, name: 'Clube Teste', abbr: 'TST', str: 70, div: 0 };
+  const session = createLiveMatchSession(user, { ...user, id: 912 }, { userSide: 'home', initialTactic: tactic, isNeutral: true });
+  const field = createMatchField(session, { seed });
+  const events = [];
+  const label = `[Campo] ${tactic}, semente ${seed}`;
+  let owned = 0;
+  let steps = 0;
+  let last = field.getMoment().to;
+  while (!field.isOver() && steps < 9000) {
+    if (field.isHalftime()) field.startSecondHalf();
+    events.push(...field.advance(1));
+    const now = field.getMoment().to;
+    const jump = Math.hypot(now.ball.x - last.ball.x, now.ball.z - last.ball.z);
+    if (now.cutAt === last.cutAt && !(jump < 60)) errors.push(`${label}: a bola saltou ${Math.round(jump)} pixels no minuto ${session.minute}.`);
+    if (now.attacking === 'home') owned += 1;
+    last = now;
+    steps += 1;
+  }
+  const goals = side => events.filter(ev => ev.type === 'goal' && ev.side === side).length;
+  if (!field.isOver() || session.minute !== 90) errors.push(`${label}: a partida não chegou ao fim.`);
+  if (goals('home') !== session.hg || goals('away') !== session.ag || session.events.length !== session.hg + session.ag) {
+    errors.push(`${label}: o placar não bate com os gols marcados em campo.`);
+  }
+  if (events.filter(ev => ev.type === 'halftime').length !== 1) errors.push(`${label}: intervalo ausente ou repetido.`);
+  if (events.some(ev => ev.clip !== undefined && !(field.getClip(ev.clip)?.length > 20))) errors.push(`${label}: lance sem replay.`);
+  return { session, field, events, owned: owned / steps };
+}
+
+/** A partida em campo: do apito ao apito, com posse conforme a postura e a mesma depois do F5. */
+function validateMatchField(errors) {
   findSheetProblems().forEach(problem => errors.push(`[Visor] ${problem}`));
-  const getU = ({ x, z }) => x - z * GROUND_TILT;
-  // As cinco posturas do time da casa, em jogo parelho: posse e território médios de cada uma
-  const readings = TACTICS_ORDER.map(tactic => {
-    const flow = getMatchFlow({ userSide: 'home', tactic, effH: 0, effA: 0 });
-    let owned = 0;
-    let territory = 0;
-    let samples = 0;
-    for (let seed = 1; seed <= 6; seed++) {
-      const play = createMatchPlay(seed);
-      let last = { x: play.ball.x, z: play.ball.z };
-      for (let i = 0; i < 5000; i++) {
-        play.advance(1, flow);
-        const { ball, players } = play;
-        const width = ball.z * GROUND_TILT;
-        const jump = Math.hypot(ball.x - last.x, ball.z - last.z);
-        const isTrapped = players.some(p => p.n !== 0 && Math.min(getU(p) - FIELD.left, FIELD.right - getU(p)) < 66);
-        if (!(jump < 16) || width < FIELD.far || width > FIELD.near || isTrapped) {
-          errors.push(`[Visor] Jogo corrido (${tactic}): ${isTrapped ? 'jogador de linha dentro do gol' : 'bola saltou ou saiu do campo'} (semente ${seed}).`);
-          break;
-        }
-        last = { x: ball.x, z: ball.z };
-        if (play.getState().possession === 'home') owned += 1;
-        territory += (getU(ball) - FIELD.left) / (FIELD.right - FIELD.left);
-        samples += 1;
-      }
-    }
-    return { tactic, owned: owned / samples, territory: territory / samples, expected: flow.home.possession };
+  const owned = TACTICS_ORDER.map(tactic => {
+    const matches = [1, 2, 3, 4].map(seed => playFieldMatch(tactic, seed * 97, errors));
+    return matches.reduce((sum, match) => sum + match.owned, 0) / matches.length;
   });
-  readings.forEach(({ tactic, owned, expected }, i) => {
-    if (Math.abs(owned - expected) > 0.05) errors.push(`[Visor] Jogo corrido (${tactic}): posse de ${(owned * 100).toFixed(0)}%, esperada ${(expected * 100).toFixed(0)}%.`);
-    if (i > 0 && !(owned > readings[i - 1].owned && readings[i].territory > readings[i - 1].territory)) {
-      errors.push(`[Visor] Jogo corrido: ${tactic} não joga com mais bola e mais adiantado que ${readings[i - 1].tactic}.`);
-    }
-  });
-}
+  // Só os extremos: com poucas partidas, posturas vizinhas se confundem
+  if (!(owned.at(-1) > owned[0] + 0.1)) errors.push('[Campo] Tudo ou Nada não fica mais com a bola que a Retranca.');
 
-/** Cada gol tem roteiro com a duração da cena, bola sem salto e entrada entre as traves. */
-function validateGoalPlays(errors) {
-  const kinds = ['long_shot', 'header', 'counter', 'placed', 'keeper_error'];
-  const scenes = kinds.flatMap(kind => [undefined, ...(SCENE_TAKES[kind] ?? [])].map(take => ({ kind, take })));
-  scenes.forEach(({ kind, take }) => {
-    const name = take ?? kind;
-    const script = GOAL_PLAYS[name];
-    if (!script) {
-      errors.push(`[Visor] Gol sem roteiro: ${name}.`);
-      return;
+  const session = createLiveMatchSession({ id: 911, name: 'Teste', abbr: 'TST', str: 74, div: 0 }, { id: 912, name: 'Rival', abbr: 'RIV', str: 68, div: 0 }, { userSide: 'home' });
+  const field = createMatchField(session, { seed: 2026 });
+  const play = until => {
+    while (session.minute < until) {
+      if (field.isHalftime()) field.startSecondHalf();
+      field.advance(1);
     }
-    const { track } = getPlay(script);
-    const seconds = mapEventToVisorScene({ type: 'goal', kind, take }).durationMs / 1000;
-    if (script.length !== seconds * 30) errors.push(`[Visor] Gol ${name}: roteiro e cena com durações diferentes.`);
-    const entry = track[script.goal.t * 2];
-    const width = entry.z * GROUND_TILT;
-    if (!(width > GOAL.far + 5 && width < GOAL.near - 5 && entry.h >= 0 && entry.h < GOAL.height - 5)) errors.push(`[Visor] Gol ${name}: a bola não entra entre as traves.`);
-    if (track.some((spot, i) => i > 0 && !(Math.hypot(spot.x - track[i - 1].x, spot.z - track[i - 1].z) < 24))) errors.push(`[Visor] Gol ${name}: a bola salta.`);
-  });
-}
-
-/** Defesa, trave e chute para fora: roteiro com a duração da cena, bola sem salto e que nunca entra no gol. */
-function validateChancePlays(errors) {
-  const scenes = [
-    ...SCENE_TAKES.save.map(take => ({ kind: 'save', take, script: SAVE_PLAYS[take] })),
-    ...SCENE_TAKES.woodwork.map(take => ({ kind: 'woodwork', take, script: POST_PLAYS[take] })),
-    { kind: 'wide', take: undefined, script: WIDE_PLAY }
-  ];
-  scenes.forEach(({ kind, take, script }) => {
-    const name = take ?? kind;
-    if (!script) {
-      errors.push(`[Visor] Lance sem roteiro: ${name}.`);
-      return;
-    }
-    const { track } = getPlay(script);
-    const seconds = mapEventToVisorScene({ type: 'chance', kind, take }).durationMs / 1000;
-    if (Math.abs(script.length - seconds * 30) > 0.01) errors.push(`[Visor] Lance ${name}: roteiro e cena com durações diferentes.`);
-    if (track.some((spot, i) => i > 0 && !(Math.hypot(spot.x - track[i - 1].x, spot.z - track[i - 1].z) < 24))) errors.push(`[Visor] Lance ${name}: a bola salta.`);
-    const isGoal = track.some(({ x, z, h }) => {
-      const width = z * GROUND_TILT;
-      const depth = x - width - FIELD.right;
-      return depth > 0 && depth < GOAL.depth && width > GOAL.far && width < GOAL.near && h < GOAL.height;
-    });
-    if (isGoal) errors.push(`[Visor] Lance ${name}: a bola entra no gol.`);
-  });
-}
-
-/** Cartões, apito e comemorações: roteiro com a duração da cena, e ninguém corre mais do que um jogador consegue. */
-function validateBreakPlays(errors) {
-  const getMs = event => mapEventToVisorScene(event).durationMs;
-  const scenes = [
-    ...Object.entries(CARD_PLAYS).flatMap(([color, scripts]) => scripts.map(script => ({ name: `cartão ${color}`, script, ms: getMs({ type: `${color}_card` }) }))),
-    ...Object.entries(WHISTLE_PLAYS).map(([name, script]) => ({ name: `apito ${name}`, script, ms: getMs({ type: 'fulltime' }) })),
-    ...SCENE_TAKES.party.flatMap(party => [PARTY_PLAYS, AWAY_PARTY_PLAYS].map(plays => ({ name: `comemoração ${party}`, script: plays[party], ms: PARTY_MS[party] })))
-  ];
-  scenes.forEach(({ name, script, ms }) => {
-    if (!script) {
-      errors.push(`[Visor] Cena sem roteiro: ${name}.`);
-      return;
-    }
-    if (Math.abs(script.length - ms * 0.03) > 0.01) errors.push(`[Visor] ${name}: roteiro e cena com durações diferentes.`);
-    const isTooFast = Object.values(getPlay(script).tracks).some(track => track.some((spot, i) => i > 0 && !(Math.hypot(spot.x - track[i - 1].x, spot.z - track[i - 1].z) < 3.2)));
-    if (isTooFast) errors.push(`[Visor] ${name}: um jogador corre rápido demais ou salta.`);
-  });
+  };
+  play(20);
+  setLiveMatchTactic(session, 'ofensivo');
+  play(63);
+  const [savedSession, savedField] = JSON.parse(JSON.stringify([session, field.save()]));
+  const restored = restoreMatchField(savedSession, savedField);
+  const [before, after] = [field, restored].map(item => item && JSON.stringify(item.getMoment().to.ball));
+  if (!restored || before !== after) errors.push('[Campo] A partida não voltou igual depois do F5.');
+  savedSession.hg += 1;
+  if (restoreMatchField(savedSession, savedField)) errors.push('[Campo] Partida refeita com placar diferente foi aceita.');
 }
 
 /** Toda cobrança que o motor pode sortear: a bola entra, bate no ferro, para na luva ou passa por cima, conforme o resultado. */
@@ -1935,37 +1883,9 @@ function validateVisorAndPenalties(state, errors) {
     errors.push('[Visor] Dois clubes vermelhos deveriam jogar com o visitante de Uniforme 2.');
   }
   validateMatchUniforms(errors);
-  validateOpenPlay(errors);
-  validateGoalPlays(errors);
-  validateChancePlays(errors);
-  validateBreakPlays(errors);
+  validateMatchField(errors);
   validatePenaltyKicks(errors);
   validateVisorTexts(errors);
-
-  // Teste de mapeamento de eventos para vinhetas do visor
-  const mappedSamples = [
-    mapEventToVisorScene({ type: 'goal', side: 'home', kind: 'long_shot', scorer: 'Gabriel', min: 12 }),
-    mapEventToVisorScene({ type: 'goal', side: 'away', kind: 'header', scorer: 'Lucas', min: 25 }),
-    mapEventToVisorScene({ type: 'chance', side: 'home', kind: 'woodwork', actor: 'Pedro', min: 34 }),
-    mapEventToVisorScene({ type: 'chance', side: 'away', kind: 'save', actor: 'Diego', min: 40 }),
-    mapEventToVisorScene({ type: 'yellow_card', side: 'home', actor: 'Bruno', min: 52 }),
-    mapEventToVisorScene({ type: 'red_card', side: 'away', actor: 'Caio', min: 71 })
-  ];
-  if (mappedSamples.some(v => !v || !v.scene || typeof v.priority !== 'number')) {
-    errors.push('[Visor] Mapeamento de eventos para vinhetas pixel-art falhou.');
-  }
-
-  // Gol e cartão param o relógio em 1x; os outros lances, não
-  if (mappedSamples.some(scene => Boolean(scene?.stopsClock) !== ['goal', 'card'].includes(scene?.scene))) {
-    errors.push('[Visor] Seleção dos lances que param o relógio falhou.');
-  }
-
-  // Só lance com cena própria pode ser revisto pelo lance a lance
-  const watchable = [{ type: 'goal', kind: 'header', take: 'corner', party: 'pile' }, { type: 'chance', kind: 'save', take: 'tip' }, { type: 'chance', kind: 'wide' }, { type: 'red_card' }, { type: 'penalty_kick', kick: {} }];
-  const unwatchable = [{ type: 'halftime' }, { type: 'fulltime' }, { type: 'tactical_hint' }, null];
-  if (!watchable.every(play => mapPlayToClip(play)?.durationMs > 0) || unwatchable.some(mapPlayToClip)) {
-    errors.push('[Visor] Seleção dos lances que podem ser revistos falhou.');
-  }
 
   return {
     conversionPct,
@@ -1973,6 +1893,9 @@ function validateVisorAndPenalties(state, errors) {
     clashResolved: Boolean(kits?.clashResolved)
   };
 }
+
+/** Jeitos de cada lance que js/match-field.js sabe dizer. */
+const FIELD_TAKES = { save: ['fly', 'tip', 'block', 'catch'], woodwork: ['post', 'bar'], header: ['corner', 'cross'] };
 
 /** Toda frase das três emissoras tem de sair inteira e a primeira de cada fila tem de valer sempre. */
 function validateBroadcastTexts(errors) {
@@ -1983,7 +1906,7 @@ function validateBroadcastTexts(errors) {
       const text = phrase.text ?? phrase;
       const unknown = [...text.matchAll(/\[([^\]]+)\]/g)].find(([, key]) => !marks.has(key.toLowerCase()));
       if (unknown) errors.push(`[Narração] Marca desconhecida ${unknown[0]} em ${path}.`);
-      if (phrase.take && !SCENE_TAKES[path.split('.').pop()]?.includes(phrase.take)) errors.push(`[Narração] Cena desconhecida "${phrase.take}" em ${path}.`);
+      if (phrase.take && !FIELD_TAKES[path.split('.').pop()]?.includes(phrase.take)) errors.push(`[Narração] Jeito de lance desconhecido "${phrase.take}" em ${path}.`);
       if (phrase.when && !PHRASE_CONDITIONS[phrase.when]) errors.push(`[Narração] Condição desconhecida "${phrase.when}" em ${path}.`);
     }
     if (new Set(list.map(phrase => phrase.text ?? phrase)).size !== list.length) errors.push(`[Narração] Frase repetida em ${path}.`);
