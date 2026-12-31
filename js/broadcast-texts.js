@@ -9,7 +9,7 @@
 
    Frase que só vale em certo lance vem como { when, text }; as condições ficam em PHRASE_CONDITIONS.
    Frase que descreve um jeito da jogada vem como { take, text } e só sai quando o campo mostra aquilo: defesa
-   (fly, tip, block, catch), trave (post, bar) e gol de cabeça (corner, cross). Quem diz é js/match-field.js.
+   (fly, tip, block, catch, fumble), trave (post, bar), gol de cabeça (corner, cross) e frango (tunnel, slip). Quem diz é js/match-field.js.
    ========================================================================== */
 
 export const BROADCAST_TEXTS = {
@@ -44,10 +44,32 @@ export const BROADCAST_TEXTS = {
         'um contra-ataque conduzido do início ao fim sem pedir licença',
         'uma transição rápida, concluída antes do replay da jogada anterior'
       ],
+      chip: [
+        'um toque por cobertura, por cima do goleiro que saía',
+        'uma cavadinha calculada em casas decimais',
+        'uma bola que subiu, pensou e desceu atrás do goleiro'
+      ],
+      cutback: [
+        'chute de primeira após passe para trás da linha de fundo',
+        'uma finalização de quem chegou de frente, com a bola rolada para trás',
+        'um passe para trás que valeu mais do que muitos para a frente'
+      ],
+      one_two: [
+        'uma tabela de manual, com devolução na medida',
+        'um toque, uma parede e a conclusão, nessa ordem',
+        'uma troca de passes curta que a defesa acompanhou de longe'
+      ],
+      scramble: [
+        'um chute no meio do bate-rebate dentro da área',
+        'uma sobra na área, depois de várias opiniões divergentes',
+        'uma conclusão no meio da confusão, a única pessoa calma nela'
+      ],
       keeper_error: [
-        'chute rasteiro que passou por baixo do goleiro',
         'um chute defensável, segundo todos, menos o goleiro',
-        'uma bola que o goleiro acompanhou com educação até a rede'
+        'uma bola que o goleiro acompanhou com educação até a rede',
+        { take: 'tunnel', text: 'chute rasteiro que passou por baixo do goleiro' },
+        { take: 'tunnel', text: 'um chute que passou por entre as pernas do goleiro' },
+        { take: 'slip', text: 'uma bola que o goleiro teve nas mãos, por um instante' }
       ],
       penalty: [
         'cobrança de pênalti com muita categoria',
@@ -88,7 +110,8 @@ export const BROADCAST_TEXTS = {
       { take: 'fly', text: '[jogador] escolheu o canto. O goleiro do [rival] escolheu o mesmo.' },
       { take: 'block', text: 'Que reflexo! [jogador] chuta à queima-roupa, e a bola encontra a luva.' },
       { take: 'catch', text: 'Bem colocado, o goleiro do [rival] encaixa a tentativa de [jogador].' },
-      { take: 'tip', text: 'Escanteio para o [clube]. O goleiro do [rival] desviou com a ponta dos dedos o chute de [jogador].' }
+      { take: 'tip', text: 'Escanteio para o [clube]. O goleiro do [rival] desviou com a ponta dos dedos o chute de [jogador].' },
+      { take: 'fumble', text: 'A bola escapa do goleiro do [rival] no chute de [jogador], e ele a recupera antes de alguém chegar.' }
     ],
     wide: [
       'Passou perto! [jogador] ([clube]) arrisca e a bola tira tinta da trave do [rival].',
@@ -101,6 +124,11 @@ export const BROADCAST_TEXTS = {
       { when: 'beside', text: '[jogador] arrisca, e a bola passa ao lado. O goleiro do [rival] acompanhou com os olhos.' },
       'Tentativa ousada de [jogador]. A arquibancada devolve a bola.',
       'Por muito pouco! [jogador] bate cruzado, e ninguém do [clube] completa.'
+    ],
+    line: [
+      'Em cima da linha! A defesa do [rival] tira o gol de [jogador].',
+      '[jogador] já erguia os braços, e a zaga do [rival] salvou sobre a linha.',
+      'Faltou um palmo ao [clube]. A bola de [jogador] foi tirada quase dentro do gol.'
     ],
     woodwork: [
       { take: 'post', text: 'NA TRAVE! [jogador] ([clube]) finaliza com perigo e carimba o poste do [rival]!' },
@@ -231,10 +259,32 @@ export const BROADCAST_TEXTS = {
         'contra-ataque tão rápido que a live travou',
         'arrancada com a zaga adversária ainda procurando o capacete'
       ],
+      chip: [
+        'cavadinha com assinatura e firma reconhecida',
+        'toquinho por cima, e o goleiro ficou procurando no teto',
+        'cobertura tão mansa que deu tempo de comentar no chat'
+      ],
+      cutback: [
+        'passe para trás, chute para a frente, e a zaga olhando para o lado',
+        'rolou para trás com carinho, e o companheiro agradeceu com a rede',
+        'deu ré na bola e estacionou no gol'
+      ],
+      one_two: [
+        'tabelinha de rua, com direito a "devolve aqui"',
+        'toca e passa, igual conta dividida no bar',
+        'um-dois que deixou a zaga no três'
+      ],
+      scramble: [
+        'pinball na área, e quem apertou o botão por último ganhou',
+        'bate, rebate, bate, e alguém lembrou de chutar',
+        'confusão digna de fila de estacionamento, e a bola entrou'
+      ],
       keeper_error: [
         'frangaço histórico — a bola pediu licença e entrou mansa',
         'bola que passou por um goleiro em modo avião',
-        'frango com farofa, e ainda sobrou para viagem'
+        'frango com farofa, e ainda sobrou para viagem',
+        { take: 'tunnel', text: 'caneta no goleiro, sem devolver a tampa' },
+        { take: 'slip', text: 'sabonete puro: a bola escorregou da mão e foi tomar banho na rede' }
       ],
       penalty: [
         'pênalti batido com frieza de quem não deve nada no carnê',
@@ -275,7 +325,8 @@ export const BROADCAST_TEXTS = {
       { take: 'fly', text: 'Pegou! O chat pede exame de elástico no goleiro do [rival].' },
       { take: 'catch', text: '[jogador] chutou forte, e o goleiro do [rival] guardou. Vai devolver na segunda-feira.' },
       'Goleiro do [rival] em modo difícil. [jogador] pede para trocar o controle.',
-      { take: 'fly', text: '[jogador] mirou no canto, e o goleiro do [rival] já morava lá.' }
+      { take: 'fly', text: '[jogador] mirou no canto, e o goleiro do [rival] já morava lá.' },
+      { take: 'fumble', text: 'O goleiro do [rival] largou, e catou de novo, disfarçando. Quase virou meme com o chute de [jogador].' }
     ],
     wide: [
       'Quase! [jogador] ([clube]) assustou o goleiro… e por pouco não acerta o fotógrafo atrás do gol.',
@@ -288,6 +339,11 @@ export const BROADCAST_TEXTS = {
       'Era só rolar, [jogador]! Tinha dois livres, e um deles está chorando.',
       'O [clube] fez tudo certo até a parte do gol.',
       '[jogador] chutou de olho fechado, e a bola também não viu nada.'
+    ],
+    line: [
+      'EM CIMA DA LINHA! A zaga do [rival] apagou o gol de [jogador] do rascunho.',
+      '[jogador] já tinha postado o gol, e o zagueiro do [rival] mandou apagar.',
+      'Tiraram na linha! O [clube] pede medição com régua escolar.'
     ],
     woodwork: [
       'PÁÁÁ! [jogador] ([clube]) quase entorta a trave! Faltou um dedinho de calibragem.',
@@ -417,10 +473,32 @@ export const BROADCAST_TEXTS = {
         'SAIU DA DEFESA E CHEGOU AO GOL ANTES DE EU TERMINAR ESTA FRASE',
         'FOI NA VENTANIA, NO EMBALO, NA DESCIDA SEM FREIO'
       ],
+      chip: [
+        'COBRIU O GOLEIRO COM UM LENÇOL DE CASAL',
+        'CAVOU, CAVOU, CAVOU E ACHOU O TESOURO',
+        'A BOLA SUBIU DE ELEVADOR E DESCEU DE ESCADA ATRÁS DO GOLEIRO'
+      ],
+      cutback: [
+        'FOI NA LINHA DE FUNDO, ROLOU PARA TRÁS E MANDOU BUSCAR LÁ DENTRO',
+        'PASSE PARA TRÁS AÇUCARADO, E O COMPANHEIRO TOMOU SEM CAFÉ',
+        'VEIO DE TRÁS, VEIO DE FRENTE, VEIO COM TUDO'
+      ],
+      one_two: [
+        'TABELOU, RECEBEU, INVADIU E NEM PEDIU LICENÇA',
+        'TOCA AQUI, DEVOLVE LÁ, E A ZAGA RODOU FEITO PIÃO',
+        'UM-DOIS DE CINEMA, COM A DEFESA PAGANDO O INGRESSO'
+      ],
+      scramble: [
+        'NO BATE-REBATE, NO EMPURRA-EMPURRA, NO SALVE-SE QUEM PUDER',
+        'A ÁREA VIROU LIQUIDAÇÃO, E ELE SAIU COM A MELHOR PEÇA',
+        'BATEU NUM, BATEU NOUTRO, SOBROU E ESTUFOU'
+      ],
       keeper_error: [
         'BATEU MASCARADO, A BOLA ENGANOU TODO MUNDO E MORREU LÁ DENTRO DO CAJADO',
         'A BOLA PASSOU DEVAGAR, DEU BOA NOITE AO GOLEIRO E ENTROU',
-        'ESCORREGOU FEITO SABONETE, E O GOLEIRO FICOU COM A ESPUMA'
+        { take: 'slip', text: 'ESCORREGOU FEITO SABONETE, E O GOLEIRO FICOU COM A ESPUMA' },
+        { take: 'tunnel', text: 'PASSOU NO MEIO DAS PERNAS, E O GOLEIRO FECHOU A PORTA DEPOIS DO ASSALTO' },
+        { take: 'slip', text: 'A LUVA ESTAVA COM MANTEIGA, E A BOLA FOI PARA O PÃO' }
       ],
       penalty: [
         'BATEU NA MARCA DA CAL COM O CORAÇÃO NA PONTA DA CHUTEIRA E ESTUFOU A REDE',
@@ -461,7 +539,8 @@ export const BROADCAST_TEXTS = {
       { take: 'catch', text: 'ENCAIXOU! [jogador] mandou uma carta registrada, e o goleiro do [rival] ASSINOU O RECIBO!' },
       { take: 'fly', text: 'VOOOOU! O goleiro do [rival] saiu do chão sem passagem e salvou o chute de [jogador]!' },
       { take: 'tip', text: 'NA PONTA DA UNHA, NA RAIZ DA UNHA! O goleiro do [rival] desvia a bomba de [jogador]!' },
-      { take: 'catch', text: 'MUITA CALMA NESSA HORA! O goleiro do [rival] abraçou o chute de [jogador] e não larga mais!' }
+      { take: 'catch', text: 'MUITA CALMA NESSA HORA! O goleiro do [rival] abraçou o chute de [jogador] e não larga mais!' },
+      { take: 'fumble', text: 'LARGOU! SEGUROU! QUE SUSTO! O goleiro do [rival] soltou o chute de [jogador] e agarrou de segunda!' }
     ],
     wide: [
       'PASSOU PERTO! Perto do estacionamento, mas passou perto! Era [jogador]!',
@@ -474,6 +553,11 @@ export const BROADCAST_TEXTS = {
       'O [clube] veio em bando, a bola sobrou para [jogador], E ELE CHUTOU O VENTO JUNTO!',
       'NÃO ERA HOJE, NÃO ERA AGORA! [jogador] erra o alvo, e o gandula já está correndo!',
       'A BOLA SAIU PELA LINHA DE FUNDO E PELO FUNDO DO MEU CORAÇÃO! Quase, [jogador]!'
+    ],
+    line: [
+      'TIROU EM CIMA DA LINHA! A ZAGA DO [RIVAL] ARRANCOU O GOL DA GARGANTA DE [JOGADOR]!',
+      'NÃO ENTROU, NÃO ENTROU, NÃO ENTROU! O [RIVAL] salva sobre a cal o chute de [jogador]!',
+      'FALTOU UMA UNHA, OUVINTE! A bola de [jogador] foi tirada de dentro da boca do gol!'
     ],
     woodwork: [
       'UUUUUUUH! EXPLODIU NO FERRO! [jogador] ([clube]) soltou a bomba, a trave ainda está tremendo e o torcedor quase caiu da cadeira!',

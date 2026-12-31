@@ -312,13 +312,15 @@ function mountPreviewVisor(isNeutral = false) {
   startPreviewField();
 }
 
-/** Lances que a bancada procura numa partida, pelo nome do letreiro em js/match-field.js. */
+/** Lances que a bancada procura numa partida: o letreiro de js/match-field.js e, depois dos dois-pontos, o tipo de gol. */
 const FIELD_MOMENTS = [
-  ['goal', 'Gol'], ['save', 'Defesa'], ['woodwork', 'Bola na Trave'], ['wide', 'Chute p/ Fora'], ['corner', 'Escanteio'],
-  ['throwIn', 'Lateral'], ['goalKick', 'Tiro de Meta'], ['freeKick', 'Falta'], ['penalty', 'Pênalti'],
+  ['goal', 'Gol'], ['goal:chip', 'Gol de Cavadinha'], ['goal:keeper_error', 'Frango'], ['goal:cutback', 'Gol: Passe p/ Trás'],
+  ['goal:one_two', 'Gol: Tabela'], ['goal:scramble', 'Gol: Bate-Rebate'],
+  ['save', 'Defesa'], ['woodwork', 'Bola na Trave'], ['line', 'Tirada na Linha'], ['wide', 'Chute p/ Fora'],
+  ['corner', 'Escanteio'], ['throwIn', 'Lateral'], ['goalKick', 'Tiro de Meta'], ['freeKick', 'Falta'], ['penalty', 'Pênalti'],
   ['yellow_card', 'Cartão Amarelo'], ['red_card', 'Expulsão'], ['fulltime', 'Fim de Jogo']
 ];
-const MAX_SEEK_MATCHES = 60;
+const MAX_SEEK_MATCHES = 120;
 /** Quanto antes do lance a bancada começa a mostrar, em passos. */
 const SEEK_LEAD = 150;
 let previewLastPlay = null;
@@ -346,7 +348,9 @@ function startPreviewField(tactic = 'equilibrado') {
 }
 
 /** Procura o lance em partidas seguidas e mostra a primeira que o tem, pouco antes dele. */
-function showPreviewMoment(name) {
+function showPreviewMoment(id) {
+  const [name, kind] = id.split(':');
+  const isFound = ({ note } = {}) => note?.name === name && (!kind || note.kind === kind);
   previewLastPlay = null;
   const start = Math.floor(Math.random() * 1e9);
   for (let i = 0; i < MAX_SEEK_MATCHES; i++) {
@@ -356,9 +360,9 @@ function showPreviewMoment(name) {
       if (field.isHalftime()) field.startSecondHalf();
       field.advance(1);
       ticks += 1;
-      if (field.getMoment().to.note?.name === name) break;
+      if (isFound(field.getMoment().to)) break;
     }
-    if (field.getMoment().to.note?.name !== name) continue;
+    if (!isFound(field.getMoment().to)) continue;
     const found = createPreviewField('equilibrado', start + i);
     for (let left = ticks - SEEK_LEAD; left > 0; left--) {
       if (found.field.isHalftime()) found.field.startSecondHalf();

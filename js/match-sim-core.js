@@ -114,7 +114,7 @@ export function createPlayer(m, side, n) {
     ...fromPlan(m, side, clamp(advance * 0.8, 0.02, 0.46), width),
     side, n, look: getLook(side, n),
     vx: 0, vz: 0, speed: 0, yaw: side === 'home' ? 0 : Math.PI, phase: m.draw(), anim: 'stand', frame: 0, lift: 0,
-    act: null, kick: null, stun: 0, drift: m.draw() * 6, isIdle: false, isBooked: false, duel: null,
+    act: null, kick: null, stun: 0, drift: m.draw() * 6, isIdle: false, isBooked: false, duel: null, dodge: null,
     freeAt: 0, // até quando não disputa a bola que acabou de soltar
     burstUntil: -Infinity, wallUntil: -Infinity, holdingUntil: -Infinity
   };

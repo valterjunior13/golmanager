@@ -21,7 +21,8 @@ const CLIPS = {
 /** Letreiros do campo: quanto duram, em passos, e quem não cede o lugar a um menos importante. */
 const NOTES = {
   goal: { length: 90, rank: 3 }, red_card: { length: 75, rank: 3 }, yellow_card: { length: 57, rank: 2 },
-  save: { length: 48, rank: 1 }, woodwork: { length: 48, rank: 1 }, wide: { length: 45, rank: 1 },
+  save: { length: 48, rank: 1 }, woodwork: { length: 48, rank: 1 }, line: { length: 52, rank: 1 },
+  wide: { length: 45, rank: 1 },
   corner: { length: 50, rank: 0 }, throwIn: { length: 45, rank: 0 }, goalKick: { length: 45, rank: 0 },
   freeKick: { length: 50, rank: 0 }, penalty: { length: 70, rank: 2 },
   fulltime: { length: Infinity, rank: 9 }
@@ -38,9 +39,15 @@ function drawNames(seed) {
   return { home: Array.from({ length: 6 }, take), away: Array.from({ length: 6 }, take) };
 }
 
+/** Jeitos que valem mais que o lugar do chute, e o tipo de gol que cada um narra. */
+const STYLE_KINDS = { chip: 'chip', tunnel: 'keeper_error', slip: 'keeper_error' };
+const BUILD_KINDS = { cutback: 'cutback', oneTwo: 'one_two', scramble: 'scramble' };
+
 function getGoalKind({ shot, origin, isCounter }) {
   if (shot.isPenalty) return { kind: 'penalty' };
+  if (STYLE_KINDS[shot.style]) return { kind: STYLE_KINDS[shot.style], take: shot.style };
   if (shot.isHeader) return { kind: 'header', take: origin === 'corner' ? 'corner' : 'cross' };
+  if (BUILD_KINDS[shot.how]) return { kind: BUILD_KINDS[shot.how] };
   if (isCounter) return { kind: 'counter' };
   return { kind: shot.gap > FIELD.box ? 'long_shot' : 'placed' };
 }
@@ -109,7 +116,7 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
       session.events.push({ side, min, scorer });
       return { type: 'goal', side, min, scorer, hg: session.hg, ag: session.ag, ...getGoalKind(entry) };
     }
-    const chance = { save: 'save', post: 'woodwork', wide: 'wide' }[type];
+    const chance = { save: 'save', post: 'woodwork', wide: 'wide', lineClearance: 'line' }[type];
     if (chance) {
       countChance(by.side, chance);
       return {
@@ -190,7 +197,7 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
         events.push(event);
       }
       const name = getNoteName(entry, event);
-      if (NOTES[name]) showNote(name, { side: event?.side ?? entry.side, actor: event?.scorer ?? event?.actor, min: session.minute, take: entry.take });
+      if (NOTES[name]) showNote(name, { side: event?.side ?? entry.side, actor: event?.scorer ?? event?.actor, min: session.minute, take: entry.take, kind: event?.kind });
     }
     if (state.fulltime && note?.name !== 'fulltime') showNote('fulltime', { hg: session.hg, ag: session.ag });
     keepFrame();

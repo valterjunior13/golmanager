@@ -5,15 +5,13 @@
    ========================================================================== */
 
 import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
+import { pickStyle, prepareKeeper } from './match-sim-keeper.js';
 import {
   CENTER, clamp, drawSpread, fromPlan, getAdvance, getAngle, getDirection, getDistance, getFunds, getGoalGap, getGoalLine,
   getHunger, getJump, getKeeper, getLastLine, getOutfielders, getRival, getSurplus, getTeam, getU, getUp, getV, getWidth,
   goTo, GRAVITY, isKicking, LENGTH, mix, report, ROLL_DRAG, sortByDistance, startAct, toSpot, wrapAngle
 } from './match-sim-core.js';
 
-/** Meio das luvas em cada quadro da ponte: à frente, para o lado e de altura. Sai do gerador das folhas. */
-const DIVE_GLOVES = { L: [0.6, -36.7, 41.6], R: [0.6, 36.7, 41.6] };
-const STRAIGHT_GLOVES = [18, 0, 42];
 /** Quadros antes da bola em que se salta para cabecear. */
 const HEAD_LEAD = 11;
 /** Chance de gol de um pênalti. */
@@ -21,6 +19,8 @@ const PENALTY_CHANCE = 0.76;
 /** Quanto a defesa e o ataque ganham da bola alta quando chegam a tempo. */
 const AERIAL_ATTACK = 0.46;
 const AERIAL_DEFENSE = 0.5;
+/** Parte das bolas que a defesa ganha pelo alto e não consegue afastar. */
+const WEAK_HEADER = 0.8;
 
 /* ---------- bola solta ---------- */
 
@@ -70,6 +70,12 @@ function noteTurnover(m, p) {
   if (m.won?.side !== p.side) m.won = { side: p.side, at: m.time, advance: getAdvance(m, p.side, p) };
 }
 
+/** Passe combinado que chegou: quem recebe já sabe o que fazer, sem dominar (js/match-sim-skills.js). */
+function receivePlan(m, p) {
+  const { target } = m;
+  m.firstTouch = target?.plan && target.mate === p ? { p, plan: target.plan, from: target.from, until: m.time + 25 } : null;
+}
+
 /** `p` domina a bola. */
 export function takeBall(m, p) {
   const { ball } = m;
@@ -78,6 +84,7 @@ export function takeBall(m, p) {
   }
   if (m.owner?.side !== p.side) m.presser = null;
   noteTurnover(m, p);
+  receivePlan(m, p);
   m.hold = m.target = m.shot = m.aerial = null;
   m.owner = m.last = p;
   m.possession = m.lastTouch = p.side;
@@ -207,7 +214,7 @@ export const getShotQuality = (m, side, point) =>
  */
 function decideShot(m, p, { isHeader, isPenalty }) {
   const { side } = p;
-  const weight = clamp((isPenalty ? 1 : getShotQuality(m, side, m.ball)) / 0.16, 0.56, 1.25) * (isHeader ? 0.9 : 1);
+  const weight = clamp((isPenalty ? 1 : getShotQuality(m, side, m.ball)) / 0.16, 0.3, 1.25) * (isHeader ? 0.9 : 1);
   const chance = isPenalty ? PENALTY_CHANCE : clamp(1 - Math.exp(-Math.max(0, getFunds(m, side)) * weight), 0.004, 0.8);
   const isGoal = m.draw() < chance && m.score[side] < m.options.maxGoals;
   m.credit[side] -= chance;
@@ -246,88 +253,21 @@ export function shoot(m, p, { isHeader = false, isPenalty = false } = {}) {
   const keeper = getKeeper(m, getRival(side));
   const outcome = decideShot(m, p, { isHeader, isPenalty });
   const gap = getGoalGap(m, side, ball);
-  const [v, h] = aimShot(m, outcome, getV(keeper));
-  const to = toSpot(getGoalLine(m, side), v);
+  const [aimV, aimH] = aimShot(m, outcome, getV(keeper));
+  const reach = getDistance(ball, toSpot(getGoalLine(m, side), aimV));
+  const { style = null, v = aimV, h = aimH, time: styleTime, saver = null } =
+    pickStyle(m, keeper, { side, outcome, isHeader, isPenalty, distance: reach }) ?? {};
+  // Nos pés do goleiro, a bola vai até ele, e não até a linha
+  const to = style === 'smother' ? { x: keeper.x, z: keeper.z } : toSpot(getGoalLine(m, side), v);
   const distance = getDistance(ball, to);
-  const power = isHeader ? 10.5 : 15 + Math.min(3, distance / 150);
-  const time = Math.max(7, distance / power);
+  const power = isHeader ? 10.5 : (style === 'tunnel' ? 11 : 15) + Math.min(3, distance / 150);
+  const time = styleTime ?? Math.max(style === 'smother' ? 3 : 7, distance / power);
   launch(m, p, to, { isHigh: true, total: time, height: h });
-  m.shot = { by: p, side, outcome, v, h, gap, isHeader, isPenalty, at: m.time + time, passed: new Set() };
+  const how = m.build?.side === side && m.time < m.build.until ? m.build.how : null;
+  m.shot = { by: p, side, outcome, style, how, saver, v, h, gap, isHeader, isPenalty, at: m.time + time, passed: new Set() };
   m.stats.shots[side] += 1;
   report(m, isHeader ? 'header' : 'shot', side, { outcome, by: p });
   prepareKeeper(m, keeper, time);
-}
-
-/** O goleiro escolhe como ir na bola: parado, se ela vem nele, ou de ponte, chegando junto com ela. */
-function prepareKeeper(m, keeper, time) {
-  const { shot } = m;
-  const direction = getDirection(m, keeper.side);
-  shot.keeper = keeper;
-  shot.plane = getGoalLine(m, shot.side) + direction * 11;
-  shot.move = null;
-  const isFarOff = shot.h > GOAL.height + 6 || Math.abs(shot.v - CENTER) > 75;
-  if (shot.outcome === 'wide' && isFarOff) return;
-
-  const spot = toSpot(shot.plane, shot.v);
-  const face = direction < 0 ? Math.PI * 0.875 : -Math.PI * 0.125;
-  const reach = shot.v - getV(keeper);
-  const isStraight = Math.abs(reach) < 16;
-  const side = (direction < 0 ? reach < 0 : reach > 0) ? 'R' : 'L';
-  const yaw = Math.round(face / (Math.PI / 8)) * (Math.PI / 8); // a direção em que ele é desenhado
-  const glove = isStraight ? STRAIGHT_GLOVES : DIVE_GLOVES[side];
-  const ahead = glove[0] + 4;
-  const across = glove[1] * 1.1;
-  let root = {
-    x: spot.x - Math.cos(yaw) * ahead + Math.sin(yaw) * across,
-    z: spot.z - Math.sin(yaw) * ahead - Math.cos(yaw) * across
-  };
-  // Sem defesa, ele vai na bola e não chega
-  if (shot.outcome !== 'save') root = { x: mix(keeper.x, root.x, 0.62), z: mix(keeper.z, root.z, 0.62) };
-  shot.move = {
-    root, side, isStraight, face, from: null, rise: shot.h > 26 ? 1 : 0.3,
-    start: m.time + Math.max(1, time - (isStraight ? 5 : 9)), end: m.time + time
-  };
-}
-
-const getDiveFrame = t => {
-  if (t < 8) return t * 0.75;
-  return t < 19 ? 6 + (t - 8) * 0.27 : Math.min(11.5, 9 + (t - 19) * 0.8);
-};
-const getDiveLift = rise => t => {
-  if (t < 4) return 0;
-  if (t < 8) return (t - 4) * 2.4 * rise;
-  const fall = Math.min(1, (t - 8) / 11);
-  return 9.6 * rise + Math.sin(fall * Math.PI) * 6 * rise - fall * fall * (14 + 9.6 * rise);
-};
-
-/** O goleiro na finalização em curso. Devolve false se ele não vai na bola. */
-export function runKeeper(m, keeper) {
-  const plan = m.shot?.move;
-  if (!plan) return false;
-  const { root, side, face, isStraight } = plan;
-  if (m.time < plan.start) {
-    goTo(m, keeper, { x: mix(keeper.x, root.x, 0.25), z: mix(keeper.z, root.z, 0.25) }, 3.6, 0.2, face);
-    return true;
-  }
-  if (!plan.from) {
-    plan.from = { x: keeper.x, z: keeper.z, t: m.time };
-    if (isStraight) {
-      const isHigh = m.shot.h > 46;
-      startAct(keeper, isHigh ? 'reach' : 'catch', isHigh ? 8 : 14, { face, until: 26 });
-    } else {
-      startAct(keeper, `dive${side}`, 12, {
-        face, step: getDiveFrame, lift: getDiveLift(plan.rise), until: 34, then: () => getUp(keeper, side)
-      });
-    }
-  }
-  if (m.time <= plan.end + 1) {
-    const t = clamp((m.time - plan.from.t) / Math.max(1, plan.end - plan.from.t), 0, 1);
-    const eased = t * (2 - t);
-    Object.assign(keeper, {
-      x: mix(plan.from.x, root.x, eased), z: mix(plan.from.z, root.z, eased), vx: 0, vz: 0, speed: 0
-    });
-  }
-  return true;
 }
 
 /* ---------- bola alta na área ---------- */
@@ -395,6 +335,13 @@ export function runAerial(m) {
   }
   if (winner === attacker) {
     shoot(m, attacker, { isHeader: true });
+    return;
+  }
+  if (draw() < WEAK_HEADER) {
+    // Cabeçada fraca: a bola pinga na área, e começa o bate-rebate
+    const near = toSpot(getU(spot) + (draw() - 0.5) * 50, clamp(getV(spot) + (draw() - 0.5) * 90, 110, 260));
+    launch(m, winner, near, { isHigh: true, total: 24 });
+    m.scramble = { side: attacker.side, until: m.time + 130, touches: 0 };
     return;
   }
   // O defensor afasta para o lado: às vezes, pela linha de fundo

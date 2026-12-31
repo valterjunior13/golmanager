@@ -22,7 +22,7 @@ const PARTY_DELAY = 38;
 
 const SAVE_COLOR = '#0284c7';
 const POST_COLOR = '#b45309';
-const SAVE_TEXTS = { tip: 'NA PONTA DOS DEDOS!', block: 'FECHOU O ANGULO!', catch: 'SEGURA FIRME!' };
+const SAVE_TEXTS = { fumble: 'QUASE UM FRANGO!', tip: 'NA PONTA DOS DEDOS!', block: 'FECHOU O ANGULO!', catch: 'SEGURA FIRME!' };
 const POST_TEXTS = { post: 'NA TRAVE!!', bar: 'NO TRAVESSAO!' };
 const TAG_TEXTS = {
   wide: 'PRA FORA!', corner: 'ESCANTEIO', throwIn: 'LATERAL', goalKick: 'TIRO DE META', freeKick: 'FALTA',
@@ -281,6 +281,8 @@ function drawNote(ctx, { note, time }, kits, channel, tick) {
     drawPlayBanner(ctx, channel, SAVE_TEXTS[take] ?? `DEFESACA ${rival.abbr}!`, SAVE_COLOR, age, tick);
   } else if (name === 'woodwork') {
     drawPlayBanner(ctx, channel, POST_TEXTS[take], POST_COLOR, age, tick);
+  } else if (name === 'line') {
+    drawPlayBanner(ctx, channel, 'TIRARAM NA LINHA!', POST_COLOR, age, tick);
   } else if (name === 'fulltime') {
     drawFulltimePlate(ctx, note, kits);
   } else if (TAG_TEXTS[name]) {

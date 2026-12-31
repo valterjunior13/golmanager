@@ -3,7 +3,8 @@
    O jogo inteiro, do apito ao apito, sem lance pronto: gol, falta, escanteio e lateral nascem da jogada.
    Módulo puro, sem DOM. A mesma semente com as mesmas posturas dá sempre a mesma partida.
    Campo e corpo ficam em js/match-sim-core.js; a bola, em match-sim-ball.js; as regras, em match-sim-rules.js;
-   e o jogo com a bola rolando, em match-sim-play.js. Quem a liga à partida do motor é js/match-field.js.
+   as jogadas de ataque, em match-sim-skills.js; o goleiro, em match-sim-keeper.js; e o jogo com a bola
+   rolando, em match-sim-play.js. Quem a liga à partida do motor é js/match-field.js.
    ========================================================================== */
 
 import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
@@ -63,9 +64,9 @@ function runBallInNet({ ball, net, time }, goalLine, direction) {
  */
 function getCreditScale(possession, pace, rivalLine) {
   const strength = pace > 1.24 ? (Math.min(pace, 2.4) - 1.24) * 0.28 : (pace - 1.24) * 0.1;
-  const unspent = Math.max(0, possession - 0.56) * 2.2 * Math.min(1, pace);
+  const unspent = Math.max(0, possession - 0.56) * 2.6 * Math.min(1, pace);
   const open = clamp(rivalLine / 0.07, 0, 2) * clamp(pace - 0.7, 0, 1) * 0.34;
-  return 1.07 + (0.5 - possession) * 1.7 + strength + unspent - open;
+  return 1.13 + (0.5 - possession) * 1.7 + strength + unspent - open;
 }
 
 /** Guarda o ataque que o motor calcula para este passo, à espera de uma finalização. */
@@ -96,6 +97,7 @@ export function createMatchSim(seed, {
     owner: null, last: null, lastTouch: 'home', possession: 'home', target: null, settle: null, spell: null, carryUntil: 0,
     presser: null, hold: null, shot: null, aerial: null, phase: null, card: null, stand: null, net: null, party: null,
     partySpot: null, scorer: null, won: null, quake: null, cutAt: null, inPlayAt: 0, origin: 'open', originUntil: 0,
+    firstTouch: null, runner: null, build: null, scramble: null, rush: null, // jogadas de js/match-sim-skills.js e match-sim-keeper.js
     stats: createStats(), log: []
   };
   for (const side of ['home', 'away']) FORMATION.forEach((_, n) => m.players.push(createPlayer(m, side, n)));

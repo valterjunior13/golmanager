@@ -1895,7 +1895,13 @@ function validateVisorAndPenalties(state, errors) {
 }
 
 /** Jeitos de cada lance que js/match-field.js sabe dizer. */
-const FIELD_TAKES = { save: ['fly', 'tip', 'block', 'catch'], woodwork: ['post', 'bar'], header: ['corner', 'cross'] };
+const FIELD_TAKES = {
+  save: ['fly', 'tip', 'block', 'catch', 'fumble'], woodwork: ['post', 'bar'], header: ['corner', 'cross'],
+  keeper_error: ['tunnel', 'slip']
+};
+/** Tipos de gol e de chance que js/match-field.js conta: cada emissora precisa de frase para todos. */
+const FIELD_GOALS = ['placed', 'long_shot', 'counter', 'header', 'penalty', 'keeper_error', 'chip', 'cutback', 'one_two', 'scramble'];
+const FIELD_CHANCES = ['save', 'woodwork', 'line', 'wide'];
 
 /** Toda frase das três emissoras tem de sair inteira e a primeira de cada fila tem de valer sempre. */
 function validateBroadcastTexts(errors) {
@@ -1916,6 +1922,11 @@ function validateBroadcastTexts(errors) {
     else Object.entries(node).forEach(([key, child]) => walk(child, `${path}.${key}`));
   };
   walk(BROADCAST_TEXTS, 'emissoras');
+  for (const style of COMMENTATOR_ORDER) {
+    const texts = BROADCAST_TEXTS[style];
+    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...FIELD_CHANCES.filter(kind => !texts[kind])];
+    if (missing.length) errors.push(`[Narração] ${style} sem frase para: ${missing.join(', ')}.`);
+  }
   validateHalftimeTalks(errors);
 }
 

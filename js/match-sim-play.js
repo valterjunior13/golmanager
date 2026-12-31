@@ -11,9 +11,14 @@ import {
   turnTo, wrapAngle
 } from './match-sim-core.js';
 import {
-  cross, foresee, getShotQuality, grabBall, launch, pickPass, playPass, runAerial, runKeeper, shoot, takeBall
+  cross, foresee, getShotQuality, grabBall, launch, pickPass, playPass, runAerial, shoot, takeBall
 } from './match-sim-ball.js';
+import { isFacingKeeper, runKeeper, runLineSaver, runRush, watchRush } from './match-sim-keeper.js';
 import { ARM_SPEED, callFoul, checkOut, RELEASE } from './match-sim-rules.js';
+import {
+  canDodge, dodge, getDodgeTurn, isDodging, playScramble, runFirstTouch, runRunner, runScramble, runSupport, startScramble,
+  tryCutback, tryOneTwo
+} from './match-sim-skills.js';
 
 /** Meio das mãos em cada quadro da reposição do goleiro com o braço. Sai do gerador das folhas. */
 const SLING_HANDS = [
@@ -23,8 +28,19 @@ const SLING_HANDS = [
 /** Distância entre o corpo e a bola na condução. */
 const TOUCH = 12;
 const DRIBBLE = 4.7;
+/** De fora da área, chuta-se menos: o time procura um lugar melhor. */
+const FAR_WISH = 0.2;
+/** Chances por decisão: rolar para trás, da linha de fundo, e tabelar com o marcador por perto. */
+const CUTBACK_CHANCE = 0.75;
+const ONE_TWO_CHANCE = 0.3;
+/** Chance por passo de driblar o marcador que chega. */
+const DODGE_CHANCE = 0.05;
 
 /* ---------- com a bola ---------- */
+
+/** Pela ponta, parte das jogadas vai até a linha de fundo, em vez de fechar para o gol. */
+const isGoingWide = (m, p) =>
+  Math.abs(getV(p) - CENTER) > 58 && getGoalGap(m, p.side, p) > 95 && Math.sin(m.spell.until + p.drift) > -0.3;
 
 /** Rumo de quem conduz: para a frente, fechando no gol perto dele, e desviando dos marcadores. */
 function steer(m, p, rivals) {
@@ -39,6 +55,7 @@ function steer(m, p, rivals) {
     const distance = getDistance(goal, p);
     x = advance > 0.9 ? -direction * 0.2 : (goal.x - p.x) / distance;
     z = (goal.z - p.z) / distance;
+    if (isGoingWide(m, p)) [x, z] = [direction, (CENTER - getV(p)) * 0.0008];
   }
   for (const rival of rivals) {
     const dx = rival.x - p.x;
@@ -55,8 +72,9 @@ function steer(m, p, rivals) {
 
   const pace = DRIBBLE * (0.9 + m.flow[side].urgency * 0.2 + getHunger(m, side) * 0.1 + (p.burstUntil > m.time - 60 ? 0.28 : 0));
   p.speed += (pace - p.speed) * 0.14;
-  p.vx = Math.cos(p.yaw) * p.speed;
-  p.vz = Math.sin(p.yaw) * p.speed;
+  const heading = p.yaw + getDodgeTurn(m, p);
+  p.vx = Math.cos(heading) * p.speed;
+  p.vz = Math.sin(heading) * p.speed;
   p.x += p.vx;
   p.z += p.vz;
 }
@@ -99,7 +117,8 @@ function getShotWish(m, p, goalAngle, rivals) {
   }).length;
   const base = clamp((getShotQuality(m, side, ball) - 0.018) * 6 + (gap < 150 ? 0.45 : 0), 0, 0.95);
   const eager = 0.7 + m.flow[side].urgency * 0.5 + getHunger(m, side) * 0.9;
-  return base * (1 - blockers * 0.18) * eager * (getFunds(m, side) < 0.12 ? 0.55 : 1);
+  const isFar = gap > FIELD.box ? FAR_WISH : 1;
+  return base * (1 - blockers * 0.18) * eager * isFar * (getFunds(m, side) < 0.12 ? 0.55 : 1);
 }
 
 /** Apertado perto do próprio gol e sem passe: manda para fora ou para longe. */
@@ -130,19 +149,22 @@ function runCarrier(m, p) {
   const pressure = Math.min(...rivals.map(rival => getDistance(rival, p)));
   steer(m, p, rivals);
   const cycle = rollBall(m, p);
+  if (runFirstTouch(m, p)) return;
   if (p.kick || m.settle || cycle < 0.7 || cycle > 0.92) return; // o pé só encontra a bola neste trecho
 
   const goal = { x: getGoalLine(m, side) + CENTER, z: CENTER / GROUND_TILT };
   const goalAngle = getAngle(ball, goal);
-  if (draw() < getShotWish(m, p, goalAngle, rivals)) {
+  if (isFacingKeeper(m) || draw() < getShotWish(m, p, goalAngle, rivals)) {
     startKick(m, p, () => shoot(m, p), goalAngle);
     return;
   }
+  if (draw() < CUTBACK_CHANCE && tryCutback(m, p)) return;
   if (getGoalGap(m, side, ball) < 300 && Math.abs(getV(p) - CENTER) > 88 && draw() < 0.7) {
     const box = { x: goal.x - direction * 80, z: goal.z };
     startKick(m, p, () => cross(m, p) || shoot(m, p), getAngle(ball, box));
     return;
   }
+  if (pressure < 90 && advance > 0.45 && advance < 0.86 && draw() < ONE_TWO_CHANCE && tryOneTwo(m, p)) return;
   if (m.time < m.carryUntil && pressure > 46 && advance < 0.86) return;
 
   const pass = pickPass(m, p);
@@ -255,7 +277,13 @@ function runTackle(m) {
   const { ball, draw, owner, presser } = m;
   // Na área, o zagueiro evita o pênalti quando o ataque ainda não pesa
   if (isInBox(m, owner.side, owner) && getFunds(m, owner.side) < 0.6 && draw() < 0.75) return;
-  if (!presser || owner.kick || m.settle || presser.stun > 0 || presser.act || getDistance(presser, ball) > 27) return;
+  if (!presser || owner.kick || m.settle || presser.stun > 0 || presser.act || isDodging(m, owner)) return;
+  const isClose = getDistance(presser, ball) < 44 && getAdvance(m, owner.side, owner) > 0.35;
+  if (isClose && canDodge(m, owner) && draw() < DODGE_CHANCE) {
+    dodge(m, owner, presser);
+    return;
+  }
+  if (getDistance(presser, ball) > 27) return;
   const isUpfield = getAdvance(m, owner.side, owner) > 0.45;
   if (getDistance(presser, owner) < 30 && draw() < 0.42 * (isUpfield ? 1.5 : 0.8)) {
     callFoul(m, presser, owner);
@@ -285,7 +313,7 @@ function runTackle(m) {
     owner.freeAt = m.time + 20;
     takeBall(m, presser);
   } else {
-    presser.stun = 24;
+    dodge(m, owner, presser);
   }
 }
 
@@ -294,7 +322,7 @@ function runTackle(m) {
 /** Alguém entra na frente do chute? Só a finalização que não era gol pode ser bloqueada. */
 function tryBlock(m) {
   const { ball, draw, shot } = m;
-  if (m.time > shot.at || ball.h > 46) return false;
+  if (m.time > shot.at || ball.h > 46 || shot.style) return false;
   for (const p of getOutfielders(m, getRival(shot.side))) {
     if ((p.act && p.act.anim !== 'hop') || shot.passed.has(p)) continue;
     const speed2 = ball.vx ** 2 + ball.vz ** 2;
@@ -320,6 +348,7 @@ function tryBlock(m) {
     p.stun = 12;
     m.shot = null;
     report(m, 'block', p.side);
+    startScramble(m, shot.side);
     return true;
   }
   return false;
@@ -334,7 +363,7 @@ function saveShot(m) {
   m.stats.saves += 1;
   m.lastTouch = keeper.side;
   const luck = draw();
-  const tell = take => report(m, 'save', keeper.side, { by: shot.by, take });
+  const tell = take => report(m, 'save', keeper.side, { by: shot.by, take: shot.style === 'smother' ? 'block' : take });
   if (luck < (isStraight ? 0.62 : 0.2)) {
     tell('catch');
     grabBall(m, keeper);
@@ -353,6 +382,39 @@ function saveShot(m) {
     Object.assign(ball, { vx: -direction * (3 + draw() * 3) + sign * 3, vz: sign * (5 + draw() * 5), vh: 2 });
   }
   m.last = keeper;
+  m.shot = null;
+  startScramble(m, shot.side);
+}
+
+/** A bola escapa das mãos do goleiro. No frango, ela entra; senão, cai à frente dele, que a recolhe. */
+function slipThrough(m) {
+  const { ball, shot } = m;
+  const direction = getDirection(m, shot.side);
+  if (!shot.slippedAt) {
+    shot.slippedAt = m.time;
+    m.lastTouch = shot.keeper.side;
+    const speed = shot.style === 'slip' ? 2.3 : 0.45;
+    const across = shot.style === 'slip' ? (m.draw() - 0.5) * 1.4 : 0;
+    Object.assign(ball, { vx: direction * speed + across, vz: across / GROUND_TILT, vh: 1 });
+  } else if (shot.style === 'fumble' && m.time > shot.slippedAt + 24) {
+    const { by, keeper } = shot;
+    m.stats.saves += 1;
+    report(m, 'save', keeper.side, { by, take: 'fumble' });
+    grabBall(m, keeper);
+    startAct(keeper, 'catch', 14, { until: 22 });
+  }
+}
+
+/** O zagueiro tira em cima da linha, de carrinho, para o lado. */
+function clearOffLine(m) {
+  const { ball, draw, shot } = m;
+  const { player } = shot.saver;
+  const direction = getDirection(m, shot.side);
+  const sign = getV(ball) < CENTER ? -1 : 1;
+  const to = toSpot(getGoalLine(m, shot.side) - direction * (30 + draw() * 160), clamp(CENTER + sign * (130 + draw() * 90), -30, 400));
+  report(m, 'lineClearance', player.side, { by: shot.by, saver: player });
+  launch(m, player, to, { isHigh: true, total: Math.max(24, getDistance(ball, to) / 11) });
+  startAct(player, 'slide', 8, { speed: 0.6, until: 26, face: getAngle(player, to) });
   m.shot = null;
 }
 
@@ -379,8 +441,17 @@ function hitPost(m) {
 function runShot(m) {
   const { ball, shot } = m;
   if (tryBlock(m)) return;
-  const { outcome, side } = shot;
+  const { outcome, side, style } = shot;
   const direction = getDirection(m, side);
+  const isInHands = (getU(ball) - shot.plane) * direction > -6;
+  if (['slip', 'fumble'].includes(style)) {
+    if (isInHands || shot.slippedAt) slipThrough(m);
+    return;
+  }
+  if (style === 'line') {
+    if ((getU(ball) - getU(shot.saver.spot)) * direction > -7) clearOffLine(m);
+    return;
+  }
   const isAtKeeper = outcome === 'save' && (getU(ball) - shot.plane) * direction > -8;
   const isAtPost = outcome === 'post' && (getU(ball) - getGoalLine(m, side)) * direction > -9;
   if (m.time < shot.at - 0.5 && !isAtKeeper && !isAtPost) return;
@@ -405,6 +476,7 @@ function deflect(m, p, speed) {
   m.target = null;
   startAct(p, 'block', 5, { speed: 5 / 12, face: getAngle(p, ball), until: 14 });
   report(m, 'deflection', p.side);
+  startScramble(m, getRival(p.side));
 }
 
 /** Quem estiver perto da bola solta fica com ela, desvia ou, se for o goleiro na área, segura. */
@@ -423,6 +495,7 @@ function contestBall(m) {
       return;
     }
     if (!isTouching) continue;
+    if (playScramble(m, p)) return;
     const isOwnPass = m.last?.side === p.side;
     const clumsy = getAdvance(m, p.side, p) < 0.22 ? 0.6 : 0.4;
     const isDeflected = !isOwnPass && speed > 5
@@ -476,6 +549,8 @@ function movePlayer(m, p, chasers) {
     else goTo(m, p, fromPlan(m, p.side, 0.055, clamp(getWidth(p), 0.36, 0.64)), 2.6, 0.06, direction > 0 ? 0 : Math.PI);
   } else if (!p.n && m.shot?.keeper === p && runKeeper(m, p)) {
     // Já foi na bola
+  } else if (!p.act && (runLineSaver(m, p) || runRunner(m, p) || runSupport(m, p) || runScramble(m, p) || (!p.n && runRush(m, p)))) {
+    // Tem tarefa própria: salvar na linha, receber a tabela, entrar na área ou sair do gol
   } else if (p.act) {
     p.vx *= 0.86;
     p.vz *= 0.86;
@@ -515,6 +590,7 @@ function movePlayer(m, p, chasers) {
 /** Bola em jogo: um passo de todos, da disputa e da própria bola. */
 export function runPlay(m) {
   if (m.owner && m.hold) runHold(m);
+  watchRush(m);
   const isFree = !m.owner && !m.players.some(isKicking) && !m.shot;
   const chasers = isFree ? getChasers(m) : new Map();
   if (m.owner && !m.hold) choosePresser(m);

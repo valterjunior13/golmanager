@@ -343,6 +343,7 @@ export function evaluateMatchAnomaly(session) {
    ========================================================================== */
 const CHANCE_LOOKS = {
   woodwork: { tone: 'warn', icon: 'woodwork' },
+  line: { tone: 'warn', icon: 'chance' },
   save: { tone: 'chance', icon: 'glove' },
   wide: { tone: 'neutral', icon: 'chance' }
 };

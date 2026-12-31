@@ -53,6 +53,7 @@ const RESTARTS = {
 export function stopPlay(m, type, side, u, v, { victim = null } = {}) {
   if (m.phase) return;
   m.owner = m.target = m.aerial = m.presser = m.hold = m.spell = m.stand = null;
+  m.firstTouch = m.runner = m.scramble = m.rush = null;
   if (!m.shot?.isGoal) m.shot = null;
   m.possession = side;
   m.ball.isBack = false;

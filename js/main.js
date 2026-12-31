@@ -933,7 +933,7 @@ function playEventSound(events, userSide) {
   if (goal) playGoalSound(goal.side === userSide);
   else if (find('red_card')) playCardSound(true);
   else if (find('chance', 'woodwork')) playPostSound();
-  else if (find('chance', 'save')) playSaveSound();
+  else if (find('chance', 'save') || find('chance', 'line')) playSaveSound();
   else if (find('yellow_card')) playCardSound(false);
 }
 
