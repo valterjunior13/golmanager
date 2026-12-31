@@ -26,7 +26,7 @@ import {
   compactCareerForStorage
 } from './career.js';
 import { convertOldGear } from './broadcast.js';
-import { createAttributes, normalizeAttributes, pickTacticUse, setClubStrength } from './attributes.js';
+import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
 let unreadableSaveDetected = false;
@@ -108,6 +108,7 @@ export function sanitizeClubPayload(raw, fallbackId = 0) {
     div,
     str,
     crest: sanitizeCrestObject(raw?.crest || raw),
+    ...pickClubNature(raw),
     ...pickClubKits(raw)
   };
 }
@@ -158,7 +159,8 @@ export function createNewUniverse(customClubsData = null, options = {}) {
       div: c.div,
       str: c.str,
       baseStr: c.str,
-      attrs: createAttributes({ id: idx, str: c.str }),
+      ...pickClubNature(c),
+      attrs: createAttributes({ ...c, id: idx }),
       rankPoints: (DIVISIONS_CONFIG.length - 1 - c.div) * 180 + (c.str - 45) * 4,
       prevRankPos: idx + 1,
 
@@ -237,7 +239,7 @@ export function createUniverseWithCustomClub(clubPayload, targetSlotId, baseCata
 /**
  * Atualiza a identidade (nome, sigla, cidade, escudo e camisas) de um clube dentro de um save já
  * existente, preservando o ID interno, tabelas, calendário e histórico. A força só muda
- * se options.newStrength for um número.
+ * se options.newStrength for um número. O estilo vai junto, se o clube o trouxer.
  */
 export function injectClubIntoExistingState(state, clubPayload, targetClubId, options = {}) {
   if (!state || !Array.isArray(state.clubs)) {
@@ -263,6 +265,7 @@ export function injectClubIntoExistingState(state, clubPayload, targetClubId, op
     setClubStrength(target, clean.str);
     target.baseStr = clean.str;
   }
+  if (clean.nature) changeClubNature(target, clean.nature);
 
   return {
     ok: true,
@@ -338,6 +341,7 @@ export function buildSingleClubExport(club) {
       div: clean.div,
       str: clean.str,
       crest: clean.crest,
+      ...pickClubNature(clean),
       ...pickClubKits(clean)
     }
   };
@@ -847,14 +851,22 @@ export function migrateState(raw) {
   if (version < 20) {
     // Nada a converter: o campo aparece no primeiro jogo ao vivo
     version = 20;
+    migrated.saveVersion = 20;
+  }
+
+  // Migração v20 -> v21 (Sprint 20.3 — v1.40.0: estilo escolhido na Oficina, em nature)
+  if (version < 21) {
+    // Nada a converter: clube sem o campo segue com o estilo do id dele
+    version = 21;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
   // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos e state.career em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
-    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, ...c }) => ({
+    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, nature, ...c }) => ({
       ...c,
-      attrs: normalizeAttributes(c),
+      ...pickClubNature({ nature }),
+      attrs: normalizeAttributes({ ...c, ...pickClubNature({ nature }) }),
       ...pickTacticUse({ tacticUse }),
       crest: sanitizeCrestObject(c.crest),
       ...pickClubKits({ kits })

@@ -1821,3 +1821,22 @@ button.kit-card:hover { border-color: var(--border-strong); }
   opacity: 0.62;
   cursor: not-allowed;
 }
+
+/* Estilo de jogo e atributos de nascença */
+.style-habit { margin: 4px 0 6px; font-size: 12px; color: var(--text-muted); }
+.style-attributes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.style-attributes > div {
+  padding: 5px 0;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.style-attributes strong { display: block; font-size: 15px; color: var(--text-main); }
+.style-attributes strong.is-high { color: var(--pitch); }
+@media (max-width: 480px) {
+  .style-attributes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -79,7 +79,7 @@ export function renderStrengthChoiceHtml() {
         <input type="range" id="strengthRange" min="${MIN_CLUB_STRENGTH}" max="${MAX_CLUB_STRENGTH}" step="1" aria-label="Nova força do clube" />
         <strong id="strengthPreview"></strong>
       </div>
-      <p>Vale a partir do próximo jogo. Nas viradas de temporada, a força volta a evoluir normalmente.</p>
+      <p>O estilo de jogo vai junto: se for diferente do atual, os atributos recomeçam na característica nova. Vale a partir do próximo jogo. Nas viradas de temporada, a força volta a evoluir normalmente.</p>
     </fieldset>`;
 }
 

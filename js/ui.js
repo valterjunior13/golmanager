@@ -20,7 +20,8 @@ import {
   renderTextWithIcons
 } from './icons.js';
 import { renderManualModalHtml } from './manuals.js';
-import { getShownAttributes } from './attributes.js';
+import { getClubNature, getShownAttributes } from './attributes.js';
+import { RIVAL_STYLES } from './rival-brain.js';
 import {
   COMMENTATOR_STYLES,
   COMMENTATOR_ORDER
@@ -2032,7 +2033,7 @@ function renderClubAttributesHtml(club) {
     <section class="club-attributes" style="--club-strength:${club.str}%">
       <div class="club-attributes-head">
         <h3 class="card-title">Atributos</h3>
-        <span>A força <strong class="num">${club.str}</strong> é a média dos cinco</span>
+        <span>Estilo natural: <strong>${RIVAL_STYLES[getClubNature(club).style].name}</strong> • A força <strong class="num">${club.str}</strong> é a média dos cinco</span>
       </div>
       <div class="club-attributes-list">
         ${getShownAttributes(club).map(({ name, summary, value, change }) => `

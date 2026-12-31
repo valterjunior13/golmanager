@@ -5,7 +5,8 @@
    ========================================================================== */
 
 import { getSortedStandings } from './engine.js';
-import { getRivalStyle, RIVAL_STYLES } from './rival-brain.js';
+import { getClubNature } from './attributes.js';
+import { RIVAL_STYLES } from './rival-brain.js';
 
 /** Rodadas finais em que a tabela pesa, em que só a vitória pode servir e em que o empate pode bastar. */
 const PRESSURE_ROUNDS = 12;
@@ -64,9 +65,10 @@ function getHistoryNeed(league, clubId, userId) {
 export function getRivalContext(state, matchInfo) {
   const isUserHome = matchInfo.userSide === 'home';
   const [userId, clubId] = isUserHome ? [matchInfo.homeId, matchInfo.awayId] : [matchInfo.awayId, matchInfo.homeId];
-  const style = getRivalStyle(clubId);
   const seed = state.year * 64 + state.dateIndex;
-  const getStrength = id => state.clubs.find(club => club.id === id).str;
+  const getClub = id => state.clubs.find(club => club.id === id);
+  const getStrength = id => getClub(id).str;
+  const { style } = getClubNature(getClub(clubId));
   let want = null;
   if (matchInfo.isKnockout) {
     if (getStrength(clubId) - getStrength(userId) <= PENALTIES_EDGE) want = { need: -1, reason: 'underdog' };

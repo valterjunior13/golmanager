@@ -53,6 +53,8 @@ import {
 import { renderManualModalHtml } from '../js/manuals.js';
 import { downloadTextFile } from '../js/download.js';
 import { getAccessibleClubColor } from '../js/club-colors.js';
+import { ATTRIBUTES, createAttributes, getClubNature, pickClubNature, withClubNature } from '../js/attributes.js';
+import { RIVAL_STYLES } from '../js/rival-brain.js';
 import { normalizeClubKits } from '../js/kits.js';
 import { initKitEditor, renderKitEditor } from './kit-editor.js';
 import {
@@ -171,6 +173,7 @@ function sanitizeDraftClub(raw, fallbackId) {
     div,
     str,
     crest: normalizeCrestConfig(raw?.crest || raw),
+    ...pickClubNature(raw),
     ...(kits ? { kits } : {})
   };
 }
@@ -572,6 +575,20 @@ function syncFormFromSelectedClub() {
   setDesignMode(hasCustomSvg ? 'svg' : 'procedural');
 }
 
+/** Estilo do clube e os cinco atributos com que ele entra no jogo. */
+function renderClubStyle(club) {
+  const { style } = getClubNature(club);
+  const select = document.getElementById('fieldStyle');
+  if (!select.options.length) {
+    select.innerHTML = Object.entries(RIVAL_STYLES).map(([id, { name }]) => `<option value="${id}">${name}</option>`).join('');
+  }
+  select.value = style;
+  document.getElementById('styleHabit').textContent = `Como rival, ${RIVAL_STYLES[style].habit}.`;
+  const values = createAttributes(club);
+  document.getElementById('styleAttributes').innerHTML = ATTRIBUTES.map(({ name, summary }, i) =>
+    `<div title="${summary}">${name}<strong class="${values[i] > club.str ? 'is-high' : ''}">${values[i]}</strong></div>`).join('');
+}
+
 function renderPreview() {
   const club = getSelectedClub();
   if (!club) return;
@@ -591,6 +608,7 @@ function renderPreview() {
   const starsLabel = document.getElementById('previewStarsLabel');
 
   syncCrestPickers(club);
+  renderClubStyle(club);
   if (titleEl) titleEl.textContent = `${club.name} (${club.abbr})`;
   if (metaEl) metaEl.textContent = `${club.city} • ${DIV_NAMES[club.div]} • Força ${club.str}`;
   if (svgBadge) svgBadge.classList.toggle('hidden', !hasCustomSvg);
@@ -861,7 +879,7 @@ function getNormalizedExportList() {
   const sorted = [...studioState.clubs].sort((a, b) =>
     a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')
   );
-  return sorted.map((c, idx) => sanitizeClubPayload(c, idx));
+  return sorted.map((c, idx) => sanitizeClubPayload(withClubNature(c), idx));
 }
 
 function buildJsExportCode(clubs) {
@@ -881,9 +899,10 @@ function buildJsExportCode(clubs) {
     const cr = c.crest;
     const svgPart = cr.customSvg ? `, customSvg: ${JSON.stringify(cr.customSvg)}` : '';
     const kitsPart = c.kits ? `, kits: ${JSON.stringify(c.kits)}` : '';
+    const naturePart = c.nature ? `, nature: ${JSON.stringify(c.nature)}` : '';
     lines.push(
       `  { id: ${c.id}, name: ${JSON.stringify(c.name)}, abbr: ${JSON.stringify(c.abbr)}, city: ${JSON.stringify(c.city)}, div: ${c.div}, str: ${c.str}, ` +
-      `crest: { shape: ${JSON.stringify(cr.shape)}, c1: ${JSON.stringify(cr.c1)}, c2: ${JSON.stringify(cr.c2)}, c3: ${JSON.stringify(cr.c3)}, pat: ${JSON.stringify(cr.pat)}, symbol: ${JSON.stringify(cr.symbol)}, symbolColor: ${JSON.stringify(cr.symbolColor)}, textMode: ${JSON.stringify(cr.textMode)}, borderColor: ${JSON.stringify(cr.borderColor)}${svgPart} }${kitsPart} }${comma}`
+      `crest: { shape: ${JSON.stringify(cr.shape)}, c1: ${JSON.stringify(cr.c1)}, c2: ${JSON.stringify(cr.c2)}, c3: ${JSON.stringify(cr.c3)}, pat: ${JSON.stringify(cr.pat)}, symbol: ${JSON.stringify(cr.symbol)}, symbolColor: ${JSON.stringify(cr.symbolColor)}, textMode: ${JSON.stringify(cr.textMode)}, borderColor: ${JSON.stringify(cr.borderColor)}${svgPart} }${naturePart}${kitsPart} }${comma}`
     );
   });
 
@@ -900,7 +919,7 @@ function openExportModal(mode) {
   if (mode === 'club') {
     const club = getSelectedClub();
     if (!club) return;
-    const payload = buildSingleClubExport(club);
+    const payload = buildSingleClubExport(withClubNature(club));
     const content = JSON.stringify(payload, null, 2);
     const safeAbbr = (club.abbr || 'clube').toLowerCase().replace(/[^a-z0-9]/g, '');
     studioState.lastExport = {
@@ -1159,6 +1178,15 @@ function setupEvents() {
     renderAll(false);
   });
 
+  document.getElementById('fieldStyle')?.addEventListener('change', e => {
+    const club = getSelectedClub();
+    if (!club) return;
+    club.nature = { ...getClubNature(club), style: e.target.value };
+    saveDraft();
+    renderAll(false);
+    playClickSound();
+  });
+
   // Miniaturas do escudo procedural
   document.getElementById('crestPickers')?.addEventListener('click', e => {
     const btn = e.target.closest('[data-crest-value]');
@@ -1261,7 +1289,7 @@ function setupEvents() {
       return;
     }
 
-    const created = createUniverseWithCustomClub(club, slotId);
+    const created = createUniverseWithCustomClub(withClubNature(club), slotId);
     created.state.pureMode = isPureModeActive();
     const saved = saveState(created.state);
     if (!saved.ok) {
@@ -1272,7 +1300,7 @@ function setupEvents() {
   });
 
   document.getElementById('btnConfirmSendFullPack')?.addEventListener('click', () => {
-    const check = validateLeaguePack80(studioState.clubs);
+    const check = validateLeaguePack80(studioState.clubs.map(withClubNature));
     if (!check.ok) {
       showToast(`Catálogo inválido: ${check.errors[0]}`, 'warning');
       return;
@@ -1303,7 +1331,7 @@ function setupEvents() {
       return;
     }
 
-    const res = injectClubIntoExistingState(save, club, target.id, { newStrength: readStrengthChoice() });
+    const res = injectClubIntoExistingState(save, withClubNature(club), target.id, { newStrength: readStrengthChoice() });
     if (!res.ok) {
       showToast(res.error || 'Não foi possível atualizar o clube.', 'warning');
       return;
@@ -1348,7 +1376,7 @@ function setupEvents() {
     if (!src) return;
     const usedAbbrs = new Set(studioState.clubs.map(c => c.abbr.toUpperCase()));
     const clone = {
-      ...src,
+      ...withClubNature(src),
       id: getNextClubId(),
       name: `${src.name} II`.slice(0, 36),
       abbr: generateUniqueAbbr(usedAbbrs, src.div, studioState.clubs.length + 1),

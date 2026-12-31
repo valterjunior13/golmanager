@@ -86,7 +86,7 @@ import { ALL_IN, ALL_IN_RULES, isAllInSpent } from './all-in.js';
 import { createMatchSim } from './match-sim.js';
 import { EVEN_FLOW } from './match-flow.js';
 import {
-  ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, createAttributes, getFavoriteTactic, getShownAttributes, startClubYear, trainClub
+  ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, createAttributes, getClubNature, getFavoriteTactic, getShownAttributes, startClubYear, trainClub, withClubNature
 } from './attributes.js';
 import { TACTIC_TRAIT, getFireChance, getTacticFatigue } from './match-traits.js';
 import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
@@ -108,6 +108,7 @@ import {
   injectClubIntoExistingState,
   createUniverseWithCustomClub,
   migrateState,
+  buildLeaguePackExport,
   buildSingleClubExport,
   parseClubOrPackJson,
   validateLeaguePack80
@@ -528,6 +529,40 @@ function validateTraining(errors) {
   saved.clubs[1].tacticUse = [1, 'x'];
   const [good, bad] = migrateState(saved).clubs;
   if (getFavoriteTactic(good) !== 'ofensivo' || 'tacticUse' in bad) errors.push('[Atributos] O uso das posturas não passou direito pelo save.');
+}
+
+/** O estilo da Oficina chega ao save, ao pack e ao rival, e o clube nasce com os atributos que ela mostrou. */
+function validateClubNature(errors) {
+  const base = createNewUniverse(null, { needsClubSelection: false });
+  base.followedClubId = 1;
+  const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const nature = { style: 'fechado', seed: 200 };
+  const sent = { ...base.clubs[0], name: 'Clube Fechado', abbr: 'FEC', nature };
+  const shown = createAttributes(sent);
+  const { club } = injectClubIntoExistingState(base, sent, 5, { newStrength: sent.str });
+  if (!isSame(club.nature, nature) || !isSame(club.attrs, shown)) errors.push('[Estilo] O clube enviado não chegou ao save com os atributos da Oficina.');
+
+  trainClub(club, { minutes: { ofensivo: 90 }, isUser: true });
+  const trained = [...club.attrs];
+  injectClubIntoExistingState(base, { ...sent, name: 'Clube de Nome Novo' }, 5);
+  if (!isSame(club.attrs, trained)) errors.push('[Estilo] Reenviar o mesmo estilo apagou o que o time aprendeu.');
+  injectClubIntoExistingState(base, { ...sent, nature: undefined }, 5);
+  if (!isSame(club.nature, nature)) errors.push('[Estilo] Um arquivo antigo, sem estilo, mudou o do save.');
+  if (getRivalContext(base, { userSide: 'home', homeId: 1, awayId: 5, isKnockout: true }).style !== 'fechado') errors.push('[Estilo] O rival não joga no estilo escolhido.');
+
+  base.clubs[6].nature = { style: 'inventado', seed: 1 };
+  const saved = migrateState(JSON.parse(JSON.stringify(base))).clubs;
+  if (!isSame(saved[5].nature, nature) || !isSame(saved[5].attrs, club.attrs) || 'nature' in saved[6]) errors.push('[Estilo] O estilo não passou direito pelo save.');
+  delete base.clubs[6].nature;
+
+  const single = parseClubOrPackJson(JSON.stringify(buildSingleClubExport(sent))).club;
+  if (!isSame(single.nature, nature)) errors.push('[Estilo] O arquivo de clube perdeu o estilo.');
+  // No pack, os clubes trocam de id ao entrar em ordem de força; a natureza vai com cada um
+  const swapped = base.clubs.map(c => ({ ...withClubNature(c), str: c.id === 19 ? 92 : c.str }));
+  const pack = validateLeaguePack80(parseClubOrPackJson(JSON.stringify(buildLeaguePackExport(swapped))).clubs);
+  const universe = pack.ok ? createNewUniverse(pack.normalizedClubs) : { clubs: [] };
+  const isKept = swapped.every(c => universe.clubs.some(other => other.name === c.name && isSame(other.nature, getClubNature(c)) && isSame(other.attrs, createAttributes(c))));
+  if (!isKept) errors.push('[Estilo] O pack de 80 clubes trocou a natureza de algum clube.');
 }
 
 /** Pontos em 38 jogos, metade em casa, de um clube com 8 pontos a mais num atributo: nenhum pode valer bem mais que outro. */
@@ -2599,6 +2634,7 @@ export function runDiagnostics(seasons = 50) {
   validateClubReplacementStrength(errors);
   validateAttributeRules(errors);
   validateTraining(errors);
+  validateClubNature(errors);
   validateTraitBalance(errors);
   validateClubAttributes(simState.clubs, errors, 'universo novo');
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);

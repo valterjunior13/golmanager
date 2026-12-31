@@ -5,7 +5,7 @@
    ========================================================================== */
 
 import { TACTICS_ORDER } from './config.js';
-import { getChance, getRivalStyle } from './rival-brain.js';
+import { getChance, getRivalStyle, RIVAL_STYLES } from './rival-brain.js';
 
 /** Na ordem em que ficam em `club.attrs`. */
 export const ATTRIBUTES = [
@@ -74,13 +74,36 @@ function roundKeepingSum(values) {
   return rounded;
 }
 
-/** Característica natural do clube: a do estilo dele, com uma variação que depende só do `id`. É com ela que ele nasce. */
-export function createAttributes({ id, str }) {
-  const tactics = Object.entries(STYLE_TACTICS[getRivalStyle(id)]);
+/**
+ * Natureza do clube: { style, seed }, o estilo (RIVAL_STYLES) e o número da variação só dele. `club.nature` existe em quem
+ * veio da Oficina; os demais têm a do `id`.
+ */
+export const getClubNature = ({ id, nature }) => nature ?? { style: getRivalStyle(id), seed: id };
+
+/** Natureza vinda de um save, pack ou rascunho: { nature } ou {}. */
+export function pickClubNature(raw) {
+  const { style, seed } = raw?.nature ?? {};
+  return Object.hasOwn(RIVAL_STYLES, style) && Number.isInteger(seed) && seed >= 0 ? { nature: { style, seed } } : {};
+}
+
+/** O clube com a natureza escrita, para sair da Oficina sem depender do `id` que vai ter no jogo. */
+export const withClubNature = club => ({ ...club, nature: getClubNature(club) });
+
+/** Dá ao clube a natureza de outro. Se ela mudar, os atributos recomeçam nela. */
+export function changeClubNature(club, nature) {
+  const before = getClubNature(club);
+  club.nature = nature;
+  if (before.style !== nature.style || before.seed !== nature.seed) club.attrs = createAttributes(club);
+}
+
+/** Característica natural do clube: a do estilo dele, com a variação que é só dele. É com ela que ele nasce. */
+export function createAttributes(club) {
+  const { style, seed } = getClubNature(club);
+  const tactics = Object.entries(STYLE_TACTICS[style]);
   const values = ATTRIBUTES.map((_, i) =>
-    tactics.reduce((sum, [tacticId, share]) => sum + TACTIC_PULL[tacticId][i] * share, 0) + (getChance(id, 100 + i) - 0.5) * 2 * BIRTH_SPREAD
+    tactics.reduce((sum, [tacticId, share]) => sum + TACTIC_PULL[tacticId][i] * share, 0) + (getChance(seed, 100 + i) - 0.5) * 2 * BIRTH_SPREAD
   );
-  return roundKeepingSum(fitToStrength(values, str));
+  return roundKeepingSum(fitToStrength(values, club.str));
 }
 
 /** Atributos de um clube do save: os dele, com a média igual à força, ou os de nascença, se faltarem ou vierem com defeito. */
