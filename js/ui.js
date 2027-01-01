@@ -1,35 +1,20 @@
 /* ==========================================================================
-   CAMADA DE INTERFACE PRINCIPAL (MENU SNES, ABAS, MODAIS & CONFIGURAÇÕES)
-   Sprint 9 (v1.1): Modularizado em ui-state.js, match-ui.js e gazette-ui.js,
-   com carimbo BUILD_INFO no Menu Principal e INITIAL_YEAR (2027).
+   CAMADA DE INTERFACE PRINCIPAL (MENU, PÁGINAS INTEIRAS, JANELAS E OPÇÕES)
+   O painel central fica em js/panel-ui.js, e a aba Rodada dele, em js/round-ui.js.
    ========================================================================== */
 
-import {
-  INITIAL_YEAR,
-  INITIAL_CLUBS_DATA,
-  DIV_NAMES,
-  DIV_SHORT
-} from './config.js';
+import { INITIAL_YEAR, INITIAL_CLUBS_DATA, DIV_NAMES, DIV_SHORT } from './config.js';
 import { renderBrandEmblemSvg } from './brand.js';
 import { BROADCAST_LEVELS } from './broadcast.js';
 import { BUILD_INFO } from './build-info.js';
 import { renderCrest } from './crests.js';
-import {
-  escapeHtml,
-  renderIcon,
-  renderTrophyIcon,
-  renderStars,
-  renderTextWithIcons
-} from './icons.js';
+import { escapeHtml, renderIcon, renderTrophyIcon, renderStars } from './icons.js';
 import { renderManualModalHtml } from './manuals.js';
 import { NEWS } from './news.js';
 import { getTopWindowBox, openWindow, replaceContent, returnToWindow } from './windows.js';
 import { getClubNature, getShownAttributes } from './attributes.js';
 import { RIVAL_STYLES } from './rival-brain.js';
-import {
-  COMMENTATOR_STYLES,
-  COMMENTATOR_ORDER
-} from './commentary.js';
+import { COMMENTATOR_STYLES, COMMENTATOR_ORDER } from './commentary.js';
 import { createTitleCelebrationController } from './match-canvas.js';
 import {
   getDivisionsConfig,
@@ -40,15 +25,8 @@ import {
   getClubBadges,
   getClubSeasonGames,
   getCupEliminationStage,
-  summarizeClubGames,
-  getDateTag,
-  isMatchDate
+  summarizeClubGames
 } from './engine.js';
-import {
-  renderSeasonStrip,
-  renderUpcomingWeeks,
-  getSpecialWeekSummary
-} from './calendar-ui.js';
 import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
 import { isLegacyUniverse, getStateStorageStats } from './state.js';
 import {
@@ -58,16 +36,13 @@ import {
   renderTitlesStackedChart,
   renderClubStrengthHistoryChart
 } from './charts.js';
-import {
-  getPrefs,
-  FONT_MODES,
-  CREST_STYLES
-} from './prefs.js';
+import { getPrefs, FONT_MODES, CREST_STYLES } from './prefs.js';
 import {
   uiState,
   syncUiWithPrefs,
   setLiveSpeed,
   renderResponsiveClubName,
+  renderStepperHtml,
   getChannelIconKey,
   matchesClubFilter,
   getDefaultCentralDateIndex,
@@ -77,10 +52,7 @@ import {
   syncUiWithFollowedClub,
   showToast
 } from './ui-state.js';
-import {
-  renderGazetteCoverCard,
-  buildGazetteModalHtml
-} from './gazette-ui.js';
+import { buildGazetteModalHtml } from './gazette-ui.js';
 import {
   renderMatchCard,
   findFollowedMatchOnDate,
@@ -91,9 +63,7 @@ import {
   markFeedPlay,
   getOthersToggleLabel,
   stopLiveTimer,
-  renderPauseButtonInner,
   renderInteractiveMatchScreen,
-  renderLiveMatchesHtml,
   updateLiveView
 } from './match-ui.js';
 import {
@@ -105,6 +75,8 @@ import {
   renderSaveClubOptionsHtml,
   renderStrengthChoiceHtml
 } from './strength-choice.js';
+import { renderPanelHtml, renderTopbarHtml, syncClubColors } from './panel-ui.js';
+import { renderStandingsTable } from './standings-ui.js';
 
 // Re-exportações para manter contrato estável com js/main.js e js/dev-tools.js
 export {
@@ -128,9 +100,6 @@ export {
   updateLiveView
 };
 
-const CHEVRON_LEFT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
-const CHEVRON_RIGHT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
-
 let activeCelebrationCtrl = null;
 
 function destroyCelebrationController() {
@@ -153,10 +122,6 @@ export function mountStaticIcons(root = document) {
 }
 
 export function mountStaticBrandLogos() {
-  const topSlot = document.getElementById('topbarLogoSlot');
-  if (topSlot) {
-    topSlot.innerHTML = renderBrandEmblemSvg(34);
-  }
   const splashSlot = document.getElementById('splashLogoSlot');
   if (splashSlot) {
     splashSlot.innerHTML = `
@@ -237,114 +202,6 @@ export function renderStartMenu(state) {
       </footer>
     </div>
   `;
-}
-
-/* ==========================================================================
-   CARD FIXO "PRÓXIMO JOGO DO SEU CLUBE"
-   ========================================================================== */
-function renderClubFormMini(state, clubId) {
-  const club = getClubById(state, clubId);
-  if (!club) return '';
-  const league = state.leagues[club.div];
-  const form = league?.table?.[clubId]?.form?.slice(-5) || [];
-  if (form.length === 0) return '<span style="color:var(--text-dim); font-size:11px;">Estreia</span>';
-  return `<div class="form-dots">${form.map(f => `<span class="dot dot-${f}">${f}</span>`).join('')}</div>`;
-}
-
-function getLeaguePosLabel(state, clubId) {
-  const club = getClubById(state, clubId);
-  if (!club) return '';
-  const league = state.leagues[club.div];
-  if (!league) return '';
-  const sorted = getSortedStandings(league, state.clubs);
-  const pos = sorted.findIndex(r => r.clubId === clubId) + 1;
-  return pos > 0 ? `${pos}º na ${DIV_NAMES[club.div]}` : DIV_NAMES[club.div];
-}
-
-function renderFollowedClubNextMatchCard(state) {
-  if (state.followedClubId === null || state.dateIndex >= state.calendar.length) return '';
-  const club = getClubById(state, state.followedClubId);
-  if (!club) return '';
-
-  const nextDate = state.calendar[state.dateIndex];
-  if (!isMatchDate(nextDate)) return '';
-  const matchInfo = findFollowedMatchOnDate(state, nextDate);
-
-  if (!matchInfo) {
-    let reason = `Seu clube não entra em campo na data atual (${nextDate.label}).`;
-    if (nextDate.type === 'cup') {
-      const seeded = new Set(state.cup?.seededSerieAIds || []);
-      if (seeded.has(club.id) && nextDate.stage < 2) {
-        reason = `${club.name} é remanescente da Série A e estreia direto em casa na 3ª Fase da Copa Nacional.`;
-      } else {
-        reason = `${club.name} já se despediu desta edição da Copa Nacional.`;
-      }
-    } else if (nextDate.type === 'supercup') {
-      reason = `${club.name} não disputa a decisão da Supercopa Nacional ${state.year}.`;
-    }
-
-    return `
-      <div class="next-match-hero idle">
-        <div class="next-match-idle-left">
-          ${renderCrest(club, 36)}
-          <div>
-            <div class="next-match-kicker">${renderIcon('star-full', { size: 15 })} SEU CLUBE • ${escapeHtml(nextDate.label)}</div>
-            <div style="font-size:13px; color:var(--text-muted);">${escapeHtml(reason)}</div>
-          </div>
-        </div>
-        <div class="next-match-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-action="skip-to-next-club-match">${renderIcon('fast-forward', { size: 16 })} Pular p/ Próximo Jogo</button>
-          <button type="button" class="btn btn-sm" data-action="sim-round">${renderIcon('play', { size: 15 })} Simular Data</button>
-          <button type="button" class="btn btn-live btn-sm" data-action="watch-live">${renderIcon('live', { size: 17 })} Assistir Rodada</button>
-        </div>
-      </div>`;
-  }
-
-  const clubH = getClubById(state, matchInfo.homeId);
-  const clubA = getClubById(state, matchInfo.awayId);
-  const venueHtml = matchInfo.isNeutral
-    ? `${renderIcon('tactic-equilibrado', { size: 15 })} Campo Neutro`
-    : matchInfo.userSide === 'home'
-      ? `${renderIcon('stadium', { size: 15 })} Mandante (Em Casa)`
-      : `${renderIcon('fast-forward', { size: 15 })} Visitante (Fora)`;
-
-  return `
-    <div class="next-match-hero">
-      <div class="next-match-top">
-        <span class="next-match-kicker">${renderIcon('star-full', { size: 15 })} PRÓXIMO JOGO DO SEU CLUBE • ${escapeHtml(matchInfo.compLabel)}</span>
-        <span class="next-match-venue">${venueHtml}</span>
-      </div>
-
-      <div class="next-match-body">
-        <div class="next-match-team home ${matchInfo.userSide === 'home' ? 'is-user' : ''}">
-          <div class="next-match-team-info">
-            <div class="next-match-team-name clickable" data-action="open-club-modal" data-club-id="${clubH.id}">${escapeHtml(clubH.name)}</div>
-            <div class="next-match-team-meta">${getLeaguePosLabel(state, clubH.id)} • Força <strong>${clubH.str}</strong></div>
-            <div class="next-match-form">${renderClubFormMini(state, clubH.id)}</div>
-          </div>
-          ${renderCrest(clubH, 44)}
-        </div>
-
-        <div class="next-match-vs">
-          <span class="vs-pill">VS</span>
-          <span class="vs-str-diff num">F${clubH.str} × F${clubA.str}</span>
-        </div>
-
-        <div class="next-match-team away ${matchInfo.userSide === 'away' ? 'is-user' : ''}">
-          ${renderCrest(clubA, 44)}
-          <div class="next-match-team-info">
-            <div class="next-match-team-name clickable" data-action="open-club-modal" data-club-id="${clubA.id}">${escapeHtml(clubA.name)}</div>
-            <div class="next-match-team-meta">${getLeaguePosLabel(state, clubA.id)} • Força <strong>${clubA.str}</strong></div>
-            <div class="next-match-form">${renderClubFormMini(state, clubA.id)}</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="next-match-actions">
-        <button type="button" class="btn btn-live" data-action="watch-live">${renderIcon('live', { size: 18 })} Comandar Ao Vivo (Táticas)</button>
-        <button type="button" class="btn btn-primary" data-action="sim-round">${renderIcon('play', { size: 17 })} Simular Rápido</button>
-      </div>
-    </div>`;
 }
 
 export function openGazetteModal(state, pageId = 'front') {
@@ -601,412 +458,8 @@ export function openSeasonSummaryModal(state) {
 }
 
 /* ==========================================================================
-   COMPONENTES AUXILIARES DE RENDERIZAÇÃO
+   PÁGINAS INTEIRAS (TABELAS, COPA, GRÁFICOS, RANKING, HISTÓRICO)
    ========================================================================== */
-function renderZoneClass(divIdx, pos, divCfg) {
-  if (divIdx === 0 && pos === 1) return 'zone-champ';
-  if (divIdx > 0 && pos <= divCfg.promoteCount) return 'zone-promo';
-  if (divCfg.relegateCount > 0 && pos > divCfg.clubCount - divCfg.relegateCount) return 'zone-releg';
-  return '';
-}
-
-function renderStandingsTable(state, divIdx, compact = false) {
-  const league = state.leagues[divIdx];
-  const divCfg = getDivisionsConfig(state)[divIdx];
-  const sorted = getSortedStandings(league, state.clubs);
-
-  const rowsHtml = sorted.map((row, idx) => {
-    const pos = idx + 1;
-    const club = getClubById(state, row.clubId);
-    const sg = row.gp - row.gc;
-    const pct = row.j > 0 ? ((row.pts / (row.j * 3)) * 100).toFixed(0) : '0';
-    const isFollowed = state.followedClubId === club.id;
-    const zoneCls = renderZoneClass(divIdx, pos, divCfg);
-    const formHtml = row.form.slice(-5).map(f => `<span class="dot dot-${f}">${f}</span>`).join('');
-
-    if (compact) {
-      return `
-        <tr class="${zoneCls} ${isFollowed ? 'followed-row' : ''}">
-          <td class="pos-cell num">${pos}</td>
-          <td class="left">
-            <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}" title="${escapeHtml(club.name)}">
-              ${renderCrest(club, 19)}
-              ${renderResponsiveClubName(club, 'club-link')}
-            </div>
-          </td>
-          <td class="num"><strong>${row.pts}</strong></td>
-          <td class="num">${row.j}</td>
-          <td class="num">${row.v}</td>
-          <td class="num">${sg > 0 ? '+' + sg : sg}</td>
-        </tr>`;
-    }
-
-    return `
-      <tr class="${zoneCls} ${isFollowed ? 'followed-row' : ''}">
-        <td class="pos-cell num">${pos}</td>
-        <td class="left">
-          <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}" title="${escapeHtml(club.name)}">
-            ${renderCrest(club, 22)}
-            ${renderResponsiveClubName(club, 'club-link')}
-          </div>
-        </td>
-        <td class="num"><strong>${row.pts}</strong></td>
-        <td class="num">${row.j}</td>
-        <td class="num">${row.v}</td>
-        <td class="num">${row.e}</td>
-        <td class="num">${row.d}</td>
-        <td class="num col-extra">${row.gp}</td>
-        <td class="num col-extra">${row.gc}</td>
-        <td class="num">${sg > 0 ? '+' + sg : sg}</td>
-        <td class="num col-extra">${pct}%</td>
-        <td class="col-extra"><div class="form-dots">${formHtml || '<span style="color:var(--text-dim)">—</span>'}</div></td>
-      </tr>`;
-  }).join('');
-
-  const promoLabel = divCfg.promoteCount > 1 ? `Acesso (G${divCfg.promoteCount})` : 'Acesso';
-  const relegLabel = divCfg.relegateCount > 1 ? `Rebaixamento (Z${divCfg.relegateCount})` : 'Rebaixamento';
-
-  return `
-    <div class="table-wrap">
-      <table class="${compact ? 'table-compact' : 'table-standings'}">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th class="left">Clube</th>
-            <th>P</th>
-            <th>J</th>
-            <th>V</th>
-            ${compact ? '<th>SG</th>' : '<th>E</th><th>D</th><th class="col-extra">GP</th><th class="col-extra">GC</th><th>SG</th><th class="col-extra">%</th><th class="col-extra">Forma</th>'}
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-    <div class="legend-bar">
-      ${divIdx === 0 ? '<span class="legend-item"><span class="legend-swatch" style="background:var(--gold)"></span>Campeão</span>' : ''}
-      ${divIdx > 0 && divCfg.promoteCount > 0 ? `<span class="legend-item"><span class="legend-swatch" style="background:var(--blue)"></span>${promoLabel}</span>` : ''}
-      ${divCfg.relegateCount > 0 ? `<span class="legend-item"><span class="legend-swatch" style="background:var(--red)"></span>${relegLabel}</span>` : ''}
-    </div>`;
-}
-
-function renderCentralLeagueSubtabs() {
-  const allBtn = `<button class="subtab ${uiState.centralDiv === 'all' ? 'active' : ''}" data-action="set-central-div" data-div="all">Todas as Ligas</button>`;
-  const divBtns = DIV_NAMES.map((name, i) =>
-    `<button class="subtab ${uiState.centralDiv === i ? 'active' : ''}" data-action="set-central-div" data-div="${i}">${name}</button>`
-  ).join('');
-  return `<div class="subtabs">${allBtn}${divBtns}</div>`;
-}
-
-function renderLeagueRoundMatches(state, roundIdx) {
-  if (uiState.centralDiv === 'all') {
-    return `
-      <div class="league-groups-stack">
-        ${state.leagues.map(lg => {
-          const roundMatches = lg.rounds[roundIdx] || [];
-          return `
-            <div class="league-group">
-              <div class="league-group-header">
-                <span class="div-badge div-${lg.div}">${lg.name}</span>
-                <span class="league-group-meta">${roundIdx + 1}ª Rodada (${roundMatches.length} jogos)</span>
-              </div>
-              <div class="matches-list">
-                ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
-              </div>
-            </div>`;
-        }).join('')}
-      </div>`;
-  }
-
-  const league = state.leagues[uiState.centralDiv] || state.leagues[0];
-  const roundMatches = league.rounds[roundIdx] || [];
-  return `
-    <div class="matches-list">
-      ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
-    </div>`;
-}
-
-function getDateDescription(state, dateObj) {
-  if (!dateObj) return '';
-  if (!isMatchDate(dateObj)) return getSpecialWeekSummary(state, dateObj);
-  if (dateObj.type === 'league') {
-    return 'Todos os jogos das Séries A, B, C e D acontecem nesta data.';
-  }
-  if (dateObj.type === 'cup') {
-    const cupFormat = getCupFormat(state);
-    if (dateObj.stage === state.cup.stages.length - 1) {
-      return 'Jogo único em campo neutro. Empate vai para os pênaltis.';
-    }
-    if (cupFormat.mode === '80-7' && dateObj.stage === 2) {
-      return 'Jogo único eliminatório. Entrada dos 16 remanescentes da Série A, que jogam em casa.';
-    }
-    return 'Jogo único eliminatório. Clube de divisão superior (ou melhor ranqueado na mesma divisão) joga em casa.';
-  }
-  return 'Decisão única em campo neutro entre o Campeão da Série A e o Campeão da Copa.';
-}
-
-function renderCentralDateNavigator(state, viewIdx, isViewingDefault, compact = false) {
-  const totalDates = state.calendar.length;
-  const prevDisabled = viewIdx <= 0 ? 'disabled' : '';
-  const nextDisabled = viewIdx >= totalDates - 1 ? 'disabled' : '';
-  const labelCls = compact ? 'stepper-label--date-compact' : 'stepper-label--date';
-  const labelText = compact ? `${viewIdx + 1}/${totalDates}` : getDateTag(state, viewIdx);
-  const returnClass = isViewingDefault ? 'btn btn-return-current' : 'btn btn-primary btn-return-current';
-  const returnDisabled = isViewingDefault ? 'disabled' : '';
-
-  return `
-    <div class="date-nav-group">
-      <button class="${returnClass}" data-action="reset-central-date" ${returnDisabled} title="${isViewingDefault ? 'Você já está na data atual' : 'Voltar direto para a data atual'}">↩ Atual</button>
-      <div class="stepper-nav">
-        <button class="btn stepper-btn" data-action="step-central-date" data-delta="-1" ${prevDisabled} title="Data anterior (←)" aria-label="Data anterior">${CHEVRON_LEFT_SVG}</button>
-        <span class="stepper-label ${labelCls} num">${labelText}</span>
-        <button class="btn stepper-btn" data-action="step-central-date" data-delta="1" ${nextDisabled} title="Próxima data (→)" aria-label="Próxima data">${CHEVRON_RIGHT_SVG}</button>
-      </div>
-    </div>`;
-}
-
-function renderLegacyUniverseBanner(state) {
-  if (!isLegacyUniverse(state) || uiState.legacyBannerDismissed) return '';
-  return `
-    <div class="legacy-banner">
-      <div class="legacy-banner-text">
-        ${renderIcon('info', { size: 17 })} <strong>Save legado detectado (${state.clubs.length} clubes • 4×8):</strong>
-        seu campeonato antigo continua 100% jogável. Para estrear a expansão de <strong>80 clubes (4 Séries de 20, 38 rodadas e Copa em 7 fases)</strong>, salve um backup e inicie um novo universo.
-      </div>
-      <div class="legacy-banner-actions">
-        <button class="btn btn-sm" data-action="export-save">${renderIcon('save', { size: 15 })} Backup</button>
-        <button class="btn btn-sm btn-primary" data-action="start-80-universe">${renderIcon('spark', { size: 15 })} Iniciar 80 Clubes</button>
-        <button class="btn btn-sm" data-action="dismiss-legacy-banner" title="Ocultar aviso nesta sessão">✕</button>
-      </div>
-    </div>`;
-}
-
-/* ==========================================================================
-   RENDERIZAÇÃO DAS ABAS (CENTRAL, TABELAS, COPA, GRÁFICOS, RANKING, HISTÓRICO)
-   ========================================================================== */
-function renderCentralTab(state) {
-  const live = uiState.live;
-
-  if (live && live.isMatchScreen && live.matchSession) {
-    return renderInteractiveMatchScreen(state, live);
-  }
-
-  const totalDates = state.calendar.length;
-  const seasonFinished = state.dateIndex >= totalDates;
-  const defaultIdx = getDefaultCentralDateIndex(state);
-  const viewIdx = getCentralViewDateIndex(state);
-  const isViewingDefault = viewIdx === defaultIdx;
-
-  const displayDate = live ? live.dateObj : state.calendar[viewIdx];
-  const nextSimDate = seasonFinished ? null : state.calendar[state.dateIndex];
-  const isViewedDatePlayed = !live && viewIdx < state.dateIndex;
-  const isViewedDateNext = !live && !seasonFinished && viewIdx === state.dateIndex;
-  const isViewedDateFuture = !live && !seasonFinished && viewIdx > state.dateIndex;
-
-
-  let bannerTitle = '';
-  let bannerSub = '';
-  let bannerExtraClass = '';
-
-  if (live) {
-    bannerTitle = `${renderIcon('live', { size: 19 })} ${getDateTag(state, state.dateIndex)} — ${live.dateObj.label}`;
-    bannerSub = getDateDescription(state, live.dateObj);
-  } else if (seasonFinished && isViewingDefault) {
-    const standingsA = getSortedStandings(state.leagues[0], state.clubs);
-    const champA = getClubById(state, standingsA[0].clubId);
-    const champCup = getClubById(state, state.cup.championId);
-    const champSC = getClubById(state, state.supercup.winnerId);
-    bannerTitle = `${renderIcon('flag', { size: 19 })} Temporada ${state.year} Encerrada!`;
-    bannerSub = `Série A: ${escapeHtml(champA.name)} • Copa: ${escapeHtml(champCup.name)} • Supercopa: ${escapeHtml(champSC.name)}`;
-  } else if (isViewedDatePlayed) {
-    bannerTitle = `${renderIcon('check', { size: 18 })} ${getDateTag(state, viewIdx)} — ${displayDate.label} <span class="date-status-badge done">Encerrada</span>`;
-    bannerSub = seasonFinished
-      ? `Consultando resultados da temporada ${state.year}. Clique em Atual para retornar ao encerramento.`
-      : `A seguir: ${getDateTag(state, state.dateIndex)} (${nextSimDate.label}).`;
-  } else if (isViewedDateNext) {
-    bannerExtraClass = state.dateIndex > 0 ? 'preview-next' : '';
-    const nextBadge = state.dateIndex > 0 ? ' <span class="date-status-badge next">Próxima</span>' : '';
-    bannerTitle = `${renderIcon('stadium', { size: 19 })} ${getDateTag(state, viewIdx)} — ${displayDate.label}${nextBadge}`;
-    bannerSub = getDateDescription(state, displayDate);
-  } else if (isViewedDateFuture) {
-    bannerExtraClass = 'preview-future';
-    bannerTitle = `${renderIcon('clock', { size: 18 })} ${getDateTag(state, viewIdx)} — ${displayDate.label} <span class="date-status-badge future">Futura</span>`;
-    bannerSub = `Consultando calendário futuro • A seguir: ${getDateTag(state, state.dateIndex)} (${nextSimDate.label}).`;
-  }
-
-  const bannerDateNavHtml = live ? '' : renderCentralDateNavigator(state, viewIdx, isViewingDefault, false);
-  const cardDateNavHtml = live ? '' : renderCentralDateNavigator(state, viewIdx, isViewingDefault, true);
-
-  let liveBarHtml = '';
-  if (live) {
-    liveBarHtml = `
-      <div class="live-bar">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <span class="live-clock num" id="liveClockValue">${live.minute}'</span>
-          <div>
-            <strong>AO VIVO — ${live.dateObj.label}</strong>
-            <div style="font-size:11.5px; opacity:0.85;">Acompanhe os placares da rodada em tempo real</div>
-          </div>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${renderPauseButtonInner(live)}</button>
-          <button class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x</button>
-          <button class="btn btn-sm btn-primary" data-action="live-skip">${renderIcon('fast-forward', { size: 16 })} Ir p/ Final</button>
-        </div>
-      </div>`;
-  }
-
-  let matchesCardTitle = `${renderIcon('goal', { size: 18 })} Jogos da Data`;
-  let matchesSectionHtml = '';
-
-  if (live) {
-    matchesCardTitle = `${renderIcon('live', { size: 18 })} Jogos Ao Vivo`;
-    if (live.dateObj.type === 'league') {
-      matchesSectionHtml = `
-        ${renderCentralLeagueSubtabs()}
-        <div class="matches-list" id="liveMatchesList">
-          ${renderLiveMatchesHtml(state)}
-        </div>`;
-    } else {
-      matchesSectionHtml = `
-        <div class="matches-list" id="liveMatchesList">
-          ${renderLiveMatchesHtml(state)}
-        </div>`;
-    }
-  } else if (!isMatchDate(displayDate)) {
-    matchesCardTitle = `${renderIcon('clock', { size: 18 })} Próximas Semanas`;
-    matchesSectionHtml = renderUpcomingWeeks(state, viewIdx);
-  } else if (displayDate.type === 'league') {
-    matchesCardTitle = isViewedDatePlayed
-      ? `${renderIcon('check', { size: 17 })} Resultados — ${displayDate.round + 1}ª Rodada`
-      : isViewedDateNext
-        ? `${renderIcon('stadium', { size: 18 })} Próximos Jogos — ${displayDate.round + 1}ª Rodada`
-        : `${renderIcon('clock', { size: 17 })} Jogos Futuros — ${displayDate.round + 1}ª Rodada`;
-    matchesSectionHtml = `
-      ${renderCentralLeagueSubtabs()}
-      ${renderLeagueRoundMatches(state, displayDate.round)}`;
-  } else if (displayDate.type === 'cup') {
-    const stage = state.cup.stages[displayDate.stage];
-    const hasMatches = stage && Array.isArray(stage.matches) && stage.matches.length > 0;
-    matchesCardTitle = isViewedDatePlayed
-      ? `${renderIcon('check', { size: 17 })} Resultados — Copa (${stage.name})`
-      : `${renderTrophyIcon('cup', 18)} Copa Nacional — ${stage.name}`;
-
-    if (hasMatches) {
-      matchesSectionHtml = `
-        <div class="matches-list">
-          ${stage.matches.map(m => renderMatchCard(state, m, { showDivTag: true })).join('')}
-        </div>`;
-    } else {
-      matchesSectionHtml = `
-        <div class="tbd-notice">
-          <div class="tbd-notice-icon">${renderTrophyIcon('cup', 32)}</div>
-          <div class="tbd-notice-title">Confrontos da fase "${stage.name}" ainda não definidos</div>
-          <p class="tbd-notice-text">
-            Os clubes e mandos de campo desta fase serão definidos automaticamente assim que a fase anterior da Copa Nacional for concluída. Você pode continuar avançando para consultar as próximas rodadas das ligas.
-          </p>
-          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">${renderIcon('bracket', { size: 16 })} Ver Chaveamento da Copa</button>
-        </div>`;
-    }
-  } else if (displayDate.type === 'supercup') {
-    const sc = state.supercup;
-    const hasTeams = sc && sc.homeId != null && sc.awayId != null;
-    matchesCardTitle = seasonFinished && isViewingDefault
-      ? `${renderTrophyIcon('supercup', 18)} Último Jogo da Temporada`
-      : isViewedDatePlayed
-        ? `${renderIcon('check', { size: 17 })} Resultado — Supercopa Nacional`
-        : `${renderTrophyIcon('supercup', 18)} Supercopa Nacional`;
-
-    if (hasTeams) {
-      matchesSectionHtml = `
-        <div class="matches-list">
-          ${renderMatchCard(state, sc, { showDivTag: true })}
-        </div>
-        ${seasonFinished && isViewingDefault ? `
-          <div style="text-align:center; padding:14px 12px 4px;">
-            <button class="btn btn-gold" data-action="open-season-summary">${renderTrophyIcon('supercup', 18)} Ver Resumo de ${state.year} e Avançar</button>
-          </div>` : ''}`;
-    } else {
-      matchesSectionHtml = `
-        <div class="tbd-notice">
-          <div class="tbd-notice-icon">${renderTrophyIcon('supercup', 34)}</div>
-          <div class="tbd-notice-title">Finalistas da Supercopa ${state.year} ainda não definidos</div>
-          <p class="tbd-notice-text">
-            A decisão única em campo neutro reunirá o Campeão da Série A e o Campeão da Copa Nacional (ou o Vice da Série A, caso o mesmo clube conquiste os dois títulos).
-          </p>
-          <button class="btn btn-sm" data-action="switch-tab" data-tab="cup">${renderIcon('bracket', { size: 16 })} Ver Copa &amp; Supercopa</button>
-        </div>`;
-    }
-  }
-
-  const totalDivs = state.leagues.length;
-  const miniTableDiv = state.leagues[uiState.centralTableDiv] ? uiState.centralTableDiv : 0;
-  const prevDivDisabled = miniTableDiv <= 0 ? 'disabled' : '';
-  const nextDivDisabled = miniTableDiv >= totalDivs - 1 ? 'disabled' : '';
-
-  const miniTableStepperHtml = `
-    <div class="stepper-nav">
-      <button class="btn stepper-btn" data-action="step-central-table-div" data-delta="-1" ${prevDivDisabled} title="Divisão anterior" aria-label="Divisão anterior">${CHEVRON_LEFT_SVG}</button>
-      <span class="stepper-label stepper-label--div">${DIV_NAMES[miniTableDiv]}</span>
-      <button class="btn stepper-btn" data-action="step-central-table-div" data-delta="1" ${nextDivDisabled} title="Próxima divisão" aria-label="Próxima divisão">${CHEVRON_RIGHT_SVG}</button>
-    </div>`;
-
-  const headlinesHtml = (state.headlines || []).slice(0, 6).map(h => {
-    const text = typeof h === 'string' ? h : h.text;
-    const tone = typeof h === 'string' ? '' : (h.tone || '');
-    return `<div class="headline-item ${tone}">${renderTextWithIcons(text, 15)}</div>`;
-  }).join('');
-
-  return `
-    ${renderLegacyUniverseBanner(state)}
-    <div class="date-banner ${bannerExtraClass}">
-      <div>
-        <h2>${bannerTitle}</h2>
-        <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">${bannerSub}</div>
-      </div>
-      <div class="date-banner-right">
-        ${bannerDateNavHtml}
-      </div>
-      ${renderSeasonStrip(state, live ? state.dateIndex : viewIdx)}
-    </div>
-
-    ${live ? liveBarHtml : renderFollowedClubNextMatchCard(state)}
-
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${matchesCardTitle}</div>
-          <div class="card-header-actions">
-            ${cardDateNavHtml}
-            <span style="font-size:12px; color:var(--text-muted);">Temporada ${state.year}</span>
-          </div>
-        </div>
-        ${matchesSectionHtml}
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:16px;">
-        ${renderGazetteCoverCard(state)}
-
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">${renderIcon('table', { size: 18 })} Classificação${!isViewingDefault ? ' <span class="date-status-badge done">Atual</span>' : ''}</div>
-            <div class="card-header-actions">
-              ${miniTableStepperHtml}
-              <button class="btn btn-sm" data-action="switch-tab" data-tab="tables">Completa</button>
-            </div>
-          </div>
-          ${renderStandingsTable(state, miniTableDiv, true)}
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">${renderIcon('megaphone', { size: 18 })} Plantão da Temporada</div>
-          </div>
-          <div class="headline-list">${headlinesHtml}</div>
-        </div>
-      </div>
-    </div>`;
-}
-
 function renderTablesTab(state) {
   const league = state.leagues[uiState.tableDiv];
   const totalRounds = league.rounds.length;
@@ -1020,8 +473,6 @@ function renderTablesTab(state) {
 
   const roundMatches = league.rounds[uiState.tableRound] || [];
   const isPlayed = roundMatches.some(m => m.played);
-  const prevDisabled = uiState.tableRound <= 0 ? 'disabled' : '';
-  const nextDisabled = uiState.tableRound >= totalRounds - 1 ? 'disabled' : '';
   const statusDot = `<span class="stepper-done-dot ${isPlayed ? '' : 'pending'}" title="${isPlayed ? 'Rodada encerrada' : 'Rodada ainda não disputada'}"></span>`;
 
   return `
@@ -1032,17 +483,22 @@ function renderTablesTab(state) {
           <div class="card-title">${renderIcon('table', { size: 18 })} Classificação — ${league.name} (${state.year})</div>
           <span style="font-size:12px; color:var(--text-muted);">Turno e Returno (${totalRounds} rodadas • ${league.clubIds.length} clubes)</span>
         </div>
-        ${renderStandingsTable(state, uiState.tableDiv, false)}
+        ${renderStandingsTable(state, uiState.tableDiv)}
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-title">${renderIcon('clock', { size: 18 })} Jogos por Rodada</div>
-          <div class="stepper-nav">
-            <button class="btn stepper-btn" data-action="step-table-round" data-delta="-1" ${prevDisabled} title="Rodada anterior (←)" aria-label="Rodada anterior">${CHEVRON_LEFT_SVG}</button>
-            <span class="stepper-label stepper-label--round num">${statusDot}${uiState.tableRound + 1}ª Rodada</span>
-            <button class="btn stepper-btn" data-action="step-table-round" data-delta="1" ${nextDisabled} title="Próxima rodada (→)" aria-label="Próxima rodada">${CHEVRON_RIGHT_SVG}</button>
-          </div>
+          ${renderStepperHtml({
+            action: 'step-table-round',
+            labelHtml: `${statusDot}${uiState.tableRound + 1}ª Rodada`,
+            labelClass: 'stepper-label--round num',
+            prev: 'Rodada anterior',
+            next: 'Próxima rodada',
+            isFirst: uiState.tableRound <= 0,
+            isLast: uiState.tableRound >= totalRounds - 1,
+            hasArrowKeys: true
+          })}
         </div>
         <div class="matches-list">
           ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
@@ -2388,6 +1844,7 @@ export function openSettingsModal(state) {
       <span>${renderIcon('fast-forward', { size: 17 })} Avanço Rápido &amp; Ferramentas</span>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      <button type="button" class="btn" data-action="sim-season" ${state.dateIndex >= state.calendar.length ? 'disabled' : ''} title="Simula o resto do ano de uma vez">${renderIcon('fast-forward', { size: 17 })} Terminar a temporada</button>
       <button type="button" class="btn btn-primary" data-action="sim-multi-seasons" data-count="5" title="Simula 5 temporadas completas rapidamente">${renderIcon('fast-forward', { size: 17 })} +5 Temporadas</button>
       <button type="button" class="btn" data-action="open-start-menu">${renderIcon('home', { size: 17 })} Ir para o Menu Principal</button>
     </div>
@@ -2529,70 +1986,29 @@ export function openImportClubModal(state, clubData) {
 }
 
 /* ==========================================================================
-   RENDER PRINCIPAL (TOPBAR ENXUTA + TRAVA DURANTE PARTIDA + ABA ATIVA)
+   RENDER PRINCIPAL (BARRA DO TOPO + PAINEL, PARTIDA OU PÁGINA INTEIRA)
    ========================================================================== */
+const PAGES = {
+  tables: renderTablesTab,
+  cup: renderCupTab,
+  charts: renderChartsTab,
+  ranking: renderRankingTab,
+  history: renderHistoryTab
+};
+
 export function renderApp(state) {
-  const seasonLabel = document.getElementById('topbarSeasonLabel');
-  if (seasonLabel) seasonLabel.textContent = `Temporada ${state.year}`;
-
-  const seasonFinished = state.dateIndex >= state.calendar.length;
-  const isLiveRunning = Boolean(uiState.live && !uiState.live.completed);
-
-  const pill = document.getElementById('followedPill');
-  if (pill) {
-    pill.classList.toggle('is-locked', isLiveRunning);
-    if (state.followedClubId !== null) {
-      const c = getClubById(state, state.followedClubId);
-      pill.innerHTML = c
-        ? `${renderCrest(c, 20)} <strong>${escapeHtml(c.name)}</strong> <span class="div-badge div-${c.div}">${DIV_SHORT[c.div]}</span>`
-        : `${renderIcon('goal', { size: 16 })} <strong>Escolher Clube</strong>`;
-    } else {
-      pill.innerHTML = `${renderIcon('goal', { size: 16 })} <strong>Escolher Clube</strong>`;
-    }
-  }
-
-  const btnOpenStartMenu = document.getElementById('btnOpenStartMenu');
-  const btnSimRound = document.getElementById('btnSimRound');
-  const btnWatchLive = document.getElementById('btnWatchLive');
-  const btnSimSeason = document.getElementById('btnSimSeason');
-  const btnNextSeason = document.getElementById('btnNextSeason');
-  const btnSettings = document.getElementById('btnSettings');
-
-  if (btnOpenStartMenu) {
-    btnOpenStartMenu.disabled = isLiveRunning;
-  }
-  if (btnSimRound) {
-    btnSimRound.disabled = seasonFinished || isLiveRunning;
-    btnSimRound.classList.toggle('hidden', seasonFinished);
-  }
-  if (btnWatchLive) {
-    btnWatchLive.disabled = seasonFinished || isLiveRunning || !isMatchDate(state.calendar[state.dateIndex]);
-    btnWatchLive.classList.toggle('hidden', seasonFinished);
-  }
-  if (btnSimSeason) {
-    btnSimSeason.disabled = seasonFinished || isLiveRunning;
-    btnSimSeason.classList.toggle('hidden', seasonFinished);
-  }
-  if (btnNextSeason) {
-    btnNextSeason.classList.toggle('hidden', !seasonFinished);
-    btnNextSeason.disabled = isLiveRunning;
-  }
-  if (btnSettings) {
-    btnSettings.disabled = isLiveRunning;
-  }
-
-  document.querySelectorAll('.nav-tab').forEach(tab => {
-    tab.classList.toggle('active', tab.dataset.tab === uiState.activeTab);
-    tab.disabled = isLiveRunning;
-  });
-
+  const topbar = document.getElementById('topbar');
   const main = document.getElementById('mainContent');
-  if (!main) return;
+  if (!topbar || !main) return;
 
-  if (uiState.activeTab === 'central') main.innerHTML = renderCentralTab(state);
-  else if (uiState.activeTab === 'tables') main.innerHTML = renderTablesTab(state);
-  else if (uiState.activeTab === 'cup') main.innerHTML = renderCupTab(state);
-  else if (uiState.activeTab === 'charts') main.innerHTML = renderChartsTab(state);
-  else if (uiState.activeTab === 'ranking') main.innerHTML = renderRankingTab(state);
-  else if (uiState.activeTab === 'history') main.innerHTML = renderHistoryTab(state);
+  replaceContent(topbar, renderTopbarHtml(state));
+  const { live } = uiState;
+  const isPanel = uiState.activeTab === 'central';
+  const isMatchScreen = isPanel && Boolean(live?.isMatchScreen && live.matchSession);
+  main.classList.toggle('is-panel', isPanel && !isMatchScreen);
+  syncClubColors(state);
+
+  // Na partida, o Espaço é do jogo: o foco não volta para o botão que foi redesenhado
+  if (isMatchScreen) main.innerHTML = renderInteractiveMatchScreen(state, live);
+  else replaceContent(main, isPanel ? renderPanelHtml(state) : PAGES[uiState.activeTab](state));
 }

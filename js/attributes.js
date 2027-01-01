@@ -38,6 +38,10 @@ export const TACTIC_PULL = {
   tudo_ou_nada: [0, -5, -1, -4, 10]
 };
 
+/** A postura que mais puxa um atributo, pelo índice dele em ATTRIBUTES. */
+export const getTrainingTactic = index =>
+  TACTICS_ORDER.reduce((best, id) => (TACTIC_PULL[id][index] > TACTIC_PULL[best][index] ? id : best));
+
 /** Quanto cada estilo usa cada postura; as partes somam 1. */
 export const STYLE_TACTICS = {
   copeiro: { retranca: 0.3, contra_ataque: 0.25, equilibrado: 0.4, ofensivo: 0.05 },

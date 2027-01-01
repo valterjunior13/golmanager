@@ -844,7 +844,7 @@ export function buildRoundGazette(state, dateResult, options = {}) {
       icon: 'newspaper',
       badge: 'JOGADA!',
       title: `Rodada movimentada na temporada ${year}`,
-      subtitle: 'Confira os resultados completos na Central da Rodada.',
+      subtitle: 'Confira os resultados completos na aba Rodada.',
       tone: 'default',
       homeId: null,
       awayId: null,

@@ -62,7 +62,7 @@ import {
   renderShirtSvg,
   renderShortsSvg
 } from './kits.js';
-import { MIN_LINE_DIFFERENCE, assignClubLines, getAccessibleClubColor, getLineDifference } from './club-colors.js';
+import { MIN_LINE_DIFFERENCE, assignClubLines, getAccessibleClubColor, getLineDifference, getClubBannerColors } from './club-colors.js';
 import { renderPositionEvolutionChart, CHART_NEUTRAL_COLORS } from './charts.js';
 import { BRAZIL_STATES, getClubUf, getClubGeography, renderStateHighlightMap } from './brazil-map.js';
 import {
@@ -82,11 +82,15 @@ import { ALL_IN, ALL_IN_RULES, isAllInSpent } from './all-in.js';
 import { createMatchSim } from './match-sim.js';
 import { EVEN_FLOW } from './match-flow.js';
 import {
-  ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, createAttributes, getClubNature, getFavoriteTactic, getShownAttributes, startClubYear, trainClub, withClubNature
+  ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, createAttributes, getClubNature, getFavoriteTactic, getShownAttributes, startClubYear, trainClub, withClubNature,
+  getTrainingTactic
 } from './attributes.js';
 import { TACTIC_TRAIT, getFireChance, getTacticFatigue } from './match-traits.js';
 import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
+import { renderPanelHtml, renderTopbarHtml } from './panel-ui.js';
+import { getLeaguePosition } from './standings-ui.js';
+import { uiState } from './ui-state.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
@@ -1303,6 +1307,46 @@ function validateSingleGame(errors) {
   }
 }
 
+/** O painel monta em qualquer ponto do ano, nas duas abas do centro e nas três da direita, sem dado faltando. */
+function validatePanel(errors) {
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.clubs.forEach(club => {
+    const { background, ink } = getClubBannerColors(club);
+    if (getContrastRatio(background, ink) < 4.5) errors.push(`[Painel] cabeçalho ilegível no ${club.name}.`);
+  });
+  if (new Set(ATTRIBUTES.map((_, i) => getTrainingTactic(i))).size !== ATTRIBUTES.length) {
+    errors.push('[Painel] dois atributos dizem ser aprimorados pela mesma tática.');
+  }
+
+  const before = { ...uiState };
+  try {
+    Object.assign(uiState, { live: null, activeTab: 'central', centralDateIndex: null, centralDiv: 'all', centralTableDiv: 3, lastResult: null });
+    // Série A, e Série D, que sai cedo da Copa e fica semanas sem jogar
+    for (const clubId of [0, 79]) {
+      const year = createNewUniverse(null, { needsClubSelection: false });
+      year.followedClubId = clubId;
+      skipWeeksWithoutGames(year);
+      for (;;) {
+        const isOver = year.dateIndex >= year.calendar.length;
+        for (const [panelCenter, panelSide] of [['team', 'summary'], ['round', 'table'], ['round', 'news']]) {
+          Object.assign(uiState, { panelCenter, panelSide, panelAttribute: year.dateIndex % ATTRIBUTES.length });
+          const html = renderTopbarHtml(year) + renderPanelHtml(year);
+          if (/undefined|NaN|\[object|>null</.test(html)) errors.push(`[Painel] dado faltando na data ${year.dateIndex + 1}, aba ${panelCenter}/${panelSide}, clube ${clubId}.`);
+          if (html.split('data-action="advance"').length !== 2) errors.push(`[Painel] o botão de avançar não é um só na data ${year.dateIndex + 1}.`);
+        }
+        if (isOver) break;
+        executeCurrentDate(year);
+        skipWeeksWithoutGames(year);
+      }
+      const league = year.leagues[getClubById(year, clubId).div];
+      const positions = league.clubIds.map(id => getLeaguePosition(year, id)).sort((a, b) => a - b);
+      if (positions.some((position, i) => position !== i + 1)) errors.push('[Painel] posições repetidas na liga.');
+    }
+  } finally {
+    Object.assign(uiState, before);
+  }
+}
+
 /** A TV é uma preferência: as cinco valem, e um valor estranho volta para a tela larga. */
 function validateTvChoice(errors) {
   const fail = msg => errors.push(`[Sua TV] ${msg}`);
@@ -2183,6 +2227,7 @@ export function runDiagnostics(seasons = 50) {
   validateSeasonWeeks(errors);
   validateSingleGame(errors);
   validateTvChoice(errors);
+  validatePanel(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;

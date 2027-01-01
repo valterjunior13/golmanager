@@ -5,10 +5,11 @@
    cores da camisa e, depois, usa as cores do escudo. Cor que some no fundo do tema é pulada.
    ========================================================================== */
 
-import { extractColorsFromCustomSvg, getClubCrestConfig, getContrastRatio, hexToRgb, mixHex } from './crests.js';
+import { extractColorsFromCustomSvg, getBestTextColor, getClubCrestConfig, getContrastRatio, hexToRgb, mixHex } from './crests.js';
 import { getClubKits } from './kits.js';
 
 const MIN_CONTRAST = 3.2;
+const MIN_TEXT_CONTRAST = 4.5;
 const BACKGROUND = { light: '#ffffff', dark: '#111923' };
 
 /** Diferença mínima (0 a 100) para o olho separar duas linhas e duas cores da mesma linha. */
@@ -70,6 +71,16 @@ export function getAccessibleClubColor(club, theme = 'dark') {
     if (isReadable(adjusted, theme)) return adjusted;
   }
   return target;
+}
+
+/** Faixa na cor do clube: a primeira cor dele que não seja quase branca, ajustada até o texto ficar legível. */
+export function getClubBannerColors(club) {
+  const base = getClubPalette(club).find(hex => getContrastRatio(hex, '#ffffff') >= 1.5) ?? '#1e293b';
+  const ink = getBestTextColor(base);
+  const away = ink === '#ffffff' ? '#000000' : '#ffffff';
+  let background = base;
+  for (let step = 1; getContrastRatio(background, ink) < MIN_TEXT_CONTRAST; step++) background = mixHex(base, away, step * 0.05);
+  return { background, ink };
 }
 
 /** Diferença entre duas linhas { color, stripe }. Listrada nas mesmas cores, em qualquer ordem, é igual. */

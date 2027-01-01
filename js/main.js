@@ -125,6 +125,8 @@ import {
   keepTabInside,
   onWindowsChange
 } from './windows.js';
+import { openMatchDayWindow } from './panel-ui.js';
+import { getLeaguePosition } from './standings-ui.js';
 import { getAdjacentGazettePage } from './gazette-ui.js';
 
 const ACTIVE_MATCH_KEY = 'golmanager_active_match_v1';
@@ -150,9 +152,25 @@ function isActiveLiveMatchRunning() {
 
 /** Joga a data atual, e as semanas sem jogo que vierem em seguida passam sozinhas. */
 function playDate(precomputed = null) {
+  const { year, dateIndex: dateIdx, followedClubId: clubId } = state;
+  const hasOwnMatch = Boolean(findFollowedMatchOnDate(state, state.calendar[dateIdx]));
+  const before = hasOwnMatch ? getLeaguePosition(state, clubId) : 0;
   const dateRes = executeCurrentDate(state, precomputed);
+  if (hasOwnMatch) uiState.lastResult = { year, dateIdx, clubId, before, after: getLeaguePosition(state, clubId) };
   skipWeeksWithoutGames(state);
   return dateRes;
+}
+
+/** Leva o painel aos resultados da data que acabou de ser jogada. */
+function showLatestRound() {
+  uiState.activeTab = 'central';
+  uiState.panelCenter = 'round';
+  uiState.centralDateIndex = null;
+}
+
+/** Depois de um avanço, o foco fica no botão que avança de novo. */
+function focusAdvanceButton() {
+  document.querySelector('.panel-advance')?.focus({ preventScroll: true });
 }
 
 /* ==========================================================================
@@ -469,7 +487,10 @@ function resetUiToUniverse(nextState) {
   uiState.live = null;
   state = nextState;
   uiState.activeTab = 'central';
+  uiState.panelCenter = 'team';
+  uiState.lastResult = null;
   uiState.centralDateIndex = null;
+  uiState.centralDiv = 0;
   uiState.centralTableDiv = 0;
   uiState.tableDiv = 0;
   uiState.cupView = null;
@@ -679,7 +700,7 @@ function watchFeedPlay(index) {
   if (!stage) return;
   // O topo do jogo é fixo e cobre parte da janela
   const { top, bottom } = stage.getBoundingClientRect();
-  const headerBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const headerBottom = Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0);
   if (top >= headerBottom && bottom <= window.innerHeight) return;
   window.scrollBy({ top: top - headerBottom - 12, behavior: 'smooth' });
 }
@@ -772,7 +793,7 @@ function finishLiveSimulation(options = {}) {
     live.completed = true;
     live.goalFlash = false;
     live.decidedTitle = decidedTitle;
-    uiState.centralDateIndex = null;
+    showLatestRound();
     syncTableRoundToLatest(state);
 
     const userWonTitle = Boolean(decidedTitle && decidedTitle.clubId === state.followedClubId);
@@ -805,11 +826,12 @@ function finishLiveSimulation(options = {}) {
   if (dateRes) {
     publishRoundGazette(state, dateRes);
   }
-  uiState.centralDateIndex = null;
+  showLatestRound();
   syncTableRoundToLatest(state);
   playWhistleSound();
   showToast('Fim de jogo! Resultados consolidados.', 'flag');
   persistAndRender();
+  focusAdvanceButton();
 }
 
 /** O juiz apitou o intervalo: a partida espera o jogador. */
@@ -924,6 +946,7 @@ function restartLiveInterval() {
 function startWatchLive() {
   if (state.dateIndex >= state.calendar.length) return;
   if (isActiveLiveMatchRunning()) return;
+  closeAllWindows();
   if (!isMatchDate(state.calendar[state.dateIndex])) {
     showToast('Ninguém joga nesta semana. Avance para a próxima.', 'info');
     return;
@@ -962,7 +985,7 @@ function kickOffLiveMatch() {
   restartLiveInterval();
 }
 
-/** Volta à Central sem jogar. A data e os resultados continuam como estavam. */
+/** Volta ao painel sem jogar. A data e os resultados continuam como estavam. */
 function leavePreMatch() {
   if (!uiState.live || !uiState.live.isPreMatch) return;
   destroyMatchVisor();
@@ -1049,7 +1072,31 @@ function applyLiveTacticChange(tacticId) {
   updateLiveView(state);
 }
 
+/** O botão único: encerra o ano, abre o Dia de jogo ou avança a semana em que o clube não joga. */
+function advanceCalendar() {
+  if (isActiveLiveMatchRunning()) return;
+  if (state.dateIndex >= state.calendar.length) {
+    openSeasonSummary();
+  } else if (findFollowedMatchOnDate(state, state.calendar[state.dateIndex])) {
+    playClickSound();
+    openMatchDayWindow(state);
+  } else {
+    runQuickSimRound();
+  }
+}
+
+function openSeasonSummary() {
+  if (isActiveLiveMatchRunning() || state.dateIndex < state.calendar.length) return;
+  if (uiState.live) {
+    destroyMatchVisor();
+    uiState.live = null;
+  }
+  playTitleFanfare();
+  openSeasonSummaryModal(state);
+}
+
 function runQuickSimRound() {
+  closeAllWindows();
   if (uiState.live && uiState.live.completed) {
     destroyMatchVisor();
     uiState.live = null;
@@ -1062,11 +1109,12 @@ function runQuickSimRound() {
     publishRoundGazette(state, dateRes);
   }
   recordDevPerfMetric('sim', performance.now() - tSim0);
-  uiState.centralDateIndex = null;
+  showLatestRound();
   syncTableRoundToLatest(state);
   if (dateRes && dateRes.type === 'special') playClickSound();
   else playWhistleSound();
   persistAndRender();
+  focusAdvanceButton();
 }
 
 function skipToNextFollowedClubMatch() {
@@ -1096,7 +1144,7 @@ function skipToNextFollowedClubMatch() {
     publishRoundGazette(state, lastPlayedRes);
   }
 
-  uiState.centralDateIndex = null;
+  showLatestRound();
   syncTableRoundToLatest(state);
   playWhistleSound();
 
@@ -1107,6 +1155,7 @@ function skipToNextFollowedClubMatch() {
     showToast(`${skippedLabel} — Próximo jogo do seu clube pronto!`, 'fast-forward');
   }
   persistAndRender();
+  focusAdvanceButton();
 }
 
 function simulateRestOfSeason() {
@@ -1139,7 +1188,7 @@ function applyImportedSave(imported) {
   uiState.cupPrelimStage = 0;
   uiState.chartSelectedIds = [];
   uiState.legacyBannerDismissed = false;
-  syncUiWithFollowedClub(state, true);
+  syncUiWithFollowedClub(state);
   closeAllWindows();
   setActiveScreen('app');
   persistAndRender();
@@ -1213,7 +1262,7 @@ function resetToFresh80Universe(confirmMessage) {
 
 function canSwitchTab() {
   if (!isActiveLiveMatchRunning()) return true;
-  showToast('Finalize a partida em andamento antes de trocar de aba.', 'warning');
+  showToast('Finalize a partida em andamento antes de sair dela.', 'warning');
   return false;
 }
 
@@ -1236,16 +1285,6 @@ function switchToTab(tab) {
   renderApp(state);
 }
 
-function finalizeClubFocusUi(club) {
-  uiState.centralTableDiv = club.div;
-  if (uiState.centralDiv !== 'all') {
-    uiState.centralDiv = club.div;
-  }
-  uiState.tableDiv = club.div;
-  uiState.chartDiv = club.div;
-  uiState.chartClubId = club.id;
-}
-
 /** Assume um clube: a escolha do começo ou uma troca no meio do campeonato. */
 function requestClubSelection(rawClubId) {
   const club = getClubById(state, Number(rawClubId));
@@ -1254,7 +1293,9 @@ function requestClubSelection(rawClubId) {
   state.needsClubSelection = false;
   state.followedClubId = club.id;
   skipWeeksWithoutGames(state);
-  finalizeClubFocusUi(club);
+  syncUiWithFollowedClub(state);
+  uiState.activeTab = 'central';
+  uiState.panelCenter = 'team';
   closeAllWindows();
   setActiveScreen('app');
   persistAndRender();
@@ -1268,6 +1309,10 @@ function dismissWindow() {
   playCancelSound();
   closeTopWindow();
 }
+
+/** As setas do teclado só mudam a data com a Rodada à vista. */
+const canStepDates = () =>
+  uiState.activeTab === 'central' && uiState.panelCenter === 'round' && !uiState.live && !isAnyWindowOpen();
 
 function stepCentralDate(delta) {
   if (uiState.live) return;
@@ -1294,6 +1339,16 @@ function stepTableRound(delta) {
 /* ==========================================================================
    DELEGAÇÃO GLOBAL DE EVENTOS (ZERO ONCLICK INLINE)
    ========================================================================== */
+/** Fecha o menu suspenso aberto, a não ser que o clique seja no botão dele. Diz se havia um aberto. */
+function closeTopMenu(clicked = null) {
+  const menu = document.querySelector('.top-menu[open]');
+  const summary = menu?.querySelector('summary');
+  if (!menu || clicked === summary) return false;
+  if (menu.contains(document.activeElement)) summary.focus({ preventScroll: true });
+  menu.open = false;
+  return true;
+}
+
 function setupEventListeners() {
   const unlockOnce = () => {
     unlockAudio();
@@ -1311,6 +1366,7 @@ function setupEventListeners() {
     }
 
     const target = evt.target.closest('[data-action]');
+    closeTopMenu(target);
     if (!target) return;
 
     const action = target.dataset.action;
@@ -1500,6 +1556,10 @@ function setupEventListeners() {
         break;
       }
 
+      case 'advance':
+        advanceCalendar();
+        break;
+
       case 'sim-round':
         runQuickSimRound();
         break;
@@ -1607,30 +1667,24 @@ function setupEventListeners() {
           destroyMatchVisor();
           uiState.live = null;
         }
-        if (!uiState.live) {
+        if (!uiState.live && state.dateIndex < state.calendar.length) {
+          closeAllWindows();
+          setActiveScreen('app');
           const lastPlayedRes = simulateRestOfSeason();
           if (lastPlayedRes) {
             publishRoundGazette(state, lastPlayedRes);
           }
-          uiState.centralDateIndex = null;
+          showLatestRound();
           syncTableRoundToLatest(state);
           playTitleFanfare();
-          showToast(`Temporada ${state.year} concluída! Clique em Encerrar Temporada.`, 'trophy-supercup');
+          showToast(`Temporada ${state.year} concluída! Clique em Encerrar temporada.`, 'trophy-supercup');
           persistAndRender();
         }
         break;
       }
 
       case 'open-season-summary':
-        if (isActiveLiveMatchRunning()) break;
-        if (uiState.live && uiState.live.completed) {
-          destroyMatchVisor();
-          uiState.live = null;
-        }
-        if (state.dateIndex >= state.calendar.length) {
-          playTitleFanfare();
-          openSeasonSummaryModal(state);
-        }
+        openSeasonSummary();
         break;
 
       case 'next-season': {
@@ -1642,11 +1696,13 @@ function setupEventListeners() {
           closeAllWindows();
           advanceToNextSeason(state);
           skipWeeksWithoutGames(state);
+          uiState.activeTab = 'central';
+          uiState.panelCenter = 'team';
           uiState.centralDateIndex = null;
           uiState.cupView = null;
           uiState.cupPrelimStage = 0;
           uiState.chartSelectedIds = [];
-          syncUiWithFollowedClub(state, true);
+          syncUiWithFollowedClub(state);
           playConfirmSound();
           showToast(`Temporada ${state.year} iniciada!`, 'play');
           persistAndRender();
@@ -1668,11 +1724,13 @@ function setupEventListeners() {
             advanceToNextSeason(state);
             skipWeeksWithoutGames(state);
           }
+          uiState.activeTab = 'central';
+          uiState.panelCenter = 'team';
           uiState.centralDateIndex = null;
           uiState.cupView = null;
           uiState.cupPrelimStage = 0;
           uiState.chartSelectedIds = [];
-          syncUiWithFollowedClub(state, true);
+          syncUiWithFollowedClub(state);
           playWhistleSound();
           showToast(`${count} temporadas simuladas! Bem-vindo a ${state.year}.`, 'fast-forward');
           persistAndRender();
@@ -1695,6 +1753,26 @@ function setupEventListeners() {
 
       case 'switch-tab':
         switchToTab(target.dataset.tab || 'central');
+        break;
+
+      case 'set-panel-center':
+        uiState.panelCenter = target.dataset.view;
+        playClickSound();
+        renderApp(state);
+        break;
+
+      case 'set-panel-side':
+        uiState.panelSide = target.dataset.view;
+        if (target.dataset.view === 'table') uiState.centralTableDiv = getClubById(state, state.followedClubId)?.div ?? 0;
+        playClickSound();
+        renderApp(state);
+        document.querySelector(`.panel-tabs [data-action="set-panel-side"][data-view="${uiState.panelSide}"]`)?.focus({ preventScroll: true });
+        break;
+
+      case 'select-attribute':
+        uiState.panelAttribute = Number(target.dataset.index);
+        playClickSound();
+        renderApp(state);
         break;
 
       case 'set-profile-games-filter':
@@ -2000,7 +2078,7 @@ function setupEventListeners() {
     }
 
     if (evt.key === 'Escape') {
-      dismissWindow();
+      if (!closeTopMenu()) dismissWindow();
       return;
     }
     if (evt.key === 'Tab') {
@@ -2026,7 +2104,7 @@ function setupEventListeners() {
       }
       return;
     }
-    if (isAnyWindowOpen() || uiState.screen !== 'app') return;
+    if ((isAnyWindowOpen() && !isTopWindow('match-day')) || uiState.screen !== 'app') return;
 
     if (uiState.live && uiState.live.isMatchScreen && !uiState.live.completed) {
       if (!uiState.live.matchSession?.inPenalties && evt.key >= '1' && evt.key <= '5') {
@@ -2046,7 +2124,7 @@ function setupEventListeners() {
     if (isActiveLiveMatchRunning() || evt.ctrlKey || evt.metaKey || evt.altKey) return;
 
     if (evt.key === 'ArrowLeft') {
-      if (uiState.activeTab === 'central' && !uiState.live) {
+      if (canStepDates()) {
         evt.preventDefault();
         stepCentralDate(-1);
       } else if (uiState.activeTab === 'tables') {
@@ -2054,7 +2132,7 @@ function setupEventListeners() {
         stepTableRound(-1);
       }
     } else if (evt.key === 'ArrowRight') {
-      if (uiState.activeTab === 'central' && !uiState.live) {
+      if (canStepDates()) {
         evt.preventDefault();
         stepCentralDate(1);
       } else if (uiState.activeTab === 'tables') {
@@ -2157,7 +2235,7 @@ const initialPrefs = loadPrefs();
 applyPrefsToDocument(initialPrefs);
 syncUiWithPrefs(initialPrefs);
 mountStaticBrandLogos();
-syncUiWithFollowedClub(state, false);
+syncUiWithFollowedClub(state);
 setupEventListeners();
 // Os jogadores do visor chegam antes da primeira partida, sem disputar a rede com a abertura da página
 window.setTimeout(loadSprites, 1500);
@@ -2221,7 +2299,7 @@ initDevTools({
     uiState.live = null;
     state = structuredClone(snapState);
     uiState.centralDateIndex = null;
-    syncUiWithFollowedClub(state, false);
+    syncUiWithFollowedClub(state);
     closeAllWindows();
     persistAndRender();
   },

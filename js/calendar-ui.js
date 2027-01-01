@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CALENDÁRIO DE 52 SEMANAS NA CENTRAL (Sprint 14.1 — v1.7.0)
+   CALENDÁRIO DE 52 SEMANAS NA ABA RODADA (Sprint 14.1 — v1.7.0)
    Faixa do ano inteiro e lista das próximas semanas.
    Só devolve HTML: quem muda o estado é js/engine.js.
    ========================================================================== */
@@ -41,7 +41,7 @@ export function renderSeasonStrip(state, viewIdx) {
     </div>`;
 }
 
-/** Semanas que vêm depois da exibida, para a Central não ficar vazia quando não há jogos. */
+/** Semanas que vêm depois da exibida, para a aba Rodada não ficar vazia quando não há jogos. */
 export function renderUpcomingWeeks(state, viewIdx) {
   const first = viewIdx + 1;
   const rows = state.calendar.slice(first, first + UPCOMING_WEEKS_SHOWN).map((date, i) => `

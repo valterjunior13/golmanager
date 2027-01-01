@@ -113,6 +113,7 @@ export function findFollowedMatchOnDate(state, dateObj) {
           return {
             key: `L_${lg.div}_${idx}`,
             div: lg.div,
+            match: m,
             compLabel: `${lg.name} — ${r + 1}ª Rodada`,
             homeId: m.homeId,
             awayId: m.awayId,
@@ -140,6 +141,7 @@ export function findFollowedMatchOnDate(state, dateObj) {
         return {
           key: `C_${sIdx}_${idx}`,
           div: -1,
+          match: m,
           compLabel: `Copa Nacional — ${stage.name}`,
           homeId: m.homeId,
           awayId: m.awayId,
@@ -162,6 +164,7 @@ export function findFollowedMatchOnDate(state, dateObj) {
       return {
         key: 'SC_0',
         div: -2,
+        match: sc,
         compLabel: 'Supercopa Nacional — Decisão',
         homeId: sc.homeId,
         awayId: sc.awayId,
@@ -875,7 +878,7 @@ export function renderInteractiveMatchScreen(state, live) {
           <div class="match-halftime-sub" id="matchRivalNote">${renderIcon('search', { size: 14 })} ${escapeHtml(getRivalNote(state, live))}</div>
         </div>
         <div class="match-prematch-actions">
-          <button type="button" class="btn btn-sm" data-action="live-leave-prematch">Voltar à Central</button>
+          <button type="button" class="btn btn-sm" data-action="live-leave-prematch">Voltar ao Painel</button>
           ${renderKickoffButtonHtml('btn-sm')}
         </div>
       </div>`
@@ -908,7 +911,7 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="match-finished-actions">
           ${celebrateBtnHtml}
           <button type="button" class="btn btn-gold" data-action="live-open-gazette">${renderIcon('newspaper', { size: 17 })} Ler Jogada!</button>
-          <button type="button" class="btn btn-primary" data-action="live-exit">${renderIcon('check', { size: 16 })} Voltar à Central</button>
+          <button type="button" class="btn btn-primary" data-action="live-exit">${renderIcon('check', { size: 16 })} Voltar ao Painel</button>
         </div>
       </div>`
     : '';

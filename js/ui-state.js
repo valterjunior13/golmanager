@@ -3,7 +3,7 @@
    Extraído de js/ui.js na Sprint 9 (v1.1) para eliminar imports circulares.
    ========================================================================== */
 
-import { getClubById, getLastPlayedDateIndex, isMatchDate } from './engine.js';
+import { getClubById, getLastPlayedDateIndex } from './engine.js';
 import { getPrefs } from './prefs.js';
 import { COMMENTATOR_STYLES } from './commentary.js';
 import {
@@ -28,8 +28,12 @@ function loadSessionLiveSpeed() {
 
 export const uiState = {
   screen: 'app',              // 'splash' | 'menu' | 'app'
-  activeTab: 'central',
-  centralDiv: 'all',          // 'all' | 0 | 1 | 2 | 3
+  activeTab: 'central',       // 'central' (o painel) | 'tables' | 'cup' | 'charts' | 'ranking' | 'history'
+  panelCenter: 'team',        // coluna do centro do painel: 'team' | 'round'
+  panelSide: 'summary',       // coluna da direita: 'summary' | 'table' | 'news'
+  panelAttribute: 0,          // atributo aberto na coluna da esquerda, na ordem de ATTRIBUTES
+  lastResult: null,           // { year, dateIdx, before, after }: posição do clube antes e depois do último jogo
+  centralDiv: 0,              // 'all' | 0 | 1 | 2 | 3
   centralTableDiv: 0,         // 0 | 1 | 2 | 3
   centralDateIndex: null,     // null = data atual | 0..N-1
   tableDiv: 0,
@@ -94,6 +98,20 @@ export function renderResponsiveClubName(club, extraClass = '') {
   return `<span class="club-label-full${cls}">${escapeHtml(club.name)}</span><span class="club-label-short${cls}">${escapeHtml(club.abbr)}</span>`;
 }
 
+const CHEVRONS = { '-1': '15 18 9 12 15 6', 1: '9 18 15 12 9 6' };
+
+/** Setas < > em volta de um rótulo. `prev` e `next` dizem o que cada uma faz; hasArrowKeys cita a tecla no aviso. */
+export function renderStepperHtml({ action, labelHtml, labelClass = '', prev, next, isFirst, isLast, hasArrowKeys = false }) {
+  const button = (delta, label, key, isDisabled) => `
+      <button type="button" class="btn stepper-btn" data-action="${action}" data-delta="${delta}" ${isDisabled ? 'disabled' : ''} title="${label}${hasArrowKeys ? ` (${key})` : ''}" aria-label="${label}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="${CHEVRONS[delta]}"></polyline></svg></button>`;
+  return `
+    <div class="stepper-nav">
+      ${button(-1, prev, '←', isFirst)}
+      <span class="stepper-label ${labelClass}">${labelHtml}</span>
+      ${button(1, next, '→', isLast)}
+    </div>`;
+}
+
 export function getChannelIconKey(styleId) {
   return COMMENTATOR_STYLES[styleId]?.icon || CHANNEL_ICON_MAP[styleId] || 'tv';
 }
@@ -115,11 +133,9 @@ export function matchesClubFilter(club, query, divFilter) {
 export function getDefaultCentralDateIndex(state) {
   const total = Array.isArray(state.calendar) ? state.calendar.length : 0;
   if (total === 0) return 0;
-  if (state.dateIndex <= 0) return 0;
-  // Fim de temporada: mostra o último jogo do ano
-  if (state.dateIndex >= total) return getLastPlayedDateIndex(state);
-  // Depois de uma semana sem jogo não há resultado a mostrar: vai para a semana atual
-  return isMatchDate(state.calendar[state.dateIndex - 1]) ? state.dateIndex - 1 : state.dateIndex;
+  // Os resultados mais recentes; antes do primeiro jogo do ano, a data que vem
+  const lastPlayed = getLastPlayedDateIndex(state);
+  return lastPlayed >= 0 ? lastPlayed : state.dateIndex;
 }
 
 export function getCentralViewDateIndex(state) {
@@ -144,13 +160,11 @@ export function syncTableRoundToLatest(state) {
   uiState.tableRound = getLatestPlayedRoundIndex(state, uiState.tableDiv);
 }
 
-export function syncUiWithFollowedClub(state, updateCentralFilter = false) {
+export function syncUiWithFollowedClub(state) {
   if (state.followedClubId !== null) {
     const club = getClubById(state, state.followedClubId);
     if (club) {
-      if (updateCentralFilter && uiState.centralDiv !== 'all') {
-        uiState.centralDiv = club.div;
-      }
+      uiState.centralDiv = club.div;
       uiState.centralTableDiv = club.div;
       uiState.tableDiv = club.div;
       uiState.chartDiv = club.div;

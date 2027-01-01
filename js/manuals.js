@@ -78,9 +78,9 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>${renderIcon('stadium', { size: 15 })} Como funciona a Tela de Partida (Motor Híbrido)</h4>
-          <p>Ao clicar em <strong>${renderIcon('live', { size: 13 })} Comandar Ao Vivo (Táticas)</strong> ou <strong>${renderIcon('live', { size: 13 })} Ao Vivo</strong>, você entra no <strong>pré-jogo</strong>, com o relógio parado. Escolha a postura inicial, troque os uniformes dos dois times se quiser e aperte <strong>Começar Partida</strong>. A partir daí, o jogo é <strong>jogado em campo</strong> (0' a 90'), com a força e a postura dos dois times, enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
+          <p>No <strong>Painel</strong>, aperte <strong>Jogar partida</strong> e depois <strong>${renderIcon('live', { size: 13 })} Ver ao vivo e comandar</strong>: você entra no <strong>pré-jogo</strong>, com o relógio parado. Escolha a postura inicial, troque os uniformes dos dois times se quiser e aperte <strong>Começar Partida</strong>. A partir daí, o jogo é <strong>jogado em campo</strong> (0' a 90'), com a força e a postura dos dois times, enquanto as outras 39 partidas da rodada correm em paralelo. Aos <strong>45 minutos</strong>, a partida <strong>pausa automaticamente no intervalo</strong> para você reavaliar a estratégia antes do 2º tempo.</p>
           <ul class="manual-list">
-            <li><strong>Pré-jogo:</strong> todo jogo começa em <strong>Equilibrado</strong>, seja qual for a postura usada na partida anterior. <strong>Voltar à Central</strong> sai sem jogar. A postura só vale no Ao Vivo: <strong>Simular Rápido</strong> não usa táticas.</li>
+            <li><strong>Pré-jogo:</strong> todo jogo começa em <strong>Equilibrado</strong>, seja qual for a postura usada na partida anterior. <strong>Voltar ao Painel</strong> sai sem jogar. A postura só vale no Ao Vivo: <strong>Simular</strong> não usa táticas.</li>
             <li><strong>Controles Rápidos na Prancheta:</strong> além da barra superior, há botões quadrados de <strong>Pausa/Retomar</strong> e <strong>Velocidade</strong> (<code>1x/2x/4x</code>) direto na <em>Prancheta ao Vivo</em> para ajustar o ritmo sem tirar o mouse das táticas.</li>
             <li><strong>Ritmo:</strong> em <code>1x</code>, a partida leva cerca de dois minutos e meio, sem contar o intervalo. Em <code>2x</code> e <code>4x</code>, você vê o mesmo jogo acelerado.</li>
             <li><strong>Integridade da Partida:</strong> o botão <strong>Ir p/ Final</strong> joga de uma vez o restante da partida, respeitando o placar parcial e sua postura ativa (ele nunca congela o resultado). Se o navegador for recarregado no meio da partida ou dos pênaltis, o jogo retoma exatamente de onde parou.</li>
@@ -141,8 +141,8 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><code>1</code> a <code>5</code> — Trocar postura tática em tempo real na Tela de Partida.</li>
             <li><code>Espaço</code> — Começar a partida no pré-jogo, pausar / retomar ou iniciar o 2º tempo no intervalo.</li>
-            <li><code>←</code> e <code>→</code> — Navegar entre datas na <em>Central da Rodada</em> ou entre rodadas em <em>Tabelas (A–D)</em>.</li>
-            <li><code>S</code> — Simular rodada rapidamente (fora de janelas e partidas ao vivo).</li>
+            <li><code>←</code> e <code>→</code> — Navegar entre datas na aba <em>Rodada</em> do Painel ou entre rodadas em <em>Tabelas</em>.</li>
+            <li><code>S</code> — Simular a data atual, no Painel ou na janela <em>Dia de jogo</em>.</li>
             <li><code>L</code> — Abrir o pré-jogo / Tela de Partida na data atual.</li>
             <li><code>Esc</code> — Fechar a janela de cima e voltar à anterior (exceto na escolha do primeiro clube).</li>
           </ul>
@@ -271,18 +271,19 @@ function renderTopicBody(topicId) {
 
         <div class="manual-section">
           <h4>${renderIcon('star-full', { size: 15 })} Escolher &amp; Comandar seu Clube</h4>
-          <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Dá para trocar de clube a qualquer momento, pelo topo ou pelo Perfil.</p>
+          <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Dá para trocar de clube a qualquer momento, em <strong>Seu time</strong>, no topo, ou pelo Perfil.</p>
           <p><strong>Perfil do Clube:</strong> clique no nome de qualquer clube para ver títulos, os jogos disputados e os próximos (com filtro por liga e Copa), temporadas anteriores, o estado dele no mapa e os selos de <em>Atual campeão</em>, <em>Primeira vez</em> ou <em>De volta</em> a uma série depois de um acesso.</p>
-          <p><strong>Gráfico de Evolução:</strong> na aba <em>Gráficos &amp; Análises</em>, só a linha do seu clube aparece em cor. A chave <em>Cores de todos os clubes</em> colore as demais com as cores das camisas; quando duas se confundiriam, a linha usa outra cor da camisa, sai listrada em duas cores ou em outro tom. Logo abaixo, o <em>Mapa dos Clubes</em> mostra quantos há em cada estado, região e cidade; passe o mouse num estado para ver quais são. O <em>Quadro Geral de Títulos</em> fica na aba <em>Histórico &amp; Hall da Fama</em>.</p>
+          <p><strong>Gráfico de Evolução:</strong> em <em>História → Gráficos e mapa</em>, só a linha do seu clube aparece em cor. A chave <em>Cores de todos os clubes</em> colore as demais com as cores das camisas; quando duas se confundiriam, a linha usa outra cor da camisa, sai listrada em duas cores ou em outro tom. Logo abaixo, o <em>Mapa dos Clubes</em> mostra quantos há em cada estado, região e cidade; passe o mouse num estado para ver quais são. O <em>Quadro Geral de Títulos</em> fica na aba <em>Histórico &amp; Hall da Fama</em>.</p>
           <p style="font-size:11px; color:var(--text-muted);">Mapa do Brasil adaptado de <a href="https://mapsvg.com/maps/brazil" target="_blank" rel="noopener">MapSVG</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
         </div>
 
         <div class="manual-section">
           <h4>${renderIcon('play', { size: 15 })} Simulação, Visor Pixel-Art &amp; Jogada!</h4>
           <ul class="manual-list">
-            <li><strong>${renderIcon('play', { size: 13 })} Simular:</strong> resolve a data atual instantaneamente, atualiza o jornal <strong>Jogada!</strong> e mantém os placares visíveis na Central.</li>
+            <li><strong>Painel:</strong> à esquerda, seu clube, o próximo jogo e o botão que faz o tempo andar; no centro, as abas <em>Time</em> e <em>Rodada</em>; à direita, <em>Resumo</em>, <em>Tabela</em> e <em>Notícias</em>. Clique num atributo para vê-lo em destaque.</li>
+            <li><strong>${renderIcon('play', { size: 13 })} Simular:</strong> resolve a data atual na hora, atualiza o jornal <strong>Jogada!</strong> e mostra o resultado na aba <em>Rodada</em>. Para simular o resto do ano, use <strong>Terminar a temporada</strong>, em Opções.</li>
             <li><strong>${renderIcon('live', { size: 13 })} Ao Vivo / Tela de Partida:</strong> acompanhe a partida inteira e os pênaltis no <strong>Visor Pixel-Art</strong>, gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa no intervalo (45'), 3 canais de narração (<strong>Rede Blob</strong>, <strong>JoséTV</strong> e <strong>Transatlântica 100,3</strong>) e velocidade 1x/2x/4x memorizada na sessão.</li>
-            <li><strong>${renderIcon('fast-forward', { size: 13 })} Pular p/ Próximo Jogo:</strong> em datas da Copa ou Supercopa em que seu clube não atua, salte direto para o próximo jogo do seu time.</li>
+            <li><strong>${renderIcon('fast-forward', { size: 13 })} Semana sem jogo seu:</strong> nas datas da Copa ou da Supercopa em que seu clube não atua, avance uma semana, assista à rodada ou pule até o próximo jogo do seu time.</li>
             <li><strong>Controles <code>&lt; &gt;</code> e <code>↩ Atual</code>:</strong> permitem consultar resultados passados ou datas futuras do calendário sem travar a simulação.</li>
           </ul>
         </div>
