@@ -1,6 +1,6 @@
 /* ==========================================================================
-   CAMADA DE INTERFACE PRINCIPAL (MENU, PÁGINAS INTEIRAS, JANELAS E OPÇÕES)
-   O painel central fica em js/panel-ui.js, e a aba Rodada dele, em js/round-ui.js.
+   CAMADA DE INTERFACE PRINCIPAL (MENU, PERFIL, OPÇÕES E DEMAIS JANELAS)
+   O painel central fica em js/panel-ui.js, e as seções do jogo, em js/sections.js.
    ========================================================================== */
 
 import { INITIAL_YEAR, INITIAL_CLUBS_DATA, DIV_NAMES, DIV_SHORT } from './config.js';
@@ -29,32 +29,22 @@ import {
 } from './engine.js';
 import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
 import { isLegacyUniverse, getStateStorageStats } from './state.js';
-import {
-  renderPositionEvolutionChart,
-  canHighlightFollowedClub,
-  renderClubsMap,
-  renderTitlesStackedChart,
-  renderClubStrengthHistoryChart
-} from './charts.js';
 import { getPrefs, FONT_MODES, CREST_STYLES } from './prefs.js';
 import {
   uiState,
+  clubLinkAttrs,
   syncUiWithPrefs,
   setLiveSpeed,
-  renderResponsiveClubName,
-  renderStepperHtml,
   getChannelIconKey,
   matchesClubFilter,
   getDefaultCentralDateIndex,
   getCentralViewDateIndex,
-  getLatestPlayedRoundIndex,
   syncTableRoundToLatest,
   syncUiWithFollowedClub,
   showToast
 } from './ui-state.js';
 import { buildGazetteModalHtml } from './gazette-ui.js';
 import {
-  renderMatchCard,
   findFollowedMatchOnDate,
   prepareLiveSimulation,
   refreshPreMatchIntro,
@@ -76,7 +66,8 @@ import {
   renderStrengthChoiceHtml
 } from './strength-choice.js';
 import { renderPanelHtml, renderTopbarHtml, syncClubColors } from './panel-ui.js';
-import { renderStandingsTable } from './standings-ui.js';
+import { getGameFilters, renderGameFilters } from './competition-ui.js';
+import { refreshOpenSections } from './sections.js';
 
 // Re-exportações para manter contrato estável com js/main.js e js/dev-tools.js
 export {
@@ -85,7 +76,6 @@ export {
   setLiveSpeed,
   getDefaultCentralDateIndex,
   getCentralViewDateIndex,
-  getLatestPlayedRoundIndex,
   syncTableRoundToLatest,
   syncUiWithFollowedClub,
   showToast,
@@ -458,653 +448,6 @@ export function openSeasonSummaryModal(state) {
 }
 
 /* ==========================================================================
-   PÁGINAS INTEIRAS (TABELAS, COPA, GRÁFICOS, RANKING, HISTÓRICO)
-   ========================================================================== */
-function renderTablesTab(state) {
-  const league = state.leagues[uiState.tableDiv];
-  const totalRounds = league.rounds.length;
-  if (uiState.tableRound < 0 || uiState.tableRound >= totalRounds) {
-    uiState.tableRound = getLatestPlayedRoundIndex(state, uiState.tableDiv);
-  }
-
-  const subtabs = DIV_NAMES.map((name, i) =>
-    `<button class="subtab ${uiState.tableDiv === i ? 'active' : ''}" data-action="set-table-div" data-div="${i}">${name}</button>`
-  ).join('');
-
-  const roundMatches = league.rounds[uiState.tableRound] || [];
-  const isPlayed = roundMatches.some(m => m.played);
-  const statusDot = `<span class="stepper-done-dot ${isPlayed ? '' : 'pending'}" title="${isPlayed ? 'Rodada encerrada' : 'Rodada ainda não disputada'}"></span>`;
-
-  return `
-    <div class="subtabs">${subtabs}</div>
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${renderIcon('table', { size: 18 })} Classificação — ${league.name} (${state.year})</div>
-          <span style="font-size:12px; color:var(--text-muted);">Turno e Returno (${totalRounds} rodadas • ${league.clubIds.length} clubes)</span>
-        </div>
-        ${renderStandingsTable(state, uiState.tableDiv)}
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${renderIcon('clock', { size: 18 })} Jogos por Rodada</div>
-          ${renderStepperHtml({
-            action: 'step-table-round',
-            labelHtml: `${statusDot}${uiState.tableRound + 1}ª Rodada`,
-            labelClass: 'stepper-label--round num',
-            prev: 'Rodada anterior',
-            next: 'Próxima rodada',
-            isFirst: uiState.tableRound <= 0,
-            isLast: uiState.tableRound >= totalRounds - 1,
-            hasArrowKeys: true
-          })}
-        </div>
-        <div class="matches-list">
-          ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
-        </div>
-      </div>
-    </div>`;
-}
-
-/* ==========================================================================
-   ABA COPA & SUPERCOPA
-   ========================================================================== */
-function renderBracketColumns(state, stagesList) {
-  return stagesList.map(stage => {
-    const tiesHtml = stage.matches.length === 0
-      ? '<div style="text-align:center; color:var(--text-dim); font-size:12px; padding:18px 8px;">Aguardando fase anterior</div>'
-      : stage.matches.map(m => {
-          const cH = getClubById(state, m.homeId);
-          const cA = getClubById(state, m.awayId);
-          if (!cH || !cA) return '';
-          const isFollowed = state.followedClubId === cH.id || state.followedClubId === cA.id;
-          const winH = m.played && m.winnerId === cH.id;
-          const winA = m.played && m.winnerId === cA.id;
-
-          return `
-            <div class="bracket-tie ${isFollowed ? 'followed-match' : ''}">
-              <div class="bracket-team ${winH ? 'winner' : ''}">
-                <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cH.id}" title="${escapeHtml(cH.name)} (${escapeHtml(cH.abbr)})">
-                  ${renderCrest(cH, 18)}
-                  ${renderResponsiveClubName(cH, 'bracket-team-name')}
-                </div>
-                <span class="num" style="font-weight:800;">
-                  ${m.played ? m.hg : '–'}${m.ph != null ? ` <small class="pen-tag">(${m.ph})</small>` : ''}
-                </span>
-              </div>
-              <div class="bracket-team ${winA ? 'winner' : ''}">
-                <div class="bracket-team-left clickable" data-action="open-club-modal" data-club-id="${cA.id}" title="${escapeHtml(cA.name)} (${escapeHtml(cA.abbr)})">
-                  ${renderCrest(cA, 18)}
-                  ${renderResponsiveClubName(cA, 'bracket-team-name')}
-                </div>
-                <span class="num" style="font-weight:800;">
-                  ${m.played ? m.ag : '–'}${m.pa != null ? ` <small class="pen-tag">(${m.pa})</small>` : ''}
-                </span>
-              </div>
-            </div>`;
-        }).join('');
-
-    return `
-      <div>
-        <div class="bracket-col-title">${stage.name}</div>
-        <div class="bracket-matches">${tiesHtml}</div>
-      </div>`;
-  }).join('');
-}
-
-function renderCupPrelimMatchesHtml(state) {
-  const sIdx = Math.max(0, Math.min(2, uiState.cupPrelimStage));
-  const stage = state.cup.stages[sIdx];
-  if (!stage || stage.matches.length === 0) {
-    return `
-      <div class="tbd-notice">
-        <div class="tbd-notice-icon">${renderTrophyIcon('cup', 32)}</div>
-        <div class="tbd-notice-title">Confrontos da ${stage ? stage.name : 'Fase'} ainda não definidos</div>
-        <p class="tbd-notice-text">
-          Os duelos desta fase serão gerados automaticamente após a conclusão da fase anterior da Copa Nacional.
-        </p>
-      </div>`;
-  }
-
-  const q = uiState.cupSearch.trim().toLowerCase();
-  const filtered = stage.matches.filter(m => {
-    if (!q) return true;
-    const cH = getClubById(state, m.homeId);
-    const cA = getClubById(state, m.awayId);
-    return (
-      (cH && (cH.name.toLowerCase().includes(q) || cH.abbr.toLowerCase().includes(q))) ||
-      (cA && (cA.name.toLowerCase().includes(q) || cA.abbr.toLowerCase().includes(q)))
-    );
-  });
-
-  if (filtered.length === 0) {
-    return '<div style="text-align:center; color:var(--text-muted); padding:20px;">Nenhum confronto encontrado para esta busca.</div>';
-  }
-
-  return `
-    <div class="cup-prelim-grid">
-      ${filtered.map(m => renderMatchCard(state, m, { showDivTag: true })).join('')}
-    </div>`;
-}
-
-export function updateCupPrelimView(state) {
-  const container = document.getElementById('cupPrelimMatchesContainer');
-  if (container) {
-    container.innerHTML = renderCupPrelimMatchesHtml(state);
-  }
-}
-
-function renderCupTab(state) {
-  const sc = state.supercup;
-  const scH = sc.homeId != null ? getClubById(state, sc.homeId) : null;
-  const scA = sc.awayId != null ? getClubById(state, sc.awayId) : null;
-  const cupFormat = getCupFormat(state);
-
-  const supercupHtml = `
-    <div class="supercup-hero">
-      <h3 style="display:inline-flex; align-items:center; gap:8px;">${renderTrophyIcon('supercup', 22)} Supercopa Nacional ${state.year}</h3>
-      <div style="font-size:12px; color:var(--text-muted);">Campo Neutro • Campeão da Série A vs. Campeão da Copa Nacional</div>
-      ${scH && scA ? `
-        <div class="supercup-match">
-          <div class="supercup-team clickable" data-action="open-club-modal" data-club-id="${scH.id}">
-            ${renderCrest(scH, 42)}
-            <strong>${escapeHtml(scH.name)}</strong>
-            <span style="font-size:11px; color:var(--text-muted);">${sc.homeLabel}</span>
-          </div>
-          <div class="supercup-score num">
-            ${sc.played ? `${sc.hg} x ${sc.ag}` : 'VS'}
-            ${sc.played && sc.ph != null && sc.pa != null ? `<div class="pen-tag">Pênaltis: ${sc.ph} x ${sc.pa}</div>` : ''}
-          </div>
-          <div class="supercup-team clickable" data-action="open-club-modal" data-club-id="${scA.id}">
-            ${renderCrest(scA, 42)}
-            <strong>${escapeHtml(scA.name)}</strong>
-            <span style="font-size:11px; color:var(--text-muted);">${sc.awayLabel}</span>
-          </div>
-        </div>` : `<p style="margin-top:10px; color:var(--text-muted);">Os finalistas serão definidos após a rodada final da Série A e a Final da Copa.</p>`}
-    </div>`;
-
-  if (cupFormat.mode !== '80-7') {
-    return `
-      ${supercupHtml}
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${renderTrophyIcon('cup', 18)} Chaveamento da Copa Nacional (${state.year})</div>
-          <div class="card-header-actions">
-            <span style="font-size:12px; color:var(--text-muted);">Jogo único • Mando da divisão superior / Ranking</span>
-            <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Abrir regras da Copa no Manual">${renderIcon('manual', { size: 15 })} Regras</button>
-          </div>
-        </div>
-        <div class="bracket-scroll">
-          <div class="bracket-grid">${renderBracketColumns(state, state.cup.stages)}</div>
-        </div>
-      </div>`;
-  }
-
-  const hasFinalBracket = state.cup.stages[3] && state.cup.stages[3].matches.length > 0;
-  const activeView = uiState.cupView || (hasFinalBracket ? 'final' : 'prelim');
-  const prelimIdx = Math.max(0, Math.min(2, uiState.cupPrelimStage));
-
-  const prelimNotes = [
-    '1ª Fase (64 clubes → 32 jogos): 4 recém-promovidos à Série A + 60 clubes das Séries B, C e D. Divisão superior (ou melhor Ranking na mesma série) joga em casa.',
-    '2ª Fase (32 clubes → 16 jogos): os 32 vencedores da 1ª Fase. Divisão superior (ou melhor Ranking na mesma série) joga em casa.',
-    '3ª Fase (32 clubes → 16 jogos): entram os 16 remanescentes da Série A do ano anterior — todos os 16 jogam em casa contra os classificados da 2ª Fase.'
-  ];
-
-  const viewSwitchHtml = `
-    <div class="subtabs" style="margin-bottom:12px;">
-      <button class="subtab ${activeView === 'prelim' ? 'active' : ''}" data-action="set-cup-view" data-view="prelim">${renderIcon('tactic-ofensivo', { size: 16 })} Fases Preliminares (1ª a 3ª)</button>
-      <button class="subtab ${activeView === 'final' ? 'active' : ''}" data-action="set-cup-view" data-view="final">${renderIcon('bracket', { size: 16 })} Fase Final (Oitavas → Final)</button>
-    </div>`;
-
-  let cupBodyHtml = '';
-  if (activeView === 'prelim') {
-    const stagePills = [0, 1, 2].map(idx => {
-      const st = state.cup.stages[idx];
-      const countTxt = idx === 0 ? '32 jogos' : '16 jogos';
-      const done = st && st.matches.length > 0 && st.matches.every(m => m.played);
-      return `
-        <button class="subtab ${prelimIdx === idx ? 'active' : ''}" data-action="set-cup-prelim-stage" data-stage="${idx}">
-          ${done ? `${renderIcon('check', { size: 14 })} ` : ''}${st.name} (${countTxt})
-        </button>`;
-    }).join('');
-
-    cupBodyHtml = `
-      <div class="search-toolbar">
-        <div class="subtabs" style="margin-bottom:0;">${stagePills}</div>
-        <input
-          type="search"
-          id="cupSearchInput"
-          class="search-input"
-          value="${escapeHtml(uiState.cupSearch)}"
-          placeholder="Buscar clube na fase..."
-        />
-      </div>
-      <div class="cup-stage-note">${prelimNotes[prelimIdx]}</div>
-      <div id="cupPrelimMatchesContainer">
-        ${renderCupPrelimMatchesHtml(state)}
-      </div>`;
-  } else {
-    cupBodyHtml = `
-      <div class="cup-stage-note">
-        Oitavas, Quartas e Semifinais em jogo único com mando do clube de divisão superior (ou melhor Ranking Nacional na mesma série). Grande Final em campo neutro.
-      </div>
-      <div class="bracket-scroll">
-        <div class="bracket-grid-4">${renderBracketColumns(state, state.cup.stages.slice(3))}</div>
-      </div>`;
-  }
-
-  return `
-    ${supercupHtml}
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">${renderTrophyIcon('cup', 18)} Copa Nacional — 80 Clubes (${state.year})</div>
-        <div class="card-header-actions">
-          <span style="font-size:12px; color:var(--text-muted);">7 fases • Jogo único eliminatório</span>
-          <button class="btn btn-manual-ctx" data-action="open-manual" data-topic="cup" title="Ler regras completas da Copa e Supercopa">${renderIcon('manual', { size: 15 })} Regras</button>
-        </div>
-      </div>
-      ${viewSwitchHtml}
-      ${cupBodyHtml}
-    </div>`;
-}
-
-/* ==========================================================================
-   ABA GRÁFICOS & ANÁLISES (FILTROS PARA 20 CLUBES)
-   ========================================================================== */
-function renderChartsTab(state) {
-  const league = state.leagues[uiState.chartDiv] || state.leagues[0];
-  const isLargeLeague = league && league.clubIds.length > 10;
-
-  const divOptions = DIV_NAMES.map((n, i) =>
-    `<option value="${i}" ${uiState.chartDiv === i ? 'selected' : ''}>${n}</option>`
-  ).join('');
-
-  const clubOptions = [...state.clubs]
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-    .map(c => `<option value="${c.id}" ${uiState.chartClubId === c.id ? 'selected' : ''}>${escapeHtml(c.name)} (${DIV_NAMES[c.div]})</option>`)
-    .join('');
-
-  const filterDefs = [
-    { key: 'top', icon: 'ranking', label: 'Top 6' },
-    { key: 'bottom', icon: 'warning', label: 'Z4 / Baixo' },
-    { key: 'neighbors', icon: 'penalty', label: 'Vizinhos' },
-    { key: 'custom', icon: 'settings', label: 'Seleção (até 6)' },
-    { key: 'all', icon: 'table', label: `Todos (${league.clubIds.length})` }
-  ];
-
-  const filterBarHtml = isLargeLeague ? `
-    <div class="chart-filter-bar">
-      ${filterDefs.map(f => `
-        <button class="subtab ${uiState.chartFilter === f.key ? 'active' : ''}" data-action="set-chart-filter" data-filter="${f.key}">
-          ${renderIcon(f.icon, { size: 15 })} ${f.label}
-        </button>`).join('')}
-    </div>` : '';
-
-  const evolutionFilter = isLargeLeague ? uiState.chartFilter : 'all';
-  const canHighlight = canHighlightFollowedClub(state, uiState.chartDiv, evolutionFilter);
-  const allColorsOn = uiState.chartShowAllColors || !canHighlight;
-  const colorSwitchTitle = canHighlight
-    ? 'Ligada: cada clube na sua cor. Desligada: só o seu clube em cor.'
-    : 'Sempre ligada na Seleção e nas séries em que o seu clube não joga.';
-  const colorSwitchHtml = `
-    <button type="button" class="chart-color-switch ${allColorsOn ? 'on' : ''}" role="switch" aria-checked="${allColorsOn}" data-action="toggle-chart-colors" title="${colorSwitchTitle}" ${canHighlight ? '' : 'disabled'}>
-      <span class="chart-color-switch-track" aria-hidden="true"></span> Cores de todos os clubes
-    </button>`;
-
-  let customChipsHtml = '';
-  if (isLargeLeague && uiState.chartFilter === 'custom') {
-    const sorted = getSortedStandings(league, state.clubs);
-    const selectedSet = new Set(uiState.chartSelectedIds);
-    customChipsHtml = `
-      <div class="chart-club-chips">
-        ${sorted.map((row, idx) => {
-          const c = getClubById(state, row.clubId);
-          const active = selectedSet.has(c.id);
-          return `
-            <button class="club-chip ${active ? 'active' : ''}" data-action="toggle-chart-club" data-club-id="${c.id}" title="${escapeHtml(c.name)}">
-              ${renderCrest(c, 16)}
-              <span>${idx + 1}º ${escapeHtml(c.abbr)}</span>
-            </button>`;
-        }).join('')}
-      </div>`;
-  }
-
-  return `
-    <div style="display:flex; flex-direction:column; gap:16px;">
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${renderIcon('chart', { size: 18 })} Evolução de Posições na Temporada (${state.year})</div>
-          <div class="chart-controls" style="margin:0;">
-            <select class="input-select" data-action="set-chart-div">${divOptions}</select>
-          </div>
-        </div>
-        <div class="chart-toolbar">
-          ${filterBarHtml}
-          ${colorSwitchHtml}
-        </div>
-        ${customChipsHtml}
-        <div class="chart-box">
-          ${renderPositionEvolutionChart(state, uiState.chartDiv, {
-            filter: evolutionFilter,
-            selectedClubIds: uiState.chartSelectedIds,
-            showAllColors: uiState.chartShowAllColors
-          })}
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${renderIcon('stadium', { size: 18 })} Mapa dos Clubes</div>
-          <div class="subtabs" style="margin:0;">
-            ${['all', ...DIV_NAMES.keys()].map(div => `<button class="subtab ${uiState.mapDiv === div ? 'active' : ''}" data-action="set-map-div" data-div="${div}">${div === 'all' ? 'Todas' : DIV_NAMES[div]}</button>`).join('')}
-          </div>
-        </div>
-        ${renderClubsMap(state, uiState.mapDiv)}
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${renderIcon('chart', { size: 18 })} Curva Histórica de Força &amp; Divisões</div>
-          <div class="chart-controls" style="margin:0;">
-            <select class="input-select" data-action="set-chart-club">${clubOptions}</select>
-          </div>
-        </div>
-        <div class="chart-box">${renderClubStrengthHistoryChart(state, uiState.chartClubId)}</div>
-      </div>
-    </div>`;
-}
-
-/* ==========================================================================
-   ABA RANKING & TABELA HISTÓRICA
-   ========================================================================== */
-function renderRankingTableBodyHtml(state) {
-  const q = uiState.rankingSearch.trim().toLowerCase();
-  const divF = uiState.rankingDivFilter;
-
-  if (uiState.rankingMode === 'national') {
-    const ranked = getNationalRanking(state);
-    const filtered = ranked
-      .map((club, idx) => ({ club, pos: idx + 1 }))
-      .filter(item => matchesClubFilter(item.club, q, divF));
-
-    if (filtered.length === 0) {
-      return '<tr><td colspan="9" style="color:var(--text-muted); padding:20px;">Nenhum clube encontrado para este filtro.</td></tr>';
-    }
-
-    return filtered.map(({ club: c, pos }) => {
-      const diff = (c.prevRankPos || pos) - pos;
-      const trendHtml = diff > 0
-        ? `<span class="trend-up">▲ ${diff}</span>`
-        : diff < 0
-          ? `<span class="trend-down">▼ ${Math.abs(diff)}</span>`
-          : `<span class="trend-same">•</span>`;
-      const isFollowed = state.followedClubId === c.id;
-
-      return `
-        <tr class="${isFollowed ? 'followed-row' : ''}">
-          <td class="num"><strong>${pos}º</strong></td>
-          <td>${trendHtml}</td>
-          <td class="left">
-            <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}">
-              ${renderCrest(c, 22)}
-              <span class="club-link">${escapeHtml(c.name)}</span>
-            </div>
-          </td>
-          <td><span class="div-badge div-${c.div}">${DIV_NAMES[c.div]}</span></td>
-          <td class="num"><strong>${c.rankPoints}</strong></td>
-          <td class="num">${c.str}</td>
-          <td class="num">${c.titles.serieA}</td>
-          <td class="num">${c.titles.cup}</td>
-          <td class="num">${c.titles.supercup}</td>
-        </tr>`;
-    }).join('');
-  }
-
-  const statProp = uiState.rankingMode === 'allTime'
-    ? 'allTime'
-    : uiState.rankingMode === 'serieA'
-      ? 'serieAStats'
-      : 'cupStats';
-
-  const sorted = [...state.clubs].sort((a, b) => {
-    const sa = a[statProp];
-    const sb = b[statProp];
-    const ptsA = sa.v * 3 + sa.e;
-    const ptsB = sb.v * 3 + sb.e;
-    if (ptsB !== ptsA) return ptsB - ptsA;
-    if (sb.v !== sa.v) return sb.v - sa.v;
-    return (sb.gp - sb.gc) - (sa.gp - sa.gc);
-  });
-
-  const filtered = sorted
-    .map((club, idx) => ({ club, pos: idx + 1 }))
-    .filter(item => matchesClubFilter(item.club, q, divF));
-
-  if (filtered.length === 0) {
-    return '<tr><td colspan="12" style="color:var(--text-muted); padding:20px;">Nenhum clube encontrado para este filtro.</td></tr>';
-  }
-
-  return filtered.map(({ club: c, pos }) => {
-    const s = c[statProp];
-    const pts = s.v * 3 + s.e;
-    const sg = s.gp - s.gc;
-    const pct = s.j > 0 ? ((pts / (s.j * 3)) * 100).toFixed(1) : '0.0';
-    const isFollowed = state.followedClubId === c.id;
-
-    return `
-      <tr class="${isFollowed ? 'followed-row' : ''}">
-        <td class="num"><strong>${pos}º</strong></td>
-        <td class="left">
-          <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}">
-            ${renderCrest(c, 22)}
-            <span class="club-link">${escapeHtml(c.name)}</span>
-          </div>
-        </td>
-        <td><span class="div-badge div-${c.div}">${DIV_SHORT[c.div]}</span></td>
-        <td class="num"><strong>${pts}</strong></td>
-        <td class="num">${s.j}</td>
-        <td class="num">${s.v}</td>
-        <td class="num">${s.e}</td>
-        <td class="num">${s.d}</td>
-        <td class="num">${s.gp}</td>
-        <td class="num">${s.gc}</td>
-        <td class="num">${sg > 0 ? '+' + sg : sg}</td>
-        <td class="num">${pct}%</td>
-      </tr>`;
-  }).join('');
-}
-
-export function updateRankingTableView(state) {
-  const tbody = document.getElementById('rankingTableBody');
-  if (tbody) {
-    tbody.innerHTML = renderRankingTableBodyHtml(state);
-  }
-}
-
-function renderRankingTab(state) {
-  const modes = [
-    { key: 'national', icon: 'ranking', label: 'Ranking Nacional' },
-    { key: 'allTime', icon: 'table', label: 'Tabela Histórica Geral' },
-    { key: 'serieA', icon: 'trophy-a', label: 'Histórica da Série A' },
-    { key: 'cup', icon: 'trophy-cup', label: 'Histórica da Copa' }
-  ];
-
-  const subtabs = modes.map(m =>
-    `<button class="subtab ${uiState.rankingMode === m.key ? 'active' : ''}" data-action="set-ranking-mode" data-mode="${m.key}">${renderIcon(m.icon, { size: 16 })} ${m.label}</button>`
-  ).join('');
-
-  const divFilterPills = [
-    { key: 'all', label: `Todas (${state.clubs.length})` },
-    ...DIV_SHORT.map((s, i) => ({ key: String(i), label: `Série ${s}` }))
-  ].map(f => `
-    <button class="subtab ${uiState.rankingDivFilter === f.key ? 'active' : ''}" data-action="set-ranking-div" data-div="${f.key}">
-      ${f.label}
-    </button>`).join('');
-
-  const toolbarHtml = `
-    <div class="search-toolbar">
-      <div class="subtabs" style="margin-bottom:0;">${divFilterPills}</div>
-      <input
-        type="search"
-        id="rankingSearchInput"
-        class="search-input"
-        value="${escapeHtml(uiState.rankingSearch)}"
-        placeholder="Buscar clube, sigla ou cidade..."
-      />
-    </div>`;
-
-  if (uiState.rankingMode === 'national') {
-    return `
-      <div class="subtabs">${subtabs}</div>
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">${renderIcon('ranking', { size: 18 })} Ranking Nacional de Clubes (${state.year})</div>
-          <span style="font-size:12px; color:var(--text-muted);">Define o mando da Copa em duelos da mesma divisão</span>
-        </div>
-        ${toolbarHtml}
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Var</th>
-                <th class="left">Clube</th>
-                <th>Divisão</th>
-                <th>Pontos</th>
-                <th>Força</th>
-                <th>Série A</th>
-                <th>Copa</th>
-                <th>Supercopa</th>
-              </tr>
-            </thead>
-            <tbody id="rankingTableBody">${renderRankingTableBodyHtml(state)}</tbody>
-          </table>
-        </div>
-      </div>`;
-  }
-
-  const activeMode = modes.find(m => m.key === uiState.rankingMode) || modes[1];
-  return `
-    <div class="subtabs">${subtabs}</div>
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">${renderIcon(activeMode.icon, { size: 18 })} ${activeMode.label}</div>
-      </div>
-      ${toolbarHtml}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th class="left">Clube</th>
-              <th>Div</th>
-              <th>P</th>
-              <th>J</th>
-              <th>V</th>
-              <th>E</th>
-              <th>D</th>
-              <th>GP</th>
-              <th>GC</th>
-              <th>SG</th>
-              <th>%</th>
-            </tr>
-          </thead>
-          <tbody id="rankingTableBody">${renderRankingTableBodyHtml(state)}</tbody>
-        </table>
-      </div>
-    </div>`;
-}
-
-function renderHistoryTab(state) {
-  const topA = [...state.clubs].sort((a, b) => b.titles.serieA - a.titles.serieA)[0];
-  const topCup = [...state.clubs].sort((a, b) => b.titles.cup - a.titles.cup)[0];
-  const maxPts = state.records.maxPoints;
-  const bigWin = state.records.biggestWin;
-
-  const maxPtsClub = maxPts ? getClubById(state, maxPts.clubId) : null;
-  const bigWClub = bigWin ? getClubById(state, bigWin.winnerId) : null;
-  const bigLClub = bigWin ? getClubById(state, bigWin.loserId) : null;
-
-  const recordsHtml = `
-    <div class="grid-records">
-      <div class="record-card">
-        <span class="record-label">${renderTrophyIcon('serieA', 16)} Maior Campeão — Série A</span>
-        <span class="record-value">${topA && topA.titles.serieA > 0 ? `${escapeHtml(topA.name)} (${topA.titles.serieA})` : '—'}</span>
-      </div>
-      <div class="record-card">
-        <span class="record-label">${renderTrophyIcon('cup', 16)} Maior Campeão — Copa</span>
-        <span class="record-value">${topCup && topCup.titles.cup > 0 ? `${escapeHtml(topCup.name)} (${topCup.titles.cup})` : '—'}</span>
-      </div>
-      <div class="record-card">
-        <span class="record-label">${renderIcon('chart', { size: 16 })} Recorde de Pontos (Série A)</span>
-        <span class="record-value">${maxPtsClub ? `${maxPts.pts} pts — ${escapeHtml(maxPtsClub.name)} (${maxPts.year})` : '—'}</span>
-      </div>
-      <div class="record-card">
-        <span class="record-label">${renderIcon('goal', { size: 16 })} Maior Goleada</span>
-        <span class="record-value" title="${bigWClub && bigLClub ? `${escapeHtml(bigWClub.name)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.name)}` : ''}">${bigWClub ? `${escapeHtml(bigWClub.abbr)} ${bigWin.gf}x${bigWin.ga} ${escapeHtml(bigLClub.abbr)} (${bigWin.year})` : '—'}</span>
-      </div>
-    </div>`;
-
-  const historyRows = state.history.length === 0
-    ? '<tr><td colspan="7" style="color:var(--text-muted); padding:20px;">Nenhuma temporada concluída ainda.</td></tr>'
-    : state.history.map(h => {
-        const cA = getClubById(state, h.serieA);
-        const cB = getClubById(state, h.serieB);
-        const cC = getClubById(state, h.serieC);
-        const cD = getClubById(state, h.serieD);
-        const cCup = getClubById(state, h.cup);
-        const cSC = getClubById(state, h.supercup);
-
-        const cell = c => c
-          ? `<div class="club-cell clickable" data-action="open-club-modal" data-club-id="${c.id}" title="${escapeHtml(c.name)}">${renderCrest(c, 18)}<span class="club-link">${escapeHtml(c.abbr)}</span></div>`
-          : '—';
-
-        return `
-          <tr>
-            <td class="num"><strong>${h.year}</strong></td>
-            <td class="left">${cell(cA)}</td>
-            <td class="left">${cell(cCup)}</td>
-            <td class="left">${cell(cSC)}</td>
-            <td class="left">${cell(cB)}</td>
-            <td class="left">${cell(cC)}</td>
-            <td class="left">${cell(cD)}</td>
-          </tr>`;
-      }).join('');
-
-  return `
-    ${recordsHtml}
-    <div class="card" style="margin-bottom:16px;">
-      <div class="card-header">
-        <div class="card-title">${renderTrophyIcon('supercup', 18)} Quadro Geral de Títulos</div>
-      </div>
-      <div class="chart-box">${renderTitlesStackedChart(state)}</div>
-    </div>
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">${renderIcon('history', { size: 18 })} Campeões por Temporada</div>
-        <span style="font-size:12px; color:var(--text-muted);">${state.history.length} temporada(s) concluída(s)</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Ano</th>
-              <th class="left">${renderTrophyIcon('serieA', 13)} Série A</th>
-              <th class="left">${renderTrophyIcon('cup', 13)} Copa</th>
-              <th class="left">${renderTrophyIcon('supercup', 13)} Supercopa</th>
-              <th class="left">${renderTrophyIcon('serieB', 13)} Série B</th>
-              <th class="left">${renderTrophyIcon('serieC', 13)} Série C</th>
-              <th class="left">${renderTrophyIcon('serieD', 13)} Série D</th>
-            </tr>
-          </thead>
-          <tbody>${historyRows}</tbody>
-        </table>
-      </div>
-    </div>`;
-}
-
-/* ==========================================================================
    MANUAL E PERFIL DO CLUBE
    ========================================================================== */
 export function openManualModal(topicId = 'overview') {
@@ -1163,7 +506,7 @@ function renderClubGameRowHtml(state, clubId, { kind, label, match }) {
   return `
     <div class="${rowClass}">
       ${labelHtml}<span class="season-game-venue">${venue}</span>
-      <span class="season-game-club clickable" role="button" tabindex="0" data-action="open-club-modal" data-club-id="${opponent.id}" title="${escapeHtml(opponent.name)}">
+      <span class="season-game-club clickable" ${clubLinkAttrs(opponent)} title="${escapeHtml(opponent.name)}">
         ${renderCrest(opponent, 18)}<span class="club-link">${escapeHtml(opponent.name)}</span>
       </span>
       <span class="season-game-score num">${scoreHtml}</span>${resultHtml}
@@ -1183,12 +526,7 @@ function renderClubGamesListHtml(state, clubId, title, games, emptyText) {
 
 function renderClubSeasonHtml(state, club) {
   const allGames = getClubSeasonGames(state, club.id);
-  const filters = [
-    { key: 'all', icon: renderIcon('table', { size: 14 }), label: 'Todas' },
-    { key: 'league', icon: renderTrophyIcon(getDivisionsConfig(state)[club.div].key, 14), label: DIV_NAMES[club.div] },
-    { key: 'cup', icon: renderTrophyIcon('cup', 14), label: 'Copa' },
-    { key: 'supercup', icon: renderTrophyIcon('supercup', 14), label: 'Supercopa' }
-  ].filter(f => f.key !== 'supercup' || allGames.some(g => g.kind === 'supercup'));
+  const filters = getGameFilters(state, club, allGames);
   const active = filters.some(f => f.key === uiState.profileGamesFilter) ? uiState.profileGamesFilter : 'all';
   const games = active === 'all' ? allGames : allGames.filter(g => g.kind === active);
   const played = games.filter(g => g.match && g.match.played).reverse();
@@ -1210,9 +548,7 @@ function renderClubSeasonHtml(state, club) {
   return `
     <div class="club-season-head">
       <h3 class="card-title">Temporada ${state.year}</h3>
-      <div class="subtabs">
-        ${filters.map(f => `<button class="subtab ${f.key === active ? 'active' : ''}" data-action="set-profile-games-filter" data-filter="${f.key}" data-club-id="${club.id}">${f.icon} ${f.label}</button>`).join('')}
-      </div>
+      ${renderGameFilters(filters, active, `data-action="set-profile-games-filter" data-club-id="${club.id}"`)}
     </div>
     <div class="club-season-summary">
       ${summary.map(([label, value]) => `<div><strong class="num">${value}</strong>${label}</div>`).join('')}
@@ -1986,16 +1322,8 @@ export function openImportClubModal(state, clubData) {
 }
 
 /* ==========================================================================
-   RENDER PRINCIPAL (BARRA DO TOPO + PAINEL, PARTIDA OU PÁGINA INTEIRA)
+   RENDER PRINCIPAL (BARRA DO TOPO E PAINEL OU PARTIDA)
    ========================================================================== */
-const PAGES = {
-  tables: renderTablesTab,
-  cup: renderCupTab,
-  charts: renderChartsTab,
-  ranking: renderRankingTab,
-  history: renderHistoryTab
-};
-
 export function renderApp(state) {
   const topbar = document.getElementById('topbar');
   const main = document.getElementById('mainContent');
@@ -2003,12 +1331,12 @@ export function renderApp(state) {
 
   replaceContent(topbar, renderTopbarHtml(state));
   const { live } = uiState;
-  const isPanel = uiState.activeTab === 'central';
-  const isMatchScreen = isPanel && Boolean(live?.isMatchScreen && live.matchSession);
-  main.classList.toggle('is-panel', isPanel && !isMatchScreen);
+  const isMatchScreen = Boolean(live?.isMatchScreen && live.matchSession);
+  main.classList.toggle('is-panel', !isMatchScreen);
   syncClubColors(state);
 
   // Na partida, o Espaço é do jogo: o foco não volta para o botão que foi redesenhado
   if (isMatchScreen) main.innerHTML = renderInteractiveMatchScreen(state, live);
-  else replaceContent(main, isPanel ? renderPanelHtml(state) : PAGES[uiState.activeTab](state));
+  else replaceContent(main, renderPanelHtml(state));
+  refreshOpenSections(state);
 }

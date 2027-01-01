@@ -47,10 +47,15 @@ import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import {
   uiState,
+  clubLinkAttrs,
   renderResponsiveClubName,
   getChannelIconKey,
   getTacticIconKey
 } from './ui-state.js';
+
+/** "Léo 34', Bruno 42'": quem marcou por um dos lados. */
+export const getScorersText = (events = [], side) =>
+  events.filter(e => e.side === side).map(e => `${e.scorer} ${e.min}'`).join(', ');
 
 export function renderMatchCard(state, m, options = {}) {
   const clubH = getClubById(state, m.homeId);
@@ -63,8 +68,8 @@ export function renderMatchCard(state, m, options = {}) {
   const scoreA = isLive ? options.curA : (m.played ? m.ag : '–');
   const events = isLive ? options.shownEvents : (m.events || []);
 
-  const homeEv = events.filter(e => e.side === 'home').map(e => `${e.scorer} ${e.min}'`).join(', ');
-  const awayEv = events.filter(e => e.side === 'away').map(e => `${e.scorer} ${e.min}'`).join(', ');
+  const homeEv = getScorersText(events, 'home');
+  const awayEv = getScorersText(events, 'away');
   const showDivTag = Boolean(options.showDivTag);
   const hasPenalties = !isLive && m.played && m.ph != null && m.pa != null;
   const penInfo = hasPenalties
@@ -76,7 +81,7 @@ export function renderMatchCard(state, m, options = {}) {
       <div class="match-row">
         <div class="team-side home">
           ${showDivTag ? `<span class="team-div-tag">${DIV_SHORT[clubH.div]}</span>` : ''}
-          <span class="team-name" data-action="open-club-modal" data-club-id="${clubH.id}" title="${escapeHtml(clubH.name)}">${renderResponsiveClubName(clubH)}</span>
+          <span class="team-name" ${clubLinkAttrs(clubH)} title="${escapeHtml(clubH.name)}">${renderResponsiveClubName(clubH)}</span>
           ${renderCrest(clubH, 24)}
         </div>
         <div class="score-box num ${isLive ? 'live' : ''}">
@@ -86,7 +91,7 @@ export function renderMatchCard(state, m, options = {}) {
         </div>
         <div class="team-side away">
           ${renderCrest(clubA, 24)}
-          <span class="team-name" data-action="open-club-modal" data-club-id="${clubA.id}" title="${escapeHtml(clubA.name)}">${renderResponsiveClubName(clubA)}</span>
+          <span class="team-name" ${clubLinkAttrs(clubA)} title="${escapeHtml(clubA.name)}">${renderResponsiveClubName(clubA)}</span>
           ${showDivTag ? `<span class="team-div-tag">${DIV_SHORT[clubA.div]}</span>` : ''}
         </div>
       </div>
@@ -1091,31 +1096,6 @@ export function renderLiveMatchesHtml(state) {
   if (!live) return '';
 
   if (live.dateObj.type === 'league') {
-    if (uiState.centralDiv === 'all') {
-      return `
-        <div class="league-groups-stack">
-          ${state.leagues.map(lg => {
-            const divMatches = live.matches.filter(m => m.div === lg.div);
-            return `
-              <div class="league-group">
-                <div class="league-group-header">
-                  <span class="div-badge div-${lg.div}">${lg.name}</span>
-                  <span class="league-group-meta">${divMatches.length} jogos</span>
-                </div>
-                <div class="matches-list">
-                  ${divMatches.map(lm => renderMatchCard(state, lm, {
-                    isLive: true,
-                    curH: lm.curH,
-                    curA: lm.curA,
-                    shownEvents: lm.shownEvents,
-                    flash: lm.flash
-                  })).join('')}
-                </div>
-              </div>`;
-          }).join('')}
-        </div>`;
-    }
-
     const filtered = live.matches.filter(m => m.div === uiState.centralDiv);
     return filtered.map(lm => renderMatchCard(state, lm, {
       isLive: true,

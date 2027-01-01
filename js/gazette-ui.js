@@ -654,6 +654,7 @@ export function buildGazetteModalHtml(state, pageId) {
 
   return `
     <div class="gazette-paper">
+      <button type="button" class="gz-close" data-action="close-modal" aria-label="Fechar Jogada!">✕</button>
       <header class="gz-header jogada-banner ${isFront ? 'is-front' : ''}">
         <div class="gz-ear"><strong>Edição nº ${g.editionNumber}</strong><span>Ano ${yearNum} • ${g.year}</span></div>
         <div class="gz-masthead">
@@ -661,7 +662,6 @@ export function buildGazetteModalHtml(state, pageId) {
           ${isFront ? '<div class="gz-motto">"O diário esportivo que nunca perde a piada — desde 1994"</div>' : ''}
         </div>
         <div class="gz-ear">${isFront ? '<strong>Exemplar</strong><span>Cr$ 16,00</span>' : `<strong>${escapeHtml(dateMain)}</strong><span>${escapeHtml(dateDetail)}</span>`}</div>
-        <button type="button" class="gz-close" data-action="close-modal" aria-label="Fechar Jogada!">✕</button>
       </header>
 
       <nav class="gz-tabs" aria-label="Páginas do jornal">

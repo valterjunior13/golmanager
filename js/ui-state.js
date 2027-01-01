@@ -28,14 +28,14 @@ function loadSessionLiveSpeed() {
 
 export const uiState = {
   screen: 'app',              // 'splash' | 'menu' | 'app'
-  activeTab: 'central',       // 'central' (o painel) | 'tables' | 'cup' | 'charts' | 'ranking' | 'history'
   panelCenter: 'team',        // coluna do centro do painel: 'team' | 'round'
   panelSide: 'summary',       // coluna da direita: 'summary' | 'table' | 'news'
   panelAttribute: 0,          // atributo aberto na coluna da esquerda, na ordem de ATTRIBUTES
   lastResult: null,           // { year, dateIdx, before, after }: posição do clube antes e depois do último jogo
-  centralDiv: 0,              // 'all' | 0 | 1 | 2 | 3
+  centralDiv: 0,              // série aberta na aba Rodada: 0 | 1 | 2 | 3
   centralTableDiv: 0,         // 0 | 1 | 2 | 3
   centralDateIndex: null,     // null = data atual | 0..N-1
+  agendaFilter: 'all',        // 'all' | 'league' | 'cup' | 'supercup'
   tableDiv: 0,
   tableRound: 0,
   cupView: null,              // null (auto) | 'prelim' | 'final'
@@ -52,6 +52,9 @@ export const uiState = {
   rankingMode: 'national',    // 'national' | 'allTime' | 'serieA' | 'cup'
   rankingDivFilter: 'all',    // 'all' | '0' | '1' | '2' | '3'
   rankingSearch: '',
+  clubsDiv: '0',              // 'all' | '0' | '1' | '2' | '3' (janela Clubes)
+  clubsSearch: '',
+  clubsSort: 'pos',           // 'pos' | 'str' | chave de ATTRIBUTES
   selectorSearch: '',
   selectorDivFilter: '0',     // '0' | '1' | '2' | '3' | 'all'
   selectorSelectedId: null,
@@ -97,6 +100,9 @@ export function renderResponsiveClubName(club, extraClass = '') {
   const cls = extraClass ? ` ${extraClass}` : '';
   return `<span class="club-label-full${cls}">${escapeHtml(club.name)}</span><span class="club-label-short${cls}">${escapeHtml(club.abbr)}</span>`;
 }
+
+/** Faz de um elemento com o nome do clube um atalho para o Perfil, pelo mouse e pelo teclado. */
+export const clubLinkAttrs = ({ id }) => `role="button" tabindex="0" data-action="open-club-modal" data-club-id="${id}"`;
 
 const CHEVRONS = { '-1': '15 18 9 12 15 6', 1: '9 18 15 12 9 6' };
 
@@ -167,6 +173,7 @@ export function syncUiWithFollowedClub(state) {
       uiState.centralDiv = club.div;
       uiState.centralTableDiv = club.div;
       uiState.tableDiv = club.div;
+      uiState.clubsDiv = String(club.div);
       uiState.chartDiv = club.div;
       uiState.chartClubId = club.id;
     }

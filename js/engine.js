@@ -1352,7 +1352,7 @@ export function getCupEliminationStage(state, clubId) {
 
 /**
  * Jogos do clube na temporada, na ordem do calendário:
- * [{ kind: 'league' | 'cup' | 'supercup', label, match }].
+ * [{ dateIdx, kind: 'league' | 'cup' | 'supercup', label, match }].
  * `match` é null só na próxima fase da Copa ainda sem sorteio, e apenas para quem segue vivo nela.
  */
 export function getClubSeasonGames(state, clubId) {
@@ -1362,22 +1362,22 @@ export function getClubSeasonGames(state, clubId) {
   let cupPending = getCupEliminationStage(state, clubId) === null;
   const games = [];
 
-  state.calendar.forEach(date => {
+  state.calendar.forEach((date, dateIdx) => {
     if (date.type === 'league') {
       const match = findMatch(state.leagues[club.div].rounds[date.round]);
-      if (match) games.push({ kind: 'league', label: `R${date.round + 1}`, match });
+      if (match) games.push({ dateIdx, kind: 'league', label: `R${date.round + 1}`, match });
     } else if (date.type === 'cup') {
       const stage = state.cup.stages[date.stage];
       const match = findMatch(stage.matches);
       if (match) {
-        games.push({ kind: 'cup', label: stage.name, match });
+        games.push({ dateIdx, kind: 'cup', label: stage.name, match });
       } else if (cupPending && stage.matches.length === 0 && date.stage >= entryStage) {
-        games.push({ kind: 'cup', label: stage.name, match: null });
+        games.push({ dateIdx, kind: 'cup', label: stage.name, match: null });
         cupPending = false;
       }
     } else if (date.type === 'supercup') {
       const match = findMatch([state.supercup]);
-      if (match) games.push({ kind: 'supercup', label: 'Supercopa', match });
+      if (match) games.push({ dateIdx, kind: 'supercup', label: 'Supercopa', match });
     }
   });
   return games;

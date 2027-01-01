@@ -22,7 +22,7 @@ import { findFollowedMatchOnDate } from './match-ui.js';
 import { RIVAL_STYLES } from './rival-brain.js';
 import { renderLegacyUniverseBanner, renderRoundHtml } from './round-ui.js';
 import { getPositionLabel, renderFormDots, renderStandingsTable } from './standings-ui.js';
-import { getTacticIconKey, renderStepperHtml, uiState } from './ui-state.js';
+import { clubLinkAttrs, getTacticIconKey, renderStepperHtml, uiState } from './ui-state.js';
 import { openWindow } from './windows.js';
 
 const GAMES_SHOWN = 5;
@@ -37,45 +37,47 @@ const getFollowedClub = state => getClubById(state, state.followedClubId);
 /* ==========================================================================
    BARRA DO TOPO
    ========================================================================== */
+const TOP_ICON_SIZE = 40;
+/** `section` é o identificador da janela em js/sections.js. */
 const TOP_ITEMS = [
   { label: 'Início', icon: 'home', action: 'open-start-menu' },
-  { label: 'Painel', icon: 'stadium', tab: 'central' },
-  { label: 'Tabelas', icon: 'table', tab: 'tables' },
-  { label: 'Copa', icon: 'bracket', tab: 'cup' },
+  { label: 'Agenda', icon: 'calendar', section: 'agenda', needsClub: true },
+  { label: 'Tabelas', icon: 'table', section: 'tables' },
+  { label: 'Copa', icon: 'bracket', section: 'cup' },
   {
     label: 'Seu time', icon: 'shield', menu: 'team', items: [
-      { label: 'Perfil do clube', icon: 'star', action: 'open-club-modal', isOwnClub: true },
+      { label: 'Perfil do clube', icon: 'star', action: 'open-club-modal', isOwnClub: true, needsClub: true },
       { label: 'Trocar de clube', icon: 'swap', action: 'open-club-selector' }
     ]
   },
   { label: 'Jogada!', icon: 'newspaper', action: 'open-gazette' },
   {
     label: 'História', icon: 'history', menu: 'history', items: [
-      { label: 'Histórico e recordes', icon: 'history', tab: 'history' },
-      { label: 'Ranking', icon: 'ranking', tab: 'ranking' },
-      { label: 'Gráficos e mapa', icon: 'chart', tab: 'charts' }
+      { label: 'Campeões e recordes', icon: 'trophy-supercup', section: 'champions' },
+      { label: 'Ranking', icon: 'ranking', section: 'ranking' },
+      { label: 'Clubes', icon: 'search', section: 'clubs' },
+      { label: 'Gráficos e mapa', icon: 'chart', section: 'charts' }
     ]
   },
   { label: 'Manual', icon: 'manual', action: 'open-manual', worksLive: true },
   { label: 'Opções', icon: 'settings', action: 'open-settings', id: 'btnSettings' }
 ];
 
-function renderTopButton(state, { label, icon, action = 'switch-tab', tab = '', id = '', isOwnClub = false, worksLive = false }, iconSize) {
-  const isMissing = (action === 'open-gazette' && !state.gazette?.headline) || (isOwnClub && !getFollowedClub(state));
+function renderTopButton(state, { label, icon, action = 'open-section', section = '', id = '', isOwnClub = false, needsClub = false, worksLive = false }, iconSize) {
+  const isMissing = (action === 'open-gazette' && !state.gazette?.headline) || (needsClub && !getFollowedClub(state));
   const isDisabled = isMissing || (isLiveRunning() && !worksLive);
   return `
-    <button type="button" ${id ? `id="${id}"` : ''} data-action="${action}" ${tab ? `data-tab="${tab}"` : ''} ${isOwnClub ? `data-club-id="${state.followedClubId}"` : ''}
-      ${tab && tab === uiState.activeTab ? 'aria-current="page"' : ''} ${isDisabled ? 'disabled' : ''}>${renderIcon(icon, { size: iconSize })}<span>${label}</span></button>`;
+    <button type="button" ${id ? `id="${id}"` : ''} data-action="${action}" ${section ? `data-section="${section}"` : ''} ${isOwnClub ? `data-club-id="${state.followedClubId}"` : ''}
+      ${isDisabled ? 'disabled' : ''}>${renderIcon(icon, { size: iconSize })}<span>${label}</span></button>`;
 }
 
 /** Com a partida rolando, o menu suspenso vira um botão apagado: `details` não se desliga. */
 function renderTopMenu(state, { label, icon, menu, items }) {
-  const face = `${renderIcon(icon, { size: 28 })}<span>${label} ▾</span>`;
+  const face = `${renderIcon(icon, { size: TOP_ICON_SIZE })}<span>${label} ▾</span>`;
   if (isLiveRunning()) return `<button type="button" disabled>${face}</button>`;
-  const isCurrent = items.some(({ tab }) => tab && tab === uiState.activeTab);
   return `
     <details class="top-menu" name="top-menu">
-      <summary data-action="top-menu" data-menu="${menu}" ${isCurrent ? 'aria-current="page"' : ''}>${face}</summary>
+      <summary data-action="top-menu" data-menu="${menu}">${face}</summary>
       <div class="top-menu-list">${items.map(item => renderTopButton(state, item, 22)).join('')}</div>
     </details>`;
 }
@@ -89,7 +91,7 @@ function renderDateStatus(state) {
 export function renderTopbarHtml(state) {
   return `
     <nav class="top-items" aria-label="Seções do jogo">
-      ${TOP_ITEMS.map(item => (item.menu ? renderTopMenu(state, item) : renderTopButton(state, item, 28))).join('')}
+      ${TOP_ITEMS.map(item => (item.menu ? renderTopMenu(state, item) : renderTopButton(state, item, TOP_ICON_SIZE))).join('')}
     </nav>
     <div class="top-date num">${renderDateStatus(state)}</div>`;
 }
@@ -168,7 +170,7 @@ function renderNextGameCard(state, club, next) {
       <div class="panel-rival">
         ${renderCrest(rival, 38)}
         <div>
-          <span class="clickable club-link" role="button" tabindex="0" data-action="open-club-modal" data-club-id="${rival.id}">${escapeHtml(rival.name)}</span>
+          <span class="clickable club-link" ${clubLinkAttrs(rival)}>${escapeHtml(rival.name)}</span>
           <small>${getPositionLabel(state, rival.id)} • Força ${rival.str}</small>
           <small>${info.compLabel}</small>
         </div>
@@ -418,7 +420,7 @@ function renderTableTab(state) {
         isFirst: div <= 0,
         isLast: div >= state.leagues.length - 1
       })}
-      <button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="tables" ${isLiveRunning() ? 'disabled' : ''}>Completa</button>
+      <button type="button" class="btn btn-sm" data-action="open-section" data-section="tables" data-div="${div}" ${isLiveRunning() ? 'disabled' : ''}>Completa</button>
     </div>
     ${renderStandingsTable(state, div, { isCompact: true })}`;
 }

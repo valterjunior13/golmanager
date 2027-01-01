@@ -141,10 +141,10 @@ function renderTopicBody(topicId) {
           <ul class="manual-list">
             <li><code>1</code> a <code>5</code> — Trocar postura tática em tempo real na Tela de Partida.</li>
             <li><code>Espaço</code> — Começar a partida no pré-jogo, pausar / retomar ou iniciar o 2º tempo no intervalo.</li>
-            <li><code>←</code> e <code>→</code> — Navegar entre datas na aba <em>Rodada</em> do Painel ou entre rodadas em <em>Tabelas</em>.</li>
+            <li><code>←</code> e <code>→</code> — Navegar entre datas na aba <em>Rodada</em> do Painel ou entre rodadas na janela <em>Tabelas</em>.</li>
             <li><code>S</code> — Simular a data atual, no Painel ou na janela <em>Dia de jogo</em>.</li>
             <li><code>L</code> — Abrir o pré-jogo / Tela de Partida na data atual.</li>
-            <li><code>Esc</code> — Fechar a janela de cima e voltar à anterior (exceto na escolha do primeiro clube).</li>
+            <li><code>Esc</code> — Fechar a janela de cima e voltar à anterior (exceto na escolha do primeiro clube). Numa busca com texto, limpa a busca primeiro.</li>
           </ul>
         </div>
       `;
@@ -273,14 +273,15 @@ function renderTopicBody(topicId) {
           <h4>${renderIcon('star-full', { size: 15 })} Escolher &amp; Comandar seu Clube</h4>
           <p>Ao iniciar um novo universo, você escolhe o clube que vai comandar na <strong>Tela Clássica de Seleção</strong> (passando o mouse ou tocando nos escudos para conferir força, dificuldade, Ranking e expectativa). Dá para trocar de clube a qualquer momento, em <strong>Seu time</strong>, no topo, ou pelo Perfil.</p>
           <p><strong>Perfil do Clube:</strong> clique no nome de qualquer clube para ver títulos, os jogos disputados e os próximos (com filtro por liga e Copa), temporadas anteriores, o estado dele no mapa e os selos de <em>Atual campeão</em>, <em>Primeira vez</em> ou <em>De volta</em> a uma série depois de um acesso.</p>
-          <p><strong>Gráfico de Evolução:</strong> em <em>História → Gráficos e mapa</em>, só a linha do seu clube aparece em cor. A chave <em>Cores de todos os clubes</em> colore as demais com as cores das camisas; quando duas se confundiriam, a linha usa outra cor da camisa, sai listrada em duas cores ou em outro tom. Logo abaixo, o <em>Mapa dos Clubes</em> mostra quantos há em cada estado, região e cidade; passe o mouse num estado para ver quais são. O <em>Quadro Geral de Títulos</em> fica na aba <em>Histórico &amp; Hall da Fama</em>.</p>
+          <p><strong>Gráfico de Evolução:</strong> em <em>História → Gráficos e mapa</em>, só a linha do seu clube aparece em cor. A chave <em>Cores de todos os clubes</em> colore as demais com as cores das camisas; quando duas se confundiriam, a linha usa outra cor da camisa, sai listrada em duas cores ou em outro tom. Logo abaixo, o <em>Mapa dos Clubes</em> mostra quantos há em cada estado, região e cidade; passe o mouse num estado para ver quais são. O <em>Quadro Geral de Títulos</em> fica em <em>História → Campeões e recordes</em>.</p>
+          <p><strong>Agenda:</strong> todos os jogos do seu clube no ano, com a semana, o placar e quem marcou; abre no próximo jogo e filtra por competição. <strong>Clubes:</strong> em <em>História</em>, os 80 clubes com posição, estilo, força e os cinco atributos; clique no título de uma coluna para ordenar por ela.</p>
           <p style="font-size:11px; color:var(--text-muted);">Mapa do Brasil adaptado de <a href="https://mapsvg.com/maps/brazil" target="_blank" rel="noopener">MapSVG</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
         </div>
 
         <div class="manual-section">
           <h4>${renderIcon('play', { size: 15 })} Simulação, Visor Pixel-Art &amp; Jogada!</h4>
           <ul class="manual-list">
-            <li><strong>Painel:</strong> à esquerda, seu clube, o próximo jogo e o botão que faz o tempo andar; no centro, as abas <em>Time</em> e <em>Rodada</em>; à direita, <em>Resumo</em>, <em>Tabela</em> e <em>Notícias</em>. Clique num atributo para vê-lo em destaque.</li>
+            <li><strong>Painel:</strong> à esquerda, seu clube, o próximo jogo e o botão que faz o tempo andar; no centro, as abas <em>Time</em> e <em>Rodada</em>; à direita, <em>Resumo</em>, <em>Tabela</em> e <em>Notícias</em>. Clique num atributo para vê-lo em destaque. Tabelas, Copa, Agenda e as demais seções da barra do topo abrem em janelas por cima do Painel; feche e volte a ele.</li>
             <li><strong>${renderIcon('play', { size: 13 })} Simular:</strong> resolve a data atual na hora, atualiza o jornal <strong>Jogada!</strong> e mostra o resultado na aba <em>Rodada</em>. Para simular o resto do ano, use <strong>Terminar a temporada</strong>, em Opções.</li>
             <li><strong>${renderIcon('live', { size: 13 })} Ao Vivo / Tela de Partida:</strong> acompanhe a partida inteira e os pênaltis no <strong>Visor Pixel-Art</strong>, gerencie as <strong>5 posturas táticas em tempo real</strong> com pausa no intervalo (45'), 3 canais de narração (<strong>Rede Blob</strong>, <strong>JoséTV</strong> e <strong>Transatlântica 100,3</strong>) e velocidade 1x/2x/4x memorizada na sessão.</li>
             <li><strong>${renderIcon('fast-forward', { size: 13 })} Semana sem jogo seu:</strong> nas datas da Copa ou da Supercopa em que seu clube não atua, avance uma semana, assista à rodada ou pule até o próximo jogo do seu time.</li>

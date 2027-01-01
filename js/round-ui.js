@@ -14,38 +14,17 @@ import { isLegacyUniverse } from './state.js';
 import { getCentralViewDateIndex, getDefaultCentralDateIndex, renderStepperHtml, uiState } from './ui-state.js';
 
 function renderLeagueSubtabs() {
-  const allBtn = `<button type="button" class="subtab ${uiState.centralDiv === 'all' ? 'active' : ''}" data-action="set-central-div" data-div="all">Todas as Ligas</button>`;
-  const divBtns = DIV_NAMES.map((name, i) =>
+  const buttons = DIV_NAMES.map((name, i) =>
     `<button type="button" class="subtab ${uiState.centralDiv === i ? 'active' : ''}" data-action="set-central-div" data-div="${i}">${name}</button>`
   ).join('');
-  return `<div class="subtabs">${allBtn}${divBtns}</div>`;
+  return `<div class="subtabs">${buttons}</div>`;
 }
 
 function renderLeagueRoundMatches(state, roundIdx) {
-  if (uiState.centralDiv === 'all') {
-    return `
-      <div class="league-groups-stack">
-        ${state.leagues.map(lg => {
-          const roundMatches = lg.rounds[roundIdx] || [];
-          return `
-            <div class="league-group">
-              <div class="league-group-header">
-                <span class="div-badge div-${lg.div}">${lg.name}</span>
-                <span class="league-group-meta">${roundIdx + 1}ª Rodada (${roundMatches.length} jogos)</span>
-              </div>
-              <div class="matches-list">
-                ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
-              </div>
-            </div>`;
-        }).join('')}
-      </div>`;
-  }
-
-  const league = state.leagues[uiState.centralDiv] || state.leagues[0];
-  const roundMatches = league.rounds[roundIdx] || [];
+  const { rounds } = state.leagues[uiState.centralDiv];
   return `
     <div class="matches-list">
-      ${roundMatches.map(m => renderMatchCard(state, m)).join('')}
+      ${(rounds[roundIdx] || []).map(m => renderMatchCard(state, m)).join('')}
     </div>`;
 }
 
@@ -150,7 +129,7 @@ function renderUndefinedGames({ trophy, title, text }) {
       <div class="tbd-notice-icon">${renderTrophyIcon(trophy, 32)}</div>
       <div class="tbd-notice-title">${title}</div>
       <p class="tbd-notice-text">${text}</p>
-      <button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="cup">${renderIcon('bracket', { size: 16 })} Ver Copa &amp; Supercopa</button>
+      <button type="button" class="btn btn-sm" data-action="open-section" data-section="cup">${renderIcon('bracket', { size: 16 })} Ver Copa &amp; Supercopa</button>
     </div>`;
 }
 

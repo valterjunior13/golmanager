@@ -32,12 +32,12 @@ function getCurrentTheme() {
 const CHART_COMPACT_WIDTH = 820;
 
 /**
- * Largura de desenho dos gráficos de linha. No computador, acompanha o cartão (a página vai até
- * 1440px, com 66px de margens); em telas menores, mantém o desenho compacto, que encolhe junto.
+ * Largura de desenho dos gráficos de linha. No computador, acompanha o cartão dentro da janela (até
+ * 1240px, com 93px de margens); em telas menores, mantém o desenho compacto, que encolhe junto.
  */
 export function getLineChartWidth() {
   const viewport = typeof window !== 'undefined' ? window.innerWidth : 0;
-  return viewport >= 1100 ? Math.min(viewport, 1440) - 66 : CHART_COMPACT_WIDTH;
+  return viewport >= 1100 ? Math.min(viewport - 32, 1240) - 93 : CHART_COMPACT_WIDTH;
 }
 
 /**

@@ -1,13 +1,13 @@
 /* ==========================================================================
    CLASSIFICAÇÃO NA TELA
-   A tabela, inteira ou resumida, e a posição do clube. Usada pelo painel e pela página Tabelas.
+   A tabela, inteira ou resumida, e a posição do clube. Usada pelo painel e pela janela Tabelas.
    ========================================================================== */
 
 import { DIV_NAMES } from './config.js';
 import { renderCrest } from './crests.js';
 import { getClubById, getDivisionsConfig, getSortedStandings } from './engine.js';
 import { escapeHtml } from './icons.js';
-import { renderResponsiveClubName } from './ui-state.js';
+import { clubLinkAttrs, renderResponsiveClubName } from './ui-state.js';
 
 const AROUND_ROWS = 5;
 
@@ -63,7 +63,7 @@ export function renderStandingsTable(state, divIdx, { isCompact = false, aroundC
         <tr class="${zoneCls} ${isFollowed ? 'followed-row' : ''}">
           <td class="pos-cell num">${pos}</td>
           <td class="left">
-            <span class="club-cell clickable" role="button" tabindex="0" data-action="open-club-modal" data-club-id="${club.id}" title="${escapeHtml(club.name)}">
+            <span class="club-cell clickable" ${clubLinkAttrs(club)} title="${escapeHtml(club.name)}">
               ${renderCrest(club, 19)}<span class="club-link">${escapeHtml(club.name)}</span>
             </span>
           </td>
@@ -77,7 +77,7 @@ export function renderStandingsTable(state, divIdx, { isCompact = false, aroundC
       <tr class="${zoneCls} ${isFollowed ? 'followed-row' : ''}">
         <td class="pos-cell num">${pos}</td>
         <td class="left">
-          <div class="club-cell clickable" data-action="open-club-modal" data-club-id="${club.id}" title="${escapeHtml(club.name)}">
+          <div class="club-cell clickable" ${clubLinkAttrs(club)} title="${escapeHtml(club.name)}">
             ${renderCrest(club, 22)}
             ${renderResponsiveClubName(club, 'club-link')}
           </div>

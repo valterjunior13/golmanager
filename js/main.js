@@ -84,8 +84,6 @@ import {
   findFollowedMatchOnDate,
   renderApp,
   updateLiveView,
-  updateCupPrelimView,
-  updateRankingTableView,
   updateClubSelectorView,
   selectClubInPicker,
   hoverClubInPicker,
@@ -125,6 +123,9 @@ import {
   keepTabInside,
   onWindowsChange
 } from './windows.js';
+import { updateCupPrelimView } from './competition-ui.js';
+import { updateClubsView, updateRankingTableView } from './history-ui.js';
+import { openSection, refreshSection } from './sections.js';
 import { openMatchDayWindow } from './panel-ui.js';
 import { getLeaguePosition } from './standings-ui.js';
 import { getAdjacentGazettePage } from './gazette-ui.js';
@@ -163,7 +164,6 @@ function playDate(precomputed = null) {
 
 /** Leva o painel aos resultados da data que acabou de ser jogada. */
 function showLatestRound() {
-  uiState.activeTab = 'central';
   uiState.panelCenter = 'round';
   uiState.centralDateIndex = null;
 }
@@ -486,7 +486,6 @@ function resetUiToUniverse(nextState) {
   clearActiveMatchSnapshot();
   uiState.live = null;
   state = nextState;
-  uiState.activeTab = 'central';
   uiState.panelCenter = 'team';
   uiState.lastResult = null;
   uiState.centralDateIndex = null;
@@ -956,7 +955,6 @@ function startWatchLive() {
     uiState.live = null;
   }
 
-  uiState.activeTab = 'central';
   uiState.centralDateIndex = null;
   uiState.live = prepareLiveSimulation(state);
   if (!uiState.live) return;
@@ -1260,10 +1258,22 @@ function resetToFresh80Universe(confirmMessage) {
   showToast('Novo universo de 80 clubes iniciado! Escolha seu time.', 'spark');
 }
 
-function canSwitchTab() {
-  if (!isActiveLiveMatchRunning()) return true;
-  showToast('Finalize a partida em andamento antes de sair dela.', 'warning');
-  return false;
+/** Abre uma seção em janela. Com a bola rolando, só o Manual e os Perfis abrem. */
+function showSection(id) {
+  if (isActiveLiveMatchRunning()) {
+    showToast('Termine a partida em andamento para abrir esta janela.', 'warning');
+    return;
+  }
+  playClickSound();
+  if (id === 'tables') syncTableRoundToLatest(state);
+  openSection(state, id);
+}
+
+/** Muda o que uma seção mostra e a redesenha no lugar. */
+function changeSection(id, changes) {
+  Object.assign(uiState, changes);
+  playClickSound();
+  refreshSection(state, id);
 }
 
 /** Vira a página do Jogada! e deixa o foco na aba dela, para seguir pelo teclado. */
@@ -1271,18 +1281,6 @@ function turnGazettePage(page) {
   playClickSound();
   openGazetteModal(state, page);
   document.querySelector('.gz-tabs [aria-current]')?.focus({ preventScroll: true });
-}
-
-function switchToTab(tab) {
-  if (!canSwitchTab()) return;
-  if (uiState.live && uiState.live.completed) {
-    destroyMatchVisor();
-    uiState.live = null;
-  }
-  uiState.activeTab = tab;
-  if (tab === 'tables') syncTableRoundToLatest(state);
-  playClickSound();
-  renderApp(state);
 }
 
 /** Assume um clube: a escolha do começo ou uma troca no meio do campeonato. */
@@ -1294,7 +1292,6 @@ function requestClubSelection(rawClubId) {
   state.followedClubId = club.id;
   skipWeeksWithoutGames(state);
   syncUiWithFollowedClub(state);
-  uiState.activeTab = 'central';
   uiState.panelCenter = 'team';
   closeAllWindows();
   setActiveScreen('app');
@@ -1312,7 +1309,7 @@ function dismissWindow() {
 
 /** As setas do teclado só mudam a data com a Rodada à vista. */
 const canStepDates = () =>
-  uiState.activeTab === 'central' && uiState.panelCenter === 'round' && !uiState.live && !isAnyWindowOpen();
+  uiState.panelCenter === 'round' && !uiState.live && !isAnyWindowOpen();
 
 function stepCentralDate(delta) {
   if (uiState.live) return;
@@ -1331,9 +1328,7 @@ function stepTableRound(delta) {
   const totalRounds = league && Array.isArray(league.rounds) ? league.rounds.length : 1;
   const nextRound = Math.max(0, Math.min(totalRounds - 1, uiState.tableRound + delta));
   if (nextRound === uiState.tableRound) return;
-  uiState.tableRound = nextRound;
-  playClickSound();
-  renderApp(state);
+  changeSection('tables', { tableRound: nextRound });
 }
 
 /* ==========================================================================
@@ -1348,6 +1343,19 @@ function closeTopMenu(clicked = null) {
   menu.open = false;
   return true;
 }
+
+/** Esc numa busca com texto só limpa a busca. Diz se havia o que limpar. */
+function clearSearch(evt) {
+  const input = evt.target;
+  if (!input.matches?.('.search-input') || !input.value) return false;
+  evt.preventDefault();
+  input.value = '';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
+/** Seta do teclado: -1, 1 ou 0. Com Ctrl, Alt ou Cmd, a tecla é do navegador. */
+const getArrowDelta = evt => (evt.ctrlKey || evt.metaKey || evt.altKey ? 0 : { ArrowLeft: -1, ArrowRight: 1 }[evt.key] ?? 0);
 
 function setupEventListeners() {
   const unlockOnce = () => {
@@ -1696,7 +1704,6 @@ function setupEventListeners() {
           closeAllWindows();
           advanceToNextSeason(state);
           skipWeeksWithoutGames(state);
-          uiState.activeTab = 'central';
           uiState.panelCenter = 'team';
           uiState.centralDateIndex = null;
           uiState.cupView = null;
@@ -1724,7 +1731,6 @@ function setupEventListeners() {
             advanceToNextSeason(state);
             skipWeeksWithoutGames(state);
           }
-          uiState.activeTab = 'central';
           uiState.panelCenter = 'team';
           uiState.centralDateIndex = null;
           uiState.cupView = null;
@@ -1751,8 +1757,9 @@ function setupEventListeners() {
         openManualModal(target.dataset.manualTab || 'overview');
         break;
 
-      case 'switch-tab':
-        switchToTab(target.dataset.tab || 'central');
+      case 'open-section':
+        if (target.dataset.div) uiState.tableDiv = Number(target.dataset.div);
+        showSection(target.dataset.section);
         break;
 
       case 'set-panel-center':
@@ -1780,17 +1787,12 @@ function setupEventListeners() {
         setProfileGamesFilter(state, Number(target.dataset.clubId), target.dataset.filter);
         break;
 
-      case 'open-club-table': {
-        const club = getClubById(state, Number(target.dataset.clubId));
-        if (!club || !canSwitchTab()) break;
-        uiState.tableDiv = club.div;
-        closeAllWindows();
-        switchToTab('tables');
+      case 'open-club-table':
+        uiState.tableDiv = getClubById(state, Number(target.dataset.clubId)).div;
+        showSection('tables');
         break;
-      }
 
       case 'open-club-cup': {
-        if (!canSwitchTab()) break;
         const clubId = Number(target.dataset.clubId);
         const lastStage = state.cup.stages.reduce(
           (last, stage, idx) => (stage.matches.some(m => m.homeId === clubId || m.awayId === clubId) ? idx : last),
@@ -1798,8 +1800,7 @@ function setupEventListeners() {
         );
         uiState.cupView = lastStage >= 3 ? 'final' : 'prelim';
         uiState.cupPrelimStage = Math.min(2, lastStage);
-        closeAllWindows();
-        switchToTab('cup');
+        showSection('cup');
         break;
       }
 
@@ -1825,29 +1826,17 @@ function setupEventListeners() {
         break;
       }
 
-      case 'set-central-div': {
-        const rawDiv = target.dataset.div;
-        if (rawDiv === 'all') {
-          uiState.centralDiv = 'all';
-        } else {
-          const divNum = Number(rawDiv);
-          uiState.centralDiv = Number.isNaN(divNum) ? 0 : divNum;
-          uiState.centralTableDiv = uiState.centralDiv;
-        }
+      case 'set-central-div':
+        uiState.centralDiv = Number(target.dataset.div);
+        uiState.centralTableDiv = uiState.centralDiv;
         playClickSound();
         renderApp(state);
         break;
-      }
 
       case 'set-table-div': {
-        uiState.tableDiv = Number(target.dataset.div) || 0;
-        const league = state.leagues[uiState.tableDiv];
-        const totalRounds = league && Array.isArray(league.rounds) ? league.rounds.length : 1;
-        if (uiState.tableRound >= totalRounds) {
-          uiState.tableRound = Math.max(0, totalRounds - 1);
-        }
-        playClickSound();
-        renderApp(state);
+        const tableDiv = Number(target.dataset.div);
+        const lastRound = state.leagues[tableDiv].rounds.length - 1;
+        changeSection('tables', { tableDiv, tableRound: Math.min(uiState.tableRound, lastRound) });
         break;
       }
 
@@ -1856,33 +1845,27 @@ function setupEventListeners() {
         break;
 
       case 'set-cup-view':
-        uiState.cupView = target.dataset.view === 'final' ? 'final' : 'prelim';
-        playClickSound();
-        renderApp(state);
+        changeSection('cup', { cupView: target.dataset.view });
         break;
 
       case 'set-cup-prelim-stage':
-        uiState.cupPrelimStage = Math.max(0, Math.min(2, Number(target.dataset.stage) || 0));
-        playClickSound();
-        renderApp(state);
+        changeSection('cup', { cupPrelimStage: Number(target.dataset.stage) });
+        break;
+
+      case 'set-agenda-filter':
+        changeSection('agenda', { agendaFilter: target.dataset.filter });
         break;
 
       case 'set-chart-filter':
-        uiState.chartFilter = target.dataset.filter || 'top';
-        playClickSound();
-        renderApp(state);
+        changeSection('charts', { chartFilter: target.dataset.filter });
         break;
 
       case 'set-map-div':
-        uiState.mapDiv = target.dataset.div === 'all' ? 'all' : Number(target.dataset.div);
-        playClickSound();
-        renderApp(state);
+        changeSection('charts', { mapDiv: target.dataset.div === 'all' ? 'all' : Number(target.dataset.div) });
         break;
 
       case 'toggle-chart-colors':
-        uiState.chartShowAllColors = !uiState.chartShowAllColors;
-        playClickSound();
-        renderApp(state);
+        changeSection('charts', { chartShowAllColors: !uiState.chartShowAllColors });
         break;
 
       case 'toggle-chart-club': {
@@ -1897,21 +1880,24 @@ function setupEventListeners() {
           }
           uiState.chartSelectedIds.push(cid);
         }
-        playClickSound();
-        renderApp(state);
+        changeSection('charts');
         break;
       }
 
       case 'set-ranking-mode':
-        uiState.rankingMode = target.dataset.mode || 'national';
-        playClickSound();
-        renderApp(state);
+        changeSection('ranking', { rankingMode: target.dataset.mode });
         break;
 
       case 'set-ranking-div':
-        uiState.rankingDivFilter = target.dataset.div || 'all';
-        playClickSound();
-        renderApp(state);
+        changeSection('ranking', { rankingDivFilter: target.dataset.div });
+        break;
+
+      case 'set-clubs-div':
+        changeSection('clubs', { clubsDiv: target.dataset.div });
+        break;
+
+      case 'sort-clubs':
+        changeSection('clubs', { clubsSort: target.dataset.key });
         break;
 
       case 'set-selector-div': {
@@ -2078,7 +2064,7 @@ function setupEventListeners() {
     }
 
     if (evt.key === 'Escape') {
-      if (!closeTopMenu()) dismissWindow();
+      if (!closeTopMenu() && !clearSearch(evt)) dismissWindow();
       return;
     }
     if (evt.key === 'Tab') {
@@ -2086,7 +2072,7 @@ function setupEventListeners() {
       return;
     }
     // Nomes de clubes que não são botões de verdade, mas abrem o Perfil
-    if ((evt.key === 'Enter' || evt.code === 'Space') && evt.target.matches?.('span[role="button"][data-action]')) {
+    if ((evt.key === 'Enter' || evt.code === 'Space') && evt.target.matches?.('[role="button"][data-action]')) {
       evt.preventDefault();
       evt.target.click();
       return;
@@ -2095,13 +2081,16 @@ function setupEventListeners() {
     const activeTag = document.activeElement?.tagName;
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
 
-    if (isTopWindow('gazette') && !evt.ctrlKey && !evt.metaKey && !evt.altKey) {
-      const delta = { ArrowLeft: -1, ArrowRight: 1 }[evt.key];
-      const page = delta && getAdjacentGazettePage(state, uiState.gazettePage, delta);
-      if (page) {
-        evt.preventDefault();
-        turnGazettePage(page);
-      }
+    const arrow = getArrowDelta(evt);
+    if (arrow && isTopWindow('tables')) {
+      evt.preventDefault();
+      stepTableRound(arrow);
+      return;
+    }
+    const gazettePage = arrow && isTopWindow('gazette') && getAdjacentGazettePage(state, uiState.gazettePage, arrow);
+    if (gazettePage) {
+      evt.preventDefault();
+      turnGazettePage(gazettePage);
       return;
     }
     if ((isAnyWindowOpen() && !isTopWindow('match-day')) || uiState.screen !== 'app') return;
@@ -2123,22 +2112,10 @@ function setupEventListeners() {
 
     if (isActiveLiveMatchRunning() || evt.ctrlKey || evt.metaKey || evt.altKey) return;
 
-    if (evt.key === 'ArrowLeft') {
-      if (canStepDates()) {
-        evt.preventDefault();
-        stepCentralDate(-1);
-      } else if (uiState.activeTab === 'tables') {
-        evt.preventDefault();
-        stepTableRound(-1);
-      }
-    } else if (evt.key === 'ArrowRight') {
-      if (canStepDates()) {
-        evt.preventDefault();
-        stepCentralDate(1);
-      } else if (uiState.activeTab === 'tables') {
-        evt.preventDefault();
-        stepTableRound(1);
-      }
+    if (arrow) {
+      if (!canStepDates()) return;
+      evt.preventDefault();
+      stepCentralDate(arrow);
     } else if (evt.key === 's' || evt.key === 'S') {
       if (state.dateIndex < state.calendar.length) {
         runQuickSimRound();
@@ -2160,6 +2137,9 @@ function setupEventListeners() {
     } else if (target.id === 'cupSearchInput') {
       uiState.cupSearch = target.value;
       updateCupPrelimView(state);
+    } else if (target.id === 'clubsSearchInput') {
+      uiState.clubsSearch = target.value;
+      updateClubsView(state);
     } else if (target.id === 'clubSelectorSearch') {
       uiState.selectorSearch = target.value;
       updateClubSelectorView(state);
@@ -2188,14 +2168,9 @@ function setupEventListeners() {
 
     const action = target.dataset.action;
     if (action === 'set-chart-div') {
-      uiState.chartDiv = Number(target.value) || 0;
-      uiState.chartSelectedIds = [];
-      playClickSound();
-      renderApp(state);
+      changeSection('charts', { chartDiv: Number(target.value), chartSelectedIds: [] });
     } else if (action === 'set-chart-club') {
-      uiState.chartClubId = Number(target.value) || 0;
-      playClickSound();
-      renderApp(state);
+      changeSection('charts', { chartClubId: Number(target.value) });
     } else if (action === 'change-import-club-div') {
       updateImportClubSlotOptions(state, target.dataset.importTarget, Number(target.value) || 0);
     }
@@ -2209,7 +2184,7 @@ function setupEventListeners() {
     resizeTimer = setTimeout(() => {
       if (getLineChartWidth() === drawnChartWidth) return;
       drawnChartWidth = getLineChartWidth();
-      if (uiState.screen === 'app' && uiState.activeTab === 'charts') renderApp(state);
+      refreshSection(state, 'charts');
     }, 150);
   });
 
@@ -2243,7 +2218,6 @@ window.setTimeout(loadSprites, 1500);
 // 1) Exceção prioritária: partida em andamento ou disputa de pênaltis (Anti-F5)
 const restoredLive = restoreActiveMatchSnapshot();
 if (restoredLive) {
-  uiState.activeTab = 'central';
   uiState.live = restoredLive;
   setActiveScreen('app');
   renderApp(state);

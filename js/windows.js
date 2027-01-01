@@ -18,6 +18,7 @@ const findWindow = id => stack.find(win => win.id === id) ?? null;
 
 export const isAnyWindowOpen = () => stack.length > 0;
 export const isTopWindow = id => getTop()?.id === id;
+export const isWindowOpen = id => Boolean(findWindow(id));
 /** Conteúdo da janela de cima, ou null. Duas janelas iguais podem estar abertas: procurar sempre dentro dela. */
 export const getTopWindowBox = () => getTop()?.box ?? null;
 
@@ -50,11 +51,11 @@ export function replaceContent(element, html) {
   if (focused && focused !== element) findTwin(element, focused)?.focus({ preventScroll: true });
 }
 
-function createLayer(below, { title, isWide, boxClass }) {
+function createLayer(below, { title, isWide, isFull, boxClass }) {
   const layer = document.createElement('div');
   layer.className = 'window-layer';
   layer.innerHTML = `
-    <section class="window ${isWide ? 'is-wide' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+    <section class="window ${isFull ? 'is-full' : isWide ? 'is-wide' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
       ${below ? `<button type="button" class="btn btn-sm window-back" data-action="close-modal">‹ Voltar para ${escapeHtml(below.title)}</button>` : ''}
       <div class="modal-box ${boxClass}" tabindex="-1"></div>
     </section>`;
@@ -63,9 +64,10 @@ function createLayer(below, { title, isWide, boxClass }) {
 
 /**
  * Abre uma janela por cima das outras. Se ela já estiver aberta, atualiza no lugar.
- * isLocked: o jogador não pode fechar. keepScroll: ao atualizar, fica no mesmo ponto.
+ * isWide e isFull: 980 e 1240 px de largura, em vez de 860. isLocked: o jogador não pode fechar.
+ * keepScroll: ao atualizar, fica no mesmo ponto.
  */
-export function openWindow(id, html, { title, isWide = false, boxClass = '', isLocked = false, keepScroll = false, onClose = null }) {
+export function openWindow(id, html, { title, isWide = false, isFull = false, boxClass = '', isLocked = false, keepScroll = false, onClose = null }) {
   const current = findWindow(id);
   if (current) {
     while (getTop() !== current) removeTop();
@@ -79,7 +81,7 @@ export function openWindow(id, html, { title, isWide = false, boxClass = '', isL
   }
 
   const opener = document.activeElement === document.body ? null : document.activeElement;
-  const layer = createLayer(getTop(), { title, isWide, boxClass });
+  const layer = createLayer(getTop(), { title, isWide, isFull, boxClass });
   const box = layer.querySelector('.modal-box');
   box.innerHTML = html;
   document.getElementById('windowStack').append(layer);
@@ -87,6 +89,16 @@ export function openWindow(id, html, { title, isWide = false, boxClass = '', isL
   syncInert();
   box.focus({ preventScroll: true });
   if (stack.length === 1) notifyChange(true);
+}
+
+/** Redesenha uma janela aberta sem mexer na rolagem nem nas que estão por cima dela. */
+export function updateWindow(id, html) {
+  const { box } = findWindow(id);
+  const { scrollTop } = box;
+  const hadFocus = box.contains(document.activeElement);
+  replaceContent(box, html);
+  box.scrollTop = scrollTop;
+  if (hadFocus && !box.contains(document.activeElement)) box.focus({ preventScroll: true });
 }
 
 /** Volta a uma janela que está por baixo, fechando as de cima. Diz se ela estava lá. */

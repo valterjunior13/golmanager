@@ -89,6 +89,7 @@ import { TACTIC_TRAIT, getFireChance, getTacticFatigue } from './match-traits.js
 import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import { renderPanelHtml, renderTopbarHtml } from './panel-ui.js';
+import { SECTION_IDS, renderSectionHtml } from './sections.js';
 import { getLeaguePosition } from './standings-ui.js';
 import { uiState } from './ui-state.js';
 import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
@@ -1320,7 +1321,7 @@ function validatePanel(errors) {
 
   const before = { ...uiState };
   try {
-    Object.assign(uiState, { live: null, activeTab: 'central', centralDateIndex: null, centralDiv: 'all', centralTableDiv: 3, lastResult: null });
+    Object.assign(uiState, { live: null, centralDateIndex: null, centralDiv: 3, centralTableDiv: 3, lastResult: null });
     // Série A, e Série D, que sai cedo da Copa e fica semanas sem jogar
     for (const clubId of [0, 79]) {
       const year = createNewUniverse(null, { needsClubSelection: false });
@@ -1341,6 +1342,51 @@ function validatePanel(errors) {
       const league = year.leagues[getClubById(year, clubId).div];
       const positions = league.clubIds.map(id => getLeaguePosition(year, id)).sort((a, b) => a - b);
       if (positions.some((position, i) => position !== i + 1)) errors.push('[Painel] posições repetidas na liga.');
+    }
+  } finally {
+    Object.assign(uiState, before);
+  }
+}
+
+/** As janelas das seções montam no começo, no meio e no fim do ano, com todos os filtros, sem dado faltando. */
+function validateSections(errors) {
+  const before = { ...uiState };
+  const views = {
+    agenda: ['all', 'league', 'cup', 'supercup'].map(agendaFilter => ({ agendaFilter })),
+    tables: [0, 3].map(tableDiv => ({ tableDiv, tableRound: -1 })),
+    cup: [{ cupView: null }, { cupView: 'prelim', cupPrelimStage: 2 }, { cupView: 'final' }],
+    clubs: ['pos', 'str', ...ATTRIBUTES.map(({ key }) => key)].map((clubsSort, i) => ({ clubsSort, clubsDiv: i % 2 ? 'all' : '0', clubsSearch: '' })),
+    champions: [{}],
+    ranking: ['national', 'allTime', 'serieA', 'cup'].map(rankingMode => ({ rankingMode, rankingDivFilter: 'all', rankingSearch: '' })),
+    charts: [{ chartDiv: 0 }, { chartDiv: 3, mapDiv: 3 }]
+  };
+  try {
+    const st = createNewUniverse(null, { needsClubSelection: false });
+    st.followedClubId = 0;
+    for (let year = 0; year < 2; year++) {
+      skipWeeksWithoutGames(st);
+      for (;;) {
+        const isOver = st.dateIndex >= st.calendar.length;
+        if (isOver || st.dateIndex % 12 === 2) {
+          SECTION_IDS.forEach(id => views[id].forEach(view => {
+            Object.assign(uiState, view);
+            if (/undefined|NaN|\[object|>null</.test(renderSectionHtml(st, id))) {
+              errors.push(`[Janelas] dado faltando em ${id}, ${JSON.stringify(view)}, data ${st.dateIndex + 1} de ${st.year}.`);
+            }
+          }));
+          Object.assign(uiState, { agendaFilter: 'all', clubsSort: 'pos', clubsDiv: 'all' });
+          const agenda = renderSectionHtml(st, 'agenda');
+          const games = getClubSeasonGames(st, 0);
+          if (agenda.split('class="agenda-date"').length - 1 !== games.length) errors.push('[Janelas] a Agenda não mostra todos os jogos do clube.');
+          if (agenda.split('is-next-game').length - 1 !== (games.some(({ match }) => match && !match.played) ? 1 : 0)) errors.push('[Janelas] a Agenda não marca um só próximo jogo.');
+          if (games.some(({ dateIdx, match }) => match && match.played !== dateIdx < st.dateIndex)) errors.push('[Janelas] semana errada num jogo da Agenda.');
+          if (renderSectionHtml(st, 'clubs').split('data-action="open-club-modal"').length - 1 !== st.clubs.length) errors.push('[Janelas] Clubes não mostra todos os clubes.');
+        }
+        if (isOver) break;
+        executeCurrentDate(st);
+        skipWeeksWithoutGames(st);
+      }
+      advanceToNextSeason(st);
     }
   } finally {
     Object.assign(uiState, before);
@@ -2228,6 +2274,7 @@ export function runDiagnostics(seasons = 50) {
   validateSingleGame(errors);
   validateTvChoice(errors);
   validatePanel(errors);
+  validateSections(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;

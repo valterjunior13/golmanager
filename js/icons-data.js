@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AGREGADOR DE ÍCONES VETORIAIS 100x100 COM HALO (75 ÍCONES — ZERO DOM)
+   AGREGADOR DE ÍCONES VETORIAIS 100x100 COM HALO (76 ÍCONES — ZERO DOM)
    Une js/icons-data-core.js (10), js/icons-data-a1.js (18),
    js/icons-data-a2.js (15), js/icons-data-b1.js (16) e js/icons-data-b2.js (16).
    ========================================================================== */
@@ -21,7 +21,7 @@ export const ICON_GROUPS = [
   {
     id: 'nav',
     label: 'Navegação & Abas',
-    keys: ['home', 'stadium', 'table', 'bracket', 'chart', 'ranking', 'history', 'studio']
+    keys: ['home', 'stadium', 'calendar', 'table', 'bracket', 'chart', 'ranking', 'history', 'studio']
   },
   {
     id: 'controls',

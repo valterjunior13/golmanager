@@ -1,6 +1,6 @@
 /* ==========================================================================
    MOTOR DE RENDERIZAÇÃO DE ÍCONES VETORIAIS 100x100 COM HALO (ZERO DOM)
-   Sprint 10 (v1.2.4): Catálogo completo de 75 ícones em viewBox 0 0 100 100
+   Sprint 10 (v1.2.4): Catálogo completo de 76 ícones em viewBox 0 0 100 100
    com cel-shading em camadas sólidas, zero IDs internos e camada opcional de
    halo (.gm-icon-halo) ativada via CSS no tema escuro e em botões coloridos.
    ========================================================================== */
