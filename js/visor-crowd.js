@@ -22,6 +22,12 @@ const dim = color => css([color[0] * DIM, color[1] * DIM, color[2] * DIM + 9]);
 const SEAT_W = 15;
 const ROW_H = 14;
 const FAN_H = 22;
+/**
+ * Atrás dos gols, as fileiras descem a 45 graus, como a linha de fundo. Os lugares ficam mais juntos ao longo delas, e as
+ * fileiras, mais separadas: com as medidas de cima, o olho ligava as pessoas na diagonal contrária.
+ */
+const END_SEAT_W = 12;
+const END_ROW_H = 26;
 /** Folga da imagem do torcedor em volta dele, para os braços erguidos. */
 const FAN_PAD = [3, 8];
 const FAN_SIZE = [SEAT_W + FAN_PAD[0] * 2, FAN_H + FAN_PAD[1]];
@@ -142,16 +148,29 @@ function drawFan(ctx, x, y, fan, pose, isSideways) {
   dot(skin[2], 13, -4, 3, 4);
 }
 
+/** O torcedor atrás do gol da direita olha para o campo: é o de lado, espelhado. */
+function drawFacing(ctx, x, y, fan, pose, { isSideways, isMirrored }) {
+  if (!isMirrored) {
+    drawFan(ctx, x, y, fan, pose, isSideways);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x * 2 + SEAT_W, 0);
+  ctx.scale(-1, 1);
+  drawFan(ctx, x, y, fan, pose, true);
+  ctx.restore();
+}
+
 /** Torcedores prontos: na festa são centenas por quadro, e desenhar cada um ponto a ponto pesa. */
 const fanArt = new Map();
 /** Cada torcedor guarda os seus desenhos: montar a chave a cada quadro, para centenas deles, também pesa. */
-const getFanArt = (fan, pose, isSideways) => ((fan.art ??= {})[pose] ??= findFanArt(fan, pose, isSideways));
-function findFanArt(fan, pose, isSideways) {
+const getFanArt = ({ fan, isSideways, isMirrored }, pose) => ((fan.art ??= {})[pose] ??= findFanArt(fan, pose, { isSideways, isMirrored }));
+function findFanArt(fan, pose, facing) {
   const isFine = isFineView();
-  const key = `${fan.shirt}|${fan.skin[1]}|${fan.hair[0]}|${pose}|${isSideways}${isFine ? `|${fan.scarf}|${fan.depth}|${fan.style}` : ''}`;
+  const key = `${fan.shirt}|${fan.skin[1]}|${fan.hair[0]}|${pose}|${facing.isSideways}|${facing.isMirrored}${isFine ? `|${fan.scarf}|${fan.depth}|${fan.style}` : ''}`;
   if (!fanArt.has(key)) {
     const { canvas, ctx } = createArt(...FAN_SIZE);
-    drawFan(ctx, ...FAN_PAD, fan, pose, isSideways);
+    drawFacing(ctx, ...FAN_PAD, fan, pose, facing);
     fanArt.set(key, isFine ? gradeCanvas(canvas) : canvas);
   }
   return fanArt.get(key);
@@ -159,6 +178,8 @@ function findFanArt(fan, pose, isSideways) {
 
 /** As fileiras da arquibancada da esquerda são numeradas a partir daqui. */
 const LEFT_ROWS = 200;
+/** E as de trás do gol da direita, daqui. */
+const RIGHT_ROWS = 400;
 
 const isNarrowSide = (crowd, side) => side === 'away' && !crowd.isNeutral;
 
@@ -193,24 +214,25 @@ const AWAY_FIRST = -69;
 /** Lugares ocupados entre duas colunas, das fileiras de trás para as da frente da imagem. */
 function listSeats(from, to, crowd) {
   const seats = [];
-  const add = (i, row, x, y, isSideways, side = getSide(x + SEAT_W / 2, y + FAN_H, isSideways, crowd.isNeutral)) => {
-    const seat = createSeat(crowd, side, i, row, x, y, isSideways);
+  const add = (i, row, x, y, side) => {
+    const seat = createSeat(crowd, side, i, row, x, y, false);
     if (seat) seats.push(seat);
   };
   const first = Math.floor(from / SEAT_W) - 2;
   const last = Math.ceil(to / SEAT_W) + 1;
-  // Em frente e atrás do gol da direita
-  for (let row = to > WALL_RIGHT ? 42 : 16; row >= 0; row--) {
+  // Arquibancada de lá
+  for (let row = 16; row >= 0; row--) {
     for (let i = first; i <= last; i++) {
       const x = i * SEAT_W + (row & 1) * 7;
-      const y = Math.round(getFarEdge(x + 7)) - FAN_H - 12 - row * ROW_H - Math.floor(grain(i + 9, row) * 2);
-      if (y < WORLD.y - FAN_H - 2 || y > WORLD.y + WORLD.height) continue;
+      const y = FIELD_TOP - FAN_H - 12 - row * ROW_H - Math.floor(grain(i + 9, row) * 2);
+      if (y < WORLD.y - FAN_H - 2 || x + 7 > WALL_RIGHT) continue;
       if (isInAisle(x + SEAT_W / 2, y + FAN_H, false, crowd.isNeutral)) {
         seats.push(createCutSeat(x, y, row));
         continue;
       }
       // No setor estreito, os lugares também sobem inclinados, e não na grade do resto
-      if (crowd.isNeutral || getSide(x + SEAT_W / 2, y + FAN_H, false, false) === 'home') add(i, row, x, y, false);
+      const side = getSide(x + SEAT_W / 2, y + FAN_H, false, crowd.isNeutral);
+      if (crowd.isNeutral || side === 'home') add(i, row, x, y, side);
     }
     const y = FIELD_TOP - FAN_H - 12 - row * ROW_H;
     if (y < WORLD.y - FAN_H - 2) continue;
@@ -218,7 +240,7 @@ function listSeats(from, to, crowd) {
     if (!crowd.isNeutral) {
       for (let n = 0; n < AWAY_COLUMNS; n++) {
         const x = AWAY_SECTOR[0] + AWAY_MARGIN + n * SEAT_W + lean;
-        if (x > from - SEAT_W * 2 && x < to + SEAT_W) add(AWAY_FIRST + n, row, x, y - Math.floor(grain(AWAY_FIRST + n + 9, row) * 2), false, 'away');
+        if (x > from - SEAT_W * 2 && x < to + SEAT_W) add(AWAY_FIRST + n, row, x, y - Math.floor(grain(AWAY_FIRST + n + 9, row) * 2), 'away');
       }
     }
     if (row % GUARD_ROWS === 0) {
@@ -226,49 +248,87 @@ function listSeats(from, to, crowd) {
         .filter(x => x > from - SEAT_W * 2 && x < to + SEAT_W).forEach(x => seats.push(createGuard(x, y, row)));
     }
   }
-  // Atrás do gol da esquerda: as fileiras sobem para longe do campo, e a mais alta fica na frente da imagem
-  for (let row = 0; row < 30; row++) {
-    for (let i = first; i <= last; i++) {
-      const x = i * SEAT_W + (row & 1) * 7;
-      const y = FIELD_TOP + x + 7 - WALL_LEFT + 30 + row * ROW_H;
-      if (y >= FIELD_TOP - 6 && y <= WORLD.y + WORLD.height) add(i, row + LEFT_ROWS, x, y - 4 - Math.floor(grain(i + 9, row + 60) * 2), true);
-    }
-  }
+  // Atrás do gol da direita, da fileira mais alta para a mais baixa; atrás do da esquerda, a mais alta fica na frente da imagem
+  for (let row = 22; row >= 0; row--) addEndRow(seats, [from, to], row, 'right', crowd);
+  for (let row = 0; row < 17; row++) addEndRow(seats, [from, to], row, 'left', crowd);
   return seats;
+}
+
+/** Altura em que começa a arquibancada da esquerda, no encontro com a de lá. */
+const CORNER_TOP = FIELD_TOP + 4;
+/** Uma fileira atrás de um dos gols. */
+function addEndRow(seats, [from, to], row, stand, crowd) {
+  const isSideways = stand === 'left';
+  for (let i = Math.floor(from / END_SEAT_W) - 2; i <= Math.ceil(to / END_SEAT_W) + 1; i++) {
+    const x = i * END_SEAT_W + (row & 1) * (END_SEAT_W / 2);
+    const y = isSideways ? getLeftEdge(x + 7) + 26 + row * END_ROW_H : getFarEdge(x + 7) - FAN_H - 12 - row * END_ROW_H;
+    const isOutside = isSideways ? y < CORNER_TOP - END_ROW_H * 2 : x + 7 <= WALL_RIGHT || y < WORLD.y - FAN_H - END_ROW_H;
+    if (isOutside || y > WORLD.y + WORLD.height) continue;
+    const fanDepth = getDepth(Math.round(row * END_ROW_H / ROW_H));
+    if (isSideways && y < CORNER_TOP - 14) {
+      // No canto, só o pedaço de cadeira que aparece abaixo da arquibancada de lá
+      seats.push({ x, y, isSideways, stand, isEmpty: true, fan: { depth: fanDepth } });
+      continue;
+    }
+    const seat = createSeat(crowd, getSide(x + SEAT_W / 2, y + FAN_H, isSideways, crowd.isNeutral), i, row + (isSideways ? LEFT_ROWS : RIGHT_ROWS), x, y, isSideways);
+    if (!seat) continue;
+    seat.fan.depth = fanDepth;
+    seats.push({ ...seat, stand, isMirrored: !isSideways });
+  }
 }
 
 /** A primeira fileira fica atrás da mureta: quem está nela não se mexe, para não aparecer por cima. */
 const isFrontRow = ({ x, y, isSideways }) => (isSideways ? y < getLeftEdge(x) + 30 + ROW_H - 2 : y > getFarEdge(x) - FAN_H - 20);
 
 /** Degrau atrás de cada lugar. */
-function paintStep(ctx, x, y, { depth }, isSideways) {
-  ctx.fillStyle = isSideways ? '#15193a' : isFineView() ? STEP_TONES[depth] : y & 1 ? '#12162f' : '#0f1329';
+function paintStep(ctx, x, y, { depth }) {
+  ctx.fillStyle = isFineView() ? STEP_TONES[depth] : y & 1 ? '#12162f' : '#0f1329';
   ctx.fillRect(x, y + 7, SEAT_W, ROW_H);
   if (!isFineView()) return;
   ctx.fillStyle = 'rgba(150,170,230,.13)';
   ctx.fillRect(x, y + 7, SEAT_W, 1);
 }
 
-/** Cadeira vazia: encosto com a borda clara e assento na sombra. De lado, na arquibancada da esquerda. */
-const CHAIR = ['#232b55', '#39457c', '#5564a3'];
-function paintChair(ctx, x, y, { depth }, isSideways) {
+/** O mesmo, atrás dos gols: cada coluna de pixels desce um ponto, e a fileira sai inclinada. */
+function paintEndStep(ctx, x, y, { depth }, stand) {
+  for (let i = 0; i < END_SEAT_W; i++) {
+    if (stand === 'left' && y + i + 11 < CORNER_TOP) continue;
+    ctx.fillStyle = isFineView() ? STEP_TONES[depth] : '#12162f';
+    ctx.fillRect(x + i, y + i + 11, 1, END_ROW_H);
+    ctx.fillStyle = 'rgba(150,170,230,.16)';
+    ctx.fillRect(x + i, y + i + 11, 1, 1);
+  }
+}
+
+/**
+ * Cadeira vazia, em [assento na sombra, encosto, borda clara]. Na arquibancada de lá, de frente. Atrás do gol da
+ * esquerda, a câmera vê as costas dela, e atrás do da direita, o encosto e o assento, sempre virados para o campo.
+ */
+const CHAIR = ['#232b55', '#39457c', '#5564a3'].map(toRgb);
+const CHAIR_SHADE = [8, 10, 30];
+function paintChair(ctx, x, y, { depth }, stand = 'far') {
+  // Mais longe do campo, menos luz
+  const dark = isFineView() ? depth * 0.14 : 0;
+  const [seat, back, edge] = CHAIR.map(color => css(color.map((value, i) => value + (CHAIR_SHADE[i] - value) * dark)));
   const dot = (tone, dx, dy, w, h) => {
     ctx.fillStyle = tone;
     ctx.fillRect(x + dx, y + dy, w, h);
   };
-  if (isSideways) {
-    dot(CHAIR[1], 3, 10, 3, 8);
-    dot(CHAIR[2], 3, 10, 3, 1);
-    dot(CHAIR[0], 6, 16, 6, 3);
-  } else {
-    dot(CHAIR[1], 2, 11, 11, 6);
-    dot(CHAIR[2], 2, 11, 11, 1);
-    dot(CHAIR[0], 2, 17, 11, 3);
+  if (stand === 'far') {
+    dot(back, 2, 11, 11, 6);
+    dot(edge, 2, 11, 11, 1);
+    dot(seat, 2, 17, 11, 3);
+    return;
   }
-  if (!isFineView() || !depth) return;
-  // Mais longe do campo, menos luz
-  ctx.fillStyle = `rgba(8,10,30,${depth * 0.14})`;
-  ctx.fillRect(x + 2, y + 10, 11, 10);
+  for (let i = 0; i < 9; i++) {
+    const top = i + 5;
+    if (stand === 'left' && y + top < CORNER_TOP) continue;
+    dot(back, i + 2, top, 1, stand === 'left' ? 10 : 7);
+    dot(edge, i + 2, top, 1, 1);
+    if (stand === 'right') dot(seat, i + 2, top + 7, 1, 4);
+  }
+  // Lado do encosto, na ponta de baixo
+  if (stand === 'left' && y + 14 >= CORNER_TOP) dot(seat, 11, 14, 2, 9);
 }
 
 const isOccupied = seat => !seat.isEmpty;
@@ -288,8 +348,8 @@ function paintAisle(ctx, top, bottom, getLeft) {
 
 /** Antes da escada, que passa por cima deles. */
 const paintCutSeats = (ctx, seats) => seats.filter(seat => seat.isCut).forEach(({ x, y, fan }) => {
-  paintStep(ctx, x, y, fan, false);
-  paintChair(ctx, x, y, fan, false);
+  paintStep(ctx, x, y, fan);
+  paintChair(ctx, x, y, fan);
 });
 
 /** Torcida vista de frente, atrás do gol dos pênaltis: visitantes à esquerda, em coluna ou, em campo neutro, na metade. */
@@ -317,9 +377,9 @@ export function paintFrontSeats(ctx, width, bottom, crowd) {
   aisles.forEach(aisle => paintAisle(ctx, 0, bottom, () => aisle - AISLE_W / 2));
   seats.forEach(seat => {
     if (seat.isCut) return;
-    if (!seat.isGuard) paintStep(ctx, seat.x, seat.y, seat.fan, false);
+    if (!seat.isGuard) paintStep(ctx, seat.x, seat.y, seat.fan);
     if (isOccupied(seat)) drawFan(ctx, seat.x, seat.y, seat.fan, 'still', false);
-    else paintChair(ctx, seat.x, seat.y, seat.fan, false);
+    else paintChair(ctx, seat.x, seat.y, seat.fan);
   });
   return seats.filter(seat => isOccupied(seat) && seat.side && seat.y < bottom - FAN_H - 6);
 }
@@ -327,14 +387,14 @@ export function paintFrontSeats(ctx, width, bottom, crowd) {
 /** Pinta os lugares de uma coluna do estádio e devolve quem está neles. */
 export function paintSeats(ctx, from, to, crowd) {
   const seats = listSeats(from, to, crowd);
-  seats.forEach(({ x, y, isSideways, isGuard, fan }) => !isGuard && paintStep(ctx, x, y, fan, isSideways));
+  seats.forEach(({ x, y, stand, isGuard, fan }) => !isGuard && (stand ? paintEndStep : paintStep)(ctx, x, y, fan, stand));
   paintCutSeats(ctx, seats);
   getAisles(crowd.isNeutral).forEach(aisle => paintAisle(ctx, WORLD.y, FIELD_TOP, y => aisle + getLean(y) - AISLE_W / 2));
   seats.forEach(seat => {
-    const { x, y, fan, isSideways, isCut } = seat;
+    const { x, y, fan, stand, isCut } = seat;
     if (isCut) return;
-    if (isOccupied(seat)) drawFan(ctx, x, y, fan, 'still', isSideways);
-    else paintChair(ctx, x, y, fan, isSideways);
+    if (isOccupied(seat)) drawFacing(ctx, x, y, fan, 'still', seat);
+    else paintChair(ctx, x, y, fan, stand);
   });
   return seats.filter(seat => isOccupied(seat) && seat.x >= from && seat.x < to && seat.side && !isFrontRow(seat));
 }
@@ -359,7 +419,7 @@ export function drawFans(ctx, view, tick, seats, party) {
     const top = seat.y - view.y;
     if (top < -FAN_H - 2 || top > VIEW_H + FAN_PAD[1]) return;
     const move = getMove(seat, tick, party);
-    if (move) ctx.drawImage(getFanArt(seat.fan, move[0], seat.isSideways), seat.x - view.x - FAN_PAD[0], top - FAN_PAD[1] - move[1], ...FAN_SIZE);
+    if (move) ctx.drawImage(getFanArt(seat, move[0]), seat.x - view.x - FAN_PAD[0], top - FAN_PAD[1] - move[1], ...FAN_SIZE);
   });
 }
 
@@ -377,7 +437,7 @@ export function drawCatchers(ctx, view, tick, seats, [ballX, ballY]) {
     const pose = seat === catcher || grain(seat.x, seat.y + 11) < 0.5 ? 'up' : 'still';
     const hop = Math.round(Math.abs(Math.sin(tick * 0.4 + i * 1.9)) * 4 * (1 - seat.gap / CATCH_REACH));
     const [x, y] = seat === catcher ? [ballX - SEAT_W / 2, ballY + 6] : [seat.x, seat.y - hop];
-    ctx.drawImage(getFanArt(seat.fan, pose, seat.isSideways), Math.round(x - view.x) - FAN_PAD[0], Math.round(y - view.y) - FAN_PAD[1], ...FAN_SIZE);
+    ctx.drawImage(getFanArt(seat, pose), Math.round(x - view.x) - FAN_PAD[0], Math.round(y - view.y) - FAN_PAD[1], ...FAN_SIZE);
   });
 }
 
@@ -430,8 +490,13 @@ function hasHolder(crowd, { x, y, row, isSideways, side }, seats) {
   const { level } = crowd[side];
   if (level >= FULL_HOUSE) return true;
   if (seats) return seats.some(seat => Math.abs(seat.x + SEAT_W / 2 - x) < SEAT_W && Math.abs(seat.y + FAN_H - y) < ROW_H);
+  if (isSideways || x > WALL_RIGHT) {
+    const at = Math.round(x / END_SEAT_W);
+    const endRow = Math.round(row * ROW_H / END_ROW_H) + (isSideways ? LEFT_ROWS : RIGHT_ROWS);
+    return [-1, 0, 1].some(step => isSeatTaken(level, at + step, endRow, false));
+  }
   const column = isNarrowSide(crowd, side) ? AWAY_FIRST + Math.floor((x - getLean(getPoleFoot(row)) - AWAY_SECTOR[0]) / SEAT_W) : Math.round(x / SEAT_W);
-  return [-1, 0, 1].some(step => isSeatTaken(level, column + step, row + (isSideways ? LEFT_ROWS : 0), isNarrowSide(crowd, side)));
+  return [-1, 0, 1].some(step => isSeatTaken(level, column + step, row, isNarrowSide(crowd, side)));
 }
 
 /** Em campo neutro, o bandeirão não atravessa o corredor do meio: recua para o lado da torcida dele. */
