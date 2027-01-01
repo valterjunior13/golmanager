@@ -7,6 +7,7 @@
 import { FULL_HOUSE, getCrowd } from './attendance.js';
 import { DIVISIONS_CONFIG } from './config.js';
 import { getClubById, getSortedStandings, usesWeekCalendar } from './engine.js';
+import { pickDeals } from './market.js';
 
 /** Números medidos em 12 anos de jogo; mudar um deles exige medir de novo (sprint-24-plano.md). */
 export const FINANCE_RULES = {
@@ -33,7 +34,9 @@ export const CASH_KINDS = {
   share: { label: 'Cota de TV e patrocínio', icon: 'contract', isIncome: true },
   gate: { label: 'Bilheteria', icon: 'stadium', isIncome: true },
   prize: { label: 'Prêmios', icon: 'trophy-cup', isIncome: true },
-  payroll: { label: 'Folha', icon: 'coin', isIncome: false }
+  sale: { label: 'Vendas', icon: 'swap', isIncome: true },
+  payroll: { label: 'Folha', icon: 'coin', isIncome: false },
+  signing: { label: 'Reforços', icon: 'handshake', isIncome: false }
 };
 
 const MONTHS = 12;
@@ -46,7 +49,7 @@ const scaled = (club, amount) => Math.round(amount * getScale(club));
 const createCashBook = () => Array.from({ length: MONTHS }, () => ({}));
 
 /** Dinheiro de um clube que o jogador assume agora. `last`: saldo da última data com movimento. */
-const createFinance = club => ({ cash: scaled(club, FINANCE_RULES.startCash), last: 0, book: createCashBook(), log: [], years: [] });
+const createFinance = club => ({ cash: scaled(club, FINANCE_RULES.startCash), last: 0, book: createCashBook(), log: [], years: [], deals: [] });
 
 /** O dinheiro do clube, só para ler: quem ainda não jogou pelo jogador tem o caixa inicial da série. */
 export const getFinance = club => club.finance ?? createFinance(club);
@@ -185,7 +188,7 @@ const isAmount = value => Number.isFinite(value);
 /** Dinheiro vindo de um save: { finance } ou {}. Campo estranho volta vazio, sem perder o caixa. */
 export function pickFinance({ finance }) {
   if (!finance || !isAmount(finance.cash)) return {};
-  const { cash, last, book, log, years } = finance;
+  const { cash, last, book, log, years, deals } = finance;
   const cleanMonth = month => Object.fromEntries(Object.entries(month ?? {}).filter(([kind, amount]) => Object.hasOwn(CASH_KINDS, kind) && isAmount(amount)));
   return {
     finance: {
@@ -193,7 +196,8 @@ export function pickFinance({ finance }) {
       last: isAmount(last) ? last : 0,
       book: Array.isArray(book) && book.length === MONTHS ? book.map(cleanMonth) : createCashBook(),
       log: Array.isArray(log) ? log.filter(row => isAmount(row?.dateIdx) && isAmount(row.amount) && typeof row.text === 'string').slice(0, LOG_SIZE) : [],
-      years: Array.isArray(years) ? years.filter(row => row && ['year', 'income', 'expense', 'cash'].every(key => isAmount(row[key]))).slice(0, YEARS_KEPT) : []
+      years: Array.isArray(years) ? years.filter(row => row && ['year', 'income', 'expense', 'cash'].every(key => isAmount(row[key]))).slice(0, YEARS_KEPT) : [],
+      deals: pickDeals(deals)
     }
   };
 }

@@ -25,8 +25,8 @@ export const MANUAL_TOPICS = [
     id: 'money',
     icon: 'coin',
     shortLabel: 'Dinheiro',
-    title: 'Dinheiro do Clube',
-    subtitle: 'De onde vem o caixa, para onde ele vai e o que muda a renda.'
+    title: 'Dinheiro & Mercado',
+    subtitle: 'De onde vem o caixa, para onde ele vai e como reforçar o time.'
   },
   {
     id: 'cup',
@@ -131,6 +131,20 @@ function renderTopicBody(topicId) {
             <li><strong>Folha:</strong> é o único gasto fixo. Sai em toda rodada da liga e acompanha a força do time.</li>
             <li><strong>No vermelho:</strong> ninguém é demitido e nada é tirado do time, mas não dá para gastar até o caixa voltar a ficar positivo.</li>
             <li><strong>Trocar de clube:</strong> cada clube que você comanda tem o próprio caixa, que fica guardado se você sair e voltar.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h4>${renderIcon('handshake', { size: 15 })} Mercado de reforços</h4>
+          <p>Em <strong>Seu time &rsaquo; Mercado</strong>, você diz o que o time precisa e escolhe o nível do reforço. Os jogadores não têm nome: cada um melhora um atributo, e 5 pontos num atributo valem 1 de força.</p>
+          <ul class="manual-list">
+            <li><strong>Duas janelas por ano:</strong> do começo do ano até a 3ª rodada, e da 19ª até a 22ª. São dois negócios em cada uma, contando compra e venda.</li>
+            <li><strong>Aposta (0 a +6):</strong> custa pouco mais da metade de um Titular e pode não render nada.</li>
+            <li><strong>Titular (+4 a +6):</strong> rende sempre perto do esperado.</li>
+            <li><strong>Craque (+8 a +12):</strong> só aceita clube entre os 10 da série no Ranking Nacional.</li>
+            <li><strong>Preço:</strong> sobe 20% a cada ponto de força acima do normal da série, e cai para quem está abaixo.</li>
+            <li><strong>Venda:</strong> tira 5 pontos do atributo e paga 60% do preço de um Titular.</li>
+            <li><strong>Quanto dura:</strong> o reforço fica no time. A cada virada de ano, a força volta um pouco para o normal da série.</li>
           </ul>
         </div>
       `;

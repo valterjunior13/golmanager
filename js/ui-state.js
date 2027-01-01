@@ -36,6 +36,7 @@ export const uiState = {
   centralTableDiv: 0,         // 0 | 1 | 2 | 3
   centralDateIndex: null,     // null = data atual | 0..N-1
   agendaFilter: 'all',        // 'all' | 'league' | 'cup' | 'supercup'
+  marketAttribute: 0,         // atributo que o jogador procura no Mercado, na ordem de ATTRIBUTES
   tableDiv: 0,
   tableRound: 0,
   cupView: null,              // null (auto) | 'prelim' | 'final'

@@ -19,7 +19,7 @@ import {
   SPECIAL_WEEKS
 } from './config.js';
 import { ALL_IN, getAllInEffect, isAllInSpent, updateAllIn } from './all-in.js';
-import { startClubYear, trainClub } from './attributes.js';
+import { getShownStrength, startClubYear, trainClub } from './attributes.js';
 import { closeFinanceYear, openDate, settleDate } from './finance.js';
 import {
   getCounterBonus, getGritGap, getPenaltyChance, getSideTraits, getTacticFatigue, getTraitGaps, getTraits
@@ -1805,7 +1805,7 @@ export function advanceToNextSeason(state) {
         div: divIdx,
         pos,
         pts: row.pts,
-        str: club.str,
+        str: getShownStrength(club),
         cup: state.cup.clubProgress[club.id] || cupFormat.stageNames[0]
       });
 

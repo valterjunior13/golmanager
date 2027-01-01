@@ -4,7 +4,7 @@
    define com quais ele nasce. Módulo puro, sem DOM e sem Math.random.
    ========================================================================== */
 
-import { TACTICS_ORDER } from './config.js';
+import { ENGINE_CONFIG, TACTICS_ORDER } from './config.js';
 import { getChance, getRivalStyle, RIVAL_STYLES } from './rival-brain.js';
 
 /** Na ordem em que ficam em `club.attrs`. */
@@ -117,7 +117,26 @@ export function normalizeAttributes(club) {
   return isValid ? fitToStrength(attrs, str) : createAttributes(club);
 }
 
-/** Muda a força do clube, e os cinco atributos sobem ou descem juntos. É o único caminho para mudar `club.str`. */
+/** A força como aparece na tela: um reforço pode deixá-la com um décimo por dentro. */
+export const getShownStrength = ({ str }) => Math.round(str);
+
+/** Quantos pontos inteiros ainda cabem num atributo, para cima (`sign` 1) ou para baixo (-1), sem o atributo nem a força passarem do limite. */
+export function getAttributeRoom({ attrs, str }, index, sign = 1) {
+  const { minStrength, maxStrength } = ENGINE_CONFIG;
+  const own = sign > 0 ? MAX_VALUE - attrs[index] : attrs[index] - MIN_VALUE;
+  const team = (sign > 0 ? maxStrength - str : str - minStrength) * attrs.length;
+  // A folga desfaz o erro de conta dos décimos
+  return Math.max(0, Math.floor(Math.min(own, team) + 1e-6));
+}
+
+/** Reforço ou venda: muda um atributo só, em pontos inteiros, e a força acompanha a média. */
+export function changeAttribute(club, index, points) {
+  const sum = Math.round(club.str * club.attrs.length) + points;
+  club.attrs = club.attrs.map((value, i) => (i === index ? value + points : value));
+  setClubStrength(club, sum / club.attrs.length);
+}
+
+/** Muda a força do clube, e os cinco atributos sobem ou descem juntos. Todo caminho que muda `club.str` passa por aqui. */
 export function setClubStrength(club, strength) {
   club.str = strength;
   club.attrs = normalizeAttributes(club);

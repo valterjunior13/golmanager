@@ -3,7 +3,7 @@
    Só montam o conteúdo. Quem abre e redesenha as janelas é js/sections.js.
    ========================================================================== */
 
-import { ATTRIBUTES, getClubNature, getShownAttributes } from './attributes.js';
+import { ATTRIBUTES, getClubNature, getShownAttributes, getShownStrength } from './attributes.js';
 import {
   canHighlightFollowedClub,
   renderClubsMap,
@@ -173,7 +173,7 @@ function renderRankingTableBodyHtml(state) {
           </td>
           <td><span class="div-badge div-${c.div}">${DIV_NAMES[c.div]}</span></td>
           <td class="num"><strong>${c.rankPoints}</strong></td>
-          <td class="num">${c.str}</td>
+          <td class="num">${getShownStrength(c)}</td>
           <td class="num">${c.titles.serieA}</td>
           <td class="num">${c.titles.cup}</td>
           <td class="num">${c.titles.supercup}</td>
@@ -443,7 +443,7 @@ function renderClubRowsHtml(state) {
         <td class="left"><div class="club-cell clickable" ${clubLinkAttrs(club)} title="${escapeHtml(club.name)}">${renderCrest(club, 22)}${renderResponsiveClubName(club, 'club-link')}</div></td>
         <td class="clubs-div"><span class="div-badge div-${club.div}">${DIV_SHORT[club.div]}</span></td>
         <td class="left clubs-style">${RIVAL_STYLES[getClubNature(club).style].name}</td>
-        <td class="num"><strong>${club.str}</strong></td>
+        <td class="num"><strong>${getShownStrength(club)}</strong></td>
         ${attributes.map(({ value }) => `<td class="num ${value === best ? 'is-best' : ''}">${value}</td>`).join('')}
       </tr>`;
   });

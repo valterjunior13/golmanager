@@ -857,6 +857,13 @@ export function migrateState(raw) {
   if (version < 23) {
     // Nada a converter: o clube começa com o caixa inicial da série na próxima data
     version = 23;
+    migrated.saveVersion = 23;
+  }
+
+  // Migração v23 -> v24 (Sprint 24.2 — v1.50.0: negócios do mercado, em finance.deals)
+  if (version < 24) {
+    // Nada a converter: pickFinance, logo abaixo, começa a lista vazia
+    version = 24;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

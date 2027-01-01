@@ -5,17 +5,17 @@
 
 export const NEWS = [
   {
+    version: '1.50',
+    lines: [
+      'Mercado de reforços: escolha o que o time precisa e contrate uma Aposta, um Titular ou um Craque',
+      'Duas janelas por ano, no começo e no meio, com dois negócios em cada; também dá para vender'
+    ]
+  },
+  {
     version: '1.49',
     lines: [
       'O clube tem caixa: cota por rodada, bilheteria conforme a lotação, prêmios e folha',
       'Finanças, no menu Seu time ou no caixa do Painel, mostra o ano mês a mês'
-    ]
-  },
-  {
-    version: '1.48',
-    lines: [
-      'A torcida tem som: murmúrio durante o jogo e reação a gols, sustos e cartões',
-      'Quanto mais gente no estádio, mais alto; há chave própria em Opções'
     ]
   }
 ];

@@ -130,6 +130,9 @@ import {
 import { updateCupPrelimView } from './competition-ui.js';
 import { updateClubsView, updateRankingTableView } from './history-ui.js';
 import { openSection, refreshSection } from './sections.js';
+import { ATTRIBUTES, getShownStrength } from './attributes.js';
+import { formatCash } from './finance.js';
+import { buyPlayer, getSalePrice, ROLES, sellPlayer } from './market.js';
 import { openMatchDayWindow } from './panel-ui.js';
 import { getLeaguePosition } from './standings-ui.js';
 import { getAdjacentGazettePage } from './gazette-ui.js';
@@ -1298,6 +1301,18 @@ function changeSection(id, changes) {
   refreshSection(state, id);
 }
 
+/** Fecha um negócio no Mercado, grava e mostra o que o reforço rendeu. */
+function makeDeal(deal) {
+  if (!deal) return;
+  playConfirmSound();
+  persistAndRender();
+  const { type, attribute, points } = deal;
+  const club = getClubById(state, state.followedClubId);
+  const result = `${points > 0 ? '+' : ''}${points} em ${ATTRIBUTES[attribute].name}`;
+  const text = type === 'venda' ? `Venda fechada: ${result}.` : points ? `O ${ROLES[attribute]} chegou: ${result}.` : `O ${ROLES[attribute]} não rendeu nada.`;
+  showToast(`${text} Força ${getShownStrength(club)}.`, 'handshake');
+}
+
 /** Vira a página do Jogada! e deixa o foco na aba dela, para seguir pelo teclado. */
 function turnGazettePage(page) {
   playClickSound();
@@ -1874,6 +1889,22 @@ function setupEventListeners() {
         changeSection('cup', { cupPrelimStage: Number(target.dataset.stage) });
         break;
 
+      case 'set-market-attribute':
+        changeSection('market', { marketAttribute: Number(target.dataset.attribute) });
+        break;
+
+      case 'buy-player':
+        makeDeal(buyPlayer(state, getClubById(state, state.followedClubId), target.dataset.tier, uiState.marketAttribute));
+        break;
+
+      case 'sell-player': {
+        const club = getClubById(state, state.followedClubId);
+        if (window.confirm(`Vender um ${ROLES[uiState.marketAttribute]} por ${formatCash(getSalePrice(club))}? A venda não tem volta.`)) {
+          makeDeal(sellPlayer(state, club, uiState.marketAttribute));
+        }
+        break;
+      }
+
       case 'set-agenda-filter':
         changeSection('agenda', { agendaFilter: target.dataset.filter });
         break;
@@ -2027,7 +2058,7 @@ function setupEventListeners() {
         showToast(
           res.adjustedAbbr
             ? `Identidade atualizada para "${res.club.name}" (sigla ${res.adjustedAbbr})!`
-            : `"${res.club.name}" atualizado no save atual${newStrength === null ? '' : `, com força ${res.club.str}`}!`,
+            : `"${res.club.name}" atualizado no save atual${newStrength === null ? '' : `, com força ${getShownStrength(res.club)}`}!`,
           'swap'
         );
         break;

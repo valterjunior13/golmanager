@@ -6,6 +6,7 @@
 import { renderAgendaHtml, renderAgendaToolbar, renderCupHtml, renderTablesHtml } from './competition-ui.js';
 import { renderChampionsHtml, renderChartsHtml, renderClubsHtml, renderRankingHtml } from './history-ui.js';
 import { renderFinanceHtml } from './finance-ui.js';
+import { renderMarketHtml } from './market-ui.js';
 import { renderIcon } from './icons.js';
 import { getTopWindowBox, isWindowOpen, openWindow, updateWindow } from './windows.js';
 
@@ -14,6 +15,7 @@ const SECTIONS = {
   agenda: { title: 'Agenda', icon: 'calendar', render: renderAgendaHtml, toolbar: renderAgendaToolbar },
   tables: { title: 'Tabelas', icon: 'table', render: renderTablesHtml },
   cup: { title: 'Copa e Supercopa', icon: 'bracket', render: renderCupHtml },
+  market: { title: 'Mercado', icon: 'handshake', render: renderMarketHtml },
   finance: { title: 'Finanças', icon: 'coin', render: renderFinanceHtml },
   clubs: { title: 'Clubes', icon: 'search', render: renderClubsHtml },
   champions: { title: 'Campeões e recordes', icon: 'history', render: renderChampionsHtml },

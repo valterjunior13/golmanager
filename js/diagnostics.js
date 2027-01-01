@@ -102,7 +102,8 @@ import { findMissingGlyphs } from './visor-ground.js';
 import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { isSeatTaken } from './visor-crowd.js';
 import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.js';
-import { FINANCE_RULES, getFinance, getPayroll, sumCashMonths } from './finance.js';
+import { FINANCE_RULES, getFinance, getPayroll, moveCash, sumCashMonths } from './finance.js';
+import { buyPlayer, getBuyBlock, getDealsLeft, getMarketWindow, getPrice, getSaleBlock, getSalePrice, MARKET_RULES, ROLES, sellPlayer, TIERS } from './market.js';
 import { splitName } from './visor-letters.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
@@ -1431,6 +1432,7 @@ function validateSections(errors) {
     clubs: ['pos', 'str', ...ATTRIBUTES.map(({ key }) => key)].map((clubsSort, i) => ({ clubsSort, clubsDiv: i % 2 ? 'all' : '0', clubsSearch: '' })),
     champions: [{}],
     finance: [{}],
+    market: ATTRIBUTES.map((_, marketAttribute) => ({ marketAttribute })),
     ranking: ['national', 'allTime', 'serieA', 'cup'].map(rankingMode => ({ rankingMode, rankingDivFilter: 'all', rankingSearch: '' })),
     charts: [{ chartDiv: 0 }, { chartDiv: 3, mapDiv: 3 }]
   };
@@ -1505,6 +1507,66 @@ function validateFinance(errors) {
   old.clubs[3].finance = { cash: 'muito' };
   const back = migrateState(old);
   if (back.saveVersion !== CURRENT_SAVE_VERSION || back.clubs[3].finance) fail('save da versão 22 não abriu limpo.');
+}
+
+/** O mercado abre nas semanas certas, cobra o que mostra, respeita os limites e mantém a força na média dos atributos. */
+function validateMarket(errors) {
+  const fail = msg => errors.push(`[Mercado] ${msg}`);
+  if (ROLES.length !== ATTRIBUTES.length) fail('falta o nome do jogador de algum atributo.');
+
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  const club = getClubById(st, 0);
+  st.followedClubId = 0;
+  skipWeeksWithoutGames(st);
+  const openRounds = [];
+  while (st.dateIndex < st.calendar.length) {
+    const date = st.calendar[st.dateIndex];
+    if (date.type === 'league' && getMarketWindow(st).isOpen) openRounds.push(date.round + 1);
+    executeCurrentDate(st);
+    skipWeeksWithoutGames(st);
+  }
+  if (openRounds.join() !== '1,2,3,20,21,22') fail(`aberto nas rodadas ${openRounds.join()}.`);
+  if (getMarketWindow(st).isOpen || getDealsLeft(st, club) !== 0 || !getBuyBlock(st, club, 'titular', 0) || buyPlayer(st, club, 'titular', 0)) fail('abriu depois do fim do ano.');
+
+  // Um clube rico em cada série: compra de cada nível, no mínimo e no máximo da faixa, e vende
+  [12, 32, 52, 72].forEach((clubId, i) => {
+    const year = createNewUniverse(null, { needsClubSelection: false });
+    const own = getClubById(year, clubId);
+    Object.assign(year, { followedClubId: clubId });
+    own.rankPoints = 1e6;
+    const birth = { str: own.str, attrs: own.attrs };
+    skipWeeksWithoutGames(year);
+    Object.keys(TIERS).forEach((tierId, j) => {
+      moveCash(year, own, 'prize', 50000);
+      own.finance.deals = [];
+      Object.assign(own, birth);
+      const attribute = (i + j) % ATTRIBUTES.length;
+      for (const [random, points] of [[0, TIERS[tierId].min], [0.9999, TIERS[tierId].max]]) {
+        const { str, attrs } = own;
+        const [price, { cash }] = [getPrice(own, tierId), getFinance(own)];
+        const deal = buyPlayer(year, own, tierId, attribute, () => random);
+        if (!deal || deal.points !== points || getFinance(own).cash !== cash - price) fail(`${tierId} no clube ${clubId}: ${JSON.stringify(deal)}, preço ${price}.`);
+        if (Math.abs(own.str - str - points / ATTRIBUTES.length) > 1e-6 || Math.abs(own.attrs[attribute] - attrs[attribute] - points) > 1e-6) fail(`${tierId} mudou o time errado no clube ${clubId}.`);
+      }
+      if (getDealsLeft(year, own) !== 0 || buyPlayer(year, own, tierId, attribute) || sellPlayer(year, own, attribute)) fail('passou do limite de negócios da janela.');
+    });
+    own.finance.deals = [];
+    const [{ cash }, price, strength] = [getFinance(own), getSalePrice(own), own.str];
+    sellPlayer(year, own, i);
+    if (getFinance(own).cash !== cash + price || Math.abs(own.str - strength + MARKET_RULES.saleLoss / ATTRIBUTES.length) > 1e-6) fail(`venda errada no clube ${clubId}.`);
+    validateClubAttributes([own], errors, 'depois do mercado');
+    const back = getClubById(migrateState(JSON.parse(JSON.stringify(year))), clubId);
+    if (back.str !== own.str || back.finance.deals.length !== 1) fail('o save perdeu o reforço.');
+
+    own.finance.cash = getPrice(own, 'aposta') - 1;
+    if (getBuyBlock(year, own, 'aposta', 0) !== 'Falta caixa') fail('comprou sem dinheiro.');
+    own.rankPoints = -1;
+    if (!getBuyBlock(year, own, 'craque', 0)?.includes('Ranking')) fail('craque aceitou clube de baixo do Ranking.');
+    Object.assign(own, { str: ENGINE_CONFIG.maxStrength, attrs: ATTRIBUTES.map(() => ENGINE_CONFIG.maxStrength) });
+    if (!getBuyBlock(year, own, 'aposta', 0)?.startsWith('Não cabe')) fail('passou do limite de força.');
+    Object.assign(own, { str: ENGINE_CONFIG.minStrength, attrs: ATTRIBUTES.map(() => ENGINE_CONFIG.minStrength) });
+    if (!getSaleBlock(year, own, 0)) fail('vendeu abaixo do limite de força.');
+  });
 }
 
 /** A TV é uma preferência: as cinco valem, e um valor estranho volta para a tela larga. */
@@ -2392,6 +2454,7 @@ export function runDiagnostics(seasons = 50) {
   validatePanel(errors);
   validateSections(errors);
   validateFinance(errors);
+  validateMarket(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;

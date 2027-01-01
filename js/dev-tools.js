@@ -26,7 +26,7 @@ import {
   createLiveMatchSession
 } from './engine.js';
 import { getStateStorageStats } from './state.js';
-import { trainClub } from './attributes.js';
+import { getShownStrength, trainClub } from './attributes.js';
 import { getFinance } from './finance.js';
 import { CROWD_LEVELS, FULL_HOUSE } from './attendance.js';
 import { playCrowdReaction, startCrowdSound, stopCrowdSound } from './audio.js';
@@ -409,7 +409,7 @@ function showPreviewMoment(id) {
 function renderClubOptions(state, selectedId) {
   return [...state.clubs]
     .sort((a, b) => (a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')))
-    .map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>[${DIV_SHORT[c.div]}] ${escapeHtml(c.name)} (F${c.str})</option>`)
+    .map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>[${DIV_SHORT[c.div]}] ${escapeHtml(c.name)} (F${getShownStrength(c)})</option>`)
     .join('');
 }
 
@@ -699,6 +699,7 @@ function renderGameTabHtml() {
         <button type="button" class="btn" data-dev-action="all-in" data-fate="bust" title="Na partida ao vivo, liga o Tudo ou Nada do seu clube já sabendo no que vai dar">Tudo ou Nada: Desanda</button>
         ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="rival-tactic" data-tactic="${id}" title="Na partida ao vivo, muda a postura do rival agora. Ele volta a decidir sozinho 8 minutos depois.">Rival: ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
         ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="train-club" data-tactic="${id}" title="Muda os atributos do seu clube como 10 jogos inteiros nesta postura e abre o Perfil">Treinar 10 Jogos: ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
+        <button type="button" class="btn" data-dev-action="jump-cal" data-target="market">Ir p/ Mercado do Meio do Ano</button>
         <button type="button" class="btn" data-dev-action="move-cash" data-amount="5000" title="Entra no caixa do seu clube, fora do livro do mês">Caixa: +R$ 5 mi</button>
         <button type="button" class="btn" data-dev-action="move-cash" data-amount="-5000" title="Sai do caixa do seu clube, fora do livro do mês">Caixa: -R$ 5 mi</button>
         <button type="button" class="btn" data-dev-action="open-prematch-clash" title="O próximo adversário passa a ter as mesmas camisas do seu clube neste save">Pré-Jogo com Camisas Iguais</button>
@@ -1070,6 +1071,9 @@ function jumpCalendarTo(target) {
     targetIndex = idx >= 0 ? idx : cal.length;
   } else if (target === 'supercup') {
     const idx = cal.findIndex(d => d.type === 'supercup');
+    targetIndex = idx >= 0 ? idx : cal.length;
+  } else if (target === 'market') {
+    const idx = cal.findIndex(d => d.type === 'league' && d.round === st.leagues[0].rounds.length / 2);
     targetIndex = idx >= 0 ? idx : cal.length;
   } else if (target === 'end_season') {
     targetIndex = cal.length;

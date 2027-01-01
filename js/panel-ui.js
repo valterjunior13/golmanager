@@ -5,7 +5,7 @@
    ========================================================================== */
 
 import { CROWD_LEVELS, getCrowd } from './attendance.js';
-import { getClubNature, getFavoriteTactic, getShownAttributes, getTrainingTactic } from './attributes.js';
+import { getClubNature, getFavoriteTactic, getShownAttributes, getShownStrength, getTrainingTactic } from './attributes.js';
 import { getClubBannerColors } from './club-colors.js';
 import { DIV_NAMES, ENGINE_CONFIG, TACTICS_CONFIG } from './config.js';
 import { renderCrest } from './crests.js';
@@ -19,6 +19,7 @@ import {
 } from './engine.js';
 import { getFinance } from './finance.js';
 import { renderCash, renderSigned } from './finance-ui.js';
+import { getDealsLeft } from './market.js';
 import { renderGazetteCoverCard } from './gazette-ui.js';
 import { escapeHtml, renderIcon, renderTextWithIcons, renderTrophyIcon } from './icons.js';
 import { findFollowedMatchOnDate, renderCrowdLines } from './match-ui.js';
@@ -50,6 +51,7 @@ const TOP_ITEMS = [
   {
     label: 'Seu time', icon: 'shield', menu: 'team', items: [
       { label: 'Perfil do clube', icon: 'star', action: 'open-club-modal', isOwnClub: true, needsClub: true },
+      { label: 'Mercado', icon: 'handshake', section: 'market', needsClub: true },
       { label: 'Finanças', icon: 'coin', section: 'finance', needsClub: true },
       { label: 'Trocar de clube', icon: 'swap', action: 'open-club-selector' }
     ]
@@ -119,28 +121,32 @@ function getCupStatus(state, club) {
   return lostAt === state.cup.stages.at(-1).name ? 'Vice-campeão' : `Eliminado (${lostAt.replace(' de Final', '')})`;
 }
 
+const renderMarketLink = () =>
+  `<button type="button" class="panel-link" data-action="open-section" data-section="market" ${isLiveRunning() ? 'disabled' : ''}>Mercado aberto</button>`;
+
 /** Caixa do clube e o saldo da última data, que abrem as Finanças. */
-function renderCashButton(club) {
+function renderCashButton(club, hasLast) {
   const { cash, last } = getFinance(club);
   return `
     <button type="button" class="panel-cash" data-action="open-section" data-section="finance" title="Abrir Finanças" ${isLiveRunning() ? 'disabled' : ''}>
-      ${last ? `<small title="Saldo da última data">${renderSigned(last)}</small>` : ''}${renderCash(cash)}
+      ${last && hasLast ? `<small title="Saldo da última data">${renderSigned(last)}</small>` : ''}${renderCash(cash)}
     </button>`;
 }
 
 function renderClubCard(state, club) {
   const { v, e, d, gp, gc } = summarizeClubGames(getClubSeasonGames(state, club.id), club.id);
+  const isMarketOpen = getDealsLeft(state, club) > 0;
   return `
     <section class="panel-box" aria-label="Seu clube">
       <button type="button" class="panel-club" data-action="open-club-modal" data-club-id="${club.id}" title="Abrir o perfil">
         ${renderCrest(club, 42)}
-        <span><strong>${escapeHtml(club.name)}</strong><small>${getPositionLabel(state, club.id)} • Força ${club.str}</small></span>
+        <span><strong>${escapeHtml(club.name)}</strong><small>${getPositionLabel(state, club.id)} • Força ${getShownStrength(club)}</small></span>
       </button>
       <dl class="panel-facts">
         <div><dt>Fase na liga</dt><dd>${renderFormDots(state, club.id)}</dd></div>
         <div><dt>No ano</dt><dd class="num">${v}V ${e}E ${d}D, gols ${gp}-${gc}</dd></div>
         <div><dt>${renderTrophyIcon('cup', 14)} Copa</dt><dd>${getCupStatus(state, club)}</dd></div>
-        <div><dt>Caixa</dt><dd>${renderCashButton(club)}</dd></div>
+        <div><dt>Caixa${isMarketOpen ? renderMarketLink() : ''}</dt><dd>${renderCashButton(club, !isMarketOpen)}</dd></div>
       </dl>
     </section>`;
 }
@@ -185,7 +191,7 @@ function renderNextGameCard(state, club, next) {
         ${renderCrest(rival, 38)}
         <div>
           <span class="clickable club-link" ${clubLinkAttrs(rival)}>${escapeHtml(rival.name)}</span>
-          <small>${getPositionLabel(state, rival.id)} • Força ${rival.str}</small>
+          <small>${getPositionLabel(state, rival.id)} • Força ${getShownStrength(rival)}</small>
           <small>${info.compLabel}</small>
         </div>
       </div>
@@ -324,7 +330,7 @@ function renderStyleCard(club) {
       <dl class="panel-facts">
         <div><dt>Estilo natural</dt><dd>${RIVAL_STYLES[getClubNature(club).style].name}</dd></div>
         <div><dt>Tática que você mais usa</dt><dd>${favorite ? `<span class="tactic-tag">${renderTactic(favorite)}</span>` : 'Nenhuma ainda'}</dd></div>
-        <div><dt>Força</dt><dd class="num">${club.str}, a média dos cinco</dd></div>
+        <div><dt>Força</dt><dd class="num">${getShownStrength(club)}, a média dos cinco</dd></div>
       </dl>
       <p>${favorite
         ? `Ao vivo, o time aprimora a postura usada; no simulado, ${TACTICS_CONFIG[favorite].name}.`
@@ -494,7 +500,7 @@ export function openMatchDayWindow(state) {
       <div class="match-day-club">
         ${renderCrest(team, 64)}
         <strong>${escapeHtml(team.name)}</strong>
-        <small>${getPositionLabel(state, id)} • Força ${team.str}</small>
+        <small>${getPositionLabel(state, id)} • Força ${getShownStrength(team)}</small>
         ${renderFormDots(state, id)}
         <small>Torcida: <b>${CROWD_LEVELS[level]}</b><br>${reason}</small>
       </div>`;

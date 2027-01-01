@@ -43,7 +43,7 @@ import {
   getCupCampaign
 } from './engine.js';
 import { ALL_IN, getAllInMinutesLeft, isAllInActive, isAllInSpent } from './all-in.js';
-import { getShownAttributes } from './attributes.js';
+import { getShownAttributes, getShownStrength } from './attributes.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import {
@@ -960,7 +960,7 @@ export function renderInteractiveMatchScreen(state, live) {
             <div class="scoreboard-name">${escapeHtml(clubH.name)}</div>
             <div class="scoreboard-sub">
               <span class="div-badge div-${clubH.div}">${DIV_SHORT[clubH.div]}</span>
-              <span>F${clubH.str}</span>
+              <span>F${getShownStrength(clubH)}</span>
               <span id="matchStandingHome">${renderClubStandingHtml(state, live, clubH.id)}</span>
               ${s.userSide === 'home' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
               <span id="matchRivalHome">${renderRivalTacticTag(live, 'home')}</span>
@@ -985,7 +985,7 @@ export function renderInteractiveMatchScreen(state, live) {
             <div class="scoreboard-name">${escapeHtml(clubA.name)}</div>
             <div class="scoreboard-sub">
               <span class="div-badge div-${clubA.div}">${DIV_SHORT[clubA.div]}</span>
-              <span>F${clubA.str}</span>
+              <span>F${getShownStrength(clubA)}</span>
               <span id="matchStandingAway">${renderClubStandingHtml(state, live, clubA.id)}</span>
               ${s.userSide === 'away' ? `<span class="user-star-tag">${renderIcon('star-full', { size: 13 })} Seu Clube</span>` : ''}
               <span id="matchRivalAway">${renderRivalTacticTag(live, 'away')}</span>

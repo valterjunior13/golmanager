@@ -12,7 +12,7 @@ import { escapeHtml, renderIcon, renderTrophyIcon, renderStars } from './icons.j
 import { renderManualModalHtml } from './manuals.js';
 import { NEWS } from './news.js';
 import { getTopWindowBox, openWindow, replaceContent, returnToWindow } from './windows.js';
-import { getClubNature, getShownAttributes } from './attributes.js';
+import { getClubNature, getShownAttributes, getShownStrength } from './attributes.js';
 import { RIVAL_STYLES } from './rival-brain.js';
 import { COMMENTATOR_STYLES, COMMENTATOR_ORDER } from './commentary.js';
 import { createTitleCelebrationController } from './match-canvas.js';
@@ -235,7 +235,7 @@ export function openTitleCelebrationModal(state, config = {}) {
           <span class="title-celebration-kicker">${renderTrophyIcon(titleKey, 16)} CAMPEÃO • ${escapeHtml(competitionName.toUpperCase())} ${year}</span>
           <div class="title-celebration-club">${escapeHtml(club.name)}</div>
           <div class="title-celebration-sub">
-            ${escapeHtml(club.city)} • Força <strong>${club.str}</strong>
+            ${escapeHtml(club.city)} • Força <strong>${getShownStrength(club)}</strong>
             ${isUserClub ? ` • ${renderIcon('star-full', { size: 13 })} Seu Clube` : ''}
           </div>
         </div>
@@ -577,7 +577,7 @@ function renderClubAttributesHtml(club) {
     <section class="club-attributes" style="--club-strength:${club.str}%">
       <div class="club-attributes-head">
         <h3 class="card-title">Atributos</h3>
-        <span>Estilo natural: <strong>${RIVAL_STYLES[getClubNature(club).style].name}</strong> • A força <strong class="num">${club.str}</strong> é a média dos cinco</span>
+        <span>Estilo natural: <strong>${RIVAL_STYLES[getClubNature(club).style].name}</strong> • A força <strong class="num">${getShownStrength(club)}</strong> é a média dos cinco</span>
       </div>
       <div class="club-attributes-list">
         ${getShownAttributes(club).map(({ name, summary, value, change }) => `
@@ -620,7 +620,7 @@ export function openClubModal(state, clubId) {
         <div>
           <h2 style="font-size:20px; font-weight:800;">${escapeHtml(club.name)}</h2>
           <div style="font-size:12.5px; color:var(--text-muted);">
-            ${escapeHtml(club.city)} • <span class="div-badge div-${club.div}">${DIV_NAMES[club.div]}</span> • Força <strong>${club.str}</strong> • Ranking <strong>#${rankPos}</strong>
+            ${escapeHtml(club.city)} • <span class="div-badge div-${club.div}">${DIV_NAMES[club.div]}</span> • Força <strong>${getShownStrength(club)}</strong> • Ranking <strong>#${rankPos}</strong>
           </div>
         </div>
       </div>
@@ -786,7 +786,7 @@ function renderClubDossierHtml(state, displayClubId) {
     <div class="dossier-str-box">
       <div class="dossier-str-header">
         <span style="color:var(--text-muted); font-weight:700;">Força do Elenco</span>
-        <strong class="num" style="font-size:15px;">${displayClub.str} / 92</strong>
+        <strong class="num" style="font-size:15px;">${getShownStrength(displayClub)} / 92</strong>
       </div>
       <div class="dossier-str-bar">
         <div class="dossier-str-fill" style="width:${info.strPct}%;"></div>
@@ -865,7 +865,7 @@ function renderClubPickerGridHtml(state) {
         data-action="select-picker-club"
         data-hover-club="${c.id}"
         data-club-id="${c.id}"
-        title="${escapeHtml(c.name)} (${escapeHtml(c.city)}) • Força ${c.str}"
+        title="${escapeHtml(c.name)} (${escapeHtml(c.city)}) • Força ${getShownStrength(c)}"
       >
         ${badgeHtml}
         ${renderCrest(c, 42)}
