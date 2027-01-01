@@ -5,6 +5,7 @@
    e narração cobrança a cobrança da disputa de pênaltis.
    ========================================================================== */
 
+import { FULL_HOUSE, getCrowdScene } from './attendance.js';
 import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { DIV_NAMES, DIV_SHORT, TACTICS_CONFIG } from './config.js';
 import {
@@ -123,8 +124,12 @@ export function getHalftimeTalk(session, styleId = 'classico') {
 const fitsMoment = ({ when, take }, moment) =>
   (!when || PHRASE_CONDITIONS[when](moment)) && (!take || !moment.take || take === moment.take);
 
+/** Sem lotação definida, vale a casa cheia, como no visor. */
+const getSessionCrowd = ({ crowd }) => crowd ?? { home: FULL_HOUSE, away: FULL_HOUSE };
+
 /** Próxima frase da fila que combina com o lance. `path` é o caminho em BROADCAST_TEXTS, como "goalKind.header". */
-function takePhrase(session, style, path, moment = {}) {
+function takePhrase(session, style, path, event = {}) {
+  const moment = { ...event, crowd: getSessionCrowd(session) };
   const list = path.split('.').reduce((node, key) => node[key], BROADCAST_TEXTS[style]);
   const turns = session.phraseTurns ??= { matchNumber: 0 };
   let turn = turns[path] ?? turns.matchNumber * (PHRASES_PER_MATCH[path] ?? 1);
@@ -210,6 +215,14 @@ export function generatePreMatchIntro(session, styleId = 'classico') {
       'competição': comp,
       'cenário': matchupFlavor
     })
+  });
+  const scene = getCrowdScene(getSessionCrowd(session), session.isNeutral);
+  lines.push({
+    min: 0,
+    type: 'prematch',
+    tone: 'info',
+    icon: 'stadium',
+    text: fillPhrase(takePhrase(session, style, `crowd.${scene}`), { clube: home, rival: away })
   });
   if (sponsor) {
     lines.push({

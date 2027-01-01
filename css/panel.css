@@ -163,6 +163,8 @@
 .panel-rival .club-link { font-size: 15px; font-weight: 800; }
 .panel-rival .club-link:hover { text-decoration: underline; }
 .panel-rival small { font-size: 12px; color: var(--text-muted); }
+.panel-crowd { font-size: 12px; line-height: 1.35; color: var(--text-muted); }
+.panel-crowd strong, .match-day-club small b { color: var(--text-main); }
 .difficulty {
   display: inline-block;
   margin-right: 8px;

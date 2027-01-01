@@ -100,7 +100,7 @@ import { STORIES } from './gazette-stories-texts.js';
 import { cleanAscii, resolveMatchKitColors } from './visor-draw.js';
 import { findMissingGlyphs } from './visor-ground.js';
 import { isSeatTaken } from './visor-crowd.js';
-import { CROWD_LEVELS, FULL_HOUSE, getCrowdLevels } from './attendance.js';
+import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.js';
 import { splitName } from './visor-letters.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
@@ -1079,6 +1079,7 @@ function validateCrowd(errors) {
 
   const st = createNewUniverse(null, { needsClubSelection: false });
   const seen = new Set();
+  const reasons = new Set();
   while (st.dateIndex < st.calendar.length) {
     const date = st.calendar[st.dateIndex];
     if (date.type === 'league') {
@@ -1090,7 +1091,10 @@ function validateCrowd(errors) {
         return random();
       };
       try {
-        st.leagues.forEach(league => league.rounds[date.round].forEach(match => Object.values(getCrowdLevels(st, date, match)).forEach(level => seen.add(level))));
+        st.leagues.forEach(league => league.rounds[date.round].forEach(match => Object.values(getCrowd(st, date, match)).forEach(({ level, reason }) => {
+          seen.add(level);
+          reasons.add(reason);
+        })));
       } finally {
         Math.random = random;
       }
@@ -1103,6 +1107,9 @@ function validateCrowd(errors) {
   }
   if (CROWD_LEVELS.some((_, level) => !seen.has(level)) || seen.size !== CROWD_LEVELS.length) {
     errors.push(`[Lotação] Níveis vistos numa temporada: ${[...seen].sort().join(', ')}.`);
+  }
+  if (reasons.size < 8 || [...reasons].some(reason => !reason || /undefined|NaN|null/.test(reason))) {
+    errors.push(`[Lotação] Motivos vistos numa temporada: ${[...reasons].join('; ')}.`);
   }
 }
 
@@ -1832,7 +1839,7 @@ function validateBroadcastTexts(errors) {
   walk(BROADCAST_TEXTS, 'emissoras');
   for (const style of COMMENTATOR_ORDER) {
     const texts = BROADCAST_TEXTS[style];
-    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind])];
+    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind]), ...CROWD_SCENES.filter(scene => !texts.crowd[scene])];
     if (missing.length) errors.push(`[Narração] ${style} sem frase para: ${missing.join(', ')}.`);
   }
   validateHalftimeTalks(errors);

@@ -4,6 +4,7 @@
    ou a rodada; direita, o que está acontecendo. Só monta a tela: quem muda o jogo é js/main.js.
    ========================================================================== */
 
+import { CROWD_LEVELS, getCrowd } from './attendance.js';
 import { getClubNature, getFavoriteTactic, getShownAttributes, getTrainingTactic } from './attributes.js';
 import { getClubBannerColors } from './club-colors.js';
 import { DIV_NAMES, ENGINE_CONFIG, TACTICS_CONFIG } from './config.js';
@@ -18,7 +19,7 @@ import {
 } from './engine.js';
 import { renderGazetteCoverCard } from './gazette-ui.js';
 import { escapeHtml, renderIcon, renderTextWithIcons, renderTrophyIcon } from './icons.js';
-import { findFollowedMatchOnDate } from './match-ui.js';
+import { findFollowedMatchOnDate, renderCrowdLines } from './match-ui.js';
 import { RIVAL_STYLES } from './rival-brain.js';
 import { renderLegacyUniverseBanner, renderRoundHtml } from './round-ui.js';
 import { getPositionLabel, renderFormDots, renderStandingsTable } from './standings-ui.js';
@@ -176,6 +177,7 @@ function renderNextGameCard(state, club, next) {
         </div>
       </div>
       <p><span class="difficulty is-${getDifficulty(club, rival, info)}">${getDifficulty(club, rival, info)}</span>${wait ? waitText : ''}</p>
+      ${wait ? '' : `<div>${renderCrowdLines(state, state.calendar[dateIdx], info, 'panel-crowd')}</div>`}
     </section>`;
 }
 
@@ -472,7 +474,8 @@ export function openMatchDayWindow(state) {
   const info = findFollowedMatchOnDate(state, state.calendar[state.dateIndex]);
   const club = getFollowedClub(state);
   const rival = getRival(state, info);
-  const side = id => {
+  const crowd = getCrowd(state, state.calendar[state.dateIndex], info);
+  const side = (id, { level, reason }) => {
     const team = getClubById(state, id);
     return `
       <div class="match-day-club">
@@ -480,6 +483,7 @@ export function openMatchDayWindow(state) {
         <strong>${escapeHtml(team.name)}</strong>
         <small>${getPositionLabel(state, id)} • Força ${team.str}</small>
         ${renderFormDots(state, id)}
+        <small>Torcida: <b>${CROWD_LEVELS[level]}</b><br>${reason}</small>
       </div>`;
   };
   openWindow('match-day', `
@@ -488,14 +492,14 @@ export function openMatchDayWindow(state) {
       <button type="button" class="modal-close" data-action="close-modal" title="Fechar (Esc)" aria-label="Fechar">✕</button>
     </div>
     <div class="match-day">
-      ${side(info.homeId)}
+      ${side(info.homeId, crowd.home)}
       <div class="match-day-middle">
         <span class="vs-pill">VS</span>
         <strong>${getVenueLabel(info)}</strong>
         <small>${info.compLabel}</small>
         <span class="difficulty is-${getDifficulty(club, rival, info)}">${getDifficulty(club, rival, info)}</span>
       </div>
-      ${side(info.awayId)}
+      ${side(info.awayId, crowd.away)}
     </div>
     ${renderDuel(state, getClubById(state, info.homeId), getClubById(state, info.awayId))}
     <p class="match-day-note">${describeHabit(rival)}${info.isKnockout ? ' Jogo único: empate vai para os pênaltis.' : ''}</p>

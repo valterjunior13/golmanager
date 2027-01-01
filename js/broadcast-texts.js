@@ -5,7 +5,7 @@
    O jogo preenche o que está entre colchetes, e [CLUBE] em maiúsculas sai em maiúsculas:
    [clube] quem ataca, [rival] quem defende, [jogador], [placar], [lance] (descrição do gol),
    [tática], [competição] e [cenário] (abertura) e [pênaltis] (placar da disputa).
-   Na abertura, [clube] é o mandante, e [rival], o visitante.
+   Na abertura e em `crowd` (a arquibancada, por lotação), [clube] é o mandante, e [rival], o visitante.
 
    Frase que só vale em certo lance vem como { when, text }; as condições ficam em PHRASE_CONDITIONS.
    Frase que descreve um jeito da jogada vem como { take, text } e só sai quando o campo mostra aquilo: defesa
@@ -17,11 +17,40 @@ export const BROADCAST_TEXTS = {
     intro: [
       'Boa noite, torcedor ligado na Rede Blob! [competição]: [clube] e [rival] entram em campo. Cenário de [cenário].',
       'Atenção, amigos do futebol na Rede Blob! Tudo pronto no gramado para [clube] x [rival], pela [competição]. Expectativa de grande espetáculo!',
-      'Equipes perfiladas, estádio pulsante na tela da Rede Blob! [clube] recebe o [rival] ([competição]) — haja coração para acompanhar os próximos 90 minutos!',
+      { when: 'bigCrowd', text: 'Equipes perfiladas, estádio pulsante na tela da Rede Blob! [clube] recebe o [rival] ([competição]) — haja coração para acompanhar os próximos 90 minutos!' },
       'Muito boa noite. A Rede Blob interrompe a sua programação para [clube] x [rival]. A novela volta amanhã, com o mesmo final.',
       'Está no ar o futebol da Rede Blob. [clube] e [rival] já se cumprimentaram, e foi o último gesto cordial da noite.',
       'Senhoras e senhores, [clube] x [rival]. Nossa equipe estudou os dois times por uma semana e está pronta para se surpreender.'
     ],
+    crowd: {
+      empty: [
+        'Público discreto nesta partida. Nossa equipe contou duas vezes, e sobrou tempo para a terceira.',
+        'Há bons lugares disponíveis. Praticamente todos.'
+      ],
+      few: [
+        'A torcida do [clube] veio em número reduzido, e cada um escolheu a própria fileira.',
+        'Arquibancada com espaço de sobra. Quem veio trouxe a família e esticou as pernas.'
+      ],
+      medium: [
+        'Bom público para [clube] x [rival]. Metade veio pelo jogo, a outra metade veio com a primeira.',
+        'Presença razoável na arquibancada, dentro da margem de erro.'
+      ],
+      full: [
+        'Casa cheia para [clube] x [rival]. Restam poucos lugares, e todos atrás de alguém alto.',
+        'Arquibancada tomada. A fila do pipoqueiro já tem fila.'
+      ],
+      packed: [
+        'Estádio lotado! Não cabe mais ninguém, e ainda há gente chegando.',
+        'Lotação esgotada para ver o [clube]. Até as escadas pediram licença.'
+      ],
+      invasion: [
+        'Situação curiosa: a torcida do [rival] canta tão alto que o visitante parece ser o [clube].',
+        'O setor do [rival] está cheio. No resto do estádio, ouve-se o eco.'
+      ],
+      neutral: [
+        'Metade do estádio para cada torcida. No meio, os seguranças pedem um empate.'
+      ]
+    },
     goal: [
       'GOOOOL DO [CLUBE]! [jogador] marca com [lance]! Placar: [placar].',
       'É GOL DO [CLUBE]! Assinado por [jogador]: [lance]. Placar: [placar].',
@@ -173,7 +202,7 @@ export const BROADCAST_TEXTS = {
     ],
     woodwork: [
       { take: 'post', text: 'NA TRAVE! [jogador] ([clube]) finaliza com perigo e carimba o poste do [rival]!' },
-      { take: 'bar', text: '[jogador] acerta o travessão, e o estádio inteiro respira ao mesmo tempo.' },
+      { take: 'bar', when: 'goodCrowd', text: '[jogador] acerta o travessão, e o estádio inteiro respira ao mesmo tempo.' },
       { take: 'post', text: 'No poste! [jogador] fez quase tudo certo.' },
       'A trave impede o gol do [clube]. [jogador] põe as mãos na cabeça.',
       'Bola na trave! O goleiro do [rival] já não chegaria ao chute de [jogador].',
@@ -316,6 +345,35 @@ export const BROADCAST_TEXTS = {
       'Boa noite, JoséTV! Hoje tem [clube] contra [rival]. O comentarista não chegou, então vai ter análise de verdade.',
       'Abriu a live! [clube] x [rival], e o moderador já baniu três técnicos de sofá.'
     ],
+    crowd: {
+      empty: [
+        'Chat, tem mais gente aqui na live do que na arquibancada! Oi, sumidos!',
+        'Dá pra ouvir o vendedor pensando. Cadê a torcida do [clube], gente?'
+      ],
+      few: [
+        'Meia dúzia de guerreiros na arquibancada! Dá pra chamar todo mundo pelo nome!',
+        'Tá sobrando cadeira, chat! Dá pra deitar e ainda pôr a mochila do lado!'
+      ],
+      medium: [
+        'Público honesto, chat! Nem festa, nem velório!',
+        'Tem gente, tem cadeira, tem paz. Equilíbrio é tudo!'
+      ],
+      full: [
+        'Encheu, chat! Quem levantou pra buscar espetinho já perdeu o lugar!',
+        'Olha essa arquibancada! Só cabe mais um, e de lado!'
+      ],
+      packed: [
+        'LOTOU, CHAT! Tem gente dividindo a mesma cadeira e o mesmo refrigerante!',
+        'Não cabe nem opinião nessa arquibancada! A torcida do [clube] veio INTEIRA!'
+      ],
+      invasion: [
+        'Gente, a torcida do [rival] invadiu! O [clube] tá jogando fora de casa na própria casa!',
+        'Um canto lotado e o resto deserto. Parabéns pro [rival], que trouxe até o cachorro!'
+      ],
+      neutral: [
+        'Meio a meio, chat! Metade vai sair feliz, e a outra vai sair pedindo VAR de arquibancada!'
+      ]
+    },
     goal: [
       'CAIU NA REDE! [jogador] ([clube]) mandou [lance]! Agora [placar].',
       'GOOOL, CHAT! [jogador], do [clube]: [lance]! Tá [placar].',
@@ -603,12 +661,41 @@ export const BROADCAST_TEXTS = {
 
   radio: {
     intro: [
-      'ALÔ, ALÔ, AMIGO OUVINTE DA TRANSATLÂNTICA 100,3! Microfone aberto, coração a mil por hora para [clube] e [rival] pela [competição]! Cenário de [cenário], arquibancada pegando fogo e o cronômetro já coçando o dedo do árbitro!',
       'ATENÇÃO CORRENTE ESPORTIVA! Transatlântica 100,3 no ar direto da cabine de imprensa! [clube] contra [rival] ([competição]) — se piscar perde lance, porque aqui a palavra corre mais rápido que ponta-esquerda em contra-ataque!',
+      { when: 'bigCrowd', text: 'ALÔ, ALÔ, AMIGO OUVINTE DA TRANSATLÂNTICA 100,3! Microfone aberto, coração a mil por hora para [clube] e [rival] pela [competição]! Cenário de [cenário], arquibancada pegando fogo e o cronômetro já coçando o dedo do árbitro!' },
       'AUMENTA O VOLUME E AVISA O VIZINHO! Transatlântica 100,3 no ar para [clube] e [rival]! O narrador já gargarejou, o operador já rezou, e a bola já está nervosa!',
       'ESTÁ ABERTA A JORNADA! [clube] x [rival] na Transatlântica 100,3! Se faltar luz, a gente narra no escuro; se faltar voz, a gente narra no gesto!',
       'BOA NOITE PARA QUEM ESTÁ NO CARRO, NA COZINHA E ESCONDIDO NO TRABALHO! [clube] contra [rival], aqui, na sua Transatlântica 100,3!'
     ],
+    crowd: {
+      empty: [
+        'AMIGO OUVINTE, SE VOCÊ FALAR ALTO AÍ, O PESSOAL ESCUTA AQUI! Tem eco na arquibancada do [clube]!',
+        'MEIA DÚZIA DE HERÓIS NA ARQUIBANCADA! E três deles são meus parentes!'
+      ],
+      few: [
+        'TEM LUGAR PRA VOCÊ, OUVINTE! Larga a louça e vem, que a arquibancada tá espaçosa!',
+        'POUCA GENTE, MUITA GARGANTA! Quem veio ver o [clube] grita por três!'
+      ],
+      medium: [
+        'BOM PÚBLICO NA CASA! Dá pra cantar junto e ainda achar o banheiro!',
+        'ARQUIBANCADA PELA METADE, CORAÇÃO INTEIRO! Vem jogo aí!'
+      ],
+      full: [
+        'TÁ CHEIO, OUVINTE! O cimento já começou a tremer, e a bola nem rolou!',
+        'CASA CHEIA PARA O [CLUBE]! Quem sentou, sentou! Quem não sentou, canta em pé!'
+      ],
+      packed: [
+        'NÃO CABE MAIS NEM SUSPIRO! A torcida do [clube] está até no telhado da minha cabine!',
+        'LOTADO, LOTADO, LOTADO! Eu narro daqui espremido entre o bumbo e a corneta!'
+      ],
+      invasion: [
+        'QUE INVASÃO, AMIGO! A torcida do [rival] fez do canto dela o estádio inteiro!',
+        'O MANDANTE É O [CLUBE], MAS QUEM MANDA NO GRITO É O [RIVAL]!'
+      ],
+      neutral: [
+        'METADE DE CADA COR, OUVINTE! Hoje o estádio tem dois corações, e os dois disparados!'
+      ]
+    },
     goal: [
       'GOOOOOOOOOOL! É REDE, É REDE, É REDE DO [CLUBE]! [JOGADOR]! [lance]! Marca no seu caderninho, ouvinte: [placar]!',
       'GOOOOOOL! SOLTA A VOZ, TORCEDOR DO [CLUBE]! [JOGADOR]! [lance]! ANOTA AÍ: [placar]!',
@@ -723,8 +810,8 @@ export const BROADCAST_TEXTS = {
         'ABANDONOU A CASA! O goleiro do [clube] atravessou o campo para cabecear!'
       ],
       care: [
-        '[JOGADOR] FICOU NO CHÃO, E A TORCIDA PRENDEU A RESPIRAÇÃO!',
         { take: 'medic', text: 'ENTRA O DOUTOR COM A MALETA! [JOGADOR] recebe o atendimento.' },
+        { when: 'goodCrowd', text: '[JOGADOR] FICOU NO CHÃO, E A TORCIDA PRENDEU A RESPIRAÇÃO!' },
         { take: 'stretcher', text: 'LÁ VEM A MACA, OUVINTE! [JOGADOR] sai carregado, mas já avisou que volta.' }
       ]
     },
@@ -765,7 +852,7 @@ export const BROADCAST_TEXTS = {
       'NO PAU, NO PAU, NO PAU! [jogador] fez a trave cantar na sua Transatlântica!',
       'A TRAVE DISSE NÃO! Era gol feito de [jogador], ouvinte, era gol feito!',
       'ACERTOU O FERRO! O [clube] pede gol, a trave pede socorro!',
-      'SAIU FAÍSCA! [jogador] carimba a trave do [rival], e o estádio vem abaixo!'
+      { when: 'goodCrowd', text: 'SAIU FAÍSCA! [jogador] carimba a trave do [rival], e o estádio vem abaixo!' }
     ],
     yellow: [
       'SUBIU O AMARELO! [jogador] ([clube]) parou o lance na base do carinho bruto e entrou no caderninho da arbitragem!',
@@ -1001,6 +1088,9 @@ export const HALFTIME_TALKS = {
 
 /** Lances em que uma frase { when, text } vale. Recebe o evento da partida ou a cobrança de pênalti. */
 export const PHRASE_CONDITIONS = {
+  // Público da casa, de 0 a 4 (js/attendance.js): cheio, ou pelo menos médio
+  bigCrowd: ({ crowd }) => crowd.home >= 3,
+  goodCrowd: ({ crowd }) => crowd.home >= 2,
   over: ({ isOver }) => Boolean(isOver),
   beside: ({ isOver }) => !isOver,
   straightRed: ({ isSecondYellow }) => !isSecondYellow,

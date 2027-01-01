@@ -29,7 +29,7 @@ import {
   joinPhraseQueue
 } from './commentary.js';
 import { getPrefs } from './prefs.js';
-import { getCrowdLevels } from './attendance.js';
+import { CROWD_LEVELS, getCrowd, getCrowdLevels } from './attendance.js';
 import { getPressure } from './match-flow.js';
 import { SQUARE_W, resolveMatchKitColors } from './visor-draw.js';
 import { BROADCAST_LEVELS } from './broadcast.js';
@@ -186,6 +186,13 @@ export function findFollowedMatchOnDate(state, dateObj) {
   return null;
 }
 
+/** Uma linha por torcida: "Torcida do Laranjeiras: Pouca gente (3 derrotas nos últimos 5 jogos)". */
+export function renderCrowdLines(state, date, game, className) {
+  const crowd = getCrowd(state, date, game);
+  return [[game.homeId, crowd.home], [game.awayId, crowd.away]].map(([clubId, { level, reason }]) =>
+    `<div class="${className}">Torcida do ${escapeHtml(getClubById(state, clubId).name)}: <strong>${CROWD_LEVELS[level]}</strong> (${reason})</div>`).join('');
+}
+
 /**
  * Cria a sessão da partida do clube comandado.
  */
@@ -204,6 +211,7 @@ function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibra
       initialTactic
     }
   );
+  session.crowd = getCrowdLevels(state, state.calendar[state.dateIndex], matchInfo); // lotação: nível de cada torcida
   addRival(session, getRivalContext(state, matchInfo));
   joinPhraseQueue(session, state.dateIndex);
   return session;
@@ -334,7 +342,6 @@ export function prepareLiveSimulation(state) {
     goalFlash: false,
     decidedTitle: null,
     kitChoice: null, // { home, away } se o jogador escolher os uniformes no pré-jogo
-    crowd: userMatchInfo ? getCrowdLevels(state, dateObj, userMatchInfo) : null, // lotação: nível de cada torcida
     keeperDraw: Date.now() % 2, // qual goleiro joga de laranja; fora de Math.random, para não mexer nos sorteios do jogo
     matches: liveMatches
   };
@@ -883,6 +890,7 @@ export function renderInteractiveMatchScreen(state, live) {
           <div class="match-halftime-title">${renderIcon('clipboard', { size: 18 })} Pré-jogo: defina sua postura</div>
           <div class="match-halftime-sub">A partida só começa quando você apertar Começar Partida.</div>
           <div class="match-halftime-sub" id="matchRivalNote">${renderIcon('search', { size: 14 })} ${escapeHtml(getRivalNote(state, live))}</div>
+          <div id="matchCrowdNote">${renderCrowdLines(state, live.dateObj, s, 'match-halftime-sub')}</div>
         </div>
         <div class="match-prematch-actions">
           <button type="button" class="btn btn-sm" data-action="live-leave-prematch">Voltar ao Painel</button>

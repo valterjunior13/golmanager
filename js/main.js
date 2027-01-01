@@ -255,7 +255,7 @@ function mountMatchVisor(live) {
     awayClub: clubA,
     kitChoice: live.kitChoice,
     keeperDraw: live.keeperDraw,
-    crowd: live.crowd,
+    crowd: s.crowd,
     isNeutral: s.isNeutral,
     sponsorBoards: getVisorSponsorBoards(),
     broadcastLevel: getPrefs().tvLevel,
@@ -400,7 +400,6 @@ function saveActiveMatchSnapshot() {
         field: live.field.save(),
         kitChoice: live.kitChoice,
         keeperDraw: live.keeperDraw,
-        crowd: live.crowd,
         pressure: live.pressure,
         feed: live.feed,
         showOthers: Boolean(live.showOthers),
@@ -440,6 +439,8 @@ function restoreActiveMatchSnapshot() {
     }
     const { matchSession } = parsed.live;
     joinPhraseQueue(matchSession, state.dateIndex);
+    // Partida interrompida na v1.46 trazia a lotação fora da sessão; antes dela, não trazia
+    matchSession.crowd ??= parsed.live.crowd ?? getCrowdLevels(state, state.calendar[state.dateIndex], matchSession);
     let field = restoreMatchField(matchSession, parsed.live.field);
     if (!field) {
       // O campo não pôde ser refeito igual: segue do mesmo minuto e placar, sem os replays de antes
@@ -450,8 +451,6 @@ function restoreActiveMatchSnapshot() {
     }
     return {
       ...parsed.live,
-      // Partida interrompida antes da v1.46.0 não trazia a lotação
-      crowd: parsed.live.crowd ?? getCrowdLevels(state, state.calendar[state.dateIndex], matchSession),
       field,
       paused: true,
       timerId: null,
