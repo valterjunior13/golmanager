@@ -25,7 +25,7 @@ export const MANUAL_TOPICS = [
     id: 'money',
     icon: 'coin',
     shortLabel: 'Dinheiro',
-    title: 'Dinheiro & Mercado',
+    title: 'Dinheiro, Mercado & Estádio',
     subtitle: 'De onde vem o caixa, para onde ele vai e como reforçar o time.'
   },
   {
@@ -128,6 +128,7 @@ function renderTopicBody(topicId) {
             <li><strong>Cota de TV e patrocínio:</strong> um valor fixo por rodada da liga, sem contrato para escolher.</li>
             <li><strong>Bilheteria:</strong> só em casa, conforme a lotação. Time em boa fase enche o estádio e rende mais. Jogo de Copa rende 30% a mais, e campo neutro, metade.</li>
             <li><strong>Prêmios:</strong> cada fase vencida da Copa, com o mesmo valor em todas as séries, e a colocação final na liga.</li>
+            <li><strong>Estádio:</strong> cada uma das três obras soma 18% à bilheteria, para sempre. O ingresso Popular enche mais e cobra menos; o Caro faz o contrário. O preço vale por um turno e só muda com o mercado aberto. Nada disso muda o resultado dos jogos.</li>
             <li><strong>Folha:</strong> é o único gasto fixo. Sai em toda rodada da liga e acompanha a força do time.</li>
             <li><strong>No vermelho:</strong> ninguém é demitido e nada é tirado do time, mas não dá para gastar até o caixa voltar a ficar positivo.</li>
             <li><strong>Trocar de clube:</strong> cada clube que você comanda tem o próprio caixa, que fica guardado se você sair e voltar.</li>

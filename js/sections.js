@@ -8,6 +8,7 @@ import { renderChampionsHtml, renderChartsHtml, renderClubsHtml, renderRankingHt
 import { renderFinanceHtml } from './finance-ui.js';
 import { renderMarketHtml } from './market-ui.js';
 import { renderIcon } from './icons.js';
+import { renderStadiumHtml } from './stadium-ui.js';
 import { getTopWindowBox, isWindowOpen, openWindow, updateWindow } from './windows.js';
 
 /** `toolbar` fica no cabeçalho, que não sai do lugar ao rolar. */
@@ -15,6 +16,7 @@ const SECTIONS = {
   agenda: { title: 'Agenda', icon: 'calendar', render: renderAgendaHtml, toolbar: renderAgendaToolbar },
   tables: { title: 'Tabelas', icon: 'table', render: renderTablesHtml },
   cup: { title: 'Copa e Supercopa', icon: 'bracket', render: renderCupHtml },
+  stadium: { title: 'Estádio', icon: 'stadium', render: renderStadiumHtml },
   market: { title: 'Mercado', icon: 'handshake', render: renderMarketHtml },
   finance: { title: 'Finanças', icon: 'coin', render: renderFinanceHtml },
   clubs: { title: 'Clubes', icon: 'search', render: renderClubsHtml },

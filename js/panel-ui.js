@@ -56,6 +56,7 @@ const TOP_ITEMS = [
       { label: 'Trocar de clube', icon: 'swap', action: 'open-club-selector' }
     ]
   },
+  { label: 'Estádio', icon: 'stadium', section: 'stadium', needsClub: true },
   { label: 'Jogada!', icon: 'newspaper', action: 'open-gazette' },
   {
     label: 'História', icon: 'history', menu: 'history', items: [

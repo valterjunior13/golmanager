@@ -28,6 +28,7 @@ import {
 import { getStateStorageStats } from './state.js';
 import { getShownStrength, trainClub } from './attributes.js';
 import { getFinance } from './finance.js';
+import { getWorksDone, WORKS } from './stadium.js';
 import { CROWD_LEVELS, FULL_HOUSE } from './attendance.js';
 import { playCrowdReaction, startCrowdSound, stopCrowdSound } from './audio.js';
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
@@ -702,6 +703,7 @@ function renderGameTabHtml() {
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="market">Ir p/ Mercado do Meio do Ano</button>
         <button type="button" class="btn" data-dev-action="move-cash" data-amount="5000" title="Entra no caixa do seu clube, fora do livro do mês">Caixa: +R$ 5 mi</button>
         <button type="button" class="btn" data-dev-action="move-cash" data-amount="-5000" title="Sai do caixa do seu clube, fora do livro do mês">Caixa: -R$ 5 mi</button>
+        <button type="button" class="btn" data-dev-action="next-work" title="Muda as obras sem cobrar. Depois da terceira, volta ao estádio sem obra.">Estádio: Próxima Obra</button>
         <button type="button" class="btn" data-dev-action="open-prematch-clash" title="O próximo adversário passa a ter as mesmas camisas do seu clube neste save">Pré-Jogo com Camisas Iguais</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
@@ -1235,6 +1237,18 @@ function bindDevListeners() {
         for (let i = 0; i < 10; i++) trainClub(club, { minutes: { [actBtn.dataset.tactic]: 90 }, isUser: true });
         bridge.persistAndRender();
         bridge.openClubProfile(club.id);
+        break;
+      }
+
+      case 'next-work': {
+        const club = getClubById(st, st.followedClubId);
+        if (!club || bridge.isLiveRunning()) {
+          bridge.showToast('Siga um clube e termine a partida ao vivo antes de mexer no estádio.', 'warning');
+          break;
+        }
+        club.finance = { ...getFinance(club), works: (getWorksDone(club) + 1) % (WORKS.length + 1) };
+        bridge.persistAndRender();
+        bridge.showToast(`Estádio com ${club.finance.works} de ${WORKS.length} obras.`, 'stadium');
         break;
       }
 

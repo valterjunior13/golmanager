@@ -873,6 +873,13 @@ export function migrateState(raw) {
   if (version < 25) {
     // Nada a converter: a próxima janela que abrir já traz os negócios dela
     version = 25;
+    migrated.saveVersion = 25;
+  }
+
+  // Migração v25 -> v26 (Sprint 24.4 — v1.52.0: obras e ingresso, em finance.works e finance.ticket)
+  if (version < 26) {
+    // Nada a converter: pickFinance, logo abaixo, começa sem obra e com o ingresso normal
+    version = 26;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 

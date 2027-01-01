@@ -133,6 +133,7 @@ import { openSection, refreshSection } from './sections.js';
 import { ATTRIBUTES, getShownStrength } from './attributes.js';
 import { formatCash } from './finance.js';
 import { buyPlayer, getSalePrice, ROLES, sellPlayer } from './market.js';
+import { buildNextWork, setTicket } from './stadium.js';
 import { openMatchDayWindow } from './panel-ui.js';
 import { getLeaguePosition } from './standings-ui.js';
 import { getAdjacentGazettePage } from './gazette-ui.js';
@@ -1904,6 +1905,21 @@ function setupEventListeners() {
         }
         break;
       }
+
+      case 'build-work': {
+        const work = buildNextWork(state, getClubById(state, state.followedClubId));
+        if (!work) break;
+        playConfirmSound();
+        persistAndRender();
+        showToast(`Obra pronta: ${work.name}.`, 'stadium');
+        break;
+      }
+
+      case 'set-ticket':
+        if (!setTicket(state, getClubById(state, state.followedClubId), target.dataset.ticket)) break;
+        playConfirmSound();
+        persistAndRender();
+        break;
 
       case 'set-agenda-filter':
         changeSection('agenda', { agendaFilter: target.dataset.filter });

@@ -117,6 +117,46 @@
 .market-sale { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .market-sale > div:last-child { display: flex; flex-direction: column; gap: 5px; flex: none; }
 .panel-facts .panel-link { margin-left: 2px; font-weight: 700; }
+
+/* --- Estádio --- */
+.stadium-top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; }
+.stadium-top + .card, .stadium-top ~ .card { margin-top: 12px; }
+.stadium-tiles { display: flex; flex-direction: column; gap: 10px; }
+.stadium-tiles .cash-tile { flex: 1; justify-content: center; }
+.stadium-art { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
+.work-card { display: flex; flex-direction: column; gap: 7px; padding: 12px; background: var(--bg-card); border: 2px solid var(--border); border-radius: var(--radius-sm); }
+.work-card.is-next { border-color: var(--border-strong); }
+.work-card.is-done { border-color: var(--pitch); background: var(--pitch-glow); }
+.work-card h4 { font-size: 15px; }
+.work-card p { font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.work-card p strong { color: var(--text-main); }
+.work-card > div { display: flex; flex-direction: column; gap: 5px; margin-top: auto; }
+.work-card .btn { min-height: 42px; }
+.work-done { display: flex; align-items: center; gap: 6px; min-height: 42px; }
+.ticket-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+.ticket-card:hover:not(:disabled) { border-color: var(--border-strong); }
+.ticket-card[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-bg); }
+.ticket-card:disabled { cursor: default; }
+.ticket-card:disabled:not([aria-pressed="true"]) { opacity: 0.6; }
+.ticket-card > strong { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; font-size: 15px; }
+.ticket-card small { font-size: 12.5px; color: var(--text-muted); }
+.ticket-card > span { color: var(--text-muted); }
+.ticket-card > .ticket-preview { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-main); }
+
 .market-others { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
 .market-others h4 { padding-bottom: 4px; border-bottom: 2px solid var(--border); font-size: 13.5px; }
 .market-others ul { list-style: none; }
@@ -124,6 +164,7 @@
 .market-others .club-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
 .market-others small { font-size: 12.5px; color: var(--text-muted); }
 @media (max-width: 760px) {
+  .stadium-top { grid-template-columns: minmax(0, 1fr); }
   .market-others { grid-template-columns: minmax(0, 1fr); }
   .market-tiers { grid-template-columns: minmax(0, 1fr); }
   .market-picker { grid-template-columns: repeat(6, minmax(0, 1fr)); }

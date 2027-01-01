@@ -385,8 +385,8 @@
   .top-menu > summary { min-width: 0; padding: 4px 1px; font-size: 11.5px; }
   .top-items > button > .gm-icon,
   .top-menu > summary > .gm-icon { width: 32px; height: 32px; }
-  .top-items > :nth-child(n + 4):nth-child(-n + 5) .top-menu-list,
-  .top-items > :nth-child(9) .top-menu-list { left: auto; right: 0; }
+  .top-items > :nth-child(5) .top-menu-list { left: auto; right: 0; }
+  .top-items > :nth-child(8) .top-menu-list { left: 50%; transform: translateX(-50%); }
   .top-date { width: 100%; flex-direction: row; justify-content: center; gap: 8px; }
   .top-date strong { white-space: nowrap; }
 }

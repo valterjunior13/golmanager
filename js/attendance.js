@@ -6,6 +6,7 @@
    ========================================================================== */
 
 import { getClubById, getSortedStandings } from './engine.js';
+import { getTicketId, TICKETS } from './stadium.js';
 
 /** Do mais vazio ao mais cheio. O nível é a posição nesta lista. */
 export const CROWD_LEVELS = ['Quase vazio', 'Pouca gente', 'Médio', 'Cheio', 'Lotado'];
@@ -69,6 +70,13 @@ function getOccasionFactors(state, date, game) {
   return { home: [factor], away: game.isNeutral ? [factor] : [] };
 }
 
+/** O preço do ingresso só existe no clube do jogador, e só em casa. */
+function getTicketFactors(state, { homeId, isNeutral }, ticketId) {
+  if (isNeutral || homeId !== state.followedClubId) return [];
+  const { crowd, reason } = TICKETS[ticketId ?? getTicketId(getClubById(state, homeId))];
+  return crowd ? [{ points: crowd, text: reason }] : [];
+}
+
 /** O motivo que mais pesou para o lado em que a torcida ficou: a mais ou a menos que o normal dela. */
 function getReason(factors, total, gamesPlayed) {
   const [main] = factors.filter(({ points, text }) => text && points * total > 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
@@ -77,10 +85,11 @@ function getReason(factors, total, gamesPlayed) {
 
 /**
  * As duas torcidas de um jogo marcado para `date`: { home, away }, cada uma com o nível e o motivo, { level, reason }.
- * `game`: { homeId, awayId, isNeutral }.
+ * `game`: { homeId, awayId, isNeutral }. `ticketId`: outro preço de ingresso, para comparar.
  */
-export function getCrowd(state, date, game) {
+export function getCrowd(state, date, game, ticketId = null) {
   const occasion = getOccasionFactors(state, date, game);
+  const ticket = getTicketFactors(state, game, ticketId);
   const measure = (clubId, base, extra) => {
     const factors = [...getMoodFactors(state, clubId), ...extra];
     const total = factors.reduce((sum, { points }) => sum + points, 0);
@@ -90,7 +99,7 @@ export function getCrowd(state, date, game) {
     };
   };
   return {
-    home: measure(game.homeId, BASE.home, occasion.home),
+    home: measure(game.homeId, BASE.home, [...occasion.home, ...ticket]),
     // Em campo neutro não há dono da casa
     away: measure(game.awayId, game.isNeutral ? BASE.home : BASE.away, occasion.away)
   };

@@ -102,9 +102,10 @@ import { findMissingGlyphs } from './visor-ground.js';
 import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { isSeatTaken } from './visor-crowd.js';
 import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.js';
-import { FINANCE_RULES, getFinance, getPayroll, moveCash, sumCashMonths } from './finance.js';
+import { FINANCE_RULES, getFinance, getGate, getPayroll, moveCash, sumCashMonths } from './finance.js';
 import { buyPlayer, getBuyBlock, getDealsLeft, getMarketWindow, getPrice, getSaleBlock, getSalePrice, MARKET_RULES, ROLES, sellPlayer, TIERS } from './market.js';
 import { CLUB_MARKET } from './club-market.js';
+import { buildNextWork, getWorkCost, getWorksDone, previewTicket, setTicket, TICKETS, WORKS } from './stadium.js';
 import { splitName } from './visor-letters.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
@@ -1432,6 +1433,7 @@ function validateSections(errors) {
     clubs: ['pos', 'str', ...ATTRIBUTES.map(({ key }) => key)].map((clubsSort, i) => ({ clubsSort, clubsDiv: i % 2 ? 'all' : '0', clubsSearch: '' })),
     champions: [{}],
     finance: [{}],
+    stadium: [{}],
     market: ATTRIBUTES.map((_, marketAttribute) => ({ marketAttribute })),
     ranking: ['national', 'allTime', 'serieA', 'cup'].map(rankingMode => ({ rankingMode, rankingDivFilter: 'all', rankingSearch: '' })),
     charts: [{ chartDiv: 0 }, { chartDiv: 3, mapDiv: 3 }]
@@ -1598,6 +1600,45 @@ function validateClubMarket(errors) {
     if (getMarketNews(st).length) fail('notícia de mercado com a janela fechada.');
     advanceToNextSeason(st);
   }
+}
+
+/** Obras cobram e rendem, o ingresso muda a torcida só em casa e só com o mercado aberto, e nada disso chega ao resultado. */
+function validateStadium(errors) {
+  const fail = msg => errors.push(`[Estádio] ${msg}`);
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  const club = getClubById(st, 30);
+  st.followedClubId = 30;
+  skipWeeksWithoutGames(st);
+  club.finance = { ...getFinance(club), cash: getWorkCost(club, 0) - 1 };
+  if (buildNextWork(st, club)) fail('construiu sem dinheiro.');
+  moveCash(st, club, 'prize', 50000);
+  const bare = getGate(club, FULL_HOUSE);
+  WORKS.forEach((work, i) => {
+    const { cash } = getFinance(club);
+    const cost = getWorkCost(club, i);
+    if (buildNextWork(st, club) !== work || getFinance(club).cash !== cash - cost || getWorksDone(club) !== i + 1) fail(`obra ${i + 1} com defeito.`);
+  });
+  if (buildNextWork(st, club)) fail('fez uma quarta obra.');
+  if (Math.abs(getGate(club, FULL_HOUSE) / bare - 1.54) > 0.02) fail(`três obras rendem ${(getGate(club, FULL_HOUSE) / bare).toFixed(2)} vezes.`);
+  if (getGate(club, 2, { isNeutral: true }) !== getGate({ ...club, finance: { ...club.finance, works: 0 } }, 2, { isNeutral: true })) fail('a obra rendeu em campo neutro.');
+
+  const previews = Object.keys(TICKETS).map(id => previewTicket(st, club, id));
+  if (previews.some(preview => !preview) || previews[0].level < previews[1].level || previews[1].level < previews[2].level) fail('ingresso mais barato não enche mais.');
+  const home = st.calendar.find(({ type, round }) => type === 'league' && st.leagues[club.div].rounds[round].some(({ homeId }) => homeId === 30));
+  const game = st.leagues[club.div].rounds[home.round].find(({ homeId }) => homeId === 30);
+  setTicket(st, club, 'caro');
+  const own = getCrowd(st, home, game);
+  const neutral = getCrowd(st, home, { ...game, isNeutral: true });
+  st.followedClubId = 31;
+  const others = getCrowd(st, home, game);
+  const othersNeutral = getCrowd(st, home, { ...game, isNeutral: true });
+  st.followedClubId = 30;
+  if (own.home.level > others.home.level || own.away.level !== others.away.level) fail('o ingresso mexeu na torcida errada.');
+  if (JSON.stringify(neutral) !== JSON.stringify(othersNeutral)) fail('o ingresso valeu em campo neutro.');
+  const back = getClubById(migrateState(JSON.parse(JSON.stringify(st))), 30).finance;
+  if (back.works !== WORKS.length || back.ticket !== 'caro') fail('o save perdeu a obra ou o ingresso.');
+  while (getMarketWindow(st).isOpen) executeCurrentDate(st);
+  if (setTicket(st, club, 'popular') || getFinance(club).ticket !== 'caro') fail('trocou o ingresso com o mercado fechado.');
 }
 
 /** A TV é uma preferência: as cinco valem, e um valor estranho volta para a tela larga. */
@@ -2488,6 +2529,7 @@ export function runDiagnostics(seasons = 50) {
   validateFinance(errors);
   validateMarket(errors);
   validateClubMarket(errors);
+  validateStadium(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;
