@@ -64,6 +64,7 @@ export const DEFAULT_PREFS = {
   skipIntro: false,
   soundEnabled: true,
   uiClicksEnabled: true,
+  crowdSound: true,
   commentatorStyle: 'classico',
   tvLevel: MODERN_TV_LEVEL
 };
@@ -90,6 +91,7 @@ export function sanitizePrefs(raw) {
   const skipIntro = src.skipIntro !== undefined ? Boolean(src.skipIntro) : DEFAULT_PREFS.skipIntro;
   const soundEnabled = src.soundEnabled !== undefined ? Boolean(src.soundEnabled) : DEFAULT_PREFS.soundEnabled;
   const uiClicksEnabled = src.uiClicksEnabled !== undefined ? Boolean(src.uiClicksEnabled) : DEFAULT_PREFS.uiClicksEnabled;
+  const crowdSound = src.crowdSound !== undefined ? Boolean(src.crowdSound) : DEFAULT_PREFS.crowdSound;
   const commentatorStyle =
     src.commentatorStyle === 'classico' || src.commentatorStyle === 'debochado' || src.commentatorStyle === 'radio'
       ? src.commentatorStyle
@@ -105,6 +107,7 @@ export function sanitizePrefs(raw) {
     skipIntro,
     soundEnabled,
     uiClicksEnabled,
+    crowdSound,
     commentatorStyle,
     tvLevel
   };

@@ -5,6 +5,7 @@
    Sprint 8 (v1.0): Efeitos de caixa/moeda, alerta de evento e audiência.
    ========================================================================== */
 
+import { createCrowdSound } from './crowd-sound.js';
 import { getPrefs } from './prefs.js';
 
 let audioCtx = null;
@@ -264,4 +265,48 @@ export function playTitleFanfare() {
     { f: 783.99, d: 0.15, t: 'square', v: 0.06, at: 0.45 },
     { f: 1046.5, d: 0.34, t: 'triangle', v: 0.075, at: 0.61 }
   ]);
+}
+
+/* ==========================================================================
+   SOM DA TORCIDA
+   Uma partida por vez. `getMood` diz o momento dela (CROWD_MOODS, em js/crowd-sound.js) ou null, quando ela acabou ou
+   saiu da tela. É conferido várias vezes por segundo: pausa, janela aberta e troca de tela calam a torcida sozinhas.
+   ========================================================================== */
+const CROWD_CHECK_MS = 150;
+let crowdPlayer = null;
+
+const isCrowdSoundOn = () => {
+  const { soundEnabled, crowdSound } = getPrefs();
+  return soundEnabled && crowdSound;
+};
+
+function checkCrowd() {
+  const { sound, getMood } = crowdPlayer;
+  const mood = isCrowdSoundOn() ? getMood() : 'silent';
+  if (mood) sound.setMood(mood);
+  else stopCrowdSound();
+}
+
+/** Liga a torcida da partida. Chamar de novo com a mesma sessão não muda nada. */
+export function startCrowdSound(session, getMood) {
+  if (crowdPlayer?.session === session) return;
+  stopCrowdSound();
+  if (!isCrowdSoundOn()) return;
+  const ctx = getAudioContext(true);
+  if (!ctx) return;
+  crowdPlayer = { session, getMood, sound: createCrowdSound(ctx, session) };
+  crowdPlayer.timerId = setInterval(checkCrowd, CROWD_CHECK_MS);
+  checkCrowd();
+}
+
+export function stopCrowdSound() {
+  if (!crowdPlayer) return;
+  clearInterval(crowdPlayer.timerId);
+  crowdPlayer.sound.stop();
+  crowdPlayer = null;
+}
+
+/** Reação de uma torcida, como { kind, side }. Sem partida ligada ou com o som desligado, não toca. */
+export function playCrowdReaction(reaction) {
+  if (crowdPlayer && reaction && isCrowdSoundOn()) crowdPlayer.sound.react(reaction);
 }

@@ -41,6 +41,7 @@ import {
 import { createMatchVisorController } from './match-canvas.js';
 import { ALL_IN } from './all-in.js';
 import { getCrowdLevels } from './attendance.js';
+import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { TICKS_PER_SECOND } from './match-sim.js';
 import { loadSprites } from './visor-sprites.js';
@@ -74,6 +75,8 @@ import {
   playSaveSound,
   playCardSound,
   playPenaltyKickSound,
+  playCrowdReaction,
+  startCrowdSound,
   playIntroJingle,
   playTitleFanfare
 } from './audio.js';
@@ -234,6 +237,16 @@ function showHalftimeOnVisor({ matchSession }) {
   matchVisorCtrl?.showHalftime(getHalftimeTalk(matchSession, uiState.commentatorStyle), matchSession.userSide);
 }
 
+/** Momento da partida para o som da torcida; null fora dela. */
+function getCrowdMood() {
+  const { live, screen } = uiState;
+  if (!live?.isMatchScreen || live.isPreMatch || screen !== 'app') return null;
+  if (document.hidden || isAnyWindowOpen()) return 'silent';
+  if (live.completed) return 'over';
+  if (live.isHalftime) return 'halftime';
+  return live.paused ? 'silent' : 'play';
+}
+
 function mountMatchVisor(live) {
   if (live) live.clipItem = null;
   if (matchVisorCtrl) {
@@ -246,6 +259,7 @@ function mountMatchVisor(live) {
   if (!canvas) return;
 
   const s = live.matchSession;
+  if (!live.isPreMatch && !live.completed) startCrowdSound(s, getCrowdMood);
   const clubH = getClubById(state, s.homeId);
   const clubA = getClubById(state, s.awayId);
 
@@ -610,6 +624,7 @@ function runNextPenaltyKick() {
     } else {
       playPenaltyKickSound(kick.outcome);
     }
+    playCrowdReaction(getKickReaction(kick));
 
     saveActiveMatchSnapshot();
     updateLiveView(state);
@@ -855,7 +870,7 @@ function endNormalTime({ matchSession: { isKnockout, hg, ag } }) {
   else finishLiveSimulation();
 }
 
-/** Som do que aconteceu em campo. Só o mais importante, quando há mais de um. */
+/** Sons do que aconteceu em campo, o da jogada e o da torcida. Só o mais importante, quando há mais de um. */
 function playEventSound(events, userSide) {
   const find = (type, kind) => events.find(ev => ev.type === type && (!kind || ev.kind === kind));
   const goal = find('goal');
@@ -864,6 +879,9 @@ function playEventSound(events, userSide) {
   else if (find('chance', 'woodwork')) playPostSound();
   else if (find('chance', 'save') || find('chance', 'line')) playSaveSound();
   else if (find('yellow_card')) playCardSound(false);
+
+  const main = goal ?? find('red_card') ?? find('chance') ?? find('yellow_card');
+  if (main) playCrowdReaction(getCrowdReaction(main));
 }
 
 /** Leva os outros jogos da rodada até o minuto do campo. */

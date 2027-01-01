@@ -123,7 +123,7 @@ function renderTopicBody(topicId) {
             <li><strong>${renderIcon('shield', { size: 14 })} Renderização dos Escudos:</strong> escolha entre <em>Retrô 16-bit</em> (padrão), <em>Pixel 16-bit</em>, <em>Pixel Grosso</em>, <em>Relevo Arcade</em> e <em>Nítido (Vetorial)</em>. Pixel e Relevo não mudam escudos com SVG próprio.</li>
             <li><strong>${renderIcon('crt', { size: 14 })} Scanlines (CRT 16-bit):</strong> flag opcional que adiciona linhas sutis de TV de tubo sobre a tela.</li>
             <li><strong>${renderIcon('tv', { size: 14 })} Sua TV:</strong> escolha em que aparelho você vê o Ao Vivo: <em>preto e branco</em>, <em>em cores com chuvisco</em>, <em>de tubo</em> (imagem firme), <em>widescreen</em> (padrão; mostra mais do campo) ou <em>Super Transmissão</em> (imagem em alta, placar e números na tela, replay automático dos gols em 1x e luz em volta da TV; clique na tela para pular o replay). Todas estão livres, e nenhuma muda o resultado dos jogos.</li>
-            <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, gols, bola na trave, defesaça, cartões, cobranças de pênalti, cliques de menu e fanfarra de título).</li>
+            <li><strong>${renderIcon('sound-on', { size: 14 })} Áudio 16-bit:</strong> sintetizador chiptune nativo (apitos, gols, bola na trave, defesaça, cartões, cobranças de pênalti, cliques de menu e fanfarra de título). O <strong>Som da Torcida</strong> tem chave própria em Opções: murmúrio do estádio e reações aos lances, conforme a lotação.</li>
           </ul>
         </div>
 

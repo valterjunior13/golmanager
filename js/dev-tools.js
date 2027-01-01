@@ -28,6 +28,7 @@ import {
 import { getStateStorageStats } from './state.js';
 import { trainClub } from './attributes.js';
 import { CROWD_LEVELS, FULL_HOUSE } from './attendance.js';
+import { playCrowdReaction, startCrowdSound, stopCrowdSound } from './audio.js';
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
 import {
   COMMENTATOR_ORDER,
@@ -309,6 +310,25 @@ const FIELD_MOMENTS = [
   ['yellow_card', 'Cartão Amarelo'], ['red_card', 'Expulsão'], ['fulltime', 'Fim de Jogo']
 ];
 const MAX_SEEK_MATCHES = 120;
+
+const CROWD_SOUND_BUTTONS = {
+  murmur: 'Murmúrio (8 s)', 'roar:home': 'Gol da Casa', 'roar:away': 'Gol do Visitante', 'groan:home': 'Uuuh da Casa',
+  'groan:away': 'Uuuh do Visitante', 'boo:home': 'Vaia da Casa', 'boo:away': 'Vaia do Visitante'
+};
+const CROWD_PREVIEW_MS = 8000;
+
+/** Murmúrio da lotação escolhida por alguns segundos, com a reação pedida por cima. */
+function playPreviewCrowd(id) {
+  if (bridge.isLiveRunning()) {
+    bridge.showToast('Termine a partida antes de testar o som da torcida.', 'warning');
+    return;
+  }
+  const until = performance.now() + CROWD_PREVIEW_MS;
+  stopCrowdSound();
+  startCrowdSound({ crowd: { home: devState.visor.homeCrowd, away: devState.visor.awayCrowd } }, () => (performance.now() < until ? 'play' : null));
+  const [kind, side] = id.split(':');
+  if (side) playCrowdReaction({ kind, side });
+}
 /** Quanto antes do lance a bancada começa a mostrar, em passos. */
 const SEEK_LEAD = 150;
 let previewLastPlay = null;
@@ -743,6 +763,13 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="goal">Rever Último Lance (Replay)</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="auto">Replay Automático do Gol (Super)</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="penalty">Rever Pênalti (Replay)</button>
+      </div>
+    </div>
+
+    <div class="dev-section">
+      <div class="dev-section-title"><span>Som da Torcida (lotação escolhida acima)</span></div>
+      <div class="dev-btn-grid">
+        ${Object.entries(CROWD_SOUND_BUTTONS).map(([id, label]) => `<button type="button" class="btn" data-dev-action="crowd-sound" data-sound="${id}">${label}</button>`).join('\n        ')}
       </div>
     </div>
 
@@ -1263,6 +1290,11 @@ function bindDevListeners() {
         }, devState.visor.channel);
         previewVisorCtrl.setMatchState({ paused: false, isHalftime: false });
         previewVisorCtrl.playPreMatch(cap, 3200);
+        break;
+      }
+
+      case 'crowd-sound': {
+        playPreviewCrowd(actBtn.dataset.sound);
         break;
       }
 

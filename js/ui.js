@@ -1137,6 +1137,14 @@ export function openSettingsModal(state) {
         <span class="settings-toggle-pill ${prefs.soundEnabled ? 'on' : ''}">${prefs.soundEnabled ? 'ATIVADO' : 'MUDO'}</span>
       </button>
 
+      <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="crowdSound">
+        <span class="settings-toggle-info">
+          <span class="settings-toggle-title">${renderIcon('stadium', { size: 20 })} Som da Torcida</span>
+          <span class="settings-toggle-desc">Murmúrio do estádio e reações aos lances, conforme a lotação. Depende do Áudio 16-bit.</span>
+        </span>
+        <span class="settings-toggle-pill ${prefs.crowdSound ? 'on' : ''}">${prefs.crowdSound ? 'ATIVADO' : 'OFF'}</span>
+      </button>
+
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="uiClicksEnabled">
         <span class="settings-toggle-info">
           <span class="settings-toggle-title">${renderIcon('whistle', { size: 20 })} Cliques Retrô de Menu &amp; Abas</span>

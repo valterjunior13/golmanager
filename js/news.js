@@ -5,18 +5,17 @@
 
 export const NEWS = [
   {
+    version: '1.48',
+    lines: [
+      'A torcida tem som: murmúrio durante o jogo e reação a gols, sustos e cartões',
+      'Quanto mais gente no estádio, mais alto; há chave própria em Opções'
+    ]
+  },
+  {
     version: '1.47',
     lines: [
       'O painel, o Dia de jogo e o pré-jogo mostram a lotação de cada torcida e o motivo',
       'As três emissoras comentam o público antes do apito'
-    ]
-  },
-  {
-    version: '1.46',
-    lines: [
-      'A arquibancada tem cinco lotações, do quase vazio ao lotado',
-      'Cada torcida responde à fase e à posição do seu time, e ao peso do jogo',
-      'O resultado em campo não muda com o público'
     ]
   }
 ];

@@ -99,6 +99,7 @@ import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { cleanAscii, resolveMatchKitColors } from './visor-draw.js';
 import { findMissingGlyphs } from './visor-ground.js';
+import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { isSeatTaken } from './visor-crowd.js';
 import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.js';
 import { splitName } from './visor-letters.js';
@@ -1064,6 +1065,24 @@ function validateAllIn(errors) {
 
 /** Parte dos lugares ocupada em cada nível, para a torcida espalhada e para o setor estreito dos visitantes. */
 const SEAT_SHARES = [0.12, 0.35, 0.6, 0.82, 0.96];
+
+/** Som da torcida: cada lance mexe com a torcida certa, e a chave de Opções vem ligada e aceita ser desligada. */
+function validateCrowdSound(errors) {
+  const expected = [
+    [{ type: 'goal', kind: 'placed', side: 'away' }, 'roar:away'],
+    ...['save', 'woodwork', 'line', 'wide'].map(kind => [{ type: 'chance', kind, side: 'home' }, 'groan:home']),
+    [{ type: 'yellow_card', side: 'home' }, 'boo:home'], [{ type: 'red_card', side: 'away' }, 'boo:away'],
+    [{ type: 'halftime' }, null], [{ type: 'scene', kind: 'care', side: 'home' }, null]
+  ];
+  const name = reaction => reaction && `${reaction.kind}:${reaction.side}`;
+  for (const [ev, reaction] of expected) {
+    if (name(getCrowdReaction(ev)) !== reaction) errors.push(`[Som] Reação errada em ${ev.type}/${ev.kind ?? '-'}: ${name(getCrowdReaction(ev))}.`);
+  }
+  for (const outcome of ['goal', 'save', 'post', 'miss']) {
+    if (name(getKickReaction({ outcome, side: 'home' })) !== `${outcome === 'goal' ? 'roar' : 'groan'}:home`) errors.push(`[Som] Reação errada no pênalti: ${outcome}.`);
+  }
+  if (!sanitizePrefs({}).crowdSound || sanitizePrefs({ crowdSound: false }).crowdSound) errors.push('[Som] A chave do som da torcida não guarda a escolha.');
+}
 
 /** Lotação: só lê o campeonato, não gasta sorteio, usa os cinco níveis, e cada nível ocupa a parte certa dos lugares. */
 function validateCrowd(errors) {
@@ -2317,6 +2336,7 @@ export function runDiagnostics(seasons = 50) {
   validateAllIn(errors);
   const preMatchOk = validatePreMatch(errors);
   validateCrowd(errors);
+  validateCrowdSound(errors);
   const liveScoreboardOk = validateLiveScoreboard(errors);
   const brazilMapOk = validateBrazilMap(simState, errors);
   const clubSeasonOk = validateClubSeasonGames(errors);
