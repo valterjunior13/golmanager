@@ -1,7 +1,7 @@
 /* ==========================================================================
    MOTOR DE RENDERIZAÇÃO DE ESCUDOS SVG & ACESSIBILIDADE DE CORES
    Suporte híbrido: motor procedural v3 + customSvg sanitizado v5 (fallback).
-   Reutilizável no jogo principal e na Oficina (tools/crest-studio.html).
+   Reutilizável no jogo principal e no Editor (tools/crest-studio.html).
    ========================================================================== */
 
 import { prepareCustomSvgForRender } from './svg-utils.js';
@@ -10,7 +10,7 @@ import { renderPixelCrest } from './crest-pixel.js';
 
 let crestUidCounter = 0;
 
-// Conjunto original da Oficina (Sprint 2), na ordem em que aparece na tela.
+// Conjunto original do Editor (Sprint 2), na ordem em que aparece na tela.
 // Os 80 clubes padrão usam só estas opções.
 export const CREST_SHAPES = [
   {

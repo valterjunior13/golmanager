@@ -1,7 +1,7 @@
 /* ==========================================================================
    CAMADA DE INTERFACE PRINCIPAL (MENU SNES, ABAS, MODAIS & CONFIGURAÇÕES)
    Sprint 9 (v1.1): Modularizado em ui-state.js, match-ui.js e gazette-ui.js,
-   com carimbo BUILD_INFO no Menu Inicial e INITIAL_YEAR (2027).
+   com carimbo BUILD_INFO no Menu Principal e INITIAL_YEAR (2027).
    ========================================================================== */
 
 import {
@@ -11,7 +11,7 @@ import {
   DIV_SHORT
 } from './config.js';
 import { renderBrandEmblemSvg } from './brand.js';
-import { getBroadcastLevel } from './broadcast.js';
+import { BROADCAST_LEVELS } from './broadcast.js';
 import { BUILD_INFO } from './build-info.js';
 import { renderCrest } from './crests.js';
 import {
@@ -22,6 +22,7 @@ import {
   renderTextWithIcons
 } from './icons.js';
 import { renderManualModalHtml } from './manuals.js';
+import { NEWS } from './news.js';
 import { getClubNature, getShownAttributes } from './attributes.js';
 import { RIVAL_STYLES } from './rival-brain.js';
 import {
@@ -44,12 +45,11 @@ import {
 } from './engine.js';
 import {
   renderSeasonStrip,
-  renderSpecialWeekCard,
   renderUpcomingWeeks,
   getSpecialWeekSummary
 } from './calendar-ui.js';
 import { BRAZIL_STATES, getClubUf, renderStateHighlightMap } from './brazil-map.js';
-import { isLegacyUniverse, getStateStorageStats, loadModeState } from './state.js';
+import { isLegacyUniverse, getStateStorageStats } from './state.js';
 import {
   renderPositionEvolutionChart,
   canHighlightFollowedClub,
@@ -62,21 +62,6 @@ import {
   FONT_MODES,
   CREST_STYLES
 } from './prefs.js';
-import {
-  ensureCareerState,
-  getCareerPendingBadgeCount,
-  isPureMode,
-  formatCash
-} from './career.js';
-import {
-  renderCareerMiniStripHtml,
-  renderBoardTabHtml,
-  renderCareerEventModalHtml,
-  renderBoardHearingModalHtml,
-  renderFiredModalHtml,
-  renderClubTransferModalHtml,
-  renderBoardReviewHtml
-} from './career-ui.js';
 import {
   uiState,
   syncUiWithPrefs,
@@ -99,7 +84,6 @@ import {
   renderMatchCard,
   findFollowedMatchOnDate,
   prepareLiveSimulation,
-  refreshPreMatchSession,
   refreshPreMatchIntro,
   setMatchKitChoice,
   getFeedToggleLabel,
@@ -134,7 +118,6 @@ export {
   showToast,
   findFollowedMatchOnDate,
   prepareLiveSimulation,
-  refreshPreMatchSession,
   refreshPreMatchIntro,
   setMatchKitChoice,
   getFeedToggleLabel,
@@ -188,27 +171,20 @@ export function mountStaticBrandLogos() {
 }
 
 /* ==========================================================================
-   MENU INICIAL ESTILO SUPER NINTENDO (COM CARIMBO BUILD_INFO DISCRETO)
+   MENU PRINCIPAL
    ========================================================================== */
-const GAME_MODES = [
-  { id: 'futebol', isPure: true, name: 'Só Futebol', iconKey: 'goal', desc: 'Jogos, táticas, tabelas e animações. Mais nada.' },
-  { id: 'completo', isPure: false, name: 'Completo', iconKey: 'briefcase', desc: 'Tudo isso, mais Diretoria, dinheiro, cartas e histórias.' }
-];
+function renderMenuButton({ action, label, icon, extra = '', isPrimary = false }) {
+  return `
+    <button type="button" class="snes-menu-btn ${isPrimary ? 'is-primary' : ''}" data-action="${action}">
+      <span class="snes-menu-icon">${renderIcon(icon, { size: 32 })}</span>
+      <span class="snes-menu-label">${label}</span>${extra}
+    </button>`;
+}
 
-/** Escolha do modo de jogo: cada um tem o próprio campeonato. */
-function renderModePicker(state) {
-  const cards = GAME_MODES.map(mode => {
-    const isActive = mode.isPure === isPureMode(state);
-    const save = isActive ? state : loadModeState(mode.isPure);
-    const club = save && save.followedClubId !== null ? getClubById(save, save.followedClubId) : null;
-    return `
-      <button type="button" class="mode-card ${isActive ? 'is-active' : ''}" data-action="switch-mode" data-mode="${mode.id}" aria-pressed="${isActive}">
-        <span class="mode-card-name">${renderIcon(mode.iconKey, { size: 24 })} ${mode.name}</span>
-        <span class="mode-card-desc">${mode.desc}</span>
-        <span class="mode-card-save">${club ? `${renderCrest(club, 22)} <strong>${escapeHtml(club.name)}</strong> ${save.year}` : 'Campeonato novo'}</span>
-      </button>`;
-  }).join('');
-  return `<div class="mode-picker" role="group" aria-label="Modo de jogo">${cards}</div>`;
+function renderNewsHtml() {
+  return NEWS.map(({ version, lines }) => `
+    <h3>Versão ${version}</h3>
+    <ul>${lines.map(line => `<li>${line}</li>`).join('')}</ul>`).join('');
 }
 
 export function renderStartMenu(state) {
@@ -217,182 +193,36 @@ export function renderStartMenu(state) {
 
   const prefs = getPrefs();
   const club = state.followedClubId !== null ? getClubById(state, state.followedClubId) : null;
-  const totalDates = Array.isArray(state.calendar) ? state.calendar.length : 46;
-  const seasonDone = state.dateIndex >= totalDates;
-  const currentDateLabel = seasonDone
-    ? `Temporada ${state.year} encerrada`
-    : (state.calendar[state.dateIndex]?.label || getDateTag(state, state.dateIndex));
+  const isDark = prefs.theme === 'dark';
+  const clubTag = club
+    ? `<span class="start-menu-club">${escapeHtml(club.name)} ${renderCrest(club, 28)}</span>`
+    : '';
 
-  const hasProgress = Boolean(
-    club ||
-    state.dateIndex > 0 ||
-    (Array.isArray(state.history) && state.history.length > 0)
-  );
-
-  let posLabel = '—';
-  let rankLabel = '—';
-  if (club) {
-    const lg = state.leagues[club.div];
-    if (lg) {
-      const sorted = getSortedStandings(lg, state.clubs);
-      const pos = sorted.findIndex(r => r.clubId === club.id) + 1;
-      if (pos > 0) posLabel = `${pos}º na ${DIV_NAMES[club.div]}`;
-    }
-    const rank = getNationalRanking(state);
-    const rPos = rank.findIndex(c => c.id === club.id) + 1;
-    if (rPos > 0) rankLabel = `#${rPos} de ${state.clubs.length}`;
-  }
-
-  const fontName = FONT_MODES[prefs.fontMode]?.name || 'Híbrida SNES';
-  const themeBtnHtml = prefs.theme === 'dark'
-    ? `${renderIcon('moon', { size: 18 })} Estádio Noturno`
-    : `${renderIcon('sun', { size: 18 })} Dia de Jogo`;
-  const soundBtnHtml = prefs.soundEnabled
-    ? `${renderIcon('sound-on', { size: 18 })} Som: ON`
-    : `${renderIcon('sound-off', { size: 18 })} Som: OFF`;
-  const crtBtnHtml = `${renderIcon('crt', { size: 18 })} CRT: ${prefs.scanlines ? 'ON' : 'OFF'}`;
-
-  const saveCardHtml = club
-    ? `
-      <div class="save-slot-hero">
-        ${renderCrest(club, 64)}
-        <div class="save-slot-club">${escapeHtml(club.name)}</div>
-        <div class="save-slot-meta">
-          <span class="div-badge div-${club.div}">${DIV_NAMES[club.div]}</span>
-          <span>${escapeHtml(club.city)}</span>
-          <span>• Força <strong>${club.str}</strong></span>
-        </div>
-      </div>
-      <div class="save-slot-stats">
-        <div class="save-slot-stat">
-          <span class="save-slot-stat-label">Temporada</span>
-          <span class="save-slot-stat-value num">${state.year} (${state.dateIndex}/${totalDates})</span>
-        </div>
-        <div class="save-slot-stat">
-          <span class="save-slot-stat-label">Situação Atual</span>
-          <span class="save-slot-stat-value">${escapeHtml(posLabel)}</span>
-        </div>
-        <div class="save-slot-stat">
-          <span class="save-slot-stat-label">Ranking Nacional</span>
-          <span class="save-slot-stat-value num">${rankLabel}</span>
-        </div>
-        <div class="save-slot-stat">
-          <span class="save-slot-stat-label">Próximo Marco</span>
-          <span class="save-slot-stat-value">${escapeHtml(currentDateLabel)}</span>
-        </div>
-      </div>`
-    : `
-      <div class="save-slot-hero">
-        ${renderBrandEmblemSvg(58)}
-        <div class="save-slot-club">Novo Campeonato Pronto</div>
-        <div class="save-slot-meta">
-          <span>80 Clubes • 4 Séries de 20 • Copa em 7 Fases</span>
-        </div>
-      </div>
-      <div class="save-slot-stats">
-        <div class="save-slot-stat">
-          <span class="save-slot-stat-label">Temporada Inicial</span>
-          <span class="save-slot-stat-value num">${state.year}</span>
-        </div>
-        <div class="save-slot-stat">
-          <span class="save-slot-stat-label">Status</span>
-          <span class="save-slot-stat-value">Escolha seu clube</span>
-        </div>
-      </div>`;
-
-  const isPure = isPureMode(state);
   container.innerHTML = `
     <div class="start-menu-wrap">
-      <header class="start-menu-hero">
-        <div class="start-menu-brand">
-          ${renderBrandEmblemSvg(60)}
-          <div class="start-menu-logo-text">
-            <h1 class="start-menu-title">GolManager</h1>
-            <div class="start-menu-subtitle">Simulador Clássico de Futebol Brasileiro • Edição 16-Bit</div>
-          </div>
-        </div>
-        <div class="start-menu-badges">
-          <span class="snes-pill gold">${escapeHtml(BUILD_INFO.version.toUpperCase())}${isPure ? '' : ' CARREIRA'}</span>
-          <span class="snes-pill pitch">80 CLUBES</span>
-          <span class="snes-pill">${isPure ? 'SÓ FUTEBOL' : 'DIRETORIA &amp; CARTAS'}</span>
-        </div>
-      </header>
-
       <div class="start-menu-grid">
-        <div class="snes-menu-panel">
-          <div class="snes-panel-kicker">${renderIcon('play', { size: 16 })} MENU PRINCIPAL</div>
-          ${renderModePicker(state)}
-          <div class="snes-menu-list">
-            <button type="button" class="snes-menu-btn is-primary" data-action="menu-continue">
-              <span class="snes-menu-icon">${renderIcon('goal', { size: 36 })}</span>
-              <span class="snes-menu-copy">
-                <span class="snes-menu-label">${hasProgress ? (isPure ? 'Continuar Campeonato' : 'Continuar Carreira') : 'Iniciar Campeonato'}</span>
-                <span class="snes-menu-desc">
-                  ${club ? `${escapeHtml(club.name)} • Temporada ${state.year} (${escapeHtml(currentDateLabel)})` : 'Abrir a Tela Clássica de Seleção e escolher seu clube'}
-                </span>
-              </span>
-            </button>
-
-            <button type="button" class="snes-menu-btn" data-action="menu-new-universe">
-              <span class="snes-menu-icon">${renderIcon('spark', { size: 36 })}</span>
-              <span class="snes-menu-copy">
-                <span class="snes-menu-label">Novo Universo (${INITIAL_YEAR})</span>
-                <span class="snes-menu-desc">Começar do zero com os 80 clubes e escolher um novo desafio</span>
-              </span>
-            </button>
-
-            <a class="snes-menu-btn" href="./tools/crest-studio.html">
-              <span class="snes-menu-icon">${renderIcon('studio', { size: 36 })}</span>
-              <span class="snes-menu-copy">
-                <span class="snes-menu-label">Oficina de Escudos &amp; Clubes</span>
-                <span class="snes-menu-desc">Criar times, escudos procedurais ou SVG próprio e enviar para a liga</span>
-              </span>
-            </a>
-
-            <label class="snes-menu-btn">
-              <span class="snes-menu-icon">${renderIcon('backup', { size: 36 })}</span>
-              <span class="snes-menu-copy">
-                <span class="snes-menu-label">Importar Save, Clube ou Pack (.json)</span>
-                <span class="snes-menu-desc">Carregar um backup salvo, um clube individual ou pack de 80 clubes</span>
-              </span>
-              <input type="file" accept=".json" id="menuImportInput" class="hidden" />
-            </label>
-
-            <button type="button" class="snes-menu-btn" data-action="open-settings">
-              <span class="snes-menu-icon">${renderIcon('settings', { size: 36 })}</span>
-              <span class="snes-menu-copy">
-                <span class="snes-menu-label">Configurações (Visual &amp; Áudio)</span>
-                <span class="snes-menu-desc">Tipografia, escudos 16-bit, CRT, emissora e backups</span>
-              </span>
-            </button>
-
-            <button type="button" class="snes-menu-btn" data-action="open-manual" data-topic="overview">
-              <span class="snes-menu-icon">${renderIcon('manual', { size: 36 })}</span>
-              <span class="snes-menu-copy">
-                <span class="snes-menu-label">Manual do GolManager</span>
-                <span class="snes-menu-desc">Regras das ligas, Copa 7 fases, visor pixel-art, 5 táticas e atalhos</span>
-              </span>
-            </button>
-          </div>
+        <div>
+          <header class="start-menu-brand">
+            ${renderBrandEmblemSvg(76)}
+            <div class="start-menu-logo-text">
+              <h1 class="start-menu-title">GolManager</h1>
+              <div class="start-menu-subtitle">Simulador Clássico de Futebol Brasileiro</div>
+            </div>
+          </header>
+          <nav class="snes-menu-list" aria-label="Menu principal">
+            ${renderMenuButton({ action: 'menu-new-universe', label: 'Novo jogo', icon: 'spark', isPrimary: !club })}
+            ${club ? renderMenuButton({ action: 'menu-continue', label: 'Continuar', icon: 'play', extra: clubTag, isPrimary: true }) : ''}
+            ${renderMenuButton({ action: 'open-editor', label: 'Editor', icon: 'studio' })}
+            ${renderMenuButton({ action: 'open-settings', label: 'Opções', icon: 'settings' })}
+          </nav>
         </div>
-
-        <aside class="snes-menu-panel start-menu-save-card">
-          <div class="snes-panel-kicker">${renderIcon('save', { size: 17 })} CARTUCHO ${isPure ? 'FUTEBOL' : 'COMPLETO'} (SAVE v${state.saveVersion})</div>
-          ${saveCardHtml}
-        </aside>
+        <details class="snes-menu-panel menu-news" open>
+          <summary class="snes-panel-kicker">Novidades</summary>
+          ${renderNewsHtml()}
+        </details>
       </div>
 
-      <footer class="start-menu-footer">
-        <span>100% no navegador • Sem clubes ou atletas reais • Auto-save ativo</span>
-        <div class="start-menu-quick-toggles">
-          <button type="button" class="btn btn-sm" data-action="toggle-theme">${themeBtnHtml}</button>
-          <button type="button" class="btn btn-sm" data-action="toggle-sound">${soundBtnHtml}</button>
-          <button type="button" class="btn btn-sm" data-action="cycle-font-mode" title="Alternar tipografia entre Híbrida SNES, 100% Pixel e Moderna Limpa">${renderIcon('font', { size: 18 })} ${escapeHtml(fontName)}</button>
-          <button type="button" class="btn btn-sm" data-action="toggle-pref" data-pref-key="scanlines" title="Ligar/desligar linhas CRT 16-bit">${crtBtnHtml}</button>
-        </div>
-      </footer>
-
-      <div class="start-menu-build-row">
+      <footer class="menu-footer">
         <button
           type="button"
           class="start-menu-build-tag num"
@@ -400,7 +230,10 @@ export function renderStartMenu(state) {
           data-action="dev-build-tap"
           title="Build ${escapeHtml(BUILD_INFO.label)} (${escapeHtml(BUILD_INFO.timezone)})"
         >${escapeHtml(BUILD_INFO.label)}</button>
-      </div>
+        <button type="button" class="btn btn-sm" data-action="open-manual" data-topic="overview">${renderIcon('manual', { size: 18 })} Manual</button>
+        <button type="button" class="btn btn-sm" data-action="toggle-theme">${renderIcon(isDark ? 'moon' : 'sun', { size: 18 })} ${isDark ? 'Estádio Noturno' : 'Dia de Jogo'}</button>
+        <button type="button" class="btn btn-sm" data-action="toggle-sound">${renderIcon(prefs.soundEnabled ? 'sound-on' : 'sound-off', { size: 18 })} Som: ${prefs.soundEnabled ? 'ligado' : 'desligado'}</button>
+      </footer>
     </div>
   `;
 }
@@ -433,7 +266,7 @@ function renderFollowedClubNextMatchCard(state) {
   if (!club) return '';
 
   const nextDate = state.calendar[state.dateIndex];
-  if (!isMatchDate(nextDate)) return renderSpecialWeekCard(state, club, getCentralViewDateIndex(state) === state.dateIndex);
+  if (!isMatchDate(nextDate)) return '';
   const matchInfo = findFollowedMatchOnDate(state, nextDate);
 
   if (!matchInfo) {
@@ -463,7 +296,6 @@ function renderFollowedClubNextMatchCard(state) {
           <button type="button" class="btn btn-sm" data-action="sim-round">${renderIcon('play', { size: 15 })} Simular Data</button>
           <button type="button" class="btn btn-live btn-sm" data-action="watch-live">${renderIcon('live', { size: 17 })} Assistir Rodada</button>
         </div>
-        <div style="width:100%;">${renderCareerMiniStripHtml(state)}</div>
       </div>`;
   }
 
@@ -511,8 +343,6 @@ function renderFollowedClubNextMatchCard(state) {
         <button type="button" class="btn btn-live" data-action="watch-live">${renderIcon('live', { size: 18 })} Comandar Ao Vivo (Táticas)</button>
         <button type="button" class="btn btn-primary" data-action="sim-round">${renderIcon('play', { size: 17 })} Simular Rápido</button>
       </div>
-
-      ${renderCareerMiniStripHtml(state)}
     </div>`;
 }
 
@@ -581,7 +411,7 @@ export function openTitleCelebrationModal(state, config = {}) {
       titleKey,
       competitionName,
       year,
-      broadcastLevel: config.broadcastLevel ?? getBroadcastLevel(state)
+      broadcastLevel: config.broadcastLevel ?? getPrefs().tvLevel
     });
     activeCelebrationCtrl.start();
   }
@@ -745,7 +575,6 @@ export function openSeasonSummaryModal(state) {
       </div>
 
       ${userHeroHtml}
-      ${userClub && !isPureMode(state) ? renderBoardReviewHtml(state) : ''}
 
       <div>
         <div class="settings-section-title" style="margin-bottom:8px;">
@@ -1855,26 +1684,6 @@ export function openManualModal(topicId = 'overview') {
   openModal(renderManualModalHtml(topicId), { wide: true });
 }
 
-export function openCareerEventModal(state) {
-  const html = renderCareerEventModalHtml(state);
-  if (html) openModal(html, { locked: true });
-}
-
-export function openBoardHearingModal(state) {
-  const html = renderBoardHearingModalHtml(state);
-  if (html) openModal(html, { locked: true });
-}
-
-export function openFiredModal(state) {
-  const html = renderFiredModalHtml(state);
-  if (html) openModal(html, { wide: true, locked: true });
-}
-
-export function openClubTransferModal(state, targetClubId) {
-  const html = renderClubTransferModalHtml(state, targetClubId);
-  if (html) openModal(html);
-}
-
 const COMPETITIONS = [
   { key: 'serieA', shortName: 'Série A', fullName: 'Série A' },
   { key: 'cup', shortName: 'Copa', fullName: 'Copa Nacional' },
@@ -2432,7 +2241,7 @@ export function openClubSelectorModal(state, options = {}) {
 }
 
 /* ==========================================================================
-   MODAL DE CONFIGURAÇÕES EXPANDIDO (VISUAL, CARREIRA & SAVE)
+   JANELA DE OPÇÕES (VISUAL, TV, EMISSORA & SAVE)
    ========================================================================== */
 export function openSettingsModal(state) {
   const prefs = getPrefs();
@@ -2503,9 +2312,21 @@ export function openSettingsModal(state) {
       </button>`;
   }).join('');
 
+  const tvCardsHtml = BROADCAST_LEVELS.map((tv, level) => `
+    <button
+      type="button"
+      class="settings-choice-card ${prefs.tvLevel === level ? 'active' : ''}"
+      data-action="set-pref"
+      data-pref-key="tvLevel"
+      data-pref-val="${level}"
+    >
+      <span class="settings-choice-title">${renderIcon(tv.iconKey, { size: 20 })} ${escapeHtml(tv.name)}</span>
+      <span class="settings-choice-desc">${escapeHtml(tv.desc)}</span>
+    </button>`).join('');
+
   openModal(`
     <div class="modal-header">
-      <h3>${renderIcon('settings', { size: 19 })} Configurações, Visual SNES &amp; Save</h3>
+      <h3>${renderIcon('settings', { size: 19 })} Opções</h3>
       <div class="modal-header-actions">
         <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="visual-qol" title="Guia de Visual SNES e Atalhos">${renderIcon('manual', { size: 15 })} Visual &amp; Atalhos</button>
         <button type="button" class="modal-close" data-action="close-modal">✕</button>
@@ -2558,27 +2379,21 @@ export function openSettingsModal(state) {
       <button type="button" class="settings-toggle-row" data-action="toggle-pref" data-pref-key="skipIntro">
         <span class="settings-toggle-info">
           <span class="settings-toggle-title">${renderIcon('tactic-contra', { size: 20 })} Pular Tela de Abertura (Splash)</span>
-          <span class="settings-toggle-desc">Vai direto para o Menu Inicial sem exibir a vinheta de 1,2s ao abrir o jogo.</span>
+          <span class="settings-toggle-desc">Vai direto para o Menu Principal sem exibir a vinheta de 1,2s ao abrir o jogo.</span>
         </span>
         <span class="settings-toggle-pill ${prefs.skipIntro ? 'on' : ''}">${prefs.skipIntro ? 'PULAR' : 'EXIBIR'}</span>
       </button>
     </div>
 
-    ${isPureMode(state) ? '' : `<hr class="settings-divider" />
+    <hr class="settings-divider" />
 
     <div class="settings-section-title">
-      <span>${renderIcon('briefcase', { size: 17 })} Regras do Modo Carreira</span>
-      <button type="button" class="btn btn-manual-ctx" data-action="open-manual" data-topic="career">${renderIcon('manual', { size: 15 })} Sobre</button>
+      <span>${renderIcon('tv', { size: 17 })} Sua TV</span>
     </div>
-    <div class="settings-toggles-list">
-      <button type="button" class="settings-toggle-row" data-action="toggle-firing-mode">
-        <span class="settings-toggle-info">
-          <span class="settings-toggle-title">${renderIcon('warning', { size: 20 })} Risco de Demissão pela Diretoria</span>
-          <span class="settings-toggle-desc">Desative para jogar em <strong>Modo Livre</strong> (sem demissão e troca de clube livre sem vazamento).</span>
-        </span>
-        <span class="settings-toggle-pill ${ensureCareerState(state)?.firingEnabled ? 'on' : ''}">${ensureCareerState(state)?.firingEnabled ? 'ATIVADO' : 'MODO LIVRE'}</span>
-      </button>
-    </div>`}
+    <div class="settings-crest-grid">
+      ${tvCardsHtml}
+    </div>
+    <p class="settings-choice-note">Muda só a imagem da partida. O resultado dos jogos é o mesmo em qualquer uma.</p>
 
     <hr class="settings-divider" />
 
@@ -2597,8 +2412,7 @@ export function openSettingsModal(state) {
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:8px;">
       <button type="button" class="btn btn-primary" data-action="sim-multi-seasons" data-count="5" title="Simula 5 temporadas completas rapidamente">${renderIcon('fast-forward', { size: 17 })} +5 Temporadas</button>
-      <a class="btn" href="./tools/crest-studio.html">${renderIcon('studio', { size: 17 })} Abrir Oficina de Escudos</a>
-      <button type="button" class="btn" data-action="open-start-menu">${renderIcon('home', { size: 17 })} Ir para Menu Inicial</button>
+      <button type="button" class="btn" data-action="open-start-menu">${renderIcon('home', { size: 17 })} Ir para o Menu Principal</button>
     </div>
 
     <hr class="settings-divider" />
@@ -2635,7 +2449,7 @@ export function openSettingsModal(state) {
     </div>
 
     <div style="background:var(--bg-card); border:1.5px solid var(--border); border-radius:4px; padding:11px; font-size:12px; color:var(--text-muted);">
-      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> (ou ative o Painel Modo Dev via <code>?dev=1</code> / <code>toggleDevMode()</code>) para validar 50 temporadas completas, Modo Carreira, ícones, visor pixel-art, pênaltis, táticas e calibração.
+      <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> (ou ative o Painel Modo Dev via <code>?dev=1</code> / <code>toggleDevMode()</code>) para validar 50 temporadas completas, ícones, visor pixel-art, pênaltis, táticas e calibração.
     </div>
   `, { wide: true });
 }
@@ -2760,14 +2574,6 @@ export function renderApp(state) {
     }
   }
 
-  const walletPill = document.getElementById('walletPill');
-  if (walletPill) {
-    const hasWallet = !isPureMode(state) && state.followedClubId !== null;
-    walletPill.classList.toggle('hidden', !hasWallet);
-    walletPill.classList.toggle('is-locked', isLiveRunning);
-    if (hasWallet) walletPill.innerHTML = `${renderIcon('coin', { size: 18 })} <span>Seu bolso</span> <strong class="num">${formatCash(state.career.managerStats.wallet)}</strong>`;
-  }
-
   const btnOpenStartMenu = document.getElementById('btnOpenStartMenu');
   const btnSimRound = document.getElementById('btnSimRound');
   const btnWatchLive = document.getElementById('btnWatchLive');
@@ -2798,24 +2604,15 @@ export function renderApp(state) {
     btnSettings.disabled = isLiveRunning;
   }
 
-  const badgeEl = document.getElementById('boardNavBadge');
-  if (badgeEl) {
-    const pendingCount = getCareerPendingBadgeCount(state);
-    badgeEl.textContent = pendingCount > 0 ? String(pendingCount) : '';
-    badgeEl.classList.toggle('hidden', pendingCount <= 0);
-  }
-
   document.querySelectorAll('.nav-tab').forEach(tab => {
     tab.classList.toggle('active', tab.dataset.tab === uiState.activeTab);
     tab.disabled = isLiveRunning;
-    if (tab.dataset.tab === 'board') tab.classList.toggle('hidden', isPureMode(state));
   });
 
   const main = document.getElementById('mainContent');
   if (!main) return;
 
   if (uiState.activeTab === 'central') main.innerHTML = renderCentralTab(state);
-  else if (uiState.activeTab === 'board') main.innerHTML = renderBoardTabHtml(state);
   else if (uiState.activeTab === 'tables') main.innerHTML = renderTablesTab(state);
   else if (uiState.activeTab === 'cup') main.innerHTML = renderCupTab(state);
   else if (uiState.activeTab === 'charts') main.innerHTML = renderChartsTab(state);

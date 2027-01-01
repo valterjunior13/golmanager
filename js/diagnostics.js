@@ -1,8 +1,6 @@
 /* ==========================================================================
-   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, CARREIRA, TÁTICAS, ÍCONES & VISOR
+   SUÍTE DE VALIDAÇÃO AUTOMÁTICA DO MOTOR, TÁTICAS, ÍCONES & VISOR
    Executa em universo isolado sem alterar o save ativo do jogador.
-   Sprint 8 (v1.0 / saveVersion = 7): Auditoria completa de js/career.js,
-   migração v2..v7 -> v8, tetos de força, veto tático, audiência e economia.
    ========================================================================== */
 
 import {
@@ -13,13 +11,11 @@ import {
   CURRENT_SAVE_VERSION,
   TACTICS_ORDER,
   TACTICS_CONFIG,
-  ENGINE_CONFIG,
-  CAREER_CONFIG
+  ENGINE_CONFIG
 } from './config.js';
 import { BUILD_INFO } from './build-info.js';
 import {
   prepareLiveSimulation,
-  refreshPreMatchSession,
   refreshPreMatchIntro,
   setMatchKitChoice,
   getFatigueDisplay,
@@ -40,7 +36,7 @@ import {
   renderCrest
 } from './crests.js';
 import { isPixelCrestSupported } from './crest-pixel.js';
-import { CREST_STYLES } from './prefs.js';
+import { CREST_STYLES, DEFAULT_PREFS, sanitizePrefs } from './prefs.js';
 import {
   ICON_GRID_SIZE,
   ICON_KEYS,
@@ -134,50 +130,10 @@ import {
   executeCurrentDate,
   advanceToNextSeason,
   isMatchDate,
+  skipWeeksWithoutGames,
   getSortedStandings
 } from './engine.js';
-import {
-  getDivEconomy,
-  resetCareerForClub,
-  getCareerMatchModifiers,
-  addCardToHand,
-  useOrArmCard,
-  chooseSponsor,
-  buyCareerUpgrade,
-  executeMarketOffer,
-  triggerMilestoneEvent,
-  resolveCareerEventChoice,
-  resolveCardChoice,
-  getCardBlockReason,
-  buildBoardHearing,
-  generateJobOffersAfterFiring,
-  resolveHearingChoice,
-  acceptPostFiringOffer,
-  evaluateClubTransferEligibility,
-  processCareerAfterDate,
-  settleCareerEndOfSeason,
-  prepareCareerForNewSeason,
-  formatCash,
-  getNeutralOption,
-  triggerStoryNow,
-  setPureMode,
-  chooseYearRequest,
-  setTicketPrice,
-  buildSponsorOffers
-} from './career.js';
-import { getGoalsProgress } from './board-goals.js';
-import { BROADCAST_LEVELS, MODERN_TV_LEVEL, FIRST_TV_LEVEL, SUPER_LEVEL, buyNextGear, chooseGear, getBroadcastLevel, getNextGear } from './broadcast.js';
-import { getRaisePressure, sumCashMonths } from './finance.js';
-import { getSponsorYearTotals } from './finance-ui.js';
-import { SPONSOR_BRANDS } from './sponsor-logos.js';
-import { getMilestoneStories, getGalaSpeeches } from './career-events.js';
-import {
-  NOVELA_IDS,
-  SURPRISE_IDS,
-  buildNovelaEvent,
-  buildSurpriseEvent,
-  getSurpriseVariantCount
-} from './career-stories.js';
+import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
 
 function validateBuildAndProbabilityCalc(state, errors) {
   if (INITIAL_YEAR !== 2027 || state.year !== 2027) {
@@ -456,9 +412,9 @@ function validateClubReplacementStrength(errors) {
     const st = structuredClone(base);
     const res = injectClubIntoExistingState(st, payload, 5, { newStrength });
     const club = st.clubs.find(c => c.id === 5);
-    validateClubAttributes([club], errors, 'Oficina');
+    validateClubAttributes([club], errors, 'Editor');
     if (!res.ok || club.name !== 'Clube Trocado' || club.str !== expected || club.baseStr !== expected || others(st) !== others(base)) {
-      errors.push(`[Oficina] Trocar clube com nova força ${newStrength} deixou força ${club.str} (esperado ${expected}) ou mexeu em outro clube.`);
+      errors.push(`[Editor] Trocar clube com nova força ${newStrength} deixou força ${club.str} (esperado ${expected}) ou mexeu em outro clube.`);
     }
   });
 }
@@ -531,7 +487,7 @@ function validateTraining(errors) {
   if (getFavoriteTactic(good) !== 'ofensivo' || 'tacticUse' in bad) errors.push('[Atributos] O uso das posturas não passou direito pelo save.');
 }
 
-/** O estilo da Oficina chega ao save, ao pack e ao rival, e o clube nasce com os atributos que ela mostrou. */
+/** O estilo do Editor chega ao save, ao pack e ao rival, e o clube nasce com os atributos que ela mostrou. */
 function validateClubNature(errors) {
   const base = createNewUniverse(null, { needsClubSelection: false });
   base.followedClubId = 1;
@@ -540,7 +496,7 @@ function validateClubNature(errors) {
   const sent = { ...base.clubs[0], name: 'Clube Fechado', abbr: 'FEC', nature };
   const shown = createAttributes(sent);
   const { club } = injectClubIntoExistingState(base, sent, 5, { newStrength: sent.str });
-  if (!isSame(club.nature, nature) || !isSame(club.attrs, shown)) errors.push('[Estilo] O clube enviado não chegou ao save com os atributos da Oficina.');
+  if (!isSame(club.nature, nature) || !isSame(club.attrs, shown)) errors.push('[Estilo] O clube enviado não chegou ao save com os atributos do Editor.');
 
   trainClub(club, { minutes: { ofensivo: 90 }, isUser: true });
   const trained = [...club.attrs];
@@ -721,18 +677,13 @@ function validateCustomSvgAndLeagueUpload(errors) {
 function validateSaveMigration(errors) {
   const base80 = createNewUniverse(null, { needsClubSelection: false });
 
-  // 1. Migração v6 -> v7 (Modo Carreira inicializado automaticamente)
+  // 1. Migração v6 -> atual
   const mockV6 = structuredClone(base80);
   mockV6.saveVersion = 6;
   mockV6.followedClubId = 0;
-  delete mockV6.career;
   const migratedV6 = migrateState(mockV6);
   if (!migratedV6 || migratedV6.saveVersion !== CURRENT_SAVE_VERSION) {
     errors.push(`[Migração] v6 -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedV6?.saveVersion}).`);
-    return false;
-  }
-  if (!migratedV6.career || migratedV6.career.clubId !== 0 || migratedV6.career.boardTrust !== CAREER_CONFIG.initialTrust) {
-    errors.push('[Migração] v6 -> v7 não inicializou state.career corretamente para o clube acompanhado.');
     return false;
   }
 
@@ -740,14 +691,13 @@ function validateSaveMigration(errors) {
   const mockV5 = structuredClone(base80);
   mockV5.saveVersion = 5;
   delete mockV5.gazette;
-  delete mockV5.career;
   const migratedV5 = migrateState(mockV5);
   if (!migratedV5 || migratedV5.saveVersion !== CURRENT_SAVE_VERSION) {
     errors.push(`[Migração] v5 -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedV5?.saveVersion}).`);
     return false;
   }
-  if (migratedV5.gazette !== null || !migratedV5.career) {
-    errors.push('[Migração] v5 -> v7 deveria inicializar gazette = null e state.career.');
+  if (migratedV5.gazette !== null) {
+    errors.push('[Migração] v5 -> v7 deveria inicializar gazette = null.');
   }
 
   // 3. Migração v4 (80 clubes) -> v7 incluindo re-sanitização de customSvg inseguro
@@ -755,7 +705,6 @@ function validateSaveMigration(errors) {
   mockV4.saveVersion = 4;
   delete mockV4.needsClubSelection;
   delete mockV4.gazette;
-  delete mockV4.career;
   mockV4.clubs[0].crest.customSvg = '<svg viewBox="0 0 40 40"><script>evil()</script><circle cx="20" cy="20" r="15" fill="#d90429"/></svg>';
 
   const migratedV4 = migrateState(mockV4);
@@ -804,7 +753,7 @@ function validateSaveMigration(errors) {
     errors.push(`[Migração] v3 legado -> v${CURRENT_SAVE_VERSION} falhou na versão (${migratedLegacy?.saveVersion}).`);
     return false;
   }
-  if (migratedLegacy.clubs.length !== 32 || migratedLegacy.cup.format !== '32-5' || !migratedLegacy.career) {
+  if (migratedLegacy.clubs.length !== 32 || migratedLegacy.cup.format !== '32-5') {
     errors.push(`[Migração] Save legado de 32 clubes foi corrompido (clubes=${migratedLegacy.clubs.length}, format=${migratedLegacy.cup?.format}).`);
     return false;
   }
@@ -830,165 +779,6 @@ function validateSaveMigration(errors) {
   }
 
   return true;
-}
-
-function validateCareerSystem(errors) {
-  // 1. Escala econômica decrescente entre Séries A, B, C e D
-  const ecos = [0, 1, 2, 3].map(d => getDivEconomy(d));
-  for (let i = 0; i < 3; i++) {
-    if (!(ecos[i].startingCash > ecos[i + 1].startingCash && ecos[i].baseOperatingCost > ecos[i + 1].baseOperatingCost)) {
-      errors.push(`[Carreira] Escala econômica inconsistente entre Série ${i} e Série ${i + 1}.`);
-    }
-  }
-
-  // 2. Fluxo completo de Diretoria, Patrocínio, Upgrades, Mercado, Eventos e Cartas
-  const st = createNewUniverse(null, { needsClubSelection: false });
-  st.followedClubId = 0;
-  resetCareerForClub(st, 0, { keepManagerStats: false });
-
-  if (!st.career || st.career.clubId !== 0 || st.career.sponsorOffers.length !== 3 || st.career.marketOffers.length !== 3) {
-    errors.push('[Carreira] Inicialização do estado de Carreira incompleta.');
-    return { ok: false, strCapOk: false };
-  }
-
-  const spRes = chooseSponsor(st, st.career.sponsorOffers[0].id);
-  if (!spRes.ok || !st.career.sponsor) {
-    errors.push('[Carreira] Escolha de patrocínio máster falhou.');
-  }
-
-  const upRes = buyCareerUpgrade(st, 'dm');
-  if (!upRes.ok || st.career.upgrades.dm !== 2) {
-    errors.push('[Carreira] Compra de upgrade (DM) falhou.');
-  }
-
-  const sellOffer = st.career.marketOffers.find(o => o.kind === 'sell_promise');
-  const mktRes = executeMarketOffer(st, sellOffer?.id);
-  if (!mktRes.ok || !sellOffer?.used) {
-    errors.push('[Carreira] Negociação abstrata de venda de promessa falhou.');
-  }
-
-  // Evento de pré-temporada (3 opções) + resolução
-  const ev = triggerMilestoneEvent(st, 'preseason');
-  if (!ev || !Array.isArray(ev.options) || ev.options.length !== 3 || !st.career.pendingEvent) {
-    errors.push('[Carreira] Disparo do evento de pré-temporada com 3 opções falhou.');
-  } else {
-    const resEv = resolveCareerEventChoice(st, ev.options[0].id);
-    if (!resEv.ok || st.career.pendingEvent !== null) {
-      errors.push('[Carreira] Resolução de opção de evento falhou.');
-    }
-  }
-
-  // Cartas: armar carta de jogo
-  addCardToHand(st.career, 'bicho_vestiario');
-  const cardIdx = st.career.cards.indexOf('bicho_vestiario');
-  const armRes = useOrArmCard(st, cardIdx);
-  if (!armRes.ok || st.career.activeMatchCard !== 'bicho_vestiario') {
-    errors.push('[Carreira] Armação de carta de partida (Bicho de Vestiário) falhou.');
-  }
-
-  // 3. Teto rígido de modificadores (±4,5) e isolamento apenas ao clube comandado
-  st.career.morale = 10;
-  st.career.upgrades.ct = 4;
-  st.career.activeEffects.push({ id: 'diag_big', label: 'Teste Teto', kind: 'boost', strDelta: 8.0, vetoedTactic: 'retranca', roundsLeft: 2 });
-  const modsUser = getCareerMatchModifiers(st, 0);
-  const modsOther = getCareerMatchModifiers(st, 1);
-  const strCapOk = Boolean(
-    modsUser &&
-    modsUser.strDelta <= CAREER_CONFIG.maxCombinedStrMod &&
-    modsUser.strDelta >= -CAREER_CONFIG.maxCombinedStrMod &&
-    modsOther === null
-  );
-  if (!strCapOk) {
-    errors.push(`[Carreira] Teto combinado de força violado ou vazamento para outro clube (strDelta=${modsUser?.strDelta}).`);
-  }
-
-  // 4. Veto tático bloqueando a postura na sessão ao vivo
-  const vetoSess = createLiveMatchSession(st.clubs[0], st.clubs[1], {
-    userSide: 'home',
-    initialTactic: 'retranca',
-    careerMods: modsUser
-  });
-  if (vetoSess.tactic === 'retranca') {
-    errors.push('[Carreira] Veto tático não impediu início na postura vetada.');
-  }
-  const blockTry = setLiveMatchTactic(vetoSess, 'retranca');
-  if (!blockTry.blocked || vetoSess.tactic === 'retranca') {
-    errors.push('[Carreira] setLiveMatchTactic permitiu selecionar postura vetada.');
-  }
-
-  // 5. Bloqueio anti-fuga de demissão em zona de crise vs. Modo Livre
-  st.career.boardTrust = 18;
-  st.career.firingEnabled = true;
-  const crisisCheck = evaluateClubTransferEligibility(st, 5);
-  if (crisisCheck.allowed) {
-    errors.push('[Carreira] Troca de clube não foi bloqueada com confiança em zona de crise (<= 25).');
-  }
-  st.career.firingEnabled = false;
-  const freeCheck = evaluateClubTransferEligibility(st, 5);
-  if (!freeCheck.allowed || !freeCheck.freeMode) {
-    errors.push('[Carreira] Modo Livre não liberou negociação de clube.');
-  }
-  st.career.firingEnabled = true;
-  st.career.boardTrust = 72;
-  const normalTransfer = evaluateClubTransferEligibility(st, 5);
-  if (!normalTransfer.allowed || normalTransfer.chancePct < 14 || normalTransfer.chancePct > 96) {
-    errors.push(`[Carreira] Avaliação de transferência normal fora da faixa (chance=${normalTransfer.chancePct}).`);
-  }
-
-  // 6. Audiência de Demissão + 3 propostas pós-demissão + aceite
-  st.career.pendingHearing = buildBoardHearing(st, 'Teste diagnóstico de audiência.');
-  if (!st.career.pendingHearing || st.career.pendingHearing.options.length !== 3) {
-    errors.push('[Carreira] Audiência de demissão não gerou 3 argumentos.');
-  } else {
-    const hRes = resolveHearingChoice(st, 'promise_results');
-    if (!hRes.ok || st.career.pendingHearing !== null) {
-      errors.push('[Carreira] Resolução da audiência falhou.');
-    }
-  }
-
-  const offers = generateJobOffersAfterFiring(st, 0);
-  if (!Array.isArray(offers) || offers.length !== 3 || offers.some(o => o.clubId === 0)) {
-    errors.push('[Carreira] Propostas pós-demissão inválidas (esperado 3 clubes distintos do antigo).');
-  } else {
-    st.career.firedState = { year: st.year, clubId: 0, clubName: st.clubs[0].name, offers };
-    const acc = acceptPostFiringOffer(st, offers[0].clubId);
-    if (!acc.ok || st.followedClubId !== offers[0].clubId || st.career.firedState !== null) {
-      errors.push('[Carreira] Aceite de proposta pós-demissão falhou.');
-    }
-  }
-
-  // 7. Ciclo completo de 1 temporada com Carreira (autoResolve) + virada + Jogada!
-  let lastPlayedRes = null;
-  while (st.dateIndex < st.calendar.length) {
-    const mods = getCareerMatchModifiers(st, st.followedClubId);
-    const dateRes = executeCurrentDate(st, null, mods);
-    processCareerAfterDate(st, dateRes, { autoResolve: true });
-    if (dateRes.type !== 'special') lastPlayedRes = dateRes;
-  }
-  const gaz = buildRoundGazette(st, lastPlayedRes);
-  if (!gaz || !gaz.headline?.title) {
-    errors.push('[Carreira] Jornal Jogada! falhou ao integrar notícias de Carreira.');
-  }
-  settleCareerEndOfSeason(st);
-  advanceToNextSeason(st);
-  prepareCareerForNewSeason(st);
-
-  if (
-    !Number.isFinite(st.career.cash) ||
-    !Number.isFinite(st.career.boardTrust) ||
-    !Number.isFinite(st.career.morale) ||
-    st.career.ledger.length > CAREER_CONFIG.maxLedgerEntries ||
-    st.career.cards.length > CAREER_CONFIG.maxCardsInHand
-  ) {
-    errors.push('[Carreira] Inconsistência numérica ou de limites após 1 temporada completa.');
-  }
-
-  const careerKB = Number((JSON.stringify(st.career).length / 1024).toFixed(2));
-  if (careerKB > 6) {
-    errors.push(`[Carreira] Payload de state.career acima do esperado (${careerKB} KB > 6 KB).`);
-  }
-
-  return { ok: true, strCapOk, careerKB };
 }
 
 function validateLiveEngineAndTactics(errors) {
@@ -1290,11 +1080,10 @@ function advanceToMatchWeek(st) {
   while (!isMatchDate(st.calendar[st.dateIndex])) executeCurrentDate(st);
 }
 
-/** Pré-jogo: relógio parado, Equilibrado sempre, carta aplicada e veto respeitado. */
+/** Pré-jogo: relógio parado, Equilibrado sempre e emissora trocada. */
 function validatePreMatch(errors) {
   const st = createNewUniverse(null, { needsClubSelection: false });
   st.followedClubId = 0;
-  resetCareerForClub(st, 0);
   advanceToMatchWeek(st);
 
   const first = prepareLiveSimulation(st);
@@ -1304,15 +1093,6 @@ function validatePreMatch(errors) {
   }
   setLiveMatchTactic(first.matchSession, 'ofensivo');
 
-  st.career.cards = ['treino_fechado'];
-  const armed = useOrArmCard(st, 0);
-  const refreshed = refreshPreMatchSession(st, first);
-  if (!armed.ok || !refreshed || first.matchSession.activeCardId !== 'treino_fechado') {
-    errors.push('[Pré-jogo] Carta usada no pré-jogo não chegou à partida.');
-  }
-  if (first.matchSession.tactic !== 'ofensivo') {
-    errors.push('[Pré-jogo] Usar uma carta apagou a postura escolhida.');
-  }
   if (!refreshPreMatchIntro(first) || first.feed.length === 0) {
     errors.push('[Pré-jogo] Trocar a emissora não refez a abertura.');
   }
@@ -1324,10 +1104,6 @@ function validatePreMatch(errors) {
   if (refreshPreMatchIntro(first)) {
     errors.push('[Pré-jogo] A abertura pôde ser refeita depois do início da partida.');
   }
-  if (refreshPreMatchSession(st, first)) {
-    errors.push('[Pré-jogo] A sessão pôde ser refeita depois do início da partida.');
-  }
-
   if (prepareLiveSimulation(st).matchSession.tactic !== 'equilibrado') {
     errors.push('[Pré-jogo] A postura do jogo anterior passou para o jogo seguinte.');
   }
@@ -1498,6 +1274,48 @@ function validateClubSeasonGames(errors) {
   return errors.length === before;
 }
 
+/** Um jogo só: as semanas sem jogo passam sozinhas, e os saves dos dois modos antigos abrem sem a carreira. */
+function validateSingleGame(errors) {
+  const fail = msg => errors.push(`[Jogo único] ${msg}`);
+  const noClub = createNewUniverse();
+  skipWeeksWithoutGames(noClub);
+  if (noClub.dateIndex !== 0) fail('O calendário andou antes da escolha do clube.');
+
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 0;
+  for (let year = 0; year < 2; year++) {
+    skipWeeksWithoutGames(st);
+    if (st.dateIndex !== 2) fail(`O ano começou na semana ${st.dateIndex + 1}, e não na 3.`);
+    while (st.dateIndex < st.calendar.length) {
+      if (!isMatchDate(st.calendar[st.dateIndex])) fail(`Parou na semana ${st.dateIndex + 1}, sem jogo.`);
+      executeCurrentDate(st);
+      skipWeeksWithoutGames(st);
+    }
+    advanceToNextSeason(st);
+  }
+
+  for (const pureMode of [true, false]) {
+    const old = { ...structuredClone(st), saveVersion: 21, pureMode, career: { clubId: 0, cash: 5000, cards: ['treino_fechado'] } };
+    const migrated = migrateState(JSON.parse(JSON.stringify(old)));
+    if (migrated.saveVersion !== CURRENT_SAVE_VERSION || 'career' in migrated || 'pureMode' in migrated) fail('O save antigo não perdeu a carreira.');
+    if (migrated.year !== st.year || migrated.followedClubId !== 0 || migrated.history.length !== st.history.length) fail('O save antigo perdeu o campeonato.');
+    if (migrated.dateIndex !== 2) fail('O save antigo abriu numa semana sem jogo.');
+  }
+}
+
+/** A TV é uma preferência: as cinco valem, e um valor estranho volta para a tela larga. */
+function validateTvChoice(errors) {
+  const fail = msg => errors.push(`[Sua TV] ${msg}`);
+  if (BROADCAST_LEVELS.length !== 5 || BROADCAST_LEVELS.some(tv => !tv.name || !tv.desc || !ICON_KEYS.includes(tv.iconKey))) fail('Catálogo de TVs incompleto.');
+  if (DEFAULT_PREFS.tvLevel !== MODERN_TV_LEVEL) fail('O jogo não começa na tela larga.');
+  BROADCAST_LEVELS.forEach((tv, level) => {
+    if (sanitizePrefs({ tvLevel: String(level) }).tvLevel !== level) fail(`${tv.name} não pôde ser escolhida.`);
+  });
+  for (const odd of [undefined, null, '', 'length', -1, 9]) {
+    if (sanitizePrefs({ tvLevel: odd }).tvLevel !== MODERN_TV_LEVEL) fail(`O valor ${odd} não voltou para a tela larga.`);
+  }
+}
+
 /**
  * Calendário de 52 semanas: 46 com jogo, na ordem de sempre, e 6 sem. Semana sem jogo só
  * avança o tempo, e temporada começada com 46 datas termina assim e vira para 52.
@@ -1505,7 +1323,6 @@ function validateClubSeasonGames(errors) {
 function validateSeasonWeeks(errors) {
   const st = createNewUniverse(null, { needsClubSelection: false });
   st.followedClubId = 0;
-  resetCareerForClub(st, 0);
   const weeksWithoutMatch = st.calendar.flatMap((d, i) => isMatchDate(d) ? [] : [i + 1]);
   if (st.calendar.length !== 52 || weeksWithoutMatch.join() !== '1,2,25,26,51,52') {
     errors.push(`[Calendário] Esperadas 52 semanas, sem jogo em 1, 2, 25, 26, 51 e 52; encontradas ${st.calendar.length}, sem jogo em ${weeksWithoutMatch}.`);
@@ -1516,14 +1333,11 @@ function validateSeasonWeeks(errors) {
     errors.push('[Calendário] Rodadas, fases da Copa ou Supercopa fora de ordem.');
   }
 
-  st.career.transferCooldown = 2;
-  st.career.hearingCooldown = 2;
   while (st.dateIndex < st.calendar.length) {
     const before = JSON.stringify({ ...st, dateIndex: 0 });
     const week = st.dateIndex + 1;
     const res = executeCurrentDate(st);
     const after = JSON.stringify({ ...st, dateIndex: 0 });
-    processCareerAfterDate(st, res, { autoResolve: true });
     if (st.dateIndex !== week) {
       errors.push(`[Calendário] A semana ${week} não avançou.`);
       return;
@@ -1547,301 +1361,12 @@ function validateSeasonWeeks(errors) {
 }
 
 /**
- * Cartas (v1.8.0): oferta só nas semanas 2 e 26, discurso na 51, limites de uso,
- * bilheteria dobrada ou pela metade e proteção contra audiência.
- */
-function validateCardChoices(errors) {
-  const fail = text => errors.push(`[Cartas] ${text}`);
-  const st = createNewUniverse(null, { needsClubSelection: false });
-  st.followedClubId = 0;
-  resetCareerForClub(st, 0);
-  const { career } = st;
-  career.sponsor = null;
-  const { cardsCatalog } = CAREER_CONFIG;
-  const offers = [];
-  const speeches = [];
-  let homeGates = 0;
-
-  while (st.dateIndex < st.calendar.length) {
-    const next = getClubSeasonGames(st, 0).find(g => g.match && !g.match.played);
-    const isHome = Boolean(next) && !next.match.isNeutral && next.match.homeId === 0;
-    if (Boolean(getCardBlockReason(st, cardsCatalog.espirito_copa)) !== (!next || next.kind === 'league')) fail(`Espírito de Copa liberada na hora errada (semana ${st.dateIndex + 1}).`);
-    if (Boolean(getCardBlockReason(st, cardsCatalog.casa_cheia)) === isHome) fail(`Casa Cheia liberada na hora errada (semana ${st.dateIndex + 1}).`);
-
-    const date = st.calendar[st.dateIndex];
-    const res = executeCurrentDate(st);
-    if (date.type === 'league' && isHome && homeGates < 3) {
-      // Mesma rodada com e sem a carta: a diferença de caixa é só a bilheteria
-      homeGates += 1;
-      const cashWith = cardId => {
-        const copy = structuredClone(st);
-        copy.career.activeMatchCard = cardId;
-        copy.career.morale = 0;
-        const before = copy.career.cash;
-        processCareerAfterDate(copy, res, { autoResolve: true });
-        return copy.career.cash - before;
-      };
-      const gate = getDivEconomy(0).baseGateReceipt;
-      const plain = cashWith(null);
-      if (cashWith('casa_cheia') - plain !== gate || plain - cashWith('ingresso_barato') !== gate / 2) fail('Bilheteria de Casa Cheia ou de Ingresso a Preço de Pão fora do combinado.');
-    }
-    processCareerAfterDate(st, res, {});
-    career.pendingHearing = null;
-    if (career.cardChoice) {
-      offers.push(st.dateIndex + 1);
-      if (new Set(career.cardChoice).size !== 3) fail('A oferta deveria ter 3 cartas diferentes.');
-      career.cards = ['treino_fechado', 'treino_fechado', 'treino_fechado', 'treino_fechado'];
-      if (resolveCardChoice(st, career.cardChoice[0]).ok) fail('Aceitou carta com a mão cheia.');
-      career.cards = [];
-      const [picked] = career.cardChoice;
-      if (!resolveCardChoice(st, picked).ok || career.cards[0] !== picked || career.cardChoice) fail('A carta escolhida não foi para a mão.');
-    }
-    if (career.pendingEvent) {
-      if (career.pendingEvent.milestone === 'gala') speeches.push(st.dateIndex + 1);
-      const missing = career.pendingEvent.options.find(o => o.grantCard && !cardsCatalog[o.grantCard]);
-      if (missing) fail(`Evento promete carta que não existe: ${missing.grantCard}.`);
-      resolveCareerEventChoice(st, 'a');
-    }
-  }
-  if (offers.join() !== '2,26' || speeches.join() !== '51') fail(`Ofertas nas semanas ${offers} e discurso na ${speeches}; esperado 2, 26 e 51.`);
-
-  // Adiar a Reunião: 4 semanas com jogo sem audiência, mesmo com a confiança no chão
-  let earliest = Infinity;
-  for (let i = 0; i < 60; i++) {
-    const crisis = createNewUniverse(null, { needsClubSelection: false });
-    crisis.followedClubId = 0;
-    resetCareerForClub(crisis, 0);
-    while (crisis.dateIndex < 14) executeCurrentDate(crisis);
-    crisis.career.cards = ['adiar_reuniao'];
-    if (!useOrArmCard(crisis, 0).ok) fail('Adiar a Reunião não pôde ser usada.');
-    for (let week = 1; week <= 7 && !crisis.career.pendingHearing; week++) {
-      crisis.career.boardTrust = 0;
-      processCareerAfterDate(crisis, executeCurrentDate(crisis), {});
-      if (crisis.career.pendingHearing) earliest = Math.min(earliest, week);
-    }
-  }
-  if (earliest !== 5) fail(`Com Adiar a Reunião, a primeira audiência veio na semana ${earliest}, e não na 5ª.`);
-}
-
-/** Modo Só Futebol: duas temporadas sem nada da carreira, e a carreira intacta para a volta. */
-function validatePureMode(errors) {
-  const fail = msg => errors.push(`[Só Futebol] ${msg}`);
-  const st = createNewUniverse(null, { needsClubSelection: false });
-  st.followedClubId = 0;
-  resetCareerForClub(st, 0);
-  chooseSponsor(st, st.career.sponsorOffers[0].id);
-  setPureMode(st, true);
-  for (let year = 0; year < 2; year++) {
-    if (st.dateIndex !== 2) fail(`O ano começou na semana ${st.dateIndex + 1}, e não na 3.`);
-    const before = JSON.stringify(st.career);
-    while (st.dateIndex < st.calendar.length) {
-      if (!isMatchDate(st.calendar[st.dateIndex])) fail(`Parou na semana ${st.dateIndex + 1}, sem jogo.`);
-      if (getCareerMatchModifiers(st, 0)) fail('A carreira ainda mexe na força em campo.');
-      processCareerAfterDate(st, executeCurrentDate(st), {});
-    }
-    settleCareerEndOfSeason(st);
-    if (JSON.stringify(st.career) !== before) fail('A carreira mudou durante a temporada.');
-    advanceToNextSeason(st);
-    prepareCareerForNewSeason(st);
-  }
-  setPureMode(st, false);
-  if (!getCareerMatchModifiers(st, 0) || !chooseSponsor(st, st.career.sponsorOffers[0].id).ok) fail('A carreira não voltou no modo Completo.');
-}
-
-/** Novelas e surpresas: todos os textos e finais, trava por falta de caixa, ritmo do ano e repetição. */
-/** Metas do ano, reunião de fim de ano e o efeito de cada pedido na virada. */
-function validateBoardGoals(errors) {
-  const fail = msg => errors.push(`[Metas] ${msg}`);
-  for (const clubId of [0, 19, 25, 45, 79]) {
-    for (const requestId of ['verba', 'paciencia', 'grupo', 'ousada']) {
-      const st = createNewUniverse(null, { needsClubSelection: false });
-      st.followedClubId = clubId;
-      const career = resetCareerForClub(st, clubId);
-      career.firingEnabled = requestId !== 'grupo';
-      if (career.goals.length !== 2 || career.goals[0].kind === career.goals[1].kind) fail(`clube ${clubId} sem duas metas extras diferentes.`);
-      if (chooseYearRequest(st, 'ousada').ok) fail('pedido aceito antes do fim do ano.');
-      while (st.dateIndex < st.calendar.length) {
-        processCareerAfterDate(st, executeCurrentDate(st, null, getCareerMatchModifiers(st, clubId)), { autoResolve: true });
-      }
-      const goals = getGoalsProgress(st);
-      if (goals.length !== 3 || goals.some(goal => goal.status === 'open')) fail(`clube ${clubId} terminou o ano com meta em aberto.`);
-      const met = goals.filter(goal => goal.status === 'met').length;
-      const res = chooseYearRequest(st, requestId);
-      if (res.ok !== (requestId !== 'verba' || met >= 2)) fail(`pedido ${requestId} com ${met} meta(s) cumprida(s) foi ${res.ok ? 'aceito' : 'recusado'}.`);
-      settleCareerEndOfSeason(st);
-      const cashBefore = career.cash;
-      const oldKinds = career.goals.map(goal => goal.kind).filter(kind => kind !== 'cup');
-      advanceToNextSeason(st);
-      prepareCareerForNewSeason(st);
-      if (st.career.yearRequest !== null) fail('o pedido continuou de pé no ano novo.');
-      if ((st.career.cash > cashBefore) !== (requestId === 'verba' && res.ok)) fail(`pedido ${requestId} mexeu errado no caixa.`);
-      if (Boolean(st.career.expectation.isBold) !== (requestId === 'ousada')) fail(`pedido ${requestId} mexeu errado na meta principal.`);
-      if (st.career.goals.some(goal => oldKinds.includes(goal.kind))) fail(`clube ${clubId} repetiu meta de campanha no ano seguinte.`);
-    }
-  }
-}
-
-/** Livro-caixa fecha com o caixa, contratos com risco que compensa, folha do cofre cheio e ingresso. */
-function validateFinance(errors) {
-  const fail = msg => errors.push(`[Dinheiro] ${msg}`);
-  const brands = CAREER_CONFIG.sponsorTemplates.flatMap(template => template.brands);
-  if (brands.some(name => !SPONSOR_BRANDS.includes(name))) fail('patrocinador sem logo.');
-
-  for (const [clubId, ticketId] of [[3, 'popular'], [30, 'normal'], [66, 'caro']]) {
-    const st = createNewUniverse(null, { needsClubSelection: false });
-    st.followedClubId = clubId;
-    const career = resetCareerForClub(st, clubId);
-    if (setTicketPrice(st, 'gratis') || !setTicketPrice(st, ticketId)) fail('preço do ingresso inválido aceito ou válido recusado.');
-    for (let year = 0; year < 2; year++) {
-      const startCash = career.cash - sumCashMonths(career.cashBook).net;
-      chooseSponsor(st, career.sponsorOffers[year].id);
-      while (st.dateIndex < st.calendar.length) {
-        processCareerAfterDate(st, executeCurrentDate(st, null, getCareerMatchModifiers(st, clubId)), { autoResolve: true });
-      }
-      settleCareerEndOfSeason(st);
-      const year0 = sumCashMonths(career.cashBook);
-      if (startCash + year0.net !== career.cash) fail(`clube ${clubId}: livro-caixa (${startCash + year0.net}) diferente do caixa (${career.cash}).`);
-      if (career.cashBook.filter(month => month.gate).length < 9) fail(`clube ${clubId}: bilheteria em poucos meses.`);
-      advanceToNextSeason(st);
-      prepareCareerForNewSeason(st);
-      if (sumCashMonths([career.lastYearCash]).net !== year0.net) fail(`clube ${clubId}: resumo do ano anterior não bate.`);
-    }
-    if (!career.lastCrowd || career.lastCrowd.people > career.lastCrowd.capacity) fail(`clube ${clubId}: público inválido.`);
-  }
-
-  const eco = getDivEconomy(0);
-  if (getRaisePressure({ cash: eco.startingCash * 3 }, eco) !== 0 || getRaisePressure({ cash: eco.startingCash * 6 }, eco) <= 0) {
-    fail('aumento da folha fora da regra do cofre cheio.');
-  }
-  const [safe, balanced, aggressive] = buildSponsorOffers(0).map(getSponsorYearTotals);
-  if (!(aggressive.ifMet > balanced.ifMet && balanced.ifMet > safe.ifMet && aggressive.ifMissed < balanced.ifMissed && balanced.ifMissed < safe.ifMissed)) {
-    fail('contratos sem relação entre risco e prêmio.');
-  }
-}
-
-/** Equipamento de transmissão: compra, escolha, troca de clube, Modo Livre, Só Futebol e saves antigos. */
-function validateBroadcast(errors) {
-  const fail = msg => errors.push(`[Transmissão] ${msg}`);
-  const st = createNewUniverse(null, { needsClubSelection: false });
-  st.followedClubId = 20;
-  const career = resetCareerForClub(st, 20);
-  if (getBroadcastLevel(st) !== FIRST_TV_LEVEL || buyNextGear(career).ok) fail('carreira nova não começa na TV preto e branco, sem dinheiro.');
-  const cash = career.cash;
-  for (let level = 1; level < BROADCAST_LEVELS.length; level++) {
-    career.managerStats.wallet = getNextGear(career).price;
-    if (!buyNextGear(career).ok || getBroadcastLevel(st) !== level || career.managerStats.wallet !== 0) fail(`compra do nível ${level} falhou.`);
-  }
-  if (career.cash !== cash) fail('equipamento saiu do caixa do clube.');
-  if (getNextGear(career) !== null) fail('ainda há equipamento à venda depois do último.');
-  if (!chooseGear(career, FIRST_TV_LEVEL) || getBroadcastLevel(st) !== FIRST_TV_LEVEL || chooseGear(career, SUPER_LEVEL + 1)) fail('escolha do nível em uso falhou.');
-  chooseGear(career, SUPER_LEVEL);
-  resetCareerForClub(st, 41, { keepManagerStats: true, incrementClubCount: true });
-  if (st.career.managerStats.gearLevel !== SUPER_LEVEL) fail('equipamento não foi com o técnico para o clube novo.');
-  st.career.managerStats.gearLevel = FIRST_TV_LEVEL;
-  st.career.managerStats.gearChoice = null;
-  st.career.firingEnabled = false;
-  if (getBroadcastLevel(st) !== SUPER_LEVEL) fail('Modo Livre sem todos os níveis.');
-  st.career.firingEnabled = true;
-  const old = JSON.parse(JSON.stringify(st));
-  old.saveVersion = 14;
-  delete old.career.managerStats.gearLevel;
-  if (getBroadcastLevel(migrateState(old)) !== MODERN_TV_LEVEL) fail('quem já jogava perdeu a imagem colorida.');
-  [0, 1, 3, 4].forEach((level, oldLevel) => {
-    const { gearLevel, gearChoice } = migrateState({ ...JSON.parse(JSON.stringify(st)), saveVersion: 15, career: { ...st.career, managerStats: { ...st.career.managerStats, gearLevel: 3, gearChoice: oldLevel } } }).career.managerStats;
-    if (gearLevel !== SUPER_LEVEL || gearChoice !== level) fail(`equipamento ${oldLevel} da v1.15.0 virou ${gearChoice}.`);
-  });
-  st.pureMode = true;
-  if (getBroadcastLevel(st) !== MODERN_TV_LEVEL) fail('Só Futebol fora da imagem de sempre.');
-}
-
-function validateStories(errors) {
-  const fail = msg => errors.push(`[Histórias] ${msg}`);
-  const club = { id: 0, name: 'Clube Teste', div: 0 };
-  const eco = getDivEconomy(0);
-  const checkEvent = ev => {
-    if (/undefined|NaN|null/.test(JSON.stringify([ev.tag, ev.title, ev.summary, ev.recap, ev.options]))) fail(`Texto incompleto em ${ev.id}.`);
-    if (ev.options.some(o => o.grantCard && !CAREER_CONFIG.cardsCatalog[o.grantCard])) fail(`${ev.id} promete carta que não existe.`);
-    if (ev.options.length !== 1 && (ev.options.length !== 3 || getNeutralOption(ev).cashDelta < 0)) fail(`${ev.id} precisa de 3 opções, uma delas sem custo.`);
-  };
-  SURPRISE_IDS.forEach(id => {
-    for (let variant = 0; variant < getSurpriseVariantCount(id); variant++) checkEvent(buildSurpriseEvent(id, variant, club, eco, formatCash));
-  });
-  const decisions = ['preseason', 'midseason', 'final_stretch'].flatMap(milestone => {
-    const stories = getMilestoneStories(milestone, club, eco, formatCash);
-    if (stories.length !== 6) fail(`${milestone} tem ${stories.length} histórias; esperado 6.`);
-    return stories;
-  });
-  const speeches = ['champion', 'promoted', 'relegated', 'ordinary'].flatMap(situation => getGalaSpeeches(club, situation));
-  [...decisions, ...speeches].forEach(ev => checkEvent({ recap: '', ...ev }));
-  if (new Set([...decisions, ...speeches].map(ev => ev.id)).size !== 25) fail('Decisões fixas ou discursos com identificação repetida.');
-  NOVELA_IDS.forEach(id => {
-    const endings = new Set();
-    checkEvent(buildNovelaEvent({ id, chapter: 1, picks: [] }, club, eco, formatCash));
-    for (const first of 'abc') {
-      checkEvent(buildNovelaEvent({ id, chapter: 2, picks: [first] }, club, eco, formatCash));
-      for (const second of 'abc') {
-        for (const [goals, points] of [[0, 0], [3, 4], [5, 5]]) {
-          const ending = buildNovelaEvent({ id, chapter: 3, picks: [first, second], goals, points }, club, eco, formatCash);
-          checkEvent(ending);
-          endings.add(ending.title);
-        }
-      }
-    }
-    if (endings.size < 3) fail(`${id} tem só ${endings.size} finais.`);
-  });
-
-  // Sem caixa, a opção paga trava; as outras continuam livres
-  const poor = createNewUniverse(null, { needsClubSelection: false });
-  poor.followedClubId = 0;
-  resetCareerForClub(poor, 0);
-  poor.career.cash = 10;
-  triggerStoryNow(poor, 'onibus');
-  if (resolveCareerEventChoice(poor, 'a').ok || poor.career.cash !== 10) fail('Opção paga foi aceita sem caixa.');
-  if (!resolveCareerEventChoice(poor, 'b').ok) fail('Opção sem custo foi recusada.');
-
-  // Seis anos no mesmo clube, metade com o jogador escolhendo e metade em simulação automática
-  const st = createNewUniverse(null, { needsClubSelection: false });
-  st.followedClubId = 0;
-  resetCareerForClub(st, 0);
-  st.career.firingEnabled = false;
-  const novelas = [];
-  for (let year = 0; year < 6; year++) {
-    const weeks = [];
-    const chapters = [];
-    let surprises = 0;
-    while (st.dateIndex < st.calendar.length) {
-      const logBefore = st.career.storyLog;
-      processCareerAfterDate(st, executeCurrentDate(st), { autoResolve: year % 2 === 1 });
-      const ev = st.career.pendingEvent;
-      if (ev) {
-        weeks.push(st.dateIndex + 1);
-        if (ev.storyKind === 'novela') chapters.push(ev.id);
-        if (ev.storyKind === 'surprise') surprises += 1;
-        resolveCareerEventChoice(st, getNeutralOption(ev).id);
-      }
-      if (st.career.storyLog !== logBefore && NOVELA_IDS.includes(st.career.storyLog[0])) novelas.push(st.career.storyLog[0]);
-      resolveCardChoice(st, null);
-    }
-    if (st.career.story) fail(`A novela do ano ${year + 1} não terminou.`);
-    if (year % 2 === 0) {
-      if (chapters.length !== 3 || chapters.some((id, i) => id !== `${novelas.at(-1)}_${i + 1}`)) fail(`Capítulos fora de ordem: ${chapters}.`);
-      if (surprises > 2) fail(`${surprises} surpresas no mesmo ano.`);
-      if (weeks.some((w, i) => i > 0 && w - weeks[i - 1] < 3)) fail(`Histórias coladas nas semanas ${weeks}.`);
-    }
-    advanceToNextSeason(st);
-    prepareCareerForNewSeason(st);
-  }
-  if (novelas.length !== 6 || novelas.some((id, i) => novelas.slice(Math.max(0, i - 2), i).includes(id))) fail(`Novelas repetidas cedo demais: ${novelas}.`);
-}
-
-/**
  * Placar ao vivo: a posição provisória, com todos os jogos no placar final, tem que
  * coincidir com a tabela oficial depois da rodada; e a campanha da Copa, com os jogos disputados.
  */
 function validateLiveScoreboard(errors) {
   const st = createNewUniverse(null, { needsClubSelection: false });
   st.followedClubId = 0;
-  resetCareerForClub(st, 0);
   let leagueRounds = 0;
 
   while (st.dateIndex < st.calendar.length) {
@@ -2643,7 +2168,6 @@ export function runDiagnostics(seasons = 50) {
   validateClubAttributes(simState.clubs, errors, 'universo novo');
   const customSvgOk = validateCustomSvgAndLeagueUpload(errors);
   const migrationOk = validateSaveMigration(errors);
-  const careerStats = validateCareerSystem(errors);
   const liveStats = validateLiveEngineAndTactics(errors);
   const tacticsBenchmark = validateTacticsBalance(errors);
   validateRival(errors);
@@ -2657,12 +2181,8 @@ export function runDiagnostics(seasons = 50) {
   const visorStats = validateVisorAndPenalties(simState, errors);
 
   validateSeasonWeeks(errors);
-  validateCardChoices(errors);
-  validateStories(errors);
-  validateBoardGoals(errors);
-  validateFinance(errors);
-  validateBroadcast(errors);
-  validatePureMode(errors);
+  validateSingleGame(errors);
+  validateTvChoice(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;
@@ -2733,11 +2253,6 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Ano 2027 / soma 100% / neutro simétrico'
     },
     {
-      Teste: 'Modo Carreira (Diretoria, Eventos, Cartas, Mercado & Audiência)',
-      Resultado: careerStats.ok ? `OK (Teto ±4,5 & Veto OK • state.career ~${careerStats.careerKB} KB)` : 'FALHOU',
-      Meta: 'Zero NaN / < 6 KB / anti-fuga'
-    },
-    {
       Teste: 'Catálogo de Ícones Vetoriais 100x100 (js/icons.js)',
       Resultado: `${iconsChecked} ícones ${ICON_GRID_SIZE}x${ICON_GRID_SIZE} válidos (com halo, 6 troféus distintos, 0 IDs)`,
       Meta: '100x100 com halo 100% válidos'
@@ -2793,9 +2308,9 @@ export function runDiagnostics(seasons = 50) {
       Meta: 'Só o meu clube em cor / nenhuma cor confundida'
     },
     {
-      Teste: 'Pré-jogo (Relógio Parado, Equilibrado & Cartas)',
+      Teste: 'Pré-jogo (Relógio Parado & Equilibrado)',
       Resultado: preMatchOk ? 'OK' : 'FALHOU',
-      Meta: 'Sempre Equilibrado / carta aplicada'
+      Meta: 'Sempre Equilibrado'
     },
     {
       Teste: 'Visor Pixel-Art, Pênaltis (5.000) & Choque Uniformes',
@@ -2835,7 +2350,7 @@ export function runDiagnostics(seasons = 50) {
   ]);
 
   if (passed) {
-    console.log(`APROVADO: todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: Modo Carreira/Diretoria, ${iconsChecked} ícones pixel-art, visor pixel-art, pênaltis detalhados, 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, 3 canais, Jogada!, SVG próprio, storage e calibração) passaram sem erros.`);
+    console.log(`APROVADO: todos os critérios de integridade (v${CURRENT_SAVE_VERSION}: ${iconsChecked} ícones pixel-art, visor pixel-art, pênaltis detalhados, 80 clubes, revezamento <= 2, Copa mando superior, motor minuto a minuto, 5 táticas, 3 canais, Jogada!, SVG próprio, storage e calibração) passaram sem erros.`);
   } else {
     console.error(`FALHOU: ${errors.length} erro(s) encontrado(s):`);
     errors.slice(0, 20).forEach(err => console.error('  •', err));
@@ -2850,7 +2365,6 @@ export function runDiagnostics(seasons = 50) {
     iconsChecked,
     crestsChecked,
     customSvgOk,
-    careerStats,
     maxStreakAllSeasons,
     liveStats,
     tacticsBenchmark,

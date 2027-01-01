@@ -5,6 +5,8 @@
    Armazenadas separadamente do save do campeonato (zero impacto no saveVersion).
    ========================================================================== */
 
+import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
+
 export const PREFS_STORAGE_KEY = 'golmanager_prefs_v1';
 export const LEGACY_COMMENTATOR_KEY = 'golmanager_commentator_style_v1';
 
@@ -62,12 +64,13 @@ export const DEFAULT_PREFS = {
   skipIntro: false,
   soundEnabled: true,
   uiClicksEnabled: true,
-  commentatorStyle: 'classico'
+  commentatorStyle: 'classico',
+  tvLevel: MODERN_TV_LEVEL
 };
 
 let currentPrefs = null;
 
-function sanitizePrefs(raw) {
+export function sanitizePrefs(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
 
   let fallbackCommentator = DEFAULT_PREFS.commentatorStyle;
@@ -91,6 +94,8 @@ function sanitizePrefs(raw) {
     src.commentatorStyle === 'classico' || src.commentatorStyle === 'debochado' || src.commentatorStyle === 'radio'
       ? src.commentatorStyle
       : fallbackCommentator;
+  // Os botões de preferência mandam texto
+  const tvLevel = Object.keys(BROADCAST_LEVELS).includes(String(src.tvLevel)) ? Number(src.tvLevel) : DEFAULT_PREFS.tvLevel;
 
   return {
     theme,
@@ -100,7 +105,8 @@ function sanitizePrefs(raw) {
     skipIntro,
     soundEnabled,
     uiClicksEnabled,
-    commentatorStyle
+    commentatorStyle,
+    tvLevel
   };
 }
 

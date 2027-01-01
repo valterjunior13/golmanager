@@ -76,7 +76,7 @@ function roundKeepingSum(values) {
 
 /**
  * Natureza do clube: { style, seed }, o estilo (RIVAL_STYLES) e o número da variação só dele. `club.nature` existe em quem
- * veio da Oficina; os demais têm a do `id`.
+ * veio do Editor; os demais têm a do `id`.
  */
 export const getClubNature = ({ id, nature }) => nature ?? { style: getRivalStyle(id), seed: id };
 
@@ -86,7 +86,7 @@ export function pickClubNature(raw) {
   return Object.hasOwn(RIVAL_STYLES, style) && Number.isInteger(seed) && seed >= 0 ? { nature: { style, seed } } : {};
 }
 
-/** O clube com a natureza escrita, para sair da Oficina sem depender do `id` que vai ter no jogo. */
+/** O clube com a natureza escrita, para sair do Editor sem depender do `id` que vai ter no jogo. */
 export const withClubNature = club => ({ ...club, nature: getClubNature(club) });
 
 /** Dá ao clube a natureza de outro. Se ela mudar, os atributos recomeçam nela. */

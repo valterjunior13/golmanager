@@ -385,7 +385,7 @@ button, select, input {
 }
 
 /* ==========================================================================
-   MENU INICIAL ESTILO SUPER NINTENDO (SNES ANOS 90)
+   MENU PRINCIPAL
    ========================================================================== */
 .start-menu-screen {
   min-height: 100vh;
@@ -406,24 +406,13 @@ button, select, input {
 }
 .start-menu-wrap {
   width: 100%;
-  max-width: 960px;
+  max-width: 940px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-}
-.start-menu-hero {
-  background: linear-gradient(180deg, var(--bg-panel), var(--bg-card));
-  border: 2px solid var(--gold);
-  box-shadow: inset 0 0 0 2px var(--bg-app), var(--shadow-md);
-  border-radius: var(--radius-lg);
-  padding: 20px 22px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 28px;
 }
 .start-menu-brand {
+  margin-bottom: 28px;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -455,37 +444,30 @@ button, select, input {
   color: var(--text-muted);
   font-weight: 600;
 }
-.start-menu-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.snes-pill {
-  font-family: var(--font-pixel-ui);
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 4px 9px;
-  border-radius: 4px;
-  border: 1.5px solid var(--border-strong);
-  background: var(--bg-app);
-  color: var(--text-main);
-  box-shadow: var(--shadow-retro-sm);
-}
-.snes-pill.gold {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-.snes-pill.pitch {
-  border-color: var(--pitch);
-  color: var(--pitch);
-}
-
 .start-menu-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
-  gap: 18px;
-  align-items: start;
+  grid-template-columns: minmax(0, 430px) minmax(0, 420px);
+  justify-content: space-between;
+  align-items: center;
+  gap: 40px;
 }
+.start-menu-club {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+.menu-news summary { cursor: pointer; }
+.menu-news:not([open]) summary { margin: 0; padding: 0; border: 0; }
+.menu-news h3 { margin: 0 0 4px; font-size: 14px; }
+.menu-news ul { margin: 0 0 14px; padding-left: 20px; font-size: 13px; line-height: 1.7; color: var(--text-muted); }
+.menu-news ul:last-child { margin-bottom: 0; }
+.menu-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.menu-footer .start-menu-build-tag { margin-right: auto; }
 
 .snes-menu-panel {
   background: var(--bg-panel);
@@ -507,57 +489,6 @@ button, select, input {
 [data-font="clean"] .snes-panel-kicker {
   font-size: 12px;
   font-weight: 900;
-}
-
-/* Escolha do modo de jogo: um campeonato para cada */
-.mode-picker {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-  margin-bottom: 11px;
-}
-.mode-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 11px 12px;
-  background: var(--bg-card);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
-  text-align: left;
-  cursor: pointer;
-}
-.mode-card:hover,
-.mode-card:focus-visible {
-  border-color: var(--gold);
-  outline: none;
-}
-.mode-card.is-active {
-  border-color: var(--gold);
-  background: var(--gold-bg);
-  box-shadow: var(--shadow-retro-sm);
-}
-.mode-card-name {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 15px;
-  font-weight: 900;
-}
-.mode-card-desc {
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-.mode-card-save {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin-top: auto;
-  font-size: 12px;
 }
 
 .snes-menu-list {
@@ -602,32 +533,9 @@ button, select, input {
   border-color: #facc15;
   filter: brightness(1.08);
 }
-.snes-cursor {
-  font-family: var(--font-pixel-display);
-  font-size: 11px;
-  color: var(--gold);
-  opacity: 0.25;
-  flex-shrink: 0;
-  transition: opacity 0.12s ease, transform 0.12s ease;
-}
-.snes-menu-btn.is-primary .snes-cursor {
-  color: #facc15;
-}
-.snes-menu-btn.is-primary .snes-cursor,
-.snes-menu-btn:hover .snes-cursor,
-.snes-menu-btn:focus-visible .snes-cursor {
-  opacity: 1;
-  transform: translateX(2px);
-}
 .snes-menu-icon {
   font-size: 19px;
   flex-shrink: 0;
-}
-.snes-menu-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
 }
 .snes-menu-label {
   font-family: var(--font-display);
@@ -638,87 +546,6 @@ button, select, input {
   font-size: 14.5px;
   font-weight: 800;
 }
-.snes-menu-desc {
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-.snes-menu-btn.is-primary .snes-menu-desc {
-  color: rgba(255, 255, 255, 0.88);
-}
-
-.start-menu-save-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.save-slot-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 8px;
-  padding: 14px 12px;
-  background: var(--bg-card);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-.save-slot-club {
-  font-size: 17px;
-  font-weight: 900;
-  line-height: 1.2;
-}
-.save-slot-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.save-slot-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.save-slot-stat {
-  background: var(--bg-card);
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-}
-.save-slot-stat-label {
-  display: block;
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-bottom: 2px;
-}
-.save-slot-stat-value {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--text-main);
-}
-.start-menu-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  background: var(--bg-panel);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-md);
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-.start-menu-quick-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 /* ==========================================================================
    LAYOUT PRINCIPAL & BARRA SUPERIOR ENXUTA
    ========================================================================== */
@@ -1364,113 +1191,11 @@ button, select, input {
   color: var(--text-muted);
 }
 
-/* Cartão das semanas sem jogo */
-.special-week-card {
-  background: var(--bg-panel);
-  border: 2px solid var(--blue);
-  border-radius: var(--radius-md);
-  padding: 16px 18px;
-  margin-bottom: 16px;
-  box-shadow: inset 0 0 0 1px var(--inner-bevel), var(--shadow-retro);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.special-week-head {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.special-week-head h2 {
-  font-family: var(--font-display);
-  font-size: 12.5px;
-  line-height: 1.45;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-[data-font="clean"] .special-week-head h2 { font-size: 17px; }
-.special-week-panels {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
-  gap: 12px;
-}
-.special-week-panels.is-pair { grid-template-columns: 1fr 1fr; }
-.week-panel {
-  background: var(--bg-card);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 13px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-}
-.week-panel.is-urgent { background: var(--gold-bg); border-color: var(--gold); }
-.week-panel.is-good { border-color: var(--pitch); }
-.week-panel.is-bad { border-color: var(--red); }
-.week-panel-main {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.week-panel-kicker {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: var(--text-muted);
-}
-.week-panel-title {
-  font-size: 16px;
-  line-height: 1.3;
-}
 .week-panel-text {
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--text-muted);
 }
-.week-panel-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  font-size: 13px;
-}
-.week-panel-rows > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2px 10px;
-}
-.week-panel-rows span,
-.week-panel-rows strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.card-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: var(--gold-bg);
-  border: 2px solid var(--gold);
-  border-radius: var(--radius-sm);
-  padding: 13px;
-}
-.card-choice-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-.card-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.card-choice-skip { align-self: flex-end; }
 .upcoming-weeks {
   display: flex;
   flex-direction: column;
@@ -1785,25 +1510,6 @@ button, select, input {
   font-size: 13px;
   font-weight: 800;
   margin-bottom: 8px;
-}
-.prematch-card-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  background: var(--bg-card);
-  border-left: 4px solid var(--pitch);
-  border-radius: 0 4px 4px 0;
-  padding: 8px 10px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.prematch-card-row strong {
-  color: var(--text-main);
-}
-.prematch-card-row .btn {
-  flex-shrink: 0;
 }
 .btn.prematch-kickoff-bottom {
   display: none;
@@ -4147,7 +3853,7 @@ select.input-select.input-select-sm {
 @media (max-width: 820px) {
   .start-menu-grid,
   .club-picker-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .club-picker-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -4198,14 +3904,11 @@ select.input-select.input-select-sm {
   .start-menu-title {
     font-size: 17px;
   }
+  .start-menu-grid { gap: 24px; }
   .date-banner { padding: 12px 13px; }
   .date-banner-right { width: 100%; justify-content: space-between; }
   .season-strip-weeks { gap: 1px; }
   .season-strip-week { border-width: 1px; }
-  .special-week-card { padding: 13px; }
-  .special-week-panels,
-  .special-week-panels.is-pair,
-  .card-choice-grid { grid-template-columns: 1fr; }
   .upcoming-week { grid-template-columns: 80px minmax(0, 1fr) auto; gap: 8px; }
   .search-input { width: 100%; min-width: 0; }
   .next-match-body {
@@ -4417,7 +4120,6 @@ select.input-select.input-select-sm {
 .subtab,
 .manual-tab,
 .manual-badge,
-.snes-pill,
 .season-verdict-badge,
 .dossier-svg-pill,
 .dossier-status-pill,
@@ -4534,7 +4236,7 @@ select.input-select.input-select-sm {
   padding: 6px 9px;
 }
 
-/* Menu Inicial SNES: ícones de 36px em destaque, sem seta lateral */
+/* Menu Principal: ícones de 36px em destaque, sem seta lateral */
 .snes-menu-btn {
   gap: 14px;
   padding: 11px 15px;
@@ -4882,14 +4584,8 @@ select.input-select.input-select-sm {
 }
 
 /* ==========================================================================
-   CARIMBO DISCRETO DE BUILD NO MENU INICIAL (BUILD_INFO — SPRINT 9 v1.1)
+   CARIMBO DISCRETO DE BUILD NO MENU PRINCIPAL (BUILD_INFO)
    ========================================================================== */
-.start-menu-build-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: -10px;
-  padding-right: 4px;
-}
 .start-menu-build-tag {
   background: transparent;
   border: 1px solid transparent;
@@ -4909,7 +4605,7 @@ select.input-select.input-select-sm {
   color: var(--text-muted);
   border-color: var(--border);
 }
-/* Aparelhos de TV em volta do visor (modo Completo) */
+/* Aparelhos de TV em volta do visor */
 .match-visor-stage[data-tv] { --tv-glow: #38bdf8; }
 .match-visor-stage[data-tv="0"],
 .match-visor-stage[data-tv="1"],
@@ -4966,17 +4662,6 @@ select.input-select.input-select-sm {
   transition: box-shadow 0.4s;
 }
 button.followed-pill.hidden { display: none; }
-.wallet-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-bottom: 12px;
-  padding: 8px 12px;
-  border: 2px solid var(--gold);
-  border-radius: var(--radius-sm);
-}
-.wallet-line strong { font-size: 18px; }
 #walletPill strong { overflow: visible; }
 @media (max-width: 380px) {
   #walletPill span:not(.icon-slot) { display: none; }

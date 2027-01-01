@@ -201,8 +201,8 @@ function pickInterview(state, seen) {
     divisions: getDivisionsConfig(state),
     left: date.type === 'league' ? state.leagues[0].rounds.length - 1 - date.round : null
   };
-  const fresh = INTERVIEWS.filter(({ id, isCareerOnly, fromEdition = 1 }) =>
-    !seen.includes(id) && !(isCareerOnly && state.pureMode) && editionOfYear >= fromEdition);
+  const fresh = INTERVIEWS.filter(({ id, fromEdition = 1 }) =>
+    !seen.includes(id) && editionOfYear >= fromEdition);
   const findFor = isRare => SITUATIONS.filter(situation => Boolean(situation.isRare) === isRare).flatMap(({ when, find }) => {
     const options = fresh.filter(interview => interview.when === when);
     const facts = options.length > 0 ? find(context) : null;

@@ -91,11 +91,6 @@ export const INTERVIEWS = [
     ['O que falta para vencer?', 'Gol, meu filho.'],
     ['E a senhora tem ajudado?', 'Pus sal grosso na porta do vestiário.'],
     ['Funcionou?', 'O roupeiro escorregou. Está sem vencer também.']] },
-  // Fala de salário e diretoria: fica fora do Só Futebol
-  { id: 'salario', when: 'slump', isCareerOnly: true, art: 'player', title: 'Está em dia, só não disseram qual', who: 'o volante do [clube]', talk: [
-    ['O salário está em dia?', 'Está em dia. Só não disseram qual.'],
-    ['E os treinos?', 'A diretoria finge que paga, e a gente finge que treina. O ambiente é muito profissional.'],
-    ['E hoje, fingiram que jogaram?', 'Hoje, não. Hoje foi sincero.']] },
   { id: 'motorista', when: 'myAwayWin', art: 'staff', title: 'Eu dirijo, eles que defendam', who: 'o motorista do ônibus do [clube]', talk: [
     ['A volta para casa foi animada?', 'Foi. Cantaram a viagem toda.'],
     ['E o senhor gostou?', 'Gostei até a terceira hora. Eles só sabem uma música.'],

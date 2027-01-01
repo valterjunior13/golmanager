@@ -1,6 +1,6 @@
 /* ==========================================================================
    CAMISAS E CALÇÕES DOS CLUBES (zero DOM)
-   Guarda só a configuração; o SVG da Oficina e os pixels do visor saem dela.
+   Guarda só a configuração; o SVG do Editor e os pixels do visor saem dela.
    club.kits = { k1, k2 } só existe se alguém editou as camisas. Sem ele,
    getClubKits tira os uniformes do escudo.
 
@@ -297,7 +297,7 @@ const FILLET = [0, 0, 2, 1, 1, 2];
 const WIDE_STRIPES = [0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0];
 const WIDE_HOOPS = [0, 0, 0, 1, 1, 1, 1, 0, 0, 0];
 
-/** Índice da cor em cada pixel do tronco. Versão reduzida e simétrica do desenho da Oficina. */
+/** Índice da cor em cada pixel do tronco. Versão reduzida e simétrica do desenho do Editor. */
 function pixelColorIndex(kit, x, y) {
   switch (kit.d) {
     case 'v':

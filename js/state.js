@@ -1,11 +1,10 @@
 /* ==========================================================================
-   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO v8, CARREIRA & PACKS)
+   GESTÃO DO ESTADO (UNIVERSO, SAVES, VERSIONAMENTO & PACKS)
    ========================================================================== */
 
 import {
   STORAGE_KEY,
-  PURE_STORAGE_KEY,
-  ACTIVE_MODE_KEY,
+  OLD_FULL_STORAGE_KEY,
   CURRENT_SAVE_VERSION,
   INITIAL_YEAR,
   DIVISIONS_CONFIG,
@@ -18,14 +17,9 @@ import { sanitizeCustomSvg } from './svg-utils.js';
 import {
   buildSeasonCalendar,
   initSeasonCompetitions,
-  resolveSerieACupGroups
+  resolveSerieACupGroups,
+  skipWeeksWithoutGames
 } from './engine.js';
-import {
-  createInitialCareerState,
-  normalizeCareerState,
-  compactCareerForStorage
-} from './career.js';
-import { convertOldGear } from './broadcast.js';
 import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
@@ -85,7 +79,7 @@ function pickClubKits(raw) {
 }
 
 /**
- * Normaliza e sanitiza os dados de entrada de um clube (Oficina ou JSON externo).
+ * Normaliza e sanitiza os dados de entrada de um clube (Editor ou JSON externo).
  */
 export function sanitizeClubPayload(raw, fallbackId = 0) {
   const div = Number.isInteger(Number(raw?.div)) && Number(raw.div) >= 0 && Number(raw.div) <= 3
@@ -180,7 +174,6 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     dateIndex: 0,
     followedClubId: null,
     needsClubSelection: options.needsClubSelection !== undefined ? Boolean(options.needsClubSelection) : true,
-    pureMode: Boolean(options.pureMode),
     config,
     calendar: [],
     clubs,
@@ -190,7 +183,6 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     supercup: null,
     gazette: null,
     gazetteStories: { current: null, log: [] },
-    career: null,
     headlines: [`Bem-vindo ao GolManager! 80 clubes nas Séries A–D prontos para a temporada ${INITIAL_YEAR}.`],
     history: [],
     records: {
@@ -201,7 +193,6 @@ export function createNewUniverse(customClubsData = null, options = {}) {
 
   newState.cupQualification = resolveSerieACupGroups(newState);
   initSeasonCompetitions(newState);
-  newState.career = createInitialCareerState(newState, newState.followedClubId, null, true);
   return newState;
 }
 
@@ -435,7 +426,7 @@ function normalizeEvents(events) {
 /**
  * Compacta campos redundantes antes de serializar no localStorage (sem perder dados).
  * O log detalhado da Tela de Partida fica apenas em memória; apenas state.gazette
- * (~1 KB) e state.career (~1,8 KB) são persistidos.
+ * (~1 KB) é persistido.
  */
 function compactStateForStorage(state) {
   if (!state || typeof state !== 'object') return state;
@@ -444,9 +435,6 @@ function compactStateForStorage(state) {
   }
   if (state.gazette && Array.isArray(state.gazette.stories) && state.gazette.stories.length > 4) {
     state.gazette.stories.length = 4;
-  }
-  if (state.career) {
-    compactCareerForStorage(state.career);
   }
   if (Array.isArray(state.clubs)) {
     for (const c of state.clubs) {
@@ -753,11 +741,7 @@ export function migrateState(raw) {
 
   // Migração v6 -> v7 (Sprint 8 — v1.0: Modo Carreira — Diretoria, Eventos, Cartas e Mercado)
   if (version < 7) {
-    if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
-      migrated.career = normalizeCareerState(migrated, migrated.career);
-    } else {
-      migrated.career = null;
-    }
+    // Nada a converter: a carreira saiu na v22
     version = 7;
     migrated.saveVersion = 7;
   }
@@ -778,50 +762,49 @@ export function migrateState(raw) {
 
   // Migração v9 -> v10 (Sprint 14.2a — v1.8.0: escolha de carta em career.cardChoice)
   if (version < 10) {
-    // Nada a converter: normalizeCareerState cria o campo vazio
+    // Nada a converter: a carreira saiu na v22
     version = 10;
     migrated.saveVersion = 10;
   }
 
   // Migração v10 -> v11 (Sprint 14.2b — v1.9.0: novelas e surpresas em career.storyPlan, story e storyLog)
   if (version < 11) {
-    // Nada a converter: o plano de histórias do ano é sorteado na semana seguinte
+    // Nada a converter: a carreira saiu na v22
     version = 11;
     migrated.saveVersion = 11;
   }
 
   // Migração v11 -> v12 (v1.10.0: modo Só Futebol em state.pureMode)
   if (version < 12) {
-    migrated.pureMode = false;
+    // Nada a converter: os modos saíram na v22
     version = 12;
     migrated.saveVersion = 12;
   }
 
   // Migração v12 -> v13 (Sprint 14.3 — v1.12.0: metas extras em career.goals e pedido em career.yearRequest)
   if (version < 13) {
-    // Nada a converter: normalizeCareerState cria as metas do ano em andamento
+    // Nada a converter: a carreira saiu na v22
     version = 13;
     migrated.saveVersion = 13;
   }
 
   // Migração v13 -> v14 (Sprint 14.4 — v1.13.0: livro-caixa por mês, preço do ingresso e público)
   if (version < 14) {
-    // Nada a converter: normalizeCareerState cria o livro vazio, e ele conta a partir de agora
+    // Nada a converter: a carreira saiu na v22
     version = 14;
     migrated.saveVersion = 14;
   }
 
   // Migração v14 -> v15 (Sprint 14.5 — v1.14.0: bolso e equipamento de transmissão do técnico)
   if (version < 15) {
-    // Quem já jogava segue com a imagem que tinha: a TV colorida, nível 2 dos quatro da época
-    if (migrated.career?.managerStats) migrated.career.managerStats.gearLevel = 2;
+    // Nada a converter: desde a v22, a TV é uma preferência (js/prefs.js)
     version = 15;
     migrated.saveVersion = 15;
   }
 
   // Migração v15 -> v16 (v1.15.1: o Rádio saiu, e a transmissão passou de quatro para cinco TVs)
   if (version < 16) {
-    convertOldGear(migrated.career?.managerStats);
+    // Nada a converter: desde a v22, a TV é uma preferência (js/prefs.js)
     version = 16;
     migrated.saveVersion = 16;
   }
@@ -854,14 +837,22 @@ export function migrateState(raw) {
     migrated.saveVersion = 20;
   }
 
-  // Migração v20 -> v21 (Sprint 20.3 — v1.40.0: estilo escolhido na Oficina, em nature)
+  // Migração v20 -> v21 (Sprint 20.3 — v1.40.0: estilo escolhido no Editor, em nature)
   if (version < 21) {
     // Nada a converter: clube sem o campo segue com o estilo do id dele
     version = 21;
+    migrated.saveVersion = 21;
+  }
+
+  // Migração v21 -> v22 (Sprint 22.1 — v1.42.0: um jogo só, sem os modos Completo e Só Futebol)
+  if (version < 22) {
+    delete migrated.career;
+    delete migrated.pureMode;
+    version = 22;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
-  // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos e state.career em qualquer importação
+  // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
     migrated.clubs = migrated.clubs.map(({ kits, tacticUse, nature, ...c }) => ({
       ...c,
@@ -871,7 +862,7 @@ export function migrateState(raw) {
       crest: sanitizeCrestObject(c.crest),
       ...pickClubKits({ kits })
     }));
-    migrated.career = normalizeCareerState(migrated, migrated.career);
+    skipWeeksWithoutGames(migrated);
   }
 
   compactStateForStorage(migrated);
@@ -887,26 +878,12 @@ export function isValidStateShape(st) {
   return true;
 }
 
-const getStorageKey = isPure => (isPure ? PURE_STORAGE_KEY : STORAGE_KEY);
-
-/** O último modo jogado foi o Só Futebol? */
-export function isPureModeActive() {
-  try {
-    return localStorage.getItem(ACTIVE_MODE_KEY) === 'futebol';
-  } catch (e) {
-    return false;
-  }
-}
-
-/**
- * Salva o estado no campeonato do modo dele, com compactação e detecção de QuotaExceededError.
- */
+/** Salva o estado, com compactação e detecção de QuotaExceededError. */
 export function saveState(state) {
   try {
     compactStateForStorage(state);
     const payload = JSON.stringify(state);
-    localStorage.setItem(getStorageKey(state.pureMode), payload);
-    localStorage.setItem(ACTIVE_MODE_KEY, state.pureMode ? 'futebol' : 'completo');
+    localStorage.setItem(STORAGE_KEY, payload);
     return { ok: true, quotaExceeded: false, jsonKB: Number((payload.length / 1024).toFixed(1)) };
   } catch (e) {
     const quotaExceeded = Boolean(
@@ -936,21 +913,15 @@ export function consumeUnreadableSaveFlag() {
   return detected;
 }
 
-/**
- * Até a v1.10.0, os dois modos dividiam o mesmo save. Quem estava no Só Futebol
- * segue nele com uma cópia, e a carreira fica no modo Completo.
- */
-function splitSharedSave(shared) {
-  saveState(shared);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...shared, pureMode: false }));
-}
+/** O save do jogo ou, sem ele, o do antigo modo Completo, que segue sem a carreira. */
+const readSavedText = () => localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(OLD_FULL_STORAGE_KEY);
 
-/** O campeonato guardado de um modo, ou null se ele ainda não tem nenhum. */
-export function loadModeState(isPure) {
+/** O campeonato guardado, ou null se não houver nenhum que abra. */
+export function loadExistingStateOrNull() {
   try {
-    const raw = localStorage.getItem(getStorageKey(isPure));
+    const raw = readSavedText();
     const migrated = raw && migrateState(JSON.parse(raw));
-    return migrated && isValidStateShape(migrated) ? { ...migrated, pureMode: isPure } : null;
+    return migrated && isValidStateShape(migrated) ? migrated : null;
   } catch (e) {
     return null;
   }
@@ -958,14 +929,12 @@ export function loadModeState(isPure) {
 
 export function loadState() {
   let raw = null;
-  const isPure = isPureModeActive();
   try {
-    raw = localStorage.getItem(getStorageKey(isPure));
+    raw = readSavedText();
     if (raw) {
       const parsed = JSON.parse(raw);
       const migrated = migrateState(parsed);
       if (isValidStateShape(migrated)) {
-        if (!isPure && migrated.pureMode) splitSharedSave(migrated);
         if (parsed.saveVersion !== migrated.saveVersion) {
           saveState(migrated);
         }
@@ -976,11 +945,7 @@ export function loadState() {
     // Fallback para universo novo se o storage estiver corrompido
   }
   if (raw) backupUnreadableSave(raw);
-  return createNewUniverse(null, { pureMode: isPure });
-}
-
-export function loadExistingStateOrNull() {
-  return loadModeState(isPureModeActive());
+  return createNewUniverse();
 }
 
 export function parseImportedSave(jsonText) {

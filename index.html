@@ -9,7 +9,6 @@
   <link rel="stylesheet" href="./css/club-forms.css" />
   <link rel="stylesheet" href="./css/styles.css" />
   <link rel="stylesheet" href="./css/gazette.css" />
-  <link rel="stylesheet" href="./css/career.css" />
   <link rel="stylesheet" href="./css/dev-tools.css" />
 </head>
 <body>
@@ -44,8 +43,8 @@
     </div>
   </div>
 
-  <!-- MENU INICIAL ESTILO SUPER NINTENDO -->
-  <section class="start-menu-screen hidden" id="startMenuScreen" aria-label="Menu Inicial do GolManager">
+  <!-- MENU PRINCIPAL -->
+  <section class="start-menu-screen hidden" id="startMenuScreen" aria-label="Menu Principal do GolManager">
     <!-- Preenchido dinamicamente via js/ui.js -->
   </section>
 
@@ -60,8 +59,8 @@
             class="btn btn-icon btn-menu-home"
             id="btnOpenStartMenu"
             data-action="open-start-menu"
-            title="Voltar ao Menu Inicial"
-            aria-label="Voltar ao Menu Inicial"
+            title="Voltar ao Menu Principal"
+            aria-label="Voltar ao Menu Principal"
           ><span class="icon-slot" data-icon="home" data-size="24"></span></button>
           <div class="brand-logo">
             <div class="brand-emblem" id="topbarLogoSlot" aria-hidden="true"></div>
@@ -70,10 +69,9 @@
               <span class="brand-sub" id="topbarSeasonLabel">Temporada 2027</span>
             </div>
           </div>
-          <div class="followed-pill" id="followedPill" data-action="open-club-selector" title="Clique para negociar troca de clube">
+          <div class="followed-pill" id="followedPill" data-action="open-club-selector" title="Clique para trocar de clube">
             <!-- Preenchido via JS -->
           </div>
-          <button type="button" class="followed-pill hidden" id="walletPill" data-action="open-wallet" title="Seu dinheiro: você recebe por jogo e gasta com a sua TV"></button>
         </div>
 
         <div class="controls-group">
@@ -82,16 +80,15 @@
           <button type="button" class="btn" id="btnSimSeason" data-action="sim-season"><span class="icon-slot" data-icon="fast-forward" data-size="20"></span> Temporada</button>
           <button type="button" class="btn btn-gold hidden" id="btnNextSeason" data-action="open-season-summary"><span class="icon-slot" data-icon="trophy-supercup" data-size="21"></span> Encerrar Temporada</button>
           <button type="button" class="btn btn-icon" id="btnManual" data-action="open-manual" data-topic="overview" title="Manual do GolManager" aria-label="Manual do GolManager"><span class="icon-slot" data-icon="manual" data-size="24"></span></button>
-          <button type="button" class="btn btn-icon" id="btnSettings" data-action="open-settings" title="Configurações, Visual SNES, Modo Livre, Áudio, +5 Temporadas e Save" aria-label="Configurações"><span class="icon-slot" data-icon="settings" data-size="24"></span></button>
+          <button type="button" class="btn btn-icon" id="btnSettings" data-action="open-settings" title="Opções: visual, áudio, TV, +5 Temporadas e save" aria-label="Opções"><span class="icon-slot" data-icon="settings" data-size="24"></span></button>
         </div>
       </div>
     </header>
 
-    <!-- NAVEGAÇÃO PRINCIPAL (7 ABAS) -->
+    <!-- NAVEGAÇÃO PRINCIPAL (6 ABAS) -->
     <nav class="nav-bar">
       <div class="nav-inner" id="mainNav">
         <button type="button" class="nav-tab active" data-action="switch-tab" data-tab="central"><span class="icon-slot" data-icon="stadium" data-size="28"></span> Central da Rodada</button>
-        <button type="button" class="nav-tab" data-action="switch-tab" data-tab="board"><span class="icon-slot" data-icon="briefcase" data-size="28"></span> Diretoria <span class="nav-badge hidden" id="boardNavBadge"></span></button>
         <button type="button" class="nav-tab" data-action="switch-tab" data-tab="tables"><span class="icon-slot" data-icon="table" data-size="28"></span> Tabelas (A–D)</button>
         <button type="button" class="nav-tab" data-action="switch-tab" data-tab="cup"><span class="icon-slot" data-icon="bracket" data-size="28"></span> Copa &amp; Supercopa</button>
         <button type="button" class="nav-tab" data-action="switch-tab" data-tab="charts"><span class="icon-slot" data-icon="chart" data-size="28"></span> Gráficos &amp; Análises</button>

@@ -1715,6 +1715,12 @@ export function executeCurrentDate(state, precomputedResults = null, careerMods 
   return null;
 }
 
+/** As semanas sem jogo passam sozinhas, desde que o jogador já tenha um clube. */
+export function skipWeeksWithoutGames(state) {
+  if (state.followedClubId === null) return;
+  while (state.dateIndex < state.calendar.length && !isMatchDate(state.calendar[state.dateIndex])) executeCurrentDate(state);
+}
+
 /** O jogo muda um pouco os atributos dos dois times. `result.tacticMinutes`: posturas do clube do jogador, se foi ao vivo. */
 function trainClubs(state, clubs, result) {
   for (const club of clubs) {

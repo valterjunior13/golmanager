@@ -31,8 +31,7 @@ import {
   buildLeaguePackExport,
   parseClubOrPackJson,
   loadExistingStateOrNull,
-  saveState,
-  isPureModeActive
+  saveState
 } from '../js/state.js';
 import {
   loadPrefs,
@@ -778,13 +777,13 @@ function fillNewUniverseOptions(divIdx) {
   if (sel) sel.innerHTML = renderNewUniverseOptionsHtml(INITIAL_CLUBS_DATA, getSelectedClub(), divIdx);
 }
 
-/** Lista do save atual, já no clube que está aberto na Oficina. */
+/** Lista do save atual, já no clube que está aberto no Editor. */
 function fillReplaceOptions(divIdx) {
   const sel = document.getElementById('sendReplaceSlotSelect');
   if (sel) sel.innerHTML = renderSaveClubOptionsHtml(studioState.cachedGameSave, getSelectedClub(), divIdx);
 }
 
-/** Clube do save escolhido para dar lugar ao da Oficina. */
+/** Clube do save escolhido para dar lugar ao do Editor. */
 const getClubToReplace = () => readSelectedClub(studioState.cachedGameSave, 'sendReplaceSlotSelect');
 
 function openSendToGameModal() {
@@ -884,7 +883,7 @@ function getNormalizedExportList() {
 
 function buildJsExportCode(clubs) {
   const lines = [];
-  lines.push(`// Catálogo gerado na Oficina de Escudos (${clubs.length} clubes — contrato v8)`);
+  lines.push(`// Catálogo gerado no Editor (${clubs.length} clubes — contrato v8)`);
   lines.push('export const INITIAL_CLUBS_DATA = [');
 
   let currentDiv = -1;
@@ -928,7 +927,7 @@ function openExportModal(mode) {
       content
     };
     titleEl.innerHTML = `${renderIcon('shield', { size: 15 })} Exportar Clube Único — ${escapeHtml(club.name)}`;
-    descEl.textContent = 'Arquivo leve com dados e escudo deste clube (incluindo SVG próprio). Pode ser importado em Configurações no jogo ou na Oficina.';
+    descEl.textContent = 'Arquivo leve com dados e escudo deste clube (incluindo SVG próprio). Pode ser importado em Opções no jogo ou no Editor.';
     areaEl.value = content;
   } else if (mode === 'js') {
     const list = getNormalizedExportList();
@@ -951,7 +950,7 @@ function openExportModal(mode) {
       content
     };
     titleEl.innerHTML = `${renderIcon('download', { size: 15 })} Exportar Pack de Liga JSON (${list.length} clubes)`;
-    descEl.textContent = 'Salve seu catálogo completo ou importe diretamente em Configurações no jogo (quando tiver 80 clubes, 20 por série).';
+    descEl.textContent = 'Salve seu catálogo completo ou importe diretamente em Opções no jogo (quando tiver 80 clubes, 20 por série).';
     areaEl.value = content;
   }
 
@@ -1005,7 +1004,7 @@ function setupEvents() {
   document.addEventListener('pointerdown', unlockOnce, { passive: true });
   document.addEventListener('keydown', unlockOnce);
 
-  // Tema da Oficina (sincronizado com golmanager_prefs_v1 e fundo do preview)
+  // Tema do Editor (sincronizado com golmanager_prefs_v1 e fundo do preview)
   document.getElementById('btnStudioTheme')?.addEventListener('click', () => {
     const nextTheme = studioState.theme === 'dark' ? 'light' : 'dark';
     const nextPrefs = updatePref('theme', nextTheme);
@@ -1290,7 +1289,6 @@ function setupEvents() {
     }
 
     const created = createUniverseWithCustomClub(withClubNature(club), slotId);
-    created.state.pureMode = isPureModeActive();
     const saved = saveState(created.state);
     if (!saved.ok) {
       showToast('Erro ao salvar no localStorage (espaço insuficiente). Reduza o peso do SVG.', 'warning');
@@ -1305,11 +1303,11 @@ function setupEvents() {
       showToast(`Catálogo inválido: ${check.errors[0]}`, 'warning');
       return;
     }
-    if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} usando todos os 80 clubes da Oficina? O save atual será substituído.`)) {
+    if (!window.confirm(`Iniciar um novo universo em ${INITIAL_YEAR} usando todos os 80 clubes do Editor? O save atual será substituído.`)) {
       return;
     }
     const selected = getSelectedClub();
-    const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true, pureMode: isPureModeActive() });
+    const nextState = createNewUniverse(check.normalizedClubs, { needsClubSelection: true });
     const saved = saveState(nextState);
     if (!saved.ok) {
       showToast('Erro ao salvar o pack de 80 clubes no localStorage (espaço insuficiente).', 'warning');
@@ -1398,7 +1396,7 @@ function setupEvents() {
     }
     const club = getSelectedClub();
     if (!club) return;
-    if (!window.confirm(`Remover "${club.name}" do rascunho da Oficina?`)) return;
+    if (!window.confirm(`Remover "${club.name}" do rascunho do Editor?`)) return;
     studioState.clubs = studioState.clubs.filter(c => c.id !== club.id);
     studioState.selectedId = studioState.clubs[0].id;
     saveDraft();
@@ -1411,7 +1409,7 @@ function setupEvents() {
 
   document.getElementById('btnResetDefaults')?.addEventListener('click', () => {
     const count = INITIAL_CLUBS_DATA.length;
-    if (!window.confirm(`Descartar o rascunho atual da Oficina e recarregar os ${count} clubes padrão do jogo?`)) return;
+    if (!window.confirm(`Descartar o rascunho atual do Editor e recarregar os ${count} clubes padrão do jogo?`)) return;
     studioState.clubs = cloneDefaultClubs();
     studioState.selectedId = studioState.clubs[0].id;
     saveDraft();
@@ -1460,16 +1458,16 @@ function setupEvents() {
           saveDraft();
           renderAll(true);
           playConfirmSound();
-          showToast(`Clube "${imported.name}" adicionado ao catálogo da Oficina!`, 'upload');
+          showToast(`Clube "${imported.name}" adicionado ao catálogo do Editor!`, 'upload');
         } else if (res.kind === 'pack') {
           studioState.clubs = res.clubs.map((c, idx) => sanitizeDraftClub(c, idx));
           studioState.selectedId = studioState.clubs[0]?.id ?? 0;
           saveDraft();
           renderAll(true);
           playConfirmSound();
-          showToast(`${studioState.clubs.length} clubes importados para a Oficina!`, 'backup');
+          showToast(`${studioState.clubs.length} clubes importados para o Editor!`, 'backup');
         } else {
-          showToast('Este arquivo é um Save Completo. Importe-o em Configurações no jogo.', 'warning');
+          showToast('Este arquivo é um Save Completo. Importe-o em Opções no jogo.', 'warning');
         }
       } catch (err) {
         showToast('Erro ao importar JSON: formato inválido.', 'warning');

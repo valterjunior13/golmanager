@@ -1,6 +1,6 @@
 /* ==========================================================================
    TROCA DE CLUBE NO SAVE ATUAL: QUAL CLUBE MUDA E COM QUE FORÇA
-   Usada pela Oficina (Enviar Clube) e pela janela de importar clube do jogo.
+   Usada pelo Editor (Enviar Clube) e pela janela de importar clube do jogo.
    ========================================================================== */
 
 import { escapeHtml } from './icons.js';
@@ -10,7 +10,7 @@ export const MAX_CLUB_STRENGTH = 92;
 
 let currentStrength = null; // força, no save, do clube que vai ser trocado
 let getReplacedClub = () => null;
-let sentClub = null; // clube que vem da Oficina ou do arquivo
+let sentClub = null; // clube que vem do Editor ou do arquivo
 let currentSave = null;
 
 const byId = id => document.getElementById(id);

@@ -171,30 +171,6 @@ export const RIVAL_NOTES = {
   ]
 };
 
-/** Quadro do pé no modo Completo, pela Confiança da Diretoria: [título, frase]. */
-export const BACKSTAGE_NOTES = {
-  happy: [
-    ['O presidente anda cumprimentando até o fiscal', 'A sala da Diretoria voltou a ter biscoito recheado.'],
-    ['Clima bom no corredor', 'O presidente deu bom-dia duas vezes para a mesma pessoa.'],
-    ['Diretoria de bom humor', 'O elevador do clube nunca teve tanta conversa.']
-  ],
-  calm: [
-    ['Diretoria observa, com o café na mão', 'O café está morno, como a opinião do conselho.'],
-    ['Nem festa nem bronca', 'O presidente respondeu "vamos ver" a três perguntas diferentes.'],
-    ['Tudo em paz, por enquanto', 'A ata da última reunião tinha uma linha, e era a data.']
-  ],
-  tense: [
-    ['Cafezinho suspenso na Diretoria', 'O presidente passou a contar os pontos em voz alta no elevador.'],
-    ['Portas fechadas, ouvidos atentos', 'O conselho pediu a tabela impressa, em letra grande.'],
-    ['O sorriso saiu de férias', 'O presidente trocou o "nosso técnico" por "o técnico".']
-  ],
-  crisis: [
-    ['Reunião marcada às pressas', 'A cadeira do técnico foi vista na manutenção. Dizem que é só um parafuso.'],
-    ['Silêncio no andar de cima', 'O presidente deu total apoio ao treinador. Os mais velhos ficaram preocupados.'],
-    ['Clima pesado na sede', 'Até o mascote está entrando pela porta dos fundos.']
-  ]
-};
-
 /** Quadro do pé no modo Só Futebol: [título, frase]. */
 export const HOME_AWAY_NOTES = {
   home: [

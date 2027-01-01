@@ -28,9 +28,10 @@ import {
   generatePreMatchIntro,
   joinPhraseQueue
 } from './commentary.js';
+import { getPrefs } from './prefs.js';
 import { getPressure } from './match-flow.js';
 import { SQUARE_W, resolveMatchKitColors } from './visor-draw.js';
-import { BROADCAST_LEVELS, getBroadcastLevel } from './broadcast.js';
+import { BROADCAST_LEVELS } from './broadcast.js';
 import { getClubKits, renderShirtSvg, renderShortsSvg } from './kits.js';
 import {
   getClubById,
@@ -40,15 +41,10 @@ import {
   getProvisionalStandings,
   getCupCampaign
 } from './engine.js';
-import { getCareerMatchModifiers, isPureMode } from './career.js';
 import { ALL_IN, getAllInMinutesLeft, isAllInActive, isAllInSpent } from './all-in.js';
 import { getShownAttributes } from './attributes.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
-import {
-  renderMatchCareerStripHtml,
-  renderPreMatchCardsHtml
-} from './career-ui.js';
 import {
   uiState,
   renderResponsiveClubName,
@@ -182,7 +178,7 @@ export function findFollowedMatchOnDate(state, dateObj) {
 }
 
 /**
- * Cria a sessão da partida do clube comandado, já com os efeitos de Carreira do momento.
+ * Cria a sessão da partida do clube comandado.
  */
 function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibrado') {
   const session = createLiveMatchSession(
@@ -196,30 +192,12 @@ function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibra
       userSide: matchInfo.userSide,
       homeLeague: matchInfo.homeLeague,
       awayLeague: matchInfo.awayLeague,
-      initialTactic,
-      careerMods: getCareerMatchModifiers(state, state.followedClubId)
+      initialTactic
     }
   );
   addRival(session, getRivalContext(state, matchInfo));
   joinPhraseQueue(session, state.dateIndex);
   return session;
-}
-
-/**
- * Refaz a sessão no pré-jogo depois de usar uma carta, mantendo a postura já escolhida.
- * Só vale com o relógio parado: depois do apito, a sessão não pode ser trocada.
- */
-export function refreshPreMatchSession(state, live) {
-  if (!live || !live.isPreMatch || !live.matchSession) return false;
-  const matchInfo = findFollowedMatchOnDate(state, live.dateObj);
-  if (!matchInfo) return false;
-
-  live.matchSession = createFollowedMatchSession(state, matchInfo, live.matchSession.tactic);
-  const cardNotes = generatePreMatchIntro(live.matchSession, uiState.commentatorStyle)
-    .filter(line => line.type === 'career_note' && line.icon === 'card');
-  live.feed = [...cardNotes, ...live.feed];
-  live.feedDirty = true;
-  return true;
 }
 
 /** Refaz a abertura na voz da emissora atual. Só no pré-jogo, quando não há lances a perder. */
@@ -712,7 +690,7 @@ function renderKitPickerHtml(clubH, clubA, kits, isManual) {
     </div>`;
 }
 
-/** Escolha da emissora no pré-jogo. Usa a mesma preferência de Configurações. */
+/** Escolha da emissora no pré-jogo. Usa a mesma preferência das Opções. */
 function renderChannelPickerHtml(activeId) {
   return `
     <div class="prematch-channels">
@@ -813,22 +791,21 @@ export function renderInteractiveMatchScreen(state, live) {
   const tacticsDisabled = Boolean(live.completed || s.inPenalties);
   const tacticButtonsHtml = TACTICS_ORDER.map(tid => {
     const t = TACTICS_CONFIG[tid];
-    const isVetoed = Boolean(s.vetoedTactic && s.vetoedTactic === tid);
     return `
       <button
         type="button"
-        class="tactic-btn ${s.tactic === tid ? 'active' : ''} ${isVetoed ? 'is-vetoed' : ''}"
+        class="tactic-btn ${s.tactic === tid ? 'active' : ''}"
         data-action="set-live-tactic"
         data-tactic="${tid}"
-        ${tacticsDisabled || isVetoed || isTacticSpent(s, tid) ? 'disabled' : ''}
-        title="${isVetoed ? 'Postura vetada temporariamente por evento da temporada.' : escapeHtml(t.summary)}"
+        ${tacticsDisabled || isTacticSpent(s, tid) ? 'disabled' : ''}
+        title="${escapeHtml(t.summary)}"
       >
         <div class="tactic-btn-top">
           <span class="tactic-icon">${renderIcon(getTacticIconKey(tid), { size: 22 })}</span>
           <span class="tactic-name">${t.shortName}</span>
-          ${isVetoed ? '<span class="tactic-veto-tag">Vetada</span>' : `<span class="tactic-key">${t.hotkey}</span>`}
+          <span class="tactic-key">${t.hotkey}</span>
         </div>
-        <div class="tactic-badge">${isVetoed ? 'Bloqueada neste jogo' : getTacticBadge(s, tid)}</div>
+        <div class="tactic-badge">${getTacticBadge(s, tid)}</div>
       </button>`;
   }).join('');
 
@@ -838,7 +815,8 @@ export function renderInteractiveMatchScreen(state, live) {
     ? `<div class="match-pen-banner" id="matchPenTag">${renderIcon('penalty', { size: 15 })} Pênaltis: ${penScore.ph} x ${penScore.pa}</div>`
     : '<div class="match-pen-banner hidden" id="matchPenTag"></div>';
 
-  const broadcast = BROADCAST_LEVELS[getBroadcastLevel(state)];
+  const { tvLevel } = getPrefs();
+  const broadcast = BROADCAST_LEVELS[tvLevel];
   const visorCardHtml = `
       <div class="card match-visor-card" id="matchVisorCard">
         <div class="match-visor-header">
@@ -847,7 +825,7 @@ export function renderInteractiveMatchScreen(state, live) {
             <span>VISOR AO VIVO 16-BIT</span>
           </div>
           <div class="match-visor-meta">
-            ${isPureMode(state) ? '' : `<span class="visor-kit-pill" title="Equipamento de transmissão: troque na Diretoria">${renderIcon(broadcast.iconKey, { size: 14 })} ${broadcast.name}</span>`}
+            <span class="visor-kit-pill" title="Sua TV: troque em Opções">${renderIcon(broadcast.iconKey, { size: 14 })} ${broadcast.name}</span>
             <span class="visor-kit-pill" title="Uniformes em campo">
               <span class="visor-kit-swatch" style="background:${kits.home.shirt};"></span>${escapeHtml(kits.home.abbr)}${kits.home.uniform === 2 ? ' (Unif. 2)' : ''}
               <span style="opacity:0.5;">×</span>
@@ -855,7 +833,7 @@ export function renderInteractiveMatchScreen(state, live) {
             </span>
           </div>
         </div>
-        <div class="match-visor-stage" ${isPureMode(state) ? '' : `data-tv="${getBroadcastLevel(state)}"`}>
+        <div class="match-visor-stage" data-tv="${tvLevel}">
           <canvas id="matchVisorCanvas" width="${broadcast.isSquare ? SQUARE_W * 2 : 512}" height="256" data-action="visor-click"${isPreMatch ? ' title="Clique para trocar a cabine pelo gramado"' : ''}></canvas>
           ${broadcast.isSquare ? '<div class="tv-panel" aria-hidden="true"><span class="tv-knob"></span><span class="tv-knob"></span><span class="tv-speaker"></span></div>' : ''}
         </div>
@@ -1037,8 +1015,6 @@ export function renderInteractiveMatchScreen(state, live) {
             </div>
           </div>
 
-          ${renderMatchCareerStripHtml(s)}
-
           <div class="tactics-grid" id="matchTacticsGrid">
             ${tacticButtonsHtml}
           </div>
@@ -1048,7 +1024,6 @@ export function renderInteractiveMatchScreen(state, live) {
           </div>
 
           ${isPreMatch ? `
-            ${isPureMode(state) ? '' : renderPreMatchCardsHtml(state)}
             ${renderKickoffButtonHtml('prematch-kickoff-bottom')}
           ` : `
           <div class="match-meters">
@@ -1289,11 +1264,9 @@ export function updateLiveView(state) {
 
     const tacticsDisabled = Boolean(live.completed || s.inPenalties);
     document.querySelectorAll('#matchTacticsGrid .tactic-btn').forEach(btn => {
-      const isVetoed = Boolean(s.vetoedTactic && s.vetoedTactic === btn.dataset.tactic);
       btn.classList.toggle('active', btn.dataset.tactic === s.tactic);
-      btn.classList.toggle('is-vetoed', isVetoed);
-      btn.disabled = tacticsDisabled || isVetoed || isTacticSpent(s, btn.dataset.tactic);
-      if (btn.dataset.tactic === ALL_IN && !isVetoed) btn.querySelector('.tactic-badge').textContent = getTacticBadge(s, ALL_IN);
+      btn.disabled = tacticsDisabled || isTacticSpent(s, btn.dataset.tactic);
+      if (btn.dataset.tactic === ALL_IN) btn.querySelector('.tactic-badge').textContent = getTacticBadge(s, ALL_IN);
     });
 
     const tacSummaryEl = document.getElementById('activeTacticSummary');

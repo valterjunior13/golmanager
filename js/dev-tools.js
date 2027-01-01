@@ -4,7 +4,7 @@
    - Ativação discreta: ?dev=1, window.toggleDevMode() ou 5 cliques no BUILD_INFO.
    - Zero overhead quando desligado (sem DOM e sem requestAnimationFrame).
    - Snapshot/Restaurar de segurança, Perf & runDiagnostics(50), Calculadora
-     Analítica de Probabilidades, Disparadores de Carreira/Calendário e Visor.
+     Analítica de Probabilidades, Atalhos do Jogo/Calendário e Visor.
    ========================================================================== */
 
 import { STORIES } from './gazette-stories-texts.js';
@@ -13,8 +13,7 @@ import {
   DIV_NAMES,
   DIV_SHORT,
   TACTICS_ORDER,
-  TACTICS_CONFIG,
-  CAREER_CONFIG
+  TACTICS_CONFIG
 } from './config.js';
 import { BUILD_INFO } from './build-info.js';
 import {
@@ -22,33 +21,13 @@ import {
   getClubBadges,
   inspectMatchProbabilities,
   executeCurrentDate,
-  getDateTag,
-  isMatchDate,
+  skipWeeksWithoutGames,
   usesWeekCalendar,
   createLiveMatchSession
 } from './engine.js';
-import { buildSeasonGoals } from './board-goals.js';
 import { getStateStorageStats } from './state.js';
 import { trainClub } from './attributes.js';
-import {
-  ensureCareerState,
-  isPureMode,
-  formatCash,
-  addCardToHand,
-  triggerMilestoneEvent,
-  triggerStoryNow,
-  triggerNextChapter,
-  discardPendingEvent,
-  buildBoardHearing,
-  generateJobOffersAfterFiring,
-  processCareerAfterDate,
-  getCareerMatchModifiers,
-  getDivEconomy
-} from './career.js';
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
-import { moveCash } from './finance.js';
-import { SPONSOR_BRANDS, renderSponsorLogo } from './sponsor-logos.js';
-import { NOVELA_IDS, SURPRISE_IDS, getStoryName } from './career-stories.js';
 import {
   COMMENTATOR_ORDER,
   COMMENTATOR_STYLES,
@@ -92,9 +71,8 @@ const DEV_SNAPSHOT_KEY = 'golmanager_dev_snapshot_v1';
 const devState = {
   enabled: false,
   collapsed: false,
-  goalShift: 0,
   textIdx: -1,        // último texto aberto em "Textos da Página 4"
-  activeTab: 'perf', // 'perf' | 'calc' | 'career' | 'visor' | 'visual'
+  activeTab: 'perf', // 'perf' | 'calc' | 'game' | 'visor' | 'visual'
   badgeIdx: -1,       // último clube aberto em "Perfil c/ Selo"
   fpsMonitorOn: false,
   fpsCurrent: null,
@@ -114,8 +92,8 @@ const devState = {
     tacticSide: 'home',
     tacticId: 'equilibrado',
     fatigue: 0,
-    homeCareerDelta: 0,
-    awayCareerDelta: 0,
+    homeDelta: 0,
+    awayDelta: 0,
     useCurrentForm: true
   },
   // Estado da bancada do Visor
@@ -433,7 +411,7 @@ function renderPerfTabHtml(state) {
           <div><strong>Build / Save:</strong> ${escapeHtml(BUILD_INFO.version)} • saveVersion = ${state.saveVersion} • Pico ${r.peakJsonKB} KB</div>
           <div><strong>Casa/Fora (10k):</strong> ${r.stats.homeWinPct.toFixed(1)}% / ${r.stats.drawPct.toFixed(1)}% / ${r.stats.awayWinPct.toFixed(1)}%</div>
           <div><strong>Neutro (40k):</strong> Δ ${r.stats.neutralDiffPct.toFixed(2)}% • <strong>Pênaltis (5k):</strong> ${r.visorStats.conversionPct.toFixed(1)}%</div>
-          <div><strong>Carreira:</strong> ${r.careerStats.ok ? `OK (~${r.careerStats.careerKB} KB)` : 'FALHOU'} • <strong>Ícones:</strong> ${r.iconsChecked}</div>
+          <div><strong>Ícones:</strong> ${r.iconsChecked}</div>
           <div><strong>Força A–D:</strong> [${r.initialAvgStr.join('/')}] → [${r.finalAvgStr.join('/')}]</div>
         </div>
         ${r.errors.length > 0 ? `
@@ -544,8 +522,8 @@ function renderCalcTabHtml(state) {
     tacticSide: cfg.tacticSide,
     tacticId: cfg.tacticId,
     fatigue: cfg.fatigue,
-    homeCareerDelta: cfg.homeCareerDelta,
-    awayCareerDelta: cfg.awayCareerDelta
+    homeCareerDelta: cfg.homeDelta,
+    awayCareerDelta: cfg.awayDelta
   });
 
   const tacticOpts = TACTICS_ORDER.map(tid =>
@@ -600,12 +578,12 @@ function renderCalcTabHtml(state) {
           <input type="range" min="0" max="100" step="5" value="${cfg.fatigue}" data-dev-calc="fatigue" />
         </div>
         <div class="dev-field">
-          <label>Carreira ${escapeHtml(clubH.abbr)} (${fmtSigned(cfg.homeCareerDelta)})</label>
-          <input type="range" min="-4.5" max="4.5" step="0.5" value="${cfg.homeCareerDelta}" data-dev-calc="homeCareerDelta" />
+          <label>Força extra ${escapeHtml(clubH.abbr)} (${fmtSigned(cfg.homeDelta)})</label>
+          <input type="range" min="-4.5" max="4.5" step="0.5" value="${cfg.homeDelta}" data-dev-calc="homeDelta" />
         </div>
         <div class="dev-field">
-          <label>Carreira ${escapeHtml(clubA.abbr)} (${fmtSigned(cfg.awayCareerDelta)})</label>
-          <input type="range" min="-4.5" max="4.5" step="0.5" value="${cfg.awayCareerDelta}" data-dev-calc="awayCareerDelta" />
+          <label>Força extra ${escapeHtml(clubA.abbr)} (${fmtSigned(cfg.awayDelta)})</label>
+          <input type="range" min="-4.5" max="4.5" step="0.5" value="${cfg.awayDelta}" data-dev-calc="awayDelta" />
         </div>
       </div>
     </div>
@@ -636,7 +614,7 @@ function renderCalcTabHtml(state) {
             <tr><td class="left">Força Base</td><td>${res.home.baseStr}</td><td>${res.away.baseStr}</td><td>${fmtSigned(res.diff.baseStr)}</td></tr>
             <tr><td class="left">Fase Recente (5J)</td><td>${fmtSigned(res.home.formBonus)}</td><td>${fmtSigned(res.away.formBonus)}</td><td>${fmtSigned(Number((res.home.formBonus - res.away.formBonus).toFixed(2)))}</td></tr>
             <tr><td class="left">Mando de Campo</td><td>${fmtSigned(res.home.homeAdvantage)}</td><td>0</td><td>${fmtSigned(res.home.homeAdvantage)}</td></tr>
-            <tr><td class="left">Delta Carreira</td><td>${fmtSigned(res.home.careerDelta)}</td><td>${fmtSigned(res.away.careerDelta)}</td><td>${fmtSigned(Number((res.home.careerDelta - res.away.careerDelta).toFixed(2)))}</td></tr>
+            <tr><td class="left">Força extra</td><td>${fmtSigned(res.home.careerDelta)}</td><td>${fmtSigned(res.away.careerDelta)}</td><td>${fmtSigned(Number((res.home.careerDelta - res.away.careerDelta).toFixed(2)))}</td></tr>
             <tr><td class="left"><strong>Força Efetiva</strong></td><td><strong>${res.home.effectiveStr}</strong></td><td><strong>${res.away.effectiveStr}</strong></td><td><strong>${fmtSigned(res.diff.effectiveStr)}</strong></td></tr>
             <tr><td class="left">Mult. Tática/Fadiga</td><td>×${res.home.tacticMult}</td><td>×${res.away.tacticMult}</td><td>—</td></tr>
             <tr><td class="left"><strong>λ Gols Esperados</strong></td><td><strong>${res.home.finalLambda}</strong></td><td><strong>${res.away.finalLambda}</strong></td><td><strong>${fmtSigned(res.diff.lambda)}</strong></td></tr>
@@ -682,97 +660,10 @@ function refreshCalcWhileDragging() {
   body.append(...newResults);
 }
 
-function renderCareerTabHtml(state) {
-  const club = state.followedClubId != null ? getClubById(state, state.followedClubId) : null;
-  const career = ensureCareerState(state);
-
-  if (!club || !career) {
-    return '<div class="dev-section">Escolha um clube primeiro para usar os disparadores de Carreira.</div>';
-  }
-
-  const storyOptions = [['Novelas', NOVELA_IDS], ['Surpresas', SURPRISE_IDS]].map(([label, ids]) =>
-    `<optgroup label="${label}">${ids.map(id => `<option value="${id}">${escapeHtml(getStoryName(id))}</option>`).join('')}</optgroup>`
-  ).join('');
-  const cardOptions = Object.values(CAREER_CONFIG.cardsCatalog).map(c =>
-    `<option value="${c.id}">${escapeHtml(c.name)} (${c.badge})</option>`
-  ).join('');
-
-  const careerToolsHtml = `
+function renderGameTabHtml() {
+  return `
     <div class="dev-section">
-      <div class="dev-section-title">
-        <span>Estado Atual — ${escapeHtml(club.name)}</span>
-        <span class="num">${state.year} • ${state.dateIndex < state.calendar.length ? getDateTag(state, state.dateIndex) : 'Encerrada'}</span>
-      </div>
-      <div style="display:flex; align-items:center; gap:8px; font-size:11.5px;">
-        ${renderCrest(club, 26)}
-        <div>
-          <div>Confiança: <strong class="num">${career.boardTrust}/100</strong> • Moral: <strong class="num">${career.morale > 0 ? '+' + career.morale : career.morale}</strong></div>
-          <div>Caixa: <strong class="num">${formatCash(career.cash)}</strong> • Cartas: <strong class="num">${career.cards.length}/${CAREER_CONFIG.maxCardsInHand}</strong></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="dev-section">
-      <div class="dev-section-title"><span>Caixa, Confiança &amp; Moral</span></div>
-      <div class="dev-btn-grid">
-        <button type="button" class="btn" data-dev-action="career-cash" data-delta="500">+R$ 500k</button>
-        <button type="button" class="btn" data-dev-action="career-cash" data-delta="2000">+R$ 2 mi</button>
-        <button type="button" class="btn" data-dev-action="career-cash" data-delta="-500">-R$ 500k</button>
-        <button type="button" class="btn btn-danger" data-dev-action="career-cash-neg">Caixa -R$ 300k</button>
-        <button type="button" class="btn" data-dev-action="career-cash-full" title="Seis vezes o caixa inicial da série: a folha pede aumento">Cofre Cheio</button>
-        <button type="button" class="btn" data-dev-action="career-wallet">Bolso +R$ 500 mil</button>
-      </div>
-      <div class="dev-btn-grid">
-        <button type="button" class="btn" data-dev-action="career-trust" data-delta="15">Conf +15</button>
-        <button type="button" class="btn" data-dev-action="career-trust" data-delta="-15">Conf -15</button>
-        <button type="button" class="btn btn-danger" data-dev-action="career-trust-set" data-val="15">Crise (15)</button>
-        <button type="button" class="btn" data-dev-action="career-morale" data-delta="5">Moral +5</button>
-        <button type="button" class="btn" data-dev-action="career-morale" data-delta="-5">Moral -5</button>
-      </div>
-    </div>
-
-    <div class="dev-section">
-      <div class="dev-section-title"><span>Injetar Carta na Mão</span></div>
-      <div style="display:flex; gap:6px;">
-        <select class="dev-select" id="devCardSelect" style="flex:1;">${cardOptions}</select>
-        <button type="button" class="btn btn-primary btn-sm" data-dev-action="career-add-card">+ Carta</button>
-      </div>
-      <div class="dev-btn-grid">
-        <button type="button" class="btn" data-dev-action="career-clear-cards">Limpar Mão</button>
-      </div>
-    </div>
-
-    <div class="dev-section">
-      <div class="dev-section-title"><span>Disparar Eventos, Audiência &amp; Demissão</span></div>
-      <div class="dev-btn-grid">
-        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="preseason">Evento Pré-Temp.</button>
-        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="midseason">Evento Virada</button>
-        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="final_stretch">Evento Reta Final</button>
-        <button type="button" class="btn" data-dev-action="trigger-event" data-milestone="gala">Discurso da Gala</button>
-        <button type="button" class="btn" data-dev-action="shift-goals">Trocar Metas Extras</button>
-        <button type="button" class="btn btn-gold" data-dev-action="trigger-hearing">Forçar Audiência</button>
-        <button type="button" class="btn btn-danger" data-dev-action="trigger-fired">Forçar Demissão (3 Propostas)</button>
-      </div>
-    </div>
-
-    <div class="dev-section">
-      <div class="dev-section-title"><span>Novelas &amp; Surpresas</span></div>
-      <div style="display:flex; gap:6px;">
-        <select class="dev-select" id="devStorySelect" style="flex:1;">${storyOptions}</select>
-        <button type="button" class="btn btn-primary btn-sm" data-dev-action="trigger-story">Abrir</button>
-      </div>
-      <div class="dev-btn-grid">
-        <button type="button" class="btn" data-dev-action="next-chapter" data-run="good" title="No capítulo 3, vale como 3 vitórias e 6 gols">Próx. Capítulo (campo bom)</button>
-        <button type="button" class="btn" data-dev-action="next-chapter" data-run="bad" title="No capítulo 3, vale como 3 derrotas e nenhum gol">Próx. Capítulo (campo ruim)</button>
-      </div>
-    </div>
-
-    `;
-  const pureNotice = '<div class="dev-section">Modo Só Futebol ligado: os disparadores de Carreira voltam no modo Completo, pelo Menu Inicial.</div>';
-
-  return `${isPureMode(state) ? pureNotice : careerToolsHtml}
-    <div class="dev-section">
-      <div class="dev-section-title"><span>Saltos Rápidos no Calendário</span></div>
+      <div class="dev-section-title"><span>Atalhos do Jogo &amp; Calendário</span></div>
       <div class="dev-btn-grid">
         <button type="button" class="btn" data-dev-action="open-gazette" title="Abre a edição atual, sem fechar o painel">Abrir Jogada!</button>
         <button type="button" class="btn" data-dev-action="next-gazette-text" title="Cada clique mostra a próxima entrevista e a próxima parte das histórias, sem mudar o save">Textos da Página 4 (próximo)</button>
@@ -786,11 +677,9 @@ function renderCareerTabHtml(state) {
         <button type="button" class="btn" data-dev-action="open-prematch-clash" title="O próximo adversário passa a ter as mesmas camisas do seu clube neste save">Pré-Jogo com Camisas Iguais</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="cup_final">Ir p/ Final da Copa</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="supercup">Ir p/ Supercopa</button>
-        <button type="button" class="btn" data-dev-action="jump-cal" data-target="special">Próx. Semana sem Jogo</button>
-        <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="review">Ir p/ Reunião de Fim de Ano</button>
         <button type="button" class="btn btn-primary" data-dev-action="jump-cal" data-target="end_season">Encerrar Temporada</button>
       </div>
-      <div style="font-size:10.5px; color:var(--text-muted);">Simula datas intermediárias com auto-resolve seguro para testar finais, resumos e viradas.</div>
+      <div style="font-size:10.5px; color:var(--text-muted);">Simula datas intermediárias para testar finais, resumos e viradas.</div>
     </div>`;
 }
 
@@ -928,11 +817,6 @@ function renderVisualTabHtml(state) {
     </div>
 
     <div class="dev-section">
-      <div class="dev-section-title"><span>Logos dos Patrocinadores (${SPONSOR_BRANDS.length})</span></div>
-      <div class="dev-btn-grid">${SPONSOR_BRANDS.map(name => `<span title="${escapeHtml(name)}">${renderSponsorLogo(name, 48)}</span>`).join('')}</div>
-    </div>
-
-    <div class="dev-section">
       <div class="dev-section-title">
         <span>Estrelas: Procedural vs. customSvg (3× Série A)</span>
       </div>
@@ -957,7 +841,7 @@ function renderVisualTabHtml(state) {
         <div class="dev-field">
           <label>Estilo do Escudo</label>
           <select class="dev-select" data-dev-visual="crestStyle">
-            <option value="" ${!vis.crestStyle ? 'selected' : ''}>O de Configurações</option>
+            <option value="" ${!vis.crestStyle ? 'selected' : ''}>O das Opções</option>
             <option value="pixel" ${vis.crestStyle === 'pixel' ? 'selected' : ''}>Pixel 16-bit</option>
             <option value="chunky" ${vis.crestStyle === 'chunky' ? 'selected' : ''}>Pixel Grosso</option>
             <option value="relief" ${vis.crestStyle === 'relief' ? 'selected' : ''}>Relevo Arcade</option>
@@ -1061,7 +945,7 @@ function renderDevTools() {
   let tabBodyHtml = '';
   if (devState.activeTab === 'perf') tabBodyHtml = renderPerfTabHtml(state);
   else if (devState.activeTab === 'calc') tabBodyHtml = renderCalcTabHtml(state);
-  else if (devState.activeTab === 'career') tabBodyHtml = renderCareerTabHtml(state);
+  else if (devState.activeTab === 'game') tabBodyHtml = renderGameTabHtml();
   else if (devState.activeTab === 'visor') tabBodyHtml = renderVisorTabHtml(state);
   else if (devState.activeTab === 'visual') tabBodyHtml = renderVisualTabHtml(state);
 
@@ -1092,7 +976,7 @@ function renderDevTools() {
       <div class="dev-tabs">
         <button type="button" class="dev-tab ${devState.activeTab === 'perf' ? 'active' : ''}" data-dev-tab="perf">Perf/QA</button>
         <button type="button" class="dev-tab ${devState.activeTab === 'calc' ? 'active' : ''}" data-dev-tab="calc">Probab.</button>
-        <button type="button" class="dev-tab ${devState.activeTab === 'career' ? 'active' : ''}" data-dev-tab="career">Carreira</button>
+        <button type="button" class="dev-tab ${devState.activeTab === 'game' ? 'active' : ''}" data-dev-tab="game">Jogo</button>
         <button type="button" class="dev-tab ${devState.activeTab === 'visor' ? 'active' : ''}" data-dev-tab="visor">Visor</button>
         <button type="button" class="dev-tab ${devState.activeTab === 'visual' ? 'active' : ''}" data-dev-tab="visual">Visual</button>
       </div>
@@ -1148,12 +1032,6 @@ function jumpCalendarTo(target) {
   } else if (target === 'supercup') {
     const idx = cal.findIndex(d => d.type === 'supercup');
     targetIndex = idx >= 0 ? idx : cal.length;
-  } else if (target === 'special') {
-    // Se já está numa, vai para a seguinte
-    targetIndex = cal.findIndex((d, i) => i > st.dateIndex && !isMatchDate(d));
-  } else if (target === 'review') {
-    const idx = cal.findIndex(d => d.special === 'balanco');
-    targetIndex = idx >= 0 ? idx : cal.length;
   } else if (target === 'end_season') {
     targetIndex = cal.length;
   }
@@ -1167,13 +1045,11 @@ function jumpCalendarTo(target) {
   let count = 0;
   const t0 = performance.now();
   while (st.dateIndex < targetIndex && st.dateIndex < cal.length) {
-    const mods = getCareerMatchModifiers(st, st.followedClubId);
-    const dateRes = executeCurrentDate(st, null, mods);
-    // Na chegada, a decisão ou a oferta de cartas fica para o jogador
-    processCareerAfterDate(st, dateRes, { autoResolve: st.dateIndex < targetIndex });
+    const dateRes = executeCurrentDate(st);
     if (dateRes.type !== 'special') lastPlayedRes = dateRes;
     count += 1;
   }
+  skipWeeksWithoutGames(st);
   recordDevPerfMetric('sim', performance.now() - t0);
 
   if (lastPlayedRes) {
@@ -1196,10 +1072,6 @@ function loadNextClubMatchIntoCalc() {
       devState.calc.awayId = info.awayId;
       devState.calc.isNeutral = Boolean(info.isNeutral);
       devState.calc.tacticSide = info.userSide || 'home';
-      const mods = getCareerMatchModifiers(st, st.followedClubId);
-      const delta = mods ? mods.strDelta : 0;
-      devState.calc.homeCareerDelta = info.userSide === 'home' ? delta : 0;
-      devState.calc.awayCareerDelta = info.userSide === 'away' ? delta : 0;
       renderDevTools();
       return;
     }
@@ -1285,163 +1157,6 @@ function bindDevListeners() {
         loadNextClubMatchIntoCalc();
         break;
 
-      case 'career-cash': {
-        const career = ensureCareerState(st);
-        if (!career) break;
-        moveCash(st, Number(actBtn.dataset.delta) > 0 ? 'gain' : 'loss', Number(actBtn.dataset.delta), 'Painel Dev');
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-      }
-
-      case 'career-wallet':
-        ensureCareerState(st).managerStats.wallet += 500;
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-
-      case 'career-cash-full':
-        ensureCareerState(st).cash = getDivEconomy(getClubById(st, st.followedClubId).div).startingCash * 6;
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-
-      case 'career-cash-neg': {
-        const career = ensureCareerState(st);
-        if (!career) break;
-        career.cash = -300;
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-      }
-
-      case 'career-trust': {
-        const career = ensureCareerState(st);
-        if (!career) break;
-        career.boardTrust = Math.max(0, Math.min(100, career.boardTrust + (Number(actBtn.dataset.delta) || 0)));
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-      }
-
-      case 'career-trust-set': {
-        const career = ensureCareerState(st);
-        if (!career) break;
-        career.boardTrust = Number(actBtn.dataset.val) || 15;
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-      }
-
-      case 'career-morale': {
-        const career = ensureCareerState(st);
-        if (!career) break;
-        career.morale = Math.max(-10, Math.min(10, career.morale + (Number(actBtn.dataset.delta) || 0)));
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-      }
-
-      case 'career-add-card': {
-        const career = ensureCareerState(st);
-        const sel = document.getElementById('devCardSelect');
-        if (!career || !sel) break;
-        const res = addCardToHand(career, sel.value);
-        bridge.showToast(res.ok ? `Carta "${res.card.name}" adicionada!` : res.reason, res.ok ? 'card' : 'warning');
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-      }
-
-      case 'career-clear-cards': {
-        const career = ensureCareerState(st);
-        if (!career) break;
-        career.cards = [];
-        career.activeMatchCard = null;
-        bridge.persistAndRender();
-        renderDevTools();
-        break;
-      }
-
-      case 'trigger-event': {
-        if (bridge.isLiveRunning()) {
-          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
-          break;
-        }
-        const career = ensureCareerState(st);
-        const ms = actBtn.dataset.milestone || 'midseason';
-        if (!career) break;
-        discardPendingEvent(career);
-        career.pendingHearing = null;
-        career.firedState = null;
-        career.triggeredMilestones = (career.triggeredMilestones || []).filter(m => m !== ms);
-        const ev = triggerMilestoneEvent(st, ms, { autoResolve: false });
-        if (ev) {
-          bridge.persistAndRender();
-          bridge.openCareerEvent();
-        }
-        break;
-      }
-
-      case 'trigger-story':
-      case 'next-chapter': {
-        if (bridge.isLiveRunning()) {
-          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
-          break;
-        }
-        if (!ensureCareerState(st)) break;
-        const ev = act === 'trigger-story'
-          ? triggerStoryNow(st, document.getElementById('devStorySelect').value)
-          : triggerNextChapter(st, actBtn.dataset.run === 'good');
-        bridge.persistAndRender();
-        if (ev) bridge.openCareerEvent();
-        else bridge.showToast('Nenhuma novela em andamento. Abra uma na lista acima.', 'info');
-        renderDevTools();
-        break;
-      }
-
-      case 'trigger-hearing': {
-        if (bridge.isLiveRunning()) {
-          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
-          break;
-        }
-        const career = ensureCareerState(st);
-        if (!career) break;
-        discardPendingEvent(career);
-        career.firedState = null;
-        career.boardTrust = Math.min(career.boardTrust, 18);
-        career.pendingHearing = buildBoardHearing(st, 'Audiência disparada manualmente pelo Painel Modo Dev.');
-        bridge.persistAndRender();
-        bridge.openBoardHearing();
-        renderDevTools();
-        break;
-      }
-
-      case 'trigger-fired': {
-        if (bridge.isLiveRunning()) {
-          bridge.showToast('Finalize a partida ao vivo primeiro.', 'warning');
-          break;
-        }
-        const career = ensureCareerState(st);
-        const club = getClubById(st, career?.clubId);
-        if (!career || !club) break;
-        discardPendingEvent(career);
-        career.pendingHearing = null;
-        career.firedState = {
-          year: st.year,
-          clubId: club.id,
-          clubName: club.name,
-          seasonsAtClub: career.seasonsAtClub,
-          finalTrust: career.boardTrust,
-          reason: 'Demissão simulada pelo Painel Modo Dev.',
-          offers: generateJobOffersAfterFiring(st, club.id)
-        };
-        bridge.persistAndRender();
-        bridge.openFiredModal();
-        renderDevTools();
-        break;
-      }
-
       case 'open-prematch-clash': {
         const mine = st.followedClubId != null ? getClubById(st, st.followedClubId) : null;
         const next = st.calendar.slice(st.dateIndex).map(d => bridge.findFollowedMatch(d)).find(Boolean);
@@ -1502,13 +1217,6 @@ function bindDevListeners() {
         bridge.openClubProfile(withBadge[devState.badgeIdx].id);
         break;
       }
-
-      case 'shift-goals':
-        devState.goalShift += 1;
-        bridge.getState().career.goals = buildSeasonGoals(bridge.getState(), getClubById(bridge.getState(), bridge.getState().followedClubId), devState.goalShift);
-        bridge.persistAndRender();
-        bridge.showToast('Metas extras trocadas.', 'penalty');
-        break;
 
       case 'open-gazette':
         if (bridge.getState().gazette) bridge.openGazette();

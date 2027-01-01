@@ -234,52 +234,6 @@ export function playPenaltyKickSound(phase = 'kick') {
 }
 
 /**
- * Caixa / Moeda 16-bit (patrocínio, venda de promessa, compra de upgrade).
- */
-export function playCashSound() {
-  const prefs = getPrefs();
-  if (!prefs.soundEnabled) return;
-  playSequence([
-    { f: 987.77, d: 0.07, t: 'square', v: 0.048, at: 0 },
-    { f: 1318.51, d: 0.18, t: 'square', v: 0.052, at: 0.065 }
-  ]);
-}
-
-/**
- * Alerta de Evento de Temporada / Diretoria (sinalização dramática curta).
- */
-export function playEventAlertSound() {
-  const prefs = getPrefs();
-  if (!prefs.soundEnabled) return;
-  playSequence([
-    { f: 587.33, d: 0.08, t: 'square', v: 0.048, at: 0 },
-    { f: 440.0, d: 0.08, t: 'square', v: 0.048, at: 0.09 },
-    { f: 659.25, d: 0.14, t: 'triangle', v: 0.055, at: 0.18 }
-  ]);
-}
-
-/**
- * Martelo do Conselho / Audiência de Demissão (tensão ou veredito).
- */
-export function playGavelSound(survived = false) {
-  const prefs = getPrefs();
-  if (!prefs.soundEnabled) return;
-  if (survived) {
-    playSequence([
-      { f: 220, d: 0.07, t: 'triangle', v: 0.06, at: 0 },
-      { f: 523.25, d: 0.09, t: 'square', v: 0.05, at: 0.09 },
-      { f: 659.25, d: 0.18, t: 'triangle', v: 0.06, at: 0.19 }
-    ]);
-  } else {
-    playSequence([
-      { f: 210, d: 0.08, t: 'sawtooth', v: 0.06, at: 0 },
-      { f: 185, d: 0.09, t: 'sawtooth', v: 0.06, at: 0.11 },
-      { f: 146.83, d: 0.28, t: 'triangle', v: 0.07, at: 0.22 }
-    ]);
-  }
-}
-
-/**
  * Vinheta 16-bit de abertura (só toca se o áudio já estiver liberado pelo navegador).
  */
 export function playIntroJingle() {

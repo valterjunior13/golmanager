@@ -113,7 +113,7 @@ function raiseCard(m, { by, color }) {
   else m.card = card;
 }
 
-/** O expulso pode sair? Cada lado tem o seu limite, e as cartas da carreira diminuem a chance. */
+/** O expulso pode sair? Cada lado tem o seu limite, e o multiplicador da partida muda a chance. */
 function canSendOff(m, side) {
   const { maxReds, redChance } = m.options;
   if (m.reds[side] >= maxReds) return false;

@@ -43,13 +43,13 @@ export const ICON_GROUPS = [
     keys: ['tv', 'laptop', 'radio', 'newspaper', 'search', 'backup']
   },
   {
-    id: 'career',
-    label: 'Modo Carreira (Diretoria)',
+    id: 'club',
+    label: 'Clube & Dinheiro',
     keys: ['briefcase', 'coin', 'card', 'contract', 'upgrade', 'morale', 'handshake']
   },
   {
     id: 'utils',
-    label: 'Utilidades & Oficina',
+    label: 'Utilidades & Editor',
     keys: ['save', 'upload', 'download', 'svg-file', 'shield', 'font', 'crt', 'reset', 'trash', 'dice', 'plus', 'copy', 'check', 'swap', 'info']
   }
 ];

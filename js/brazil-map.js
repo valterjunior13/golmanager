@@ -48,7 +48,7 @@ const STATE_BORDERS_PATH = 'M0 28h1M1 28h1M2 28v1M2 29h1M3 29h1M6 29v1M6 30h1M7 
 
 /**
  * UF do clube, lida do fim do campo cidade ("Santos/SP", "Santos - SP", "Santos (SP)").
- * A cidade é texto livre na Oficina: devolve null quando não há uma UF válida.
+ * A cidade é texto livre no Editor: devolve null quando não há uma UF válida.
  */
 export function getClubUf(club) {
   const match = CITY_UF_PATTERN.exec(String(club?.city || ''));

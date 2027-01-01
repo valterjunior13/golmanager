@@ -221,7 +221,7 @@ function drawSprite(ctx, sprite, cx, top, size) {
   if (sprite) ctx.drawImage(sprite, snap(cx - size.w / 2), snap(top), size.w, size.h);
 }
 
-/** Camisa no telão do pré-jogo: o mesmo desenho da Oficina. */
+/** Camisa no telão do pré-jogo: o mesmo desenho do Editor. */
 export function drawBigShirt(ctx, cx, top, { kit }) {
   const width = BIG_SHIRT.w * PIXEL_SCALE;
   const palette = [...new Set([...kit.c, kit.sl, kit.col, INK].filter(Boolean))];

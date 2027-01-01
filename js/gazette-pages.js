@@ -4,7 +4,6 @@
    estão no save, para o jornal nunca mudar os resultados.
    ========================================================================== */
 
-import { getGoalsProgress } from './board-goals.js';
 import { DIV_NAMES } from './config.js';
 import {
   getClubById,
@@ -15,7 +14,6 @@ import {
   summarizeClubGames
 } from './engine.js';
 import {
-  BACKSTAGE_NOTES,
   CLUB_REPORTS,
   CLUB_REST_REPORTS,
   HOME_AWAY_NOTES,
@@ -24,7 +22,6 @@ import {
   countPoints,
   pickInTurn
 } from './gazette-texts.js';
-import { getStoryProgress } from './story-planner.js';
 
 /** Até este número de jogos da Copa, os clubes aparecem pelo nome inteiro. */
 const MAX_FULL_NAME_MATCHES = 8;
@@ -322,13 +319,3 @@ export function getHomeAwayBox(state, club) {
   return { tag: 'Em casa e fora', title, text, lines };
 }
 
-/** Quadro do modo Completo: humor da Diretoria, metas do ano e novela em andamento. */
-export function getBackstageBox(state) {
-  const { boardTrust } = state.career;
-  const mood = boardTrust >= 70 ? 'happy' : boardTrust >= 45 ? 'calm' : boardTrust >= 25 ? 'tense' : 'crisis';
-  const [title, text] = pickInTurn(BACKSTAGE_NOTES[mood], state.gazette.editionNumber);
-  const mark = { met: 'Cumprida', missed: 'Perdida' };
-  const goals = getGoalsProgress(state).map(({ label, progress, status }) => `${label} (${(mark[status] ?? progress).toLowerCase()})`);
-  const story = getStoryProgress(state.career);
-  return { tag: 'Bastidores', title, text, lines: goals, footer: story };
-}

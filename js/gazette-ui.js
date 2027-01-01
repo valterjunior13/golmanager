@@ -9,7 +9,6 @@ import { renderCrest } from './crests.js';
 import { escapeHtml, renderIcon, renderTextWithIcons } from './icons.js';
 import { getClubById } from './engine.js';
 import {
-  getBackstageBox,
   getClubCampaign,
   getClubReport,
   getGazetteResults,
@@ -559,7 +558,7 @@ function renderClubPage(state) {
         <p class="gz-legend">C: em casa • F: fora • N: campo neutro</p>
       </div>
       <aside class="gz-corneta">${renderNextGameHtml(getNextGame(state, club))}</aside>
-      <aside class="gz-corneta is-light">${renderClubBoxHtml(state.pureMode ? getHomeAwayBox(state, club) : getBackstageBox(state))}</aside>
+      <aside class="gz-corneta is-light">${renderClubBoxHtml(getHomeAwayBox(state, club))}</aside>
     </section>`;
 }
 
