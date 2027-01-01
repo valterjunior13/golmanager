@@ -20,6 +20,7 @@ import {
   resolveSerieACupGroups,
   skipWeeksWithoutGames
 } from './engine.js';
+import { pickFinance } from './finance.js';
 import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
@@ -849,13 +850,21 @@ export function migrateState(raw) {
     delete migrated.career;
     delete migrated.pureMode;
     version = 22;
+    migrated.saveVersion = 22;
+  }
+
+  // Migração v22 -> v23 (Sprint 24.1 — v1.49.0: dinheiro dos clubes que o jogador comanda, em finance)
+  if (version < 23) {
+    // Nada a converter: o clube começa com o caixa inicial da série na próxima data
+    version = 23;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
   // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
-    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, nature, ...c }) => ({
+    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, nature, finance, ...c }) => ({
       ...c,
+      ...pickFinance({ finance }),
       ...pickClubNature({ nature }),
       attrs: normalizeAttributes({ ...c, ...pickClubNature({ nature }) }),
       ...pickTacticUse({ tacticUse }),

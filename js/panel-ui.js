@@ -17,6 +17,8 @@ import {
   summarizeClubGames,
   usesWeekCalendar
 } from './engine.js';
+import { getFinance } from './finance.js';
+import { renderCash, renderSigned } from './finance-ui.js';
 import { renderGazetteCoverCard } from './gazette-ui.js';
 import { escapeHtml, renderIcon, renderTextWithIcons, renderTrophyIcon } from './icons.js';
 import { findFollowedMatchOnDate, renderCrowdLines } from './match-ui.js';
@@ -48,6 +50,7 @@ const TOP_ITEMS = [
   {
     label: 'Seu time', icon: 'shield', menu: 'team', items: [
       { label: 'Perfil do clube', icon: 'star', action: 'open-club-modal', isOwnClub: true, needsClub: true },
+      { label: 'Finanças', icon: 'coin', section: 'finance', needsClub: true },
       { label: 'Trocar de clube', icon: 'swap', action: 'open-club-selector' }
     ]
   },
@@ -116,6 +119,15 @@ function getCupStatus(state, club) {
   return lostAt === state.cup.stages.at(-1).name ? 'Vice-campeão' : `Eliminado (${lostAt.replace(' de Final', '')})`;
 }
 
+/** Caixa do clube e o saldo da última data, que abrem as Finanças. */
+function renderCashButton(club) {
+  const { cash, last } = getFinance(club);
+  return `
+    <button type="button" class="panel-cash" data-action="open-section" data-section="finance" title="Abrir Finanças" ${isLiveRunning() ? 'disabled' : ''}>
+      ${last ? `<small title="Saldo da última data">${renderSigned(last)}</small>` : ''}${renderCash(cash)}
+    </button>`;
+}
+
 function renderClubCard(state, club) {
   const { v, e, d, gp, gc } = summarizeClubGames(getClubSeasonGames(state, club.id), club.id);
   return `
@@ -128,6 +140,7 @@ function renderClubCard(state, club) {
         <div><dt>Fase na liga</dt><dd>${renderFormDots(state, club.id)}</dd></div>
         <div><dt>No ano</dt><dd class="num">${v}V ${e}E ${d}D, gols ${gp}-${gc}</dd></div>
         <div><dt>${renderTrophyIcon('cup', 14)} Copa</dt><dd>${getCupStatus(state, club)}</dd></div>
+        <div><dt>Caixa</dt><dd>${renderCashButton(club)}</dd></div>
       </dl>
     </section>`;
 }

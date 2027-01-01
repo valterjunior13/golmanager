@@ -22,6 +22,13 @@ export const MANUAL_TOPICS = [
     subtitle: 'Visor retrô em Canvas, 5 posturas táticas, pênaltis cobrança a cobrança e 3 emissoras.'
   },
   {
+    id: 'money',
+    icon: 'coin',
+    shortLabel: 'Dinheiro',
+    title: 'Dinheiro do Clube',
+    subtitle: 'De onde vem o caixa, para onde ele vai e o que muda a renda.'
+  },
+  {
     id: 'cup',
     icon: 'trophy-cup',
     shortLabel: 'Copa & Supercopa',
@@ -108,6 +115,22 @@ function renderTopicBody(topicId) {
             <li><strong>Dicas veladas &amp; Anomalias:</strong> a cabine comenta quando seu time se expõe demais ou estoura o fôlego — e quando uma postura improvável funciona, o feito vira <strong>manchete no Jogada!</strong>.</li>
             <li><strong>Jogada! em páginas:</strong> troque de página pelas abas ou pelas setas <code>←</code> e <code>→</code>. A página de tabelas traz as quatro séries e todos os resultados da rodada ou da fase da Copa. A do seu clube traz a matéria do jogo, a campanha, os últimos jogos e o próximo adversário. A Boca do Túnel traz entrevistas, histórias em capítulos de outros clubes, com o final decidido em campo, e o humor da redação, só para ler: nada ali muda o jogo.</li>
             <li><strong>3 Emissoras em Opções:</strong> <strong>${renderIcon('tv', { size: 14 })} Rede Blob</strong> (clássica), <strong>${renderIcon('laptop', { size: 14 })} JoséTV</strong> (irreverente) e <strong>${renderIcon('radio', { size: 14 })} Transatlântica 100,3</strong> (rádio acelerada). As frases de cada uma se revezam de um jogo para o outro.</li>
+          </ul>
+        </div>
+      `;
+
+    case 'money':
+      return `
+        <div class="manual-section">
+          <h4>${renderIcon('coin', { size: 15 })} O caixa do clube</h4>
+          <p>O caixa aparece no cartão do seu clube, no Painel. Clique nele, ou em <strong>Seu time &rsaquo; Finanças</strong>, para ver o livro do ano. Cada série paga e cobra conforme o tamanho dela: a B, metade da A; a C, um quarto; a D, 13%.</p>
+          <ul class="manual-list">
+            <li><strong>Cota de TV e patrocínio:</strong> um valor fixo por rodada da liga, sem contrato para escolher.</li>
+            <li><strong>Bilheteria:</strong> só em casa, conforme a lotação. Time em boa fase enche o estádio e rende mais. Jogo de Copa rende 30% a mais, e campo neutro, metade.</li>
+            <li><strong>Prêmios:</strong> cada fase vencida da Copa, com o mesmo valor em todas as séries, e a colocação final na liga.</li>
+            <li><strong>Folha:</strong> é o único gasto fixo. Sai em toda rodada da liga e acompanha a força do time.</li>
+            <li><strong>No vermelho:</strong> ninguém é demitido e nada é tirado do time, mas não dá para gastar até o caixa voltar a ficar positivo.</li>
+            <li><strong>Trocar de clube:</strong> cada clube que você comanda tem o próprio caixa, que fica guardado se você sair e voltar.</li>
           </ul>
         </div>
       `;

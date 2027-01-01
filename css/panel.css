@@ -363,6 +363,7 @@
 @media (min-width: 901px) and (max-height: 830px) {
   /* Notebook baixo: o resto da aba Time cabe sem rolar, e a campanha continua no Perfil e no Jogada! */
   .panel-campaign { display: none; }
+  .panel-attribute .radar { max-width: 196px; }
 }
 @media (max-width: 1180px) {
   .top-items { gap: 2px; }

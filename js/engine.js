@@ -20,6 +20,7 @@ import {
 } from './config.js';
 import { ALL_IN, getAllInEffect, isAllInSpent, updateAllIn } from './all-in.js';
 import { startClubYear, trainClub } from './attributes.js';
+import { closeFinanceYear, openDate, settleDate } from './finance.js';
 import {
   getCounterBonus, getGritGap, getPenaltyChance, getSideTraits, getTacticFatigue, getTraitGaps, getTraits
 } from './match-traits.js';
@@ -1523,6 +1524,14 @@ function prepareSupercup(state) {
  */
 export function executeCurrentDate(state, precomputedResults = null, careerMods = null) {
   if (state.dateIndex >= state.calendar.length) return null;
+  // A torcida, e com ela a bilheteria, depende da tabela de antes dos jogos
+  const opening = openDate(state);
+  const result = playCurrentDate(state, precomputedResults, careerMods);
+  settleDate(state, opening);
+  return result;
+}
+
+function playCurrentDate(state, precomputedResults, careerMods) {
   const dateObj = state.calendar[state.dateIndex];
 
   if (!isMatchDate(dateObj)) {
@@ -1899,6 +1908,7 @@ export function advanceToNextSeason(state) {
     ));
   }
 
+  closeFinanceYear(state);
   state.year += 1;
   state.dateIndex = 0;
   state.gazette = null;

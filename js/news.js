@@ -5,17 +5,17 @@
 
 export const NEWS = [
   {
+    version: '1.49',
+    lines: [
+      'O clube tem caixa: cota por rodada, bilheteria conforme a lotação, prêmios e folha',
+      'Finanças, no menu Seu time ou no caixa do Painel, mostra o ano mês a mês'
+    ]
+  },
+  {
     version: '1.48',
     lines: [
       'A torcida tem som: murmúrio durante o jogo e reação a gols, sustos e cartões',
       'Quanto mais gente no estádio, mais alto; há chave própria em Opções'
-    ]
-  },
-  {
-    version: '1.47',
-    lines: [
-      'O painel, o Dia de jogo e o pré-jogo mostram a lotação de cada torcida e o motivo',
-      'As três emissoras comentam o público antes do apito'
     ]
   }
 ];

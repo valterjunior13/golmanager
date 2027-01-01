@@ -102,6 +102,7 @@ import { findMissingGlyphs } from './visor-ground.js';
 import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { isSeatTaken } from './visor-crowd.js';
 import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.js';
+import { FINANCE_RULES, getFinance, getPayroll, sumCashMonths } from './finance.js';
 import { splitName } from './visor-letters.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
@@ -1429,6 +1430,7 @@ function validateSections(errors) {
     cup: [{ cupView: null }, { cupView: 'prelim', cupPrelimStage: 2 }, { cupView: 'final' }],
     clubs: ['pos', 'str', ...ATTRIBUTES.map(({ key }) => key)].map((clubsSort, i) => ({ clubsSort, clubsDiv: i % 2 ? 'all' : '0', clubsSearch: '' })),
     champions: [{}],
+    finance: [{}],
     ranking: ['national', 'allTime', 'serieA', 'cup'].map(rankingMode => ({ rankingMode, rankingDivFilter: 'all', rankingSearch: '' })),
     charts: [{ chartDiv: 0 }, { chartDiv: 3, mapDiv: 3 }]
   };
@@ -1463,6 +1465,46 @@ function validateSections(errors) {
   } finally {
     Object.assign(uiState, before);
   }
+}
+
+/** O dinheiro fecha em toda data, só existe no clube do jogador e sobrevive à virada e ao save. */
+function validateFinance(errors) {
+  const fail = msg => errors.push(`[Dinheiro] ${msg}`);
+  for (const clubId of [0, 25, 50, 79]) {
+    const st = createNewUniverse(null, { needsClubSelection: false });
+    const club = getClubById(st, clubId);
+    st.followedClubId = clubId;
+    for (let year = 0; year < 2; year++) {
+      const start = getFinance(club).cash;
+      if (year === 0 && start !== Math.round(FINANCE_RULES.startCash * FINANCE_RULES.divScale[club.div])) fail(`caixa inicial errado no clube ${clubId}.`);
+      while (st.dateIndex < st.calendar.length) {
+        const date = st.calendar[st.dateIndex];
+        const before = getFinance(club).cash;
+        const payroll = getPayroll(club);
+        executeCurrentDate(st);
+        const { cash, last, book } = getFinance(club);
+        const { byKind, net } = sumCashMonths(book);
+        if (!Number.isInteger(cash) || cash - start !== net) fail(`o livro não fecha na data ${st.dateIndex} de ${st.year}, clube ${clubId}.`);
+        if (isMatchDate(date) && cash !== before && cash - before !== last) fail(`o saldo da última data está errado na data ${st.dateIndex}, clube ${clubId}.`);
+        if (date.type === 'league' && payroll <= 0) fail(`folha vazia no clube ${clubId}.`);
+        if ((byKind.payroll ?? 0) > 0 || (byKind.gate ?? 0) < 0 || (byKind.prize ?? 0) < 0) fail(`lançamento com o sinal trocado, clube ${clubId}.`);
+      }
+      const { byKind } = sumCashMonths(getFinance(club).book);
+      if (!byKind.share || !byKind.gate || !byKind.prize || !byKind.payroll) fail(`faltou um tipo de lançamento em ${st.year}, clube ${clubId}.`);
+      const { cash } = getFinance(club);
+      advanceToNextSeason(st);
+      const next = getFinance(club);
+      if (next.cash !== cash || next.years[0].cash !== cash || sumCashMonths(next.book).net !== 0) fail(`a virada mexeu no caixa do clube ${clubId}.`);
+    }
+    if (st.clubs.some(({ id, finance }) => finance && id !== clubId)) fail('um clube do computador ganhou caixa.');
+    const saved = JSON.stringify(club.finance);
+    if (JSON.stringify(getClubById(migrateState(JSON.parse(JSON.stringify(st))), clubId).finance) !== saved) fail('o save mudou o dinheiro.');
+  }
+  const old = createNewUniverse(null, { needsClubSelection: false });
+  Object.assign(old, { saveVersion: 22, followedClubId: 3 });
+  old.clubs[3].finance = { cash: 'muito' };
+  const back = migrateState(old);
+  if (back.saveVersion !== CURRENT_SAVE_VERSION || back.clubs[3].finance) fail('save da versão 22 não abriu limpo.');
 }
 
 /** A TV é uma preferência: as cinco valem, e um valor estranho volta para a tela larga. */
@@ -2349,6 +2391,7 @@ export function runDiagnostics(seasons = 50) {
   validateTvChoice(errors);
   validatePanel(errors);
   validateSections(errors);
+  validateFinance(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;
