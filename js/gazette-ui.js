@@ -321,7 +321,7 @@ function getCoverStories(state) {
 }
 
 function renderClubLink(club, content) {
-  return `<span class="clickable" data-action="open-club-modal" data-club-id="${club.id}">${content}</span>`;
+  return `<span class="clickable" role="button" tabindex="0" data-action="open-club-modal" data-club-id="${club.id}">${content}</span>`;
 }
 
 function renderScorersHtml(state, headline) {

@@ -52,8 +52,6 @@ export const uiState = {
   selectorDivFilter: '0',     // '0' | '1' | '2' | '3' | 'all'
   selectorSelectedId: null,
   selectorHoverId: null,
-  selectorIsInitial: false,
-  modalLocked: false,
   pendingClubImport: null,
   legacyBannerDismissed: false,
   theme: 'light',

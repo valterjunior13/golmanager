@@ -142,9 +142,9 @@ function renderTopicBody(topicId) {
             <li><code>1</code> a <code>5</code> — Trocar postura tática em tempo real na Tela de Partida.</li>
             <li><code>Espaço</code> — Começar a partida no pré-jogo, pausar / retomar ou iniciar o 2º tempo no intervalo.</li>
             <li><code>←</code> e <code>→</code> — Navegar entre datas na <em>Central da Rodada</em> ou entre rodadas em <em>Tabelas (A–D)</em>.</li>
-            <li><code>S</code> — Simular rodada rapidamente (fora de modais e partidas ao vivo).</li>
+            <li><code>S</code> — Simular rodada rapidamente (fora de janelas e partidas ao vivo).</li>
             <li><code>L</code> — Abrir o pré-jogo / Tela de Partida na data atual.</li>
-            <li><code>Esc</code> — Fechar modal aberto (exceto a seleção inicial do clube).</li>
+            <li><code>Esc</code> — Fechar a janela de cima e voltar à anterior (exceto na escolha do primeiro clube).</li>
           </ul>
         </div>
       `;

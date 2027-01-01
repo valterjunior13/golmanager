@@ -106,15 +106,25 @@ import {
   stopLiveTimer,
   openClubModal,
   setProfileGamesFilter,
+  isChoosingFirstClub,
   openClubSelectorModal,
   openManualModal,
   openGazetteModal,
   openSeasonSummaryModal,
   openTitleCelebrationModal,
   openImportClubModal,
-  openSettingsModal,
-  closeModal
+  openSettingsModal
 } from './ui.js';
+import {
+  canDismissWindow,
+  closeAllWindows,
+  closeTopWindow,
+  isAnyWindowOpen,
+  isOutsideWindow,
+  isTopWindow,
+  keepTabInside,
+  onWindowsChange
+} from './windows.js';
 import { getAdjacentGazettePage } from './gazette-ui.js';
 
 const ACTIVE_MATCH_KEY = 'golmanager_active_match_v1';
@@ -289,7 +299,7 @@ function setActiveScreen(screenName) {
 function showStartMenu() {
   clearSplashTimers();
   destroyMatchVisor();
-  closeModal();
+  closeAllWindows();
   setActiveScreen('menu');
   renderStartMenu(state);
 }
@@ -299,14 +309,8 @@ function enterGameApp(options = {}) {
   setActiveScreen('app');
   renderApp(state);
 
-  const missingClub = state.followedClubId === null || !getClubById(state, state.followedClubId);
-  if (options.highlightClubId != null) {
-    openClubSelectorModal(state, {
-      isInitialSetup: Boolean(state.needsClubSelection || missingClub),
-      highlightClubId: options.highlightClubId
-    });
-  } else if (state.needsClubSelection || missingClub) {
-    openClubSelectorModal(state, { isInitialSetup: true });
+  if (options.highlightClubId != null || isChoosingFirstClub(state)) {
+    openClubSelectorModal(state, { highlightClubId: options.highlightClubId });
   }
 }
 
@@ -334,10 +338,7 @@ function skipSplashToMenu() {
   showStartMenu();
 }
 
-function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
-  const modalBox = document.getElementById('modalBox');
-  const prevScrollTop = modalBox ? modalBox.scrollTop : 0;
-
+function refreshActiveSurfaceAfterPrefChange() {
   if (uiState.screen === 'menu') {
     renderStartMenu(state);
   } else if (uiState.screen === 'app' && uiState.live?.isPreMatch) {
@@ -351,11 +352,7 @@ function refreshActiveSurfaceAfterPrefChange(reopenSettings = false) {
     }
   }
 
-  if (reopenSettings) {
-    openSettingsModal(state);
-    const updatedBox = document.getElementById('modalBox');
-    if (updatedBox) updatedBox.scrollTop = prevScrollTop;
-  }
+  if (isTopWindow('settings')) openSettingsModal(state);
 }
 
 /* ==========================================================================
@@ -483,7 +480,7 @@ function resetUiToUniverse(nextState) {
   uiState.chartClubId = state.clubs[0]?.id ?? 0;
   uiState.legacyBannerDismissed = false;
   syncTableRoundToLatest(state);
-  closeModal();
+  closeAllWindows();
 }
 
 function resetUiToFreshUniverse(nextState, highlightClubId = null) {
@@ -491,9 +488,7 @@ function resetUiToFreshUniverse(nextState, highlightClubId = null) {
   setActiveScreen('app');
   persistAndRender();
 
-  if (state.needsClubSelection || state.followedClubId === null) {
-    openClubSelectorModal(state, { isInitialSetup: true, highlightClubId });
-  }
+  if (isChoosingFirstClub(state)) openClubSelectorModal(state, { highlightClubId });
 }
 
 /* ==========================================================================
@@ -977,6 +972,30 @@ function leavePreMatch() {
   window.scrollTo(0, 0);
 }
 
+function setLivePaused(live, isPaused) {
+  live.paused = isPaused;
+  if (live.matchSession?.inPenalties) {
+    if (isPaused) clearPenaltyTimers();
+    else runNextPenaltyKick();
+  }
+  syncVisorMatchState(live);
+  saveActiveMatchSnapshot();
+  updateLiveView(state);
+}
+
+/** Janela aberta segura a partida. Ao fechar, só volta a andar o que a janela parou. */
+function holdMatchForWindows(isOpen) {
+  const { live } = uiState;
+  if (!live || live.completed || live.isPreMatch) return;
+  if (isOpen && !live.paused) {
+    live.isHeldByWindow = true;
+    setLivePaused(live, true);
+  } else if (!isOpen && live.isHeldByWindow) {
+    live.isHeldByWindow = false;
+    setLivePaused(live, false);
+  }
+}
+
 function toggleLivePause() {
   const live = uiState.live;
   if (!live || live.completed) return;
@@ -986,33 +1005,15 @@ function toggleLivePause() {
   }
   matchVisorCtrl?.stopClip();
 
-  if (live.matchSession?.inPenalties) {
-    live.paused = !live.paused;
-    playClickSound();
-    if (live.paused) {
-      clearPenaltyTimers();
-    } else {
-      runNextPenaltyKick();
-    }
-    syncVisorMatchState(live);
-    saveActiveMatchSnapshot();
-    updateLiveView(state);
-    return;
-  }
-
   if (live.isHalftime) {
     live.isHalftime = false;
-    live.paused = false;
     live.field.startSecondHalf();
     playWhistleSound();
-  } else {
-    live.paused = !live.paused;
-    playClickSound();
+    setLivePaused(live, false);
+    return;
   }
-
-  syncVisorMatchState(live);
-  saveActiveMatchSnapshot();
-  updateLiveView(state);
+  playClickSound();
+  setLivePaused(live, !live.paused);
 }
 
 function applyLiveTacticChange(tacticId) {
@@ -1139,14 +1140,12 @@ function applyImportedSave(imported) {
   uiState.chartSelectedIds = [];
   uiState.legacyBannerDismissed = false;
   syncUiWithFollowedClub(state, true);
-  closeModal();
+  closeAllWindows();
   setActiveScreen('app');
   persistAndRender();
   playConfirmSound();
   showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`, 'backup');
-  if (state.followedClubId === null || !getClubById(state, state.followedClubId)) {
-    openClubSelectorModal(state, { isInitialSetup: true });
-  }
+  if (isChoosingFirstClub(state)) openClubSelectorModal(state);
 }
 
 function handleImportFile(file) {
@@ -1245,7 +1244,6 @@ function finalizeClubFocusUi(club) {
   uiState.tableDiv = club.div;
   uiState.chartDiv = club.div;
   uiState.chartClubId = club.id;
-  uiState.selectorIsInitial = false;
 }
 
 /** Assume um clube: a escolha do começo ou uma troca no meio do campeonato. */
@@ -1257,23 +1255,18 @@ function requestClubSelection(rawClubId) {
   state.followedClubId = club.id;
   skipWeeksWithoutGames(state);
   finalizeClubFocusUi(club);
-  closeModal();
+  closeAllWindows();
   setActiveScreen('app');
   persistAndRender();
   playConfirmSound();
   showToast(`Comandando ${club.name}! Bom jogo.`, 'star-full');
 }
 
-/**
- * Fecha o modal por ação do jogador. Se a escolha inicial de clube ainda está
- * pendente (ex.: abriu o Manual no meio dela), volta para a tela de seleção.
- */
-function dismissModal() {
+/** Fecha a janela de cima por ação do jogador. A escolha do primeiro clube não fecha. */
+function dismissWindow() {
+  if (!canDismissWindow()) return;
   playCancelSound();
-  closeModal();
-  if (uiState.screen === 'app' && state.needsClubSelection) {
-    openClubSelectorModal(state, { isInitialSetup: true, highlightClubId: uiState.selectorSelectedId });
-  }
+  closeTopWindow();
 }
 
 function stepCentralDate(delta) {
@@ -1309,10 +1302,11 @@ function setupEventListeners() {
   };
   document.addEventListener('pointerdown', unlockOnce, { passive: true });
   document.addEventListener('keydown', unlockOnce);
+  onWindowsChange(holdMatchForWindows);
 
   document.addEventListener('click', evt => {
-    if (evt.target && evt.target.id === 'modalBackdrop') {
-      if (!uiState.selectorIsInitial && !uiState.modalLocked) dismissModal();
+    if (isOutsideWindow(evt.target)) {
+      dismissWindow();
       return;
     }
 
@@ -1376,8 +1370,7 @@ function setupEventListeners() {
         const next = updatePref(key, val);
         syncUiWithPrefs(next);
         playClickSound();
-        const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
-        refreshActiveSurfaceAfterPrefChange(modalOpen);
+        refreshActiveSurfaceAfterPrefChange();
 
         if (key === 'commentatorStyle' && COMMENTATOR_STYLES[next.commentatorStyle]) {
           const ch = COMMENTATOR_STYLES[next.commentatorStyle];
@@ -1409,8 +1402,7 @@ function setupEventListeners() {
         } else {
           playClickSound();
         }
-        const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
-        refreshActiveSurfaceAfterPrefChange(modalOpen);
+        refreshActiveSurfaceAfterPrefChange();
 
         if (key === 'scanlines') {
           showToast(next.scanlines ? 'Scanlines CRT ativadas' : 'Scanlines CRT desativadas', 'crt');
@@ -1423,8 +1415,7 @@ function setupEventListeners() {
         syncUiWithPrefs(next);
         unlockAudio();
         playConfirmSound();
-        const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
-        refreshActiveSurfaceAfterPrefChange(modalOpen);
+        refreshActiveSurfaceAfterPrefChange();
         showToast('Padrões restaurados: Dia de Jogo • Híbrida SNES • Escudos 16-bit!', 'reset');
         break;
       }
@@ -1499,14 +1490,12 @@ function setupEventListeners() {
         const titleKey = target.dataset.titleKey || 'serieA';
         const competitionName = target.dataset.compName || 'Campeonato Nacional';
         const year = Number(target.dataset.year) || state.year;
-        const returnToSummary = target.dataset.returnSummary === 'true';
         playTitleFanfare();
         openTitleCelebrationModal(state, {
           clubId,
           titleKey,
           competitionName,
-          year,
-          returnToSummary
+          year
         });
         break;
       }
@@ -1650,7 +1639,7 @@ function setupEventListeners() {
           uiState.live = null;
         }
         if (!uiState.live) {
-          closeModal();
+          closeAllWindows();
           advanceToNextSeason(state);
           skipWeeksWithoutGames(state);
           uiState.centralDateIndex = null;
@@ -1672,7 +1661,7 @@ function setupEventListeners() {
         }
         if (!uiState.live) {
           const count = Number(target.dataset.count) || 5;
-          closeModal();
+          closeAllWindows();
           setActiveScreen('app');
           for (let i = 0; i < count; i++) {
             simulateRestOfSeason();
@@ -1692,10 +1681,9 @@ function setupEventListeners() {
       }
 
       /* --------------------------------------------------------------------
-         NAVEGAÇÃO, FILTROS & MODAIS GERAIS
+         NAVEGAÇÃO, FILTROS & JANELAS
          -------------------------------------------------------------------- */
       case 'open-manual':
-        uiState.selectorIsInitial = false;
         playClickSound();
         openManualModal(target.dataset.topic || 'overview');
         break;
@@ -1718,7 +1706,7 @@ function setupEventListeners() {
         const club = getClubById(state, Number(target.dataset.clubId));
         if (!club || !canSwitchTab()) break;
         uiState.tableDiv = club.div;
-        closeModal();
+        closeAllWindows();
         switchToTab('tables');
         break;
       }
@@ -1732,7 +1720,7 @@ function setupEventListeners() {
         );
         uiState.cupView = lastStage >= 3 ? 'final' : 'prelim';
         uiState.cupPrelimStage = Math.min(2, lastStage);
-        closeModal();
+        closeAllWindows();
         switchToTab('cup');
         break;
       }
@@ -1886,7 +1874,7 @@ function setupEventListeners() {
           break;
         }
         playClickSound();
-        openClubSelectorModal(state, { isInitialSetup: false });
+        openClubSelectorModal(state);
         break;
 
       case 'open-settings':
@@ -1899,8 +1887,7 @@ function setupEventListeners() {
         break;
 
       case 'close-modal':
-        if (uiState.modalLocked || uiState.selectorIsInitial) break;
-        dismissModal();
+        dismissWindow();
         break;
 
       case 'follow-club':
@@ -1947,7 +1934,7 @@ function setupEventListeners() {
           break;
         }
         uiState.pendingClubImport = null;
-        closeModal();
+        closeAllWindows();
         setActiveScreen('app');
         persistAndRender();
         playConfirmSound();
@@ -2012,17 +1999,25 @@ function setupEventListeners() {
       return;
     }
 
-    if (evt.key === 'Escape' && !uiState.selectorIsInitial && !uiState.modalLocked) {
-      const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
-      if (modalOpen) dismissModal();
+    if (evt.key === 'Escape') {
+      dismissWindow();
+      return;
+    }
+    if (evt.key === 'Tab') {
+      keepTabInside(evt);
+      return;
+    }
+    // Nomes de clubes que não são botões de verdade, mas abrem o Perfil
+    if ((evt.key === 'Enter' || evt.code === 'Space') && evt.target.matches?.('span[role="button"][data-action]')) {
+      evt.preventDefault();
+      evt.target.click();
       return;
     }
 
     const activeTag = document.activeElement?.tagName;
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
 
-    const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
-    if (modalOpen && document.querySelector('.gazette-paper') && !evt.ctrlKey && !evt.metaKey && !evt.altKey) {
+    if (isTopWindow('gazette') && !evt.ctrlKey && !evt.metaKey && !evt.altKey) {
       const delta = { ArrowLeft: -1, ArrowRight: 1 }[evt.key];
       const page = delta && getAdjacentGazettePage(state, uiState.gazettePage, delta);
       if (page) {
@@ -2031,7 +2026,7 @@ function setupEventListeners() {
       }
       return;
     }
-    if (modalOpen || uiState.screen !== 'app') return;
+    if (isAnyWindowOpen() || uiState.screen !== 'app') return;
 
     if (uiState.live && uiState.live.isMatchScreen && !uiState.live.completed) {
       if (!uiState.live.matchSession?.inPenalties && evt.key >= '1' && evt.key <= '5') {
@@ -2227,7 +2222,7 @@ initDevTools({
     state = structuredClone(snapState);
     uiState.centralDateIndex = null;
     syncUiWithFollowedClub(state, false);
-    closeModal();
+    closeAllWindows();
     persistAndRender();
   },
   persistAndRender,
@@ -2258,7 +2253,11 @@ initDevTools({
     if (findFollowedMatchOnDate(state, state.calendar[state.dateIndex])) startWatchLive();
     else showToast('Nenhum jogo do seu clube disponível nesta data.', 'info');
   },
-  openClubProfile: clubId => openClubModal(state, clubId),
+  // Sempre um perfil novo, para mostrar o que o painel acabou de mudar
+  openClubProfile: clubId => {
+    if (canDismissWindow()) closeAllWindows();
+    openClubModal(state, clubId);
+  },
   openGazette: () => openGazetteModal(state),
   // Mostra outros textos na página 4 sem mudar a edição guardada
   previewGazette: texts => openGazetteModal({ ...state, gazette: { ...state.gazette, ...texts } }, 'tunnel'),

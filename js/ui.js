@@ -23,6 +23,7 @@ import {
 } from './icons.js';
 import { renderManualModalHtml } from './manuals.js';
 import { NEWS } from './news.js';
+import { getTopWindowBox, openWindow, replaceContent, returnToWindow } from './windows.js';
 import { getClubNature, getShownAttributes } from './attributes.js';
 import { RIVAL_STYLES } from './rival-brain.js';
 import {
@@ -350,7 +351,7 @@ export function openGazetteModal(state, pageId = 'front') {
   const html = buildGazetteModalHtml(state, pageId);
   if (!html) return;
   uiState.gazettePage = pageId;
-  openModal(html, { wide: true, gazette: true });
+  openWindow('gazette', html, { title: 'Jogada!', isWide: true, boxClass: 'modal-gazette' });
 }
 
 /* ==========================================================================
@@ -363,10 +364,9 @@ export function openTitleCelebrationModal(state, config = {}) {
   const titleKey = config.titleKey || 'serieA';
   const competitionName = config.competitionName || 'Campeonato Nacional';
   const year = config.year || state.year;
-  const returnToSummary = Boolean(config.returnToSummary);
   const isUserClub = state.followedClubId === club.id;
 
-  openModal(`
+  openWindow('celebration', `
     <div class="title-celebration-wrap">
       <div class="modal-header" style="margin-bottom:0;">
         <div>
@@ -396,13 +396,10 @@ export function openTitleCelebrationModal(state, config = {}) {
       </div>
 
       <div class="title-celebration-footer">
-        ${returnToSummary
-          ? `<button type="button" class="btn" data-action="open-season-summary">${renderIcon('flag', { size: 16 })} Voltar ao Resumo de ${year}</button>`
-          : ''}
         <button type="button" class="btn btn-primary" data-action="close-modal">${renderIcon('check', { size: 16 })} Fechar Festa</button>
       </div>
     </div>
-  `, { wide: true });
+  `, { title: 'Festa do Campeão', isWide: true, onClose: destroyCelebrationController });
 
   const canvas = document.getElementById('titleCelebrationCanvas');
   if (canvas) {
@@ -534,7 +531,6 @@ export function openSeasonSummaryModal(state) {
             data-title-key="${item.key}"
             data-comp-name="${escapeHtml(item.compName)}"
             data-year="${state.year}"
-            data-return-summary="true"
             title="Assistir comemoração pixel-art de ${escapeHtml(item.club.name)}"
           >${renderIcon('spark', { size: 12 })} Festa</button>` : ''}
       </div>
@@ -564,7 +560,7 @@ export function openSeasonSummaryModal(state) {
       </div>`;
   }).join('');
 
-  openModal(`
+  openWindow('season-summary', `
     <div class="season-summary-wrap">
       <div class="modal-header" style="margin-bottom:0;">
         <div>
@@ -601,7 +597,7 @@ export function openSeasonSummaryModal(state) {
         <button type="button" class="btn btn-gold" data-action="next-season">${renderIcon('play', { size: 16 })} Iniciar Temporada ${state.year + 1}</button>
       </div>
     </div>
-  `, { wide: true });
+  `, { title: `Resumo de ${state.year}`, isWide: true });
 }
 
 /* ==========================================================================
@@ -1653,35 +1649,10 @@ function renderHistoryTab(state) {
 }
 
 /* ==========================================================================
-   MODAIS BASE, MANUAL, CARREIRA E PERFIL DO CLUBE
+   MANUAL E PERFIL DO CLUBE
    ========================================================================== */
-export function openModal(html, options = {}) {
-  destroyCelebrationController();
-  const backdrop = document.getElementById('modalBackdrop');
-  const box = document.getElementById('modalBox');
-  if (!backdrop || !box) return;
-  uiState.modalLocked = Boolean(options.locked);
-  box.classList.toggle('modal-wide', Boolean(options.wide));
-  box.classList.toggle('modal-gazette', Boolean(options.gazette));
-  box.innerHTML = html;
-  backdrop.classList.remove('hidden');
-  box.scrollTop = 0;
-}
-
-export function closeModal() {
-  destroyCelebrationController();
-  uiState.modalLocked = false;
-  const backdrop = document.getElementById('modalBackdrop');
-  const box = document.getElementById('modalBox');
-  if (box) {
-    box.classList.remove('modal-wide');
-    box.classList.remove('modal-gazette');
-  }
-  if (backdrop) backdrop.classList.add('hidden');
-}
-
 export function openManualModal(topicId = 'overview') {
-  openModal(renderManualModalHtml(topicId), { wide: true });
+  openWindow('manual', renderManualModalHtml(topicId), { title: 'Manual', isWide: true });
 }
 
 const COMPETITIONS = [
@@ -1736,7 +1707,7 @@ function renderClubGameRowHtml(state, clubId, { kind, label, match }) {
   return `
     <div class="${rowClass}">
       ${labelHtml}<span class="season-game-venue">${venue}</span>
-      <span class="season-game-club clickable" data-action="open-club-modal" data-club-id="${opponent.id}" title="${escapeHtml(opponent.name)}">
+      <span class="season-game-club clickable" role="button" tabindex="0" data-action="open-club-modal" data-club-id="${opponent.id}" title="${escapeHtml(opponent.name)}">
         ${renderCrest(opponent, 18)}<span class="club-link">${escapeHtml(opponent.name)}</span>
       </span>
       <span class="season-game-score num">${scoreHtml}</span>${resultHtml}
@@ -1803,9 +1774,9 @@ function renderClubSeasonHtml(state, club) {
 /** Troca o filtro de jogos do Perfil sem redesenhar a janela, para não perder a rolagem. */
 export function setProfileGamesFilter(state, clubId, filter) {
   uiState.profileGamesFilter = filter;
-  const section = document.getElementById('clubSeasonSection');
+  const section = getTopWindowBox()?.querySelector('.club-season');
   const club = getClubById(state, clubId);
-  if (section && club) section.innerHTML = renderClubSeasonHtml(state, club);
+  if (section && club) replaceContent(section, renderClubSeasonHtml(state, club));
 }
 
 /** Os cinco atributos do clube no Perfil; o risco na barra marca a força, que é a média deles. */
@@ -1829,9 +1800,11 @@ function renderClubAttributesHtml(club) {
     </section>`;
 }
 
+/** Um perfil por clube: se o dele já está na pilha, volta a ele. */
 export function openClubModal(state, clubId) {
   const club = getClubById(state, clubId);
-  if (!club) return;
+  const windowId = `club-${clubId}`;
+  if (!club || returnToWindow(windowId)) return;
   uiState.profileGamesFilter = 'all';
 
   const ranking = getNationalRanking(state);
@@ -1848,7 +1821,7 @@ export function openClubModal(state, clubId) {
       <td>${escapeHtml(h.cup)}</td>
     </tr>`).join('');
 
-  openModal(`
+  openWindow(windowId, `
     <div class="modal-header">
       <div style="display:flex; align-items:center; gap:12px;">
         ${renderCrest(club, 46)}
@@ -1882,7 +1855,7 @@ export function openClubModal(state, clubId) {
 
     ${renderClubAttributesHtml(club)}
 
-    <section class="club-season" id="clubSeasonSection">${renderClubSeasonHtml(state, club)}</section>
+    <section class="club-season">${renderClubSeasonHtml(state, club)}</section>
 
     <h3 class="card-title club-history-title">Temporadas anteriores</h3>
     <div class="table-wrap">
@@ -1902,7 +1875,7 @@ export function openClubModal(state, clubId) {
         </tbody>
       </table>
     </div>
-  `);
+  `, { title: club.name });
 }
 
 /* ==========================================================================
@@ -1983,6 +1956,11 @@ function getFilteredPickerClubs(state) {
     .sort((a, b) => (a.div !== b.div ? a.div - b.div : b.str - a.str || a.name.localeCompare(b.name, 'pt-BR')));
 }
 
+/** Sem clube, o jogo não começa: a escolha não pode ser fechada. */
+export function isChoosingFirstClub(state) {
+  return Boolean(state.needsClubSelection) || !getClubById(state, state.followedClubId);
+}
+
 function renderClubDossierHtml(state, displayClubId) {
   const displayClub = getClubById(state, displayClubId) || state.clubs[0];
   if (!displayClub) return '';
@@ -1992,7 +1970,7 @@ function renderClubDossierHtml(state, displayClubId) {
 
   const info = getClubDossierProfile(state, displayClub);
   const hasCustomSvg = Boolean(displayClub.crest && displayClub.crest.customSvg);
-  const confirmBtnHtml = uiState.selectorIsInitial
+  const confirmBtnHtml = isChoosingFirstClub(state)
     ? `${renderIcon('goal', { size: 17 })} Começar com ${escapeHtml(selectedClub.name)}`
     : `${renderIcon('star-full', { size: 17 })} Comandar ${escapeHtml(selectedClub.name)}`;
   const statusPill = isHoverPreview
@@ -2172,8 +2150,7 @@ export function updateClubSelectorView(state) {
 }
 
 export function openClubSelectorModal(state, options = {}) {
-  const isInitial = Boolean(options.isInitialSetup);
-  uiState.selectorIsInitial = isInitial;
+  const isInitial = isChoosingFirstClub(state);
   uiState.selectorSearch = '';
   uiState.selectorHoverId = null;
 
@@ -2206,7 +2183,7 @@ export function openClubSelectorModal(state, options = {}) {
     ? 'Passe o mouse para ver detalhes, clique 1× para fixar seu clube e confirme no botão (ou 2× para começar direto).'
     : 'Passe o mouse para comparar, clique 1× para selecionar ou 2× para assumir o comando direto.';
 
-  openModal(`
+  openWindow('club-selector', `
     <div class="modal-header">
       <div>
         <h3>${headerTitle}</h3>
@@ -2237,7 +2214,7 @@ export function openClubSelectorModal(state, options = {}) {
         ${renderClubDossierHtml(state, uiState.selectorSelectedId)}
       </aside>
     </div>
-  `, { wide: true });
+  `, { title: 'Escolha de Clube', isWide: true, isLocked: isInitial });
 }
 
 /* ==========================================================================
@@ -2324,7 +2301,7 @@ export function openSettingsModal(state) {
       <span class="settings-choice-desc">${escapeHtml(tv.desc)}</span>
     </button>`).join('');
 
-  openModal(`
+  openWindow('settings', `
     <div class="modal-header">
       <h3>${renderIcon('settings', { size: 19 })} Opções</h3>
       <div class="modal-header-actions">
@@ -2451,7 +2428,7 @@ export function openSettingsModal(state) {
     <div style="background:var(--bg-card); border:1.5px solid var(--border); border-radius:4px; padding:11px; font-size:12px; color:var(--text-muted);">
       <strong>Diagnóstico do Motor (F12):</strong> Abra o Console do navegador e execute <code>runDiagnostics(50)</code> (ou ative o Painel Modo Dev via <code>?dev=1</code> / <code>toggleDevMode()</code>) para validar 50 temporadas completas, ícones, visor pixel-art, pênaltis, táticas e calibração.
     </div>
-  `, { wide: true });
+  `, { title: 'Opções', isWide: true, keepScroll: true });
 }
 
 /**
@@ -2505,7 +2482,7 @@ export function openImportClubModal(state, clubData) {
   const replaceDiv = findMatchingClub(state, clubData)?.div ?? targetDiv;
   const hasCustomSvg = Boolean(clubData.crest && clubData.crest.customSvg);
 
-  openModal(`
+  openWindow('import-club', `
     <div class="modal-header">
       <h3>${renderIcon('upload', { size: 18 })} Colocar Clube Importado na Liga</h3>
       <button type="button" class="modal-close" data-action="close-modal">✕</button>
@@ -2545,7 +2522,7 @@ export function openImportClubModal(state, clubData) {
       buttonText: 'Atualizar no Save Atual',
       extraHtml: renderStrengthChoiceHtml()
     })}
-  `);
+  `, { title: 'Clube Importado' });
 
   document.getElementById('importClubSlot-replace')?.addEventListener('change', refreshStrengthChoice);
   initStrengthChoice(() => readSelectedClub(state, 'importClubSlot-replace'), clubData, state);

@@ -1056,11 +1056,11 @@ function setupEvents() {
   });
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      closeStudioManualModal();
-      closeSendToGameModal();
-      closeExportModal();
-    }
+    if (e.key !== 'Escape') return;
+    // Só a janela de cima: o Manual pode estar aberto sobre o envio
+    const closers = { manualModal: closeStudioManualModal, sendGameModal: closeSendToGameModal, exportModal: closeExportModal };
+    const topId = Object.keys(closers).find(id => !document.getElementById(id)?.classList.contains('hidden'));
+    closers[topId]?.();
   });
 
   // Preview background & stars
