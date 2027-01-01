@@ -5,17 +5,17 @@
 
 export const NEWS = [
   {
+    version: '1.51',
+    lines: [
+      'Os outros clubes também negociam: três trocas por série em cada janela',
+      'As notícias do mercado saem na capa do Jogada!, e a lista completa fica no Mercado'
+    ]
+  },
+  {
     version: '1.50',
     lines: [
       'Mercado de reforços: escolha o que o time precisa e contrate uma Aposta, um Titular ou um Craque',
       'Duas janelas por ano, no começo e no meio, com dois negócios em cada; também dá para vender'
-    ]
-  },
-  {
-    version: '1.49',
-    lines: [
-      'O clube tem caixa: cota por rodada, bilheteria conforme a lotação, prêmios e folha',
-      'Finanças, no menu Seu time ou no caixa do Painel, mostra o ano mês a mês'
     ]
   }
 ];

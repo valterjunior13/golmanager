@@ -92,7 +92,7 @@ import { renderPanelHtml, renderTopbarHtml } from './panel-ui.js';
 import { SECTION_IDS, renderSectionHtml } from './sections.js';
 import { getLeaguePosition } from './standings-ui.js';
 import { uiState } from './ui-state.js';
-import { getClubReport, getGazetteResults, getGazetteTables, getNextGame } from './gazette-pages.js';
+import { getClubReport, getGazetteResults, getGazetteTables, getMarketNews, getNextGame } from './gazette-pages.js';
 import { buildTunnel, getTunnelPage } from './gazette-tunnel.js';
 import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
@@ -104,6 +104,7 @@ import { isSeatTaken } from './visor-crowd.js';
 import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.js';
 import { FINANCE_RULES, getFinance, getPayroll, moveCash, sumCashMonths } from './finance.js';
 import { buyPlayer, getBuyBlock, getDealsLeft, getMarketWindow, getPrice, getSaleBlock, getSalePrice, MARKET_RULES, ROLES, sellPlayer, TIERS } from './market.js';
+import { CLUB_MARKET } from './club-market.js';
 import { splitName } from './visor-letters.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
@@ -127,7 +128,6 @@ import {
   getClubBadges,
   getClubSeasonGames,
   summarizeClubGames,
-  compareClubRanking,
   simulateMatchResult,
   simulatePenalties,
   createLiveMatchSession,
@@ -1569,6 +1569,37 @@ function validateMarket(errors) {
   });
 }
 
+/** Os clubes do computador negociam nas duas janelas, sem mexer na média da série nem no clube do jogador. */
+function validateClubMarket(errors) {
+  const fail = msg => errors.push(`[Mercado dos clubes] ${msg}`);
+  const sum = (st, div) => st.clubs.filter(club => club.div === div).reduce((total, { str }) => total + str, 0);
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 5;
+  const own = getClubById(st, 5);
+  for (let year = 0; year < 3; year++) {
+    skipWeeksWithoutGames(st);
+    if (year > 0 && st.transfers?.key !== `${st.year}-1`) fail(`sem negócios no começo de ${st.year}.`);
+    while (st.dateIndex < st.calendar.length) {
+      const before = { key: st.transfers?.key, str: own.str, sums: [0, 1, 2, 3].map(div => sum(st, div)), all: new Map(st.clubs.map(({ id, str }) => [id, str])) };
+      const result = executeCurrentDate(st);
+      if (st.transfers?.key === before.key) continue;
+      const { key, deals } = st.transfers;
+      if (key !== `${st.year}-2` || result.round !== 18) fail(`a janela ${key} abriu na rodada ${result.round + 1}.`);
+      if (deals.length !== CLUB_MARKET.dealsPerDiv * 4) fail(`${deals.length} negócios na janela ${key}.`);
+      if (own.str !== before.str) fail('o clube do jogador entrou num negócio.');
+      before.sums.forEach((total, div) => { if (Math.abs(sum(st, div) - total) > 1e-6) fail(`a média da série ${div} mudou.`); });
+      if (deals.some(({ buyerId, sellerId }) => getClubById(st, buyerId).str <= before.all.get(buyerId) || getClubById(st, sellerId).str >= before.all.get(sellerId))) fail('um negócio não mudou a força dos dois.');
+      validateClubAttributes(st.clubs, errors, 'depois do mercado dos clubes');
+      const news = getMarketNews(st);
+      if (news.length !== 4 || news.some(({ title, joke }) => /undefined|null/.test(title + joke) || !joke)) fail('notícia do mercado com defeito.');
+      const back = migrateState(JSON.parse(JSON.stringify(st)));
+      if (JSON.stringify(back.transfers) !== JSON.stringify(st.transfers)) fail('o save perdeu os negócios.');
+    }
+    if (getMarketNews(st).length) fail('notícia de mercado com a janela fechada.');
+    advanceToNextSeason(st);
+  }
+}
+
 /** A TV é uma preferência: as cinco valem, e um valor estranho volta para a tela larga. */
 function validateTvChoice(errors) {
   const fail = msg => errors.push(`[Sua TV] ${msg}`);
@@ -2336,7 +2367,8 @@ function validateKnockouts(state, errors, seasonNum) {
           const clubA = getClubById(state, m.awayId);
           if (clubH.div > clubA.div) {
             errors.push(`[Temp ${seasonNum}] Regra de mando da Copa violada (${stage.name}): divisão inferior (${clubH.div}) jogou em casa contra divisão superior (${clubA.div}).`);
-          } else if (clubH.div === clubA.div && compareClubRanking(clubH, clubA) > 0) {
+          // Empate no Ranking é decidido pela força do dia do sorteio, que o mercado pode ter mudado depois
+          } else if (clubH.div === clubA.div && clubH.rankPoints < clubA.rankPoints) {
             errors.push(`[Temp ${seasonNum}] Regra de mando da Copa violada (${stage.name}): pior ranqueado jogou em casa na mesma divisão.`);
           }
         }
@@ -2455,6 +2487,7 @@ export function runDiagnostics(seasons = 50) {
   validateSections(errors);
   validateFinance(errors);
   validateMarket(errors);
+  validateClubMarket(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;

@@ -16,6 +16,7 @@ import {
   getHeadlineScorers,
   getHomeAwayBox,
   getLastGames,
+  getMarketNews,
   getNeighbourTable,
   getNextGame
 } from './gazette-pages.js';
@@ -331,6 +332,17 @@ function renderScorersHtml(state, headline) {
     `<strong>${escapeHtml(club.abbr)}:</strong> ${escapeHtml(goals.map(({ scorer, min }) => `${scorer} ${min}'`).join(', '))}`).join(' • ')}</span>`;
 }
 
+/** Mercado da bola: sai enquanto a janela está aberta. */
+function renderMarketNewsHtml(state) {
+  const news = getMarketNews(state);
+  if (!news.length) return '';
+  return `
+    <section class="gz-market">
+      <h3><span class="gz-tag">Mercado da bola</span></h3>
+      <ul>${news.map(({ buyer, title, joke }) => `<li>${renderClubLink(buyer, renderCrest(buyer, 30))}<p><strong>${escapeHtml(title)}</strong> ${escapeHtml(joke)}</p></li>`).join('')}</ul>
+    </section>`;
+}
+
 function renderFrontPage(state) {
   const { headline, corneta, sponsor } = state.gazette;
   const [home, away] = [headline.homeId, headline.awayId].map(id => (id != null ? getClubById(state, id) : null));
@@ -367,6 +379,8 @@ function renderFrontPage(state) {
     </section>
 
     ${storiesHtml ? `<section class="gz-stories">${storiesHtml}</section>` : ''}
+
+    ${renderMarketNewsHtml(state)}
 
     <section class="gz-bottom">
       ${corneta ? `

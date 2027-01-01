@@ -20,6 +20,7 @@ import {
 } from './config.js';
 import { ALL_IN, getAllInEffect, isAllInSpent, updateAllIn } from './all-in.js';
 import { getShownStrength, startClubYear, trainClub } from './attributes.js';
+import { runClubMarket } from './club-market.js';
 import { closeFinanceYear, openDate, settleDate } from './finance.js';
 import {
   getCounterBonus, getGritGap, getPenaltyChance, getSideTraits, getTacticFatigue, getTraitGaps, getTraits
@@ -1528,7 +1529,19 @@ export function executeCurrentDate(state, precomputedResults = null, careerMods 
   const opening = openDate(state);
   const result = playCurrentDate(state, precomputedResults, careerMods);
   settleDate(state, opening);
+  if (isLastOfHalf(state, opening.date) && openClubMarket(state)) {
+    pushHeadline(state, 'Mercado aberto! Os clubes correm atrás de reforços para o returno.', 'default');
+  }
   return result;
+}
+
+/** A última rodada do primeiro turno abre o mercado do meio do ano. */
+const isLastOfHalf = (state, { type, round }) => type === 'league' && round + 1 === state.leagues[0].rounds.length / 2;
+
+/** Os clubes do computador negociam. Diz se houve negócio. */
+function openClubMarket(state) {
+  runClubMarket(state);
+  return Boolean(state.transfers?.deals.length);
 }
 
 function playCurrentDate(state, precomputedResults, careerMods) {
@@ -1916,6 +1929,7 @@ export function advanceToNextSeason(state) {
     `Nova temporada ${state.year} aberta! ${serieAChamp.name} entra como atual campeão nacional.`
   ];
   initSeasonCompetitions(state);
+  openClubMarket(state);
 }
 
 /* ==========================================================================

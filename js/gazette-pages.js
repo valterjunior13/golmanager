@@ -17,11 +17,14 @@ import {
   CLUB_REPORTS,
   CLUB_REST_REPORTS,
   HOME_AWAY_NOTES,
+  MARKET_JOKES,
+  MARKET_TITLES,
   RIVAL_NOTES,
   countOf,
   countPoints,
   pickInTurn
 } from './gazette-texts.js';
+import { getMarketWindow, ROLES } from './market.js';
 
 /** Até este número de jogos da Copa, os clubes aparecem pelo nome inteiro. */
 const MAX_FULL_NAME_MATCHES = 8;
@@ -319,3 +322,18 @@ export function getHomeAwayBox(state, club) {
   return { tag: 'Em casa e fora', title, text, lines };
 }
 
+const MARKET_NEWS_SHOWN = 4;
+
+/** Notícias do mercado para a capa, só com a janela aberta: as da série do clube do jogador e uma de fora dela. */
+export function getMarketNews(state) {
+  const { isOpen, key } = getMarketWindow(state);
+  if (!isOpen || state.transfers?.key !== key) return [];
+  const { deals } = state.transfers;
+  const ownDiv = getClubById(state, state.followedClubId)?.div ?? 0;
+  const sorted = [...deals.filter(({ div }) => div === ownDiv), ...deals.filter(({ div }) => div !== ownDiv)];
+  return sorted.slice(0, MARKET_NEWS_SHOWN).map(({ buyerId, sellerId, attribute }, i) => {
+    const [buyer, seller] = [buyerId, sellerId].map(id => getClubById(state, id));
+    const jokes = MARKET_JOKES[attribute];
+    return { buyer, title: MARKET_TITLES[i % MARKET_TITLES.length](ROLES[attribute], buyer.name, seller.name), joke: jokes[(state.year + i) % jokes.length] };
+  });
+}

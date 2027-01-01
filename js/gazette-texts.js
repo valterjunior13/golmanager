@@ -186,3 +186,17 @@ export const HOME_AWAY_NOTES = {
     ['O mesmo time, com ou sem vizinhos', 'O mando de campo pediu para não ser citado.']
   ]
 };
+
+/** Notícias do mercado: um título para cada vez, e duas piadas por tipo de jogador, na ordem de ATTRIBUTES. */
+export const MARKET_TITLES = [
+  (role, buyer, seller) => `${buyer} tira um ${role} do ${seller}.`,
+  (role, buyer, seller) => `${seller} perde um ${role} para o ${buyer}.`,
+  (role, buyer, seller) => `Reforço no ${buyer}: chega um ${role} do ${seller}.`
+];
+export const MARKET_JOKES = [
+  ['Prometeu vinte gols. Não disse em quantos anos.', 'A torcida já decorou o nome; a bola, ainda não.'],
+  ['Chegou avisando que canela não é documento.', 'Os atacantes da série mandaram flores.'],
+  ['Corre tanto que a apresentação acabou antes de começar.', 'O GPS do clube pediu férias.'],
+  ['Deu a primeira palestra ainda no estacionamento.', 'Fala pouco, mas o vestiário inteiro escuta.'],
+  ['Sujou o uniforme já na foto da apresentação.', 'Deu carrinho no tapete do aeroporto.']
+];

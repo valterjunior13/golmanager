@@ -20,6 +20,7 @@ import {
   resolveSerieACupGroups,
   skipWeeksWithoutGames
 } from './engine.js';
+import { pickTransfers } from './club-market.js';
 import { pickFinance } from './finance.js';
 import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickTacticUse, setClubStrength } from './attributes.js';
 
@@ -182,6 +183,7 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     leagues: null,
     cup: null,
     supercup: null,
+    transfers: null,
     gazette: null,
     gazetteStories: { current: null, log: [] },
     headlines: [`Bem-vindo ao GolManager! 80 clubes nas Séries A–D prontos para a temporada ${INITIAL_YEAR}.`],
@@ -864,6 +866,13 @@ export function migrateState(raw) {
   if (version < 24) {
     // Nada a converter: pickFinance, logo abaixo, começa a lista vazia
     version = 24;
+    migrated.saveVersion = 24;
+  }
+
+  // Migração v24 -> v25 (Sprint 24.3 — v1.51.0: negócios dos clubes do computador, em transfers)
+  if (version < 25) {
+    // Nada a converter: a próxima janela que abrir já traz os negócios dela
+    version = 25;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
@@ -878,6 +887,7 @@ export function migrateState(raw) {
       crest: sanitizeCrestObject(c.crest),
       ...pickClubKits({ kits })
     }));
+    migrated.transfers = pickTransfers(migrated.transfers, migrated.clubs);
     skipWeeksWithoutGames(migrated);
   }
 

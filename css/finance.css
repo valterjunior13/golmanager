@@ -117,7 +117,14 @@
 .market-sale { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .market-sale > div:last-child { display: flex; flex-direction: column; gap: 5px; flex: none; }
 .panel-facts .panel-link { margin-left: 2px; font-weight: 700; }
+.market-others { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.market-others h4 { padding-bottom: 4px; border-bottom: 2px solid var(--border); font-size: 13.5px; }
+.market-others ul { list-style: none; }
+.market-others li { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.market-others .club-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+.market-others small { font-size: 12.5px; color: var(--text-muted); }
 @media (max-width: 760px) {
+  .market-others { grid-template-columns: minmax(0, 1fr); }
   .market-tiers { grid-template-columns: minmax(0, 1fr); }
   .market-picker { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .market-picker button { grid-column: span 2; }

@@ -298,6 +298,26 @@
   text-underline-offset: 3px;
   color: var(--press-red);
 }
+.gz-market {
+  padding-top: 9px;
+  border-top: 3px solid var(--ink);
+}
+.gz-market ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 22px;
+  margin-top: 7px;
+  list-style: none;
+}
+.gz-market li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gz-market p {
+  font-size: 14px;
+  line-height: 1.45;
+}
 .gz-bottom {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
@@ -833,6 +853,7 @@
   .gz-humor,
   .gz-humor.has-letter,
   .gz-tables,
+  .gz-market ul,
   .gz-stories {
     grid-template-columns: minmax(0, 1fr);
   }

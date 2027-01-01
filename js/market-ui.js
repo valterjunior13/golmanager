@@ -4,14 +4,16 @@
    ========================================================================== */
 
 import { ATTRIBUTES, getShownAttributes, getShownStrength } from './attributes.js';
+import { DIV_NAMES } from './config.js';
+import { renderCrest } from './crests.js';
 import { getClubById } from './engine.js';
 import { formatCash, getFinance, getPayroll } from './finance.js';
 import { renderCash, renderSigned } from './finance-ui.js';
-import { renderIcon } from './icons.js';
+import { escapeHtml, renderIcon } from './icons.js';
 import {
   getBuyBlock, getDealsLeft, getMarketWindow, getPrice, getSaleBlock, getSalePrice, getStrengthChange, MARKET_RULES, ROLES, TIERS
 } from './market.js';
-import { uiState } from './ui-state.js';
+import { clubLinkAttrs, uiState } from './ui-state.js';
 
 const formatPoints = points => `${points > 0 ? '+' : ''}${String(Number(points.toFixed(1))).replace('.', ',')}`;
 const formatRange = ({ min, max }, change = value => value) => `${min ? formatPoints(change(min)) : 'de 0'} a ${formatPoints(change(max))}`;
@@ -84,6 +86,24 @@ function renderOwnDeals({ deals }) {
     </div>`;
 }
 
+/** Os negócios dos clubes do computador, com a série do jogador primeiro. */
+function renderTransfers(state, club) {
+  const { deals = [], key = '' } = state.transfers ?? {};
+  const divs = [...new Set(deals.map(({ div }) => div))].sort((a, b) => (b === club.div) - (a === club.div) || a - b);
+  const link = id => {
+    const other = getClubById(state, id);
+    return `<span class="clickable club-link" ${clubLinkAttrs(other)}>${renderCrest(other, 20)} ${escapeHtml(other.name)}</span>`;
+  };
+  return `
+    <div class="card">
+      <div class="card-header"><div class="card-title">${renderIcon('newspaper', { size: 18 })} Negócios dos outros clubes</div>${deals.length ? `<span>${key.endsWith('1') ? 'Começo' : 'Meio'} de ${key.slice(0, 4)}</span>` : ''}</div>
+      ${deals.length ? `<div class="market-others">${divs.map(div => `
+        <section><h4>${DIV_NAMES[div]}</h4><ul>${deals.filter(deal => deal.div === div).map(({ buyerId, sellerId, attribute }) =>
+          `<li>${link(buyerId)}<small>tirou um ${ROLES[attribute]} do</small>${link(sellerId)}</li>`).join('')}</ul></section>`).join('')}</div>`
+        : '<p class="cash-note">Os outros clubes já entraram em campo com o elenco fechado. Eles voltam a negociar na próxima janela.</p>'}
+    </div>`;
+}
+
 /** Só abre com um clube escolhido (TOP_ITEMS, em js/panel-ui.js). */
 export function renderMarketHtml(state) {
   const club = getClubById(state, state.followedClubId);
@@ -105,5 +125,6 @@ export function renderMarketHtml(state) {
       <p class="cash-note">A força que chega fica no time e se desgasta um pouco a cada virada de ano. Os treinos espalham o ganho pelos outros atributos.</p>
     </div>
     ${renderSale(state, club)}
-    ${renderOwnDeals(finance)}`;
+    ${renderOwnDeals(finance)}
+    ${renderTransfers(state, club)}`;
 }

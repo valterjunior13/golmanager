@@ -145,6 +145,7 @@ function renderTopicBody(topicId) {
             <li><strong>Preço:</strong> sobe 20% a cada ponto de força acima do normal da série, e cai para quem está abaixo.</li>
             <li><strong>Venda:</strong> tira 5 pontos do atributo e paga 60% do preço de um Titular.</li>
             <li><strong>Quanto dura:</strong> o reforço fica no time. A cada virada de ano, a força volta um pouco para o normal da série.</li>
+            <li><strong>Os outros clubes também negociam:</strong> em cada janela, três trocas por série. O que um ganha, o outro perde. A lista fica no Mercado, e as principais saem na capa do Jogada!.</li>
           </ul>
         </div>
       `;
