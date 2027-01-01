@@ -16,7 +16,7 @@ export const BROADCAST_LEVELS = [
   { name: 'TV em cores com chuvisco', iconKey: 'crt', isSquare: true, hasNoise: true, desc: 'As cores chegaram. A antena continua ruim.' },
   { name: 'TV de tubo', iconKey: 'crt', isSquare: true, hasTube: true, desc: 'Imagem firme na tela quadrada, com as linhas e a curva do tubo.' },
   { name: 'TV widescreen', iconKey: 'tv', desc: 'Tela larga: mostra mais do campo, em imagem limpa.' },
-  { name: 'Super Transmissão', iconKey: 'live', desc: 'Cores mais vivas, placar e tempo na tela e luz do time que marca em volta da TV.' }
+  { name: 'Super Transmissão', iconKey: 'live', desc: 'Imagem em alta, replay automático dos gols, placar e números na tela e luz do time que marca em volta da TV.' }
 ];
 
 const { prices } = CAREER_CONFIG.broadcast;

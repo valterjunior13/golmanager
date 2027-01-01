@@ -7,10 +7,15 @@
 
 import { getBestTextColor } from './crests.js';
 import { createCrowd, createFlags, drawCatchers, drawFans, drawPaper, paintFrontSeats } from './visor-crowd.js';
-import { cleanAscii, DEFAULT_SPONSORS } from './visor-draw.js';
-import { BALL_SPINS, getBallArt } from './visor-field.js';
+import { camera, cleanAscii, createArt, DEFAULT_SPONSORS, isFineView, setPixelView, SUPER_DENSITY } from './visor-draw.js';
+import { drawBallArt } from './visor-field.js';
+import { gradeCanvas, noise } from './visor-finish.js';
 import { css, getTextDots, grain, toRgb, VIEW_H } from './visor-ground.js';
 import { penaltyBook } from './visor-sprites.js';
+import { drawStadiumLight } from './visor-super.js';
+import {
+  ditherTone, drawFineBallShadow, drawFineBar, drawWire, getBandTone, getBlade, getPanelGlow, getPanelTone, NET_WIRE, shadeGrass, wearChalk, wearGrass, writePanel
+} from './visor-super-field.js';
 
 const WIDTH = 512;
 const MIDDLE = WIDTH / 2;
@@ -87,22 +92,81 @@ function paintBoards(ctx, sponsors) {
   }
 }
 
+/** Gramado da Super: a mesma grama do campo, gasta na boca do gol e na marca da cal, com a cal lisa por cima. */
+function paintFineGrass(ctx) {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = VIEW_H - GRASS_TOP;
+  const layer = canvas.getContext('2d');
+  const image = layer.createImageData(canvas.width, canvas.height);
+  const spotY = PENALTY_GOAL.line + STEP;
+  const getWear = (x, y) => Math.max(1 - Math.hypot((x - MIDDLE) / 130, (y - PENALTY_GOAL.line - 5) / 17), 1 - Math.hypot((x - MIDDLE) / 46, (y - spotY) / 13), 0);
+  for (let y = GRASS_TOP; y < VIEW_H; y++) {
+    const band = BANDS.findLastIndex(top => y >= top);
+    const inBand = (y - BANDS[band]) / (BANDS[band + 1] - BANDS[band] || 1);
+    const edge = Math.min(1, (y - GRASS_TOP + 1) / 12);
+    for (let x = 0; x < WIDTH; x++) {
+      const patches = (noise(x / 70, y / 26) - 0.5) * 20 + (noise(x / 19 + 40, y / 9) - 0.5) * 12;
+      const worn = Math.min(0.5, getWear(x, y) * 1.5 * (0.45 + noise(x / 6, y / 3.4)));
+      const tone = ditherTone(shadeGrass(wearGrass(getBandTone(band & 1, inBand, patches + getBlade(x, y + 900)), worn), 0.55 + 0.47 * edge), x, y);
+      image.data.set([...tone, 255], ((y - GRASS_TOP) * WIDTH + x) * 4);
+    }
+  }
+  layer.putImageData(image, 0, 0);
+  ctx.drawImage(canvas, 0, GRASS_TOP);
+  const { canvas: chalk, ctx: line } = createArt(WIDTH, VIEW_H);
+  line.fillStyle = '#f4f8ea';
+  line.fillRect(0, PENALTY_GOAL.line - 1, WIDTH, 2.8);
+  line.fillRect(0, 179, WIDTH, 3);
+  line.beginPath();
+  line.ellipse(MIDDLE, spotY + 0.5, 8, 2, 0, 0, Math.PI * 2);
+  line.fill();
+  wearChalk(chalk, 0);
+  ctx.drawImage(chalk, 0, 0, WIDTH, VIEW_H);
+}
+
+function paintFineBoards(ctx, sponsors) {
+  const step = 1 / SUPER_DENSITY;
+  for (let h = 0; h < 8; h += step) {
+    ctx.fillStyle = css([167, 178, 214].map(value => value * (h < 1 ? 1 : 0.42 - h * 0.012)));
+    ctx.fillRect(0, BOARD.top - 8 + h, WIDTH, step);
+  }
+  for (let n = -1; n < 3; n++) {
+    const sponsor = sponsors[(n + sponsors.length) % sponsors.length];
+    const left = MIDDLE - BOARD.width / 2 + n * BOARD.width;
+    const color = toRgb(sponsor.bg || '#1e293b');
+    for (let x = 0; x < BOARD.width; x += 2) {
+      const glow = 1.12 * getPanelGlow(x, BOARD.width);
+      for (let h = 0; h < BOARD.height; h += step) {
+        ctx.fillStyle = css(getPanelTone(color, h, BOARD.height, glow));
+        ctx.fillRect(left + x, BOARD.top + h, 2, step);
+      }
+    }
+    ctx.fillStyle = '#0a0c1e';
+    ctx.fillRect(left, BOARD.top + 1, 1.5, BOARD.height - 1);
+    writePanel(ctx, sponsor, left + BOARD.width / 2, BOARD.top + 13.5, 20, BOARD.width - 16);
+  }
+}
+
 /** Fundo de uma partida, pintado uma vez: torcida, placas e gramado. */
 const scenery = { key: '', stage: null };
 function getScenery(kits, sponsorList) {
   const sponsors = sponsorList?.length ? sponsorList : DEFAULT_SPONSORS;
-  const key = JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, Boolean(kits.isNeutral), sponsors]);
+  const key = camera.density + JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, Boolean(kits.isNeutral), sponsors]);
   if (scenery.key !== key) {
-    const canvas = document.createElement('canvas');
-    canvas.width = WIDTH;
-    canvas.height = VIEW_H;
-    const ctx = canvas.getContext('2d');
+    const { canvas, ctx } = createArt(WIDTH, VIEW_H);
     ctx.fillStyle = '#0e1022';
     ctx.fillRect(0, 0, WIDTH, VIEW_H);
     const crowd = createCrowd(kits);
     const seats = paintFrontSeats(ctx, WIDTH, BOARD.top - 6, crowd);
-    paintBoards(ctx, sponsors);
-    paintGrass(ctx);
+    if (isFineView()) {
+      paintFineBoards(ctx, sponsors);
+      paintFineGrass(ctx);
+      gradeCanvas(canvas);
+    } else {
+      paintBoards(ctx, sponsors);
+      paintGrass(ctx);
+    }
     const poles = [[40, 'home'], [128, 'away'], [300, 'home'], [372, 'home'], [450, 'home']].map(([x, side], i) => (
       { x, y: 84 - (i % 2) * 14, side: kits.isNeutral ? (x < MIDDLE ? 'away' : 'home') : side }));
     Object.assign(scenery, { key, stage: { canvas, crowd, seats, drawFlags: createFlags(crowd, kits, [], poles) } });
@@ -118,26 +182,31 @@ const NET = { left: FRAME.left - 12, top: FRAME.top - 6, width: PENALTY_GOAL.hal
 
 /** Rede: teto, lados e fundo. `bulge` é o ponto estufado, { size, x, y }, na tela. */
 function paintNet(bulge) {
-  const canvas = document.createElement('canvas');
-  canvas.width = NET.width;
-  canvas.height = NET.height;
-  const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(NET.width, NET.height);
+  const { canvas, ctx } = createArt(NET.width, NET.height);
+  const isFine = isFineView();
+  const image = isFine ? null : ctx.createImageData(NET.width, NET.height);
+  /** Lugar de um ponto da malha na imagem. Ela se abre em volta de onde a bola empurra, e cede um pouco para baixo. */
+  const place = (x, y) => {
+    if (!bulge) return [x - NET.left, y - NET.top];
+    const [dx, dy] = [x - bulge.x, y - bulge.y];
+    const pull = bulge.size * Math.exp(-(dx * dx + dy * dy) / 520);
+    const reach = Math.hypot(dx, dy) || 1;
+    return [x + dx / reach * pull - NET.left, y + dy / reach * pull + pull * 0.35 - NET.top];
+  };
   const dot = (x, y, tone) => {
-    let [px, py] = [x, y];
-    if (bulge) {
-      // A malha se abre em volta do ponto em que a bola empurra, e cede um pouco para baixo
-      const [dx, dy] = [x - bulge.x, y - bulge.y];
-      const pull = bulge.size * Math.exp(-(dx * dx + dy * dy) / 520);
-      const reach = Math.hypot(dx, dy) || 1;
-      px += dx / reach * pull;
-      py += dy / reach * pull + pull * 0.35;
-    }
-    px = Math.round(px - NET.left);
-    py = Math.round(py - NET.top);
+    const [px, py] = place(x, y).map(Math.round);
     if (px >= 0 && px < NET.width && py >= 0 && py < NET.height) image.data.set(tone, (py * NET.width + px) * 4);
   };
   const thread = (x0, y0, x1, y1, tone) => {
+    if (isFine) {
+      // Em trechos curtos, para o fio acompanhar a rede estufada
+      const parts = bulge ? 14 : 1;
+      const color = `rgba(${tone.slice(0, 3).join(',')},${tone[3] / 255 + 0.1})`;
+      for (let i = 0; i < parts; i++) {
+        drawWire(ctx, place(mix(x0, x1, i / parts), mix(y0, y1, i / parts)), place(mix(x0, x1, (i + 1) / parts), mix(y0, y1, (i + 1) / parts)), color, NET_WIRE);
+      }
+      return;
+    }
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     for (let i = 0; i <= steps; i++) dot(mix(x0, x1, i / steps), mix(y0, y1, i / steps), tone);
   };
@@ -156,16 +225,17 @@ function paintNet(bulge) {
   });
   for (let i = 0; i <= columns; i++) thread(mix(back.left, back.right, i / columns), back.top, mix(back.left, back.right, i / columns), back.bottom, main);
   for (let i = 0; i <= rows; i++) thread(back.left, mix(back.top, back.bottom, i / rows), back.right, mix(back.top, back.bottom, i / rows), main);
-  ctx.putImageData(image, 0, 0);
+  if (image) ctx.putImageData(image, 0, 0);
   return canvas;
 }
 
 const nets = new Map();
 function getNet(bulge) {
-  const key = bulge ? `${bulge.size}|${bulge.x}|${bulge.y}` : '';
+  const still = `${camera.density}|`;
+  const key = bulge ? `${still}${bulge.size}|${bulge.x}|${bulge.y}` : still;
   if (!nets.has(key)) {
     // Só a rede parada fica guardada para sempre
-    if (nets.size > 24) [...nets.keys()].filter(Boolean).forEach(name => nets.delete(name));
+    if (nets.size > 24) [...nets.keys()].filter(name => !name.endsWith('|')).forEach(name => nets.delete(name));
     nets.set(key, paintNet(bulge));
   }
   return nets.get(key);
@@ -180,6 +250,13 @@ function drawFrame(ctx, shake) {
   ctx.fillStyle = 'rgba(8,46,16,.45)';
   ctx.fillRect(left - 3 + shake, PENALTY_GOAL.line + 1, 11, 2);
   ctx.fillRect(right - 3 + shake, PENALTY_GOAL.line + 1, 11, 2);
+  if (isFineView()) {
+    const [x0, x1, y] = [left - 3 + shake, right + 2 + shake, top - 3.5];
+    drawFineBar(ctx, [x0, y], [x0, PENALTY_GOAL.line], 1.45);
+    drawFineBar(ctx, [x1, y], [x1, PENALTY_GOAL.line], 1.45);
+    drawFineBar(ctx, [x0, y], [x1, y], 1.45);
+    return;
+  }
   post(left + shake, -1);
   post(right + shake, 1);
   [['#ffffff', 0, 2], ['#d4dcf0', 2, 2], ['#7c88b0', 4, 1]].forEach(([tone, dy, h]) => {
@@ -351,14 +428,17 @@ function getKickerPose(kick, t, tick, { kickAt, hitAt }) {
 function drawBallAt(ctx, { x, d, h, spin }) {
   const [px, py] = project({ x, d, h });
   const radius = Math.max(4, Math.round(BALL_R * getScale(d)));
-  const frame = ((Math.round(spin / (Math.PI * 2) * BALL_SPINS) % BALL_SPINS) + BALL_SPINS) % BALL_SPINS;
-  ctx.drawImage(getBallArt(radius)[frame], Math.round(px) - radius, Math.round(py) - radius * 2);
+  drawBallArt(ctx, Math.round(px), Math.round(py), radius, spin);
 }
 
 function drawBallShadow(ctx, { x, d, h }) {
   if (d < -PENALTY_GOAL.depth - 0.05) return;
   const [px, py] = project({ x, d });
   const radius = BALL_R * getScale(d);
+  if (isFineView()) {
+    drawFineBallShadow(ctx, px + 5 + h * 0.42, py + h * 0.08, h, radius / 5);
+    return;
+  }
   ctx.fillStyle = 'rgba(10,58,20,.85)';
   for (let row = -2; row <= 2; row++) {
     const half = Math.round(radius * Math.sqrt(1 - (row / 3) ** 2));
@@ -411,8 +491,8 @@ export function drawPenaltyStage(ctx, { kick = null, side = 'home', winner = nul
   const party = winner ?? (isDone ? (kick.outcome === 'goal' ? side : other) : null);
   const view = { x: 0, y: 0, width: WIDTH };
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, Math.round((width - WIDTH) / 2), 0);
-  ctx.drawImage(canvas, 0, 0);
+  setPixelView(ctx, Math.round((width - WIDTH) / 2));
+  ctx.drawImage(canvas, 0, 0, WIDTH, VIEW_H);
   drawFans(ctx, view, tick, seats, party);
   drawFlags(ctx, view, tick, party);
   const { plan, track, net } = kick ? getKick(kick, times) : { plan: null, track: [{ x: 0, d: 1, h: 0, spin: 0 }], net: null };
@@ -425,7 +505,7 @@ export function drawPenaltyStage(ctx, { kick = null, side = 'home', winner = nul
     }
     drawBallAt(ctx, ball);
   }
-  ctx.drawImage(getNet(getBulge(net, t)), NET.left, NET.top);
+  ctx.drawImage(getNet(getBulge(net, t)), NET.left, NET.top, NET.width, NET.height);
   const shake = isDone && kick.outcome === 'post' && t < times.hitAt + 12 ? Math.round(4 * Math.cos((t - times.hitAt) * 2.4) * (1 - (t - times.hitAt) / 12)) : 0;
   const isInGoal = ball.d <= 0 && ball.d >= -PENALTY_GOAL.depth - 0.05;
   if (isInGoal && kick?.outcome === 'goal') {
@@ -468,6 +548,7 @@ export function drawPenaltyStage(ctx, { kick = null, side = 'home', winner = nul
     drawPersonShadow(ctx, pose, ...spot);
     drawPerson(ctx, kicker, false, pose, ...spot, { look: (turn + (side === 'home' ? 0 : 2)) % 5, number: NUMBERS[turn % NUMBERS.length] });
   }
+  if (isFineView()) drawStadiumLight(ctx);
   if (isDone && party) drawPaper(ctx, view, tick, crowd, party);
   ctx.restore();
 }

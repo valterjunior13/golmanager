@@ -756,7 +756,10 @@ function pushFeedLines(live, lines) {
 /** Narra o lance na lista. A linha principal guarda o trecho do campo, para revê-lo. */
 function narrateToFeed(live, ev) {
   const lines = narrateMatchEvent(ev, live.matchSession, uiState.commentatorStyle);
-  if (lines.length > 0 && ev.clip !== undefined) lines[0].play = ev;
+  if (lines.length > 0 && ev.clip !== undefined) {
+    lines[0].play = ev;
+    if (ev.type === 'goal') live.goalItem = lines[0];
+  }
   pushFeedLines(live, lines);
 }
 
@@ -784,6 +787,21 @@ function watchFeedPlay(index) {
   const headerBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
   if (top >= headerBottom && bottom <= window.innerHeight) return;
   window.scrollBy({ top: top - headerBottom - 12, behavior: 'smooth' });
+}
+
+/** Fim da festa do gol: na Super Transmissão, em 1x, ele passa de novo antes da saída de bola. O campo espera. */
+function playGoalReplay(live) {
+  const item = live.goalItem;
+  live.goalItem = null;
+  if (live.speed !== 1 || document.hidden || !matchVisorCtrl) return false;
+  const isOnAir = matchVisorCtrl.playReplay(item.play, () => {
+    live.clipItem = null;
+    markFeedPlay(live);
+  });
+  if (!isOnAir) return false;
+  live.clipItem = item;
+  markFeedPlay(live);
+  return true;
 }
 
 function advanceParallelMatchesToMinute(live, targetMinute) {
@@ -957,6 +975,7 @@ function advanceLiveField(live, ticks) {
   }
   // Espera a abertura do estádio e o lance revisto a pedido
   if (live.paused || matchSession.inPenalties || live.clipItem || matchVisorCtrl?.isInOpening()) return;
+  if (live.goalItem && field.isPartyEnding() && playGoalReplay(live)) return;
 
   const events = field.advance(ticks);
   const isNewMinute = matchSession.minute > live.minute;
@@ -982,7 +1001,9 @@ function advanceLiveField(live, ticks) {
 
 /** Com a página em segundo plano, o navegador não desenha: o campo anda por aqui. */
 function tickHiddenField(live, elapsedMs) {
-  if (document.hidden) advanceLiveField(live, (elapsedMs / 1000) * TICKS_PER_SECOND * live.speed);
+  if (!document.hidden) return;
+  matchVisorCtrl?.skipReplay();
+  advanceLiveField(live, (elapsedMs / 1000) * TICKS_PER_SECOND * live.speed);
 }
 
 /** Um minuto da rodada, na data em que o clube do jogador não atua. */

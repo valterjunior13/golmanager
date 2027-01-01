@@ -7,7 +7,8 @@
 import { drawLiveReactions } from './visor-banners.js';
 import { drawBlobMark, drawSmall, flat, getLayer, inPixels, rect } from './visor-booths.js';
 import { createCrowd, createFlags, drawFans, paintFrontSeats } from './visor-crowd.js';
-import { camera, cleanAscii } from './visor-draw.js';
+import { camera, cleanAscii, isFineView } from './visor-draw.js';
+import { gradeCanvas } from './visor-finish.js';
 import { css, getTextDots, grain, paintPixels, toRgb } from './visor-ground.js';
 import { drawLetters, GOLD, splitName } from './visor-letters.js';
 import { drawArm, drawPerson } from './visor-people.js';
@@ -15,6 +16,8 @@ import { championBook, peopleBook } from './visor-sprites.js';
 
 const ASK_MS = 3600;
 const ANSWER_MS = 4200;
+/** Uma volta da conversa. */
+export const HALFTIME_MS = ASK_MS + ANSWER_MS;
 /** Tempo para o microfone ir de um para o outro. */
 const PASS_MS = 320;
 const WIDTH = 512;
@@ -94,7 +97,7 @@ function paintSponsorPanel(ctx, sponsors) {
 /** Arquibancada de frente, para o fundo. */
 const stands = { key: '', stand: null };
 function getStand(kits, bottom) {
-  const key = JSON.stringify([kits.home.kit, kits.away.kit, Boolean(kits.isNeutral), Boolean(kits.isSolo), bottom]);
+  const key = camera.density + JSON.stringify([kits.home.kit, kits.away.kit, Boolean(kits.isNeutral), Boolean(kits.isSolo), bottom]);
   if (stands.key !== key) {
     const crowd = createCrowd(kits);
     const canvas = document.createElement('canvas');
@@ -103,6 +106,7 @@ function getStand(kits, bottom) {
     const ctx = canvas.getContext('2d');
     rect(ctx, '#0e1022', 0, 0, WIDTH, 256);
     const seats = paintFrontSeats(ctx, WIDTH, bottom, crowd);
+    if (isFineView()) gradeCanvas(canvas);
     const poles = [38, 150, 236, 330, 440, 490].map((x, i) => ({ x, y: 70 + (i % 3) * 22, side: crowd.isSolo || x > 200 ? 'home' : 'away' }));
     Object.assign(stands, { key, stand: { canvas, seats, drawFlags: createFlags(crowd, kits, [], poles) } });
   }
@@ -316,10 +320,10 @@ export function drawHalftimeScene(ctx, tick, kits, { talk, side }, elapsed, matc
   peopleBook.load();
   const { draw, asker, answerer, isLive, colors } = HALFTIME_SHOWS[talk.style];
   const mine = side === 'away' ? kits.away : kits.home;
-  const at = elapsed % (ASK_MS + ANSWER_MS);
+  const at = elapsed % HALFTIME_MS;
   const isAsking = at < ASK_MS;
   // O microfone sai um pouco antes de a resposta começar, e volta no fim dela
-  const reach = clamp((at - ASK_MS + PASS_MS) / PASS_MS, 0, 1) * clamp((ASK_MS + ANSWER_MS - at) / PASS_MS, 0, 1);
+  const reach = clamp((at - ASK_MS + PASS_MS) / PASS_MS, 0, 1) * clamp((HALFTIME_MS - at) / PASS_MS, 0, 1);
   draw(ctx, tick, kits, { mine, isAsking, reach, sponsors });
   drawScoreTag(ctx, kits, matchState, colors, isLive, tick);
   drawSpeech(ctx, isAsking ? asker : answerer(mine), isAsking ? talk.ask : talk.answer, colors);

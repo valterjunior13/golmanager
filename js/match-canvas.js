@@ -8,6 +8,7 @@
    em visor-shootout.js, os letreiros, em visor-banners.js, as cabines, em visor-booths.js, o
    intervalo, em visor-halftime.js, e as pessoas de meio corpo, em visor-people.js.
    A abertura do estádio está em visor-opening.js, e a festa do título, em visor-title.js.
+   Sprint 21: a Super Transmissão desenha em 1024 x 512, com placar, replay e números próprios (visor-super.js).
    ========================================================================== */
 
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL, SUPER_LEVEL } from './broadcast.js';
@@ -15,19 +16,21 @@ import { getClubKits, getKeeperKit, pickKeeperColor } from './kits.js';
 import { TICKS_PER_SECOND } from './match-sim.js';
 import { drawPreMatchScene } from './visor-booths.js';
 import {
-  buildSprite, camera, createCamera, DEFAULT_SPONSORS, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
-  pxRect, pxText, resolveMatchKitColors, SQUARE_W, useCamera
+  buildSprite, camera, createCamera, DEFAULT_SPONSORS, isFineView, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
+  pxRect, pxText, resolveMatchKitColors, SQUARE_W, SUPER_DENSITY, useCamera
 } from './visor-draw.js';
-import { drawHalftimeScene } from './visor-halftime.js';
+import { drawHalftimeScene, HALFTIME_MS } from './visor-halftime.js';
 import { createMatchPreparer, createReel, drawMatch, getLiveReel } from './visor-match.js';
 import { drawOpening, OPENING_MS, prepareOpening } from './visor-opening.js';
 import { drawPenaltyShootoutScene, PENALTY_CLIP_MS } from './visor-shootout.js';
+import { drawReplayFrame, drawReplayWipe, drawStatsCard, drawSuperScore, prepareSuper } from './visor-super.js';
 import { createTitleStage, drawTitleStage } from './visor-title.js';
 
 // O ritmo das animações é medido em "ticks" de tempo (30 por segundo). A tela é
 // desenhada em todos os quadros do monitor (60 em telas de 60 Hz) sem que a
 // velocidade dependa disso; acima de 90 Hz, os quadros excedentes são pulados.
 const TICK_MS = 1000 / TICKS_PER_SECOND;
+const toTicks = ms => ms / TICK_MS;
 const MIN_FRAME_MS = 1000 / 90;
 const MAX_FRAME_GAP_MS = 100;
 
@@ -118,25 +121,52 @@ function applyOldTv(ctx, tick, { isGray, hasNoise, hasTube }) {
   ctx.restore();
 }
 
-/** Super Transmissão: cores mais vivas e placar com tempo. */
-function applySuperBroadcast(ctx, kits, { minute, hg, ag }, hasScorebug) {
+/* ==========================================================================
+   SUPER TRANSMISSÃO
+   ========================================================================== */
+/** Computador lento: a Super volta à imagem de 512 x 256 até a página ser recarregada. */
+let isSuperTooHeavy = false;
+/** Quadros medidos e o intervalo, em ms, que mais da metade deles precisa passar para isso acontecer. */
+const PACE_SAMPLE = 240;
+const SLOW_GAP_MS = 40;
+const PAUSE_GAP_MS = 400;
+
+const getDensity = level => (level === SUPER_LEVEL && !isSuperTooHeavy ? SUPER_DENSITY : 1);
+
+/** Vigia o ritmo da imagem. Devolve true quando ela está pesada demais. */
+function createPaceWatch() {
+  let last = null;
+  let gaps = [];
+  return ts => {
+    const gap = last === null ? 0 : ts - last;
+    last = ts;
+    // Página que esteve em segundo plano não conta
+    if (!gap || gap > PAUSE_GAP_MS) return false;
+    gaps.push(gap);
+    if (gaps.length < PACE_SAMPLE) return false;
+    const slow = gaps.filter(value => value > SLOW_GAP_MS).length;
+    gaps = [];
+    return slow > PACE_SAMPLE / 2;
+  };
+}
+
+/** Na imagem de 512 x 256, as cores mais vivas vêm de somar a imagem a ela mesma. Na de 1024, já estão nos desenhos. */
+function boostColors(ctx) {
   ctx.save();
-  // A imagem somada a ela mesma reforça a cor e deixa o branco branco
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'soft-light';
   ctx.globalAlpha = 0.6;
   ctx.drawImage(ctx.canvas, 0, 0);
   ctx.restore();
-  if (!hasScorebug) return;
-  pxRect(ctx, 5, 4, 104, 13, '#0b1220');
-  pxRect(ctx, 5, 4, 3, 13, kits.home.shirt);
-  pxRect(ctx, 80, 4, 3, 13, kits.away.shirt);
-  pxText(ctx, kits.home.abbr, 21, 10.5, '#ffffff', 8, 'center', false);
-  pxRect(ctx, 34, 5, 28, 11, '#f8fafc');
-  pxText(ctx, `${hg}-${ag}`, 48, 10.5, '#0b1220', 9, 'center', false);
-  pxText(ctx, kits.away.abbr, 71, 10.5, '#ffffff', 8, 'center', false);
-  pxText(ctx, `${minute}'`, 96, 10.5, '#facc15', 8, 'center', false);
 }
+
+/** Replay automático do gol: um pouco mais lento que o jogo, com a vinheta na entrada e na saída. */
+const REPLAY_SPEED = 0.7;
+const WIPE_MS = 1100;
+/** Números da partida: tempo de tela no intervalo e, no fim, a partir de quando e até quando, em ms. */
+const STATS_MS = 6000;
+const FINAL_STATS_MS = { from: 3600, to: 15600 };
+const NO_STATS = Object.fromEntries(['possession', 'shots', 'saves', 'cards'].map(name => [name, { home: 0, away: 0 }]));
 
 /** Selo do lance revisto: no canto da tela em qualquer TV; nos pênaltis, embaixo, longe do letreiro da cobrança. */
 function drawClipTag(ctx, tick, isPenalty) {
@@ -164,6 +194,7 @@ export function createMatchVisorController(canvasEl) {
   let level = MODERN_TV_LEVEL;
   let channel = 'classico'; // emissora: define os letreiros dos lances
   const ownCamera = createCamera();
+  const isTooSlow = createPaceWatch();
   const prepareMatch = createMatchPreparer();
   let field = null; // partida em campo (js/match-field.js)
   let onTicks = null; // quem faz o campo andar: recebe os ticks que se passaram
@@ -171,7 +202,9 @@ export function createMatchVisorController(canvasEl) {
 
   let activeVignette = null; // cabine ou abertura: { scene, startedAt, durationMs, caption, onEnd }
   let halftime = null; // { talk, side, startedAt }: ocupa o lugar do campo até o segundo tempo
-  let clip = null; // lance revisto a pedido: { kick } ou { frames, reel }, com startedAt, durationMs e onEnd
+  // Lance revisto: { kick } ou { play, frames, reel }, com startedAt, durationMs e onEnd. `isAuto`: replay do gol da Super
+  let clip = null;
+  let finalAt = null; // apito final na tela
   let penaltyMode = false;
   let penaltyState = {
     activeKick: null,
@@ -189,7 +222,9 @@ export function createMatchVisorController(canvasEl) {
       ctx = null;
       return;
     }
-    ctx = prepareCanvas(canvas, getViewWidth());
+    ownCamera.density = getDensity(level);
+    useCamera(ownCamera);
+    ctx = prepareCanvas(canvas, getViewWidth(), ownCamera.density);
     ownCamera.x = (LOGICAL_W - getViewWidth()) / 2;
   }
 
@@ -215,15 +250,51 @@ export function createMatchVisorController(canvasEl) {
       applyOldTv(ctx, tick, BROADCAST_LEVELS[level]);
       return;
     }
-    if (activeVignette?.scene === 'prematch') {
-      drawScene(now);
+    drawScene(now);
+    if (level !== SUPER_LEVEL || (!clip && activeVignette?.scene === 'prematch')) return;
+    if (!isFineView()) boostColors(ctx);
+    drawSuperScreen(now);
+  }
+
+  /** O que só a Super Transmissão mostra: placar, replay e números. */
+  function drawSuperScreen(now) {
+    if (clip) {
+      drawReplayScreen(now);
       return;
     }
-    drawScene(now);
+    if (!isFieldOnAir() || !field) return;
+    if (isShowingFinalStats(now)) drawStatsCard(ctx, kits, 'FIM DE JOGO', matchState, field.getStats(), toTicks(now - finalAt - FINAL_STATS_MS.from));
     // O placar cede a vez ao letreiro do lance
-    const hasScorebug = isFieldOnAir() && !field?.getMoment().to.note?.rank;
-    if (level === SUPER_LEVEL) applySuperBroadcast(ctx, kits, matchState, hasScorebug);
+    else if (!field.getMoment().to.note?.rank) drawSuperScore(ctx, kits, matchState);
   }
+
+  /** Depois do apito final, os números entram no lugar do letreiro e saem sozinhos. */
+  function isShowingFinalStats(now) {
+    if (level !== SUPER_LEVEL || field?.getMoment().to.note?.name !== 'fulltime') return false;
+    // Pelo relógio: em 4x o campo anda mais depressa, e a leitura não
+    finalAt ??= now;
+    return now - finalAt >= FINAL_STATS_MS.from && now - finalAt < FINAL_STATS_MS.to;
+  }
+
+  function drawReplayScreen(now) {
+    const { kick, play, isAuto, startedAt, durationMs } = clip;
+    const elapsed = now - startedAt;
+    if (kick) {
+      drawReplayFrame(ctx, tick, null, kits);
+      return;
+    }
+    if (!isAuto || isClipOnAir(elapsed)) {
+      drawSuperScore(ctx, kits, matchState, true);
+      drawReplayFrame(ctx, tick, play, kits);
+    }
+    if (!isAuto) return;
+    // A segunda vinheta leva de volta ao campo
+    const progress = elapsed < WIPE_MS ? elapsed / WIPE_MS : (elapsed - durationMs + WIPE_MS) / WIPE_MS;
+    if (progress > 0 && progress < 1) drawReplayWipe(ctx, progress, kits[play.side]);
+  }
+
+  /** No replay automático, o lance aparece entre as metades das duas vinhetas; fora delas, o campo parado. */
+  const isClipOnAir = elapsed => elapsed >= WIPE_MS / 2 && elapsed < clip.durationMs - WIPE_MS / 2;
 
   const isFieldOnAir = () => !clip && !penaltyMode && !activeVignette && !halftime;
 
@@ -241,27 +312,35 @@ export function createMatchVisorController(canvasEl) {
     return true;
   }
 
-  function drawField(reel, moment, isLive) {
-    drawMatch(ctx, reel, moment, { tick, kits, sponsors, channel, hasSponsorTag: isLive && !field.isOver() });
+  function drawField(reel, moment, isLive, hasNotes) {
+    drawMatch(ctx, reel, moment, { tick, kits, sponsors, channel, hasSponsorTag: isLive && !clip && !field.isOver(), hasNotes });
   }
 
   /** Trecho guardado do campo, no ponto pedido, de 0 a 1. */
   function drawFieldClip({ frames, reel }, progress) {
     const at = progress * (frames.length - 1);
     const n = Math.min(frames.length - 2, Math.floor(at));
-    drawField(reel, { from: frames[n], to: frames[n + 1], blend: at - n }, false);
+    // Na Super, o replay tem cartela própria no lugar dos letreiros
+    drawField(reel, { from: frames[n], to: frames[n + 1], blend: at - n }, false, level !== SUPER_LEVEL);
   }
 
   function drawClip(now) {
-    const progress = Math.max(0, Math.min(1, (now - clip.startedAt) / clip.durationMs));
-    const { kick } = clip;
+    const { kick, isAuto, startedAt, durationMs } = clip;
+    const elapsed = now - startedAt;
+    if (isAuto) {
+      if (isClipOnAir(elapsed)) drawFieldClip(clip, (elapsed - WIPE_MS / 2) / (durationMs - WIPE_MS));
+      else drawLiveScene(now);
+      if (elapsed >= durationMs) endClip(now);
+      return;
+    }
+    const progress = Math.max(0, Math.min(1, elapsed / durationMs));
     if (kick) {
       const phase = progress >= 0.62 ? 'result' : 'kick';
       drawPenaltyShootoutScene(ctx, tick, kits, { activeKick: kick, lastKick: kick, phase, progress }, sponsors);
     } else {
       drawFieldClip(clip, progress);
     }
-    drawClipTag(ctx, tick, Boolean(kick));
+    if (level !== SUPER_LEVEL) drawClipTag(ctx, tick, Boolean(kick));
     if (progress >= 1) endClip(now);
   }
 
@@ -282,7 +361,10 @@ export function createMatchVisorController(canvasEl) {
       drawClip(now);
       return;
     }
+    drawLiveScene(now);
+  }
 
+  function drawLiveScene(now) {
     if (penaltyMode) {
       if (penaltyState.activeKick) {
         const elapsed = now - penaltyState.startedAt;
@@ -307,14 +389,27 @@ export function createMatchVisorController(canvasEl) {
 
     if (halftime) {
       halftime.startedAt ??= now;
-      drawHalftimeScene(ctx, tick, kits, halftime, now - halftime.startedAt, matchState, sponsors);
+      drawHalftime(now - halftime.startedAt);
       return;
     }
 
     if (!field) return;
     const moment = field.getMoment();
-    drawField(getLiveReel(field), moment, true);
+    drawField(getLiveReel(field), moment, true, !isShowingFinalStats(now));
     lightUpTv(moment.to.note);
+  }
+
+  /** Intervalo. Na Super, os números da partida se revezam com a conversa da emissora. */
+  function drawHalftime(elapsed) {
+    const statsMs = level === SUPER_LEVEL ? STATS_MS : 0;
+    const at = statsMs ? elapsed % (statsMs + HALFTIME_MS) : elapsed;
+    if (at >= statsMs) {
+      drawHalftimeScene(ctx, tick, kits, halftime, at - statsMs, matchState, sponsors);
+      return;
+    }
+    if (field) drawMatch(ctx, getLiveReel(field), field.getMoment(), { tick, kits, sponsors, channel, hasNotes: false });
+    else pxRect(ctx, 0, 0, LOGICAL_W, LOGICAL_H, '#050a14');
+    drawStatsCard(ctx, kits, 'INTERVALO', matchState, field?.getStats() ?? NO_STATS, toTicks(at));
   }
 
   /** No gol, a moldura da TV brilha na cor de quem marcou. */
@@ -337,6 +432,10 @@ export function createMatchVisorController(canvasEl) {
       if (destroyed) return; // o fim da partida refaz a tela, com um visor novo
     }
     renderFrame(ts, ticks);
+    if (isFineView() && isFieldOnAir() && isTooSlow(ts)) {
+      isSuperTooHeavy = true;
+      setupCanvas(canvas);
+    }
     // Durante a cabine e a abertura, o que vem depois é pintado aos poucos
     if (!activeVignette || (activeVignette.scene === 'prematch' && prepareOpening(kits))) return;
     prepareMatch(kits, sponsors);
@@ -365,6 +464,7 @@ export function createMatchVisorController(canvasEl) {
       level = cfg.broadcastLevel ?? MODERN_TV_LEVEL;
       channel = cfg.channel ?? 'classico';
       setupCanvas(canvas);
+      if (level === SUPER_LEVEL) prepareSuper();
       ensureRunning();
     },
 
@@ -372,7 +472,10 @@ export function createMatchVisorController(canvasEl) {
       matchState = { ...matchState, ...next };
       if (next.isHalftime === false) halftime = null;
       // Acelerar ou encerrar a partida libera o relógio na hora
-      if (matchState.speed !== 1 || matchState.completed) endOpening();
+      if (matchState.speed !== 1 || matchState.completed) {
+        endOpening();
+        if (clip?.isAuto) endClip(performance.now());
+      }
     },
 
     /** Partida a mostrar. `advance` recebe os ticks de cada quadro e faz o campo andar. */
@@ -428,10 +531,26 @@ export function createMatchVisorController(canvasEl) {
       if (!kick && !(frames?.length > 1)) return false;
       const now = performance.now();
       endClip(now);
-      const source = kick ? { kick, durationMs: PENALTY_CLIP_MS } : { frames, reel: createReel(), durationMs: frames.length * TICK_MS };
+      const source = kick ? { kick, durationMs: PENALTY_CLIP_MS } : { play, frames, reel: createReel(), durationMs: frames.length * TICK_MS };
       clip = { ...source, startedAt: now, onEnd };
       ensureRunning();
       return true;
+    },
+
+    /** Replay automático do gol, só na Super. Devolve false, sem fazer nada, nas outras TVs. */
+    playReplay(play, onEnd) {
+      const frames = level === SUPER_LEVEL ? field?.getReplay(play.clip) : null;
+      if (!(frames?.length > 1)) return false;
+      const now = performance.now();
+      endClip(now);
+      clip = { play, frames, reel: createReel(), durationMs: (frames.length * TICK_MS) / REPLAY_SPEED + WIPE_MS, startedAt: now, onEnd, isAuto: true };
+      ensureRunning();
+      return true;
+    },
+
+    /** Com a página em segundo plano nada é desenhado: o replay não pode segurar a partida. */
+    skipReplay() {
+      if (clip?.isAuto) endClip(performance.now());
     },
 
     stopClip() {
@@ -504,7 +623,9 @@ export function createMatchVisorController(canvasEl) {
    ========================================================================== */
 export function createTitleCelebrationController(canvasEl, config = {}) {
   const canvas = canvasEl;
-  const ctx = canvas ? prepareCanvas(canvas) : null;
+  const ownCamera = createCamera(getDensity(config.broadcastLevel));
+  useCamera(ownCamera);
+  const ctx = canvas ? prepareCanvas(canvas, LOGICAL_W, ownCamera.density) : null;
   const club = config.club || { name: 'Campeão', abbr: 'CMP', crest: { c1: '#10b981', c2: '#facc15', c3: '#ffffff' } };
   const sprite = buildSprite(getClubKits(club).k1);
   const team = {
@@ -523,6 +644,7 @@ export function createTitleCelebrationController(canvasEl, config = {}) {
     const ticks = nextTicks(ts);
     if (ticks === 0) return;
     tick += ticks;
+    useCamera(ownCamera);
     ctx.imageSmoothingEnabled = false;
     drawTitleStage(ctx, stage, tick, config.titleKey || 'serieA');
   }

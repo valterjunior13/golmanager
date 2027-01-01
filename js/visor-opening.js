@@ -5,7 +5,8 @@
    ========================================================================== */
 
 import { createCrowd, createFlags, drawFans, paintFrontSeats } from './visor-crowd.js';
-import { drawBigCrest } from './visor-draw.js';
+import { camera, drawBigCrest, isFineView, setPixelView } from './visor-draw.js';
+import { gradeCanvas } from './visor-finish.js';
 import { css, grain, toRgb, VIEW_H } from './visor-ground.js';
 import { drawLetters, SILVER, splitName } from './visor-letters.js';
 
@@ -251,6 +252,7 @@ function createStand(kits) {
     seats = paintFrontSeats(ctx, WIDTH, STAND_H - WALL_H, crowd).filter(seat => seat.y > 2);
     paintWall(ctx, kits, crowd.isNeutral);
   });
+  if (isFineView()) gradeCanvas(stand);
   const sideOf = x => (crowd.isNeutral ? (x < MIDDLE ? 'away' : 'home') : x > 92 && x < 190 ? 'away' : 'home');
   const poles = [[20, 90], [62, 180], [128, 120], [164, 188], [226, 100], [262, 170], [318, 84], [352, 196], [396, 128], [446, 92], [484, 182]]
     .map(([x, y]) => ({ x, y, side: sideOf(x) }));
@@ -272,7 +274,7 @@ const getMaxChars = width => Math.min(15, Math.floor((width / 2 - 14) / 12));
 
 /** Pinta uma parte que falte. Devolve false quando a abertura está pronta. Chamar durante a cabine evita uma travada. */
 export function prepareOpening(kits) {
-  const key = JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, Boolean(kits.isNeutral)]);
+  const key = camera.density + JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, Boolean(kits.isNeutral)]);
   if (stages.key !== key) {
     // O céu e as nuvens servem a qualquer partida
     const { sky, clouds } = stages.stage;
@@ -310,7 +312,7 @@ export function drawOpening(ctx, progress, tick, width, kits) {
   const cameraY = Math.round(CAMERA_END * ease(part(t, DESCENT)));
   const left = Math.round((width - WIDTH) / 2);
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, left, 0);
+  setPixelView(ctx, left);
 
   // O céu anda um pouco mais devagar que o estádio: é o que dá distância
   const skyY = -Math.round(cameraY * 0.8);

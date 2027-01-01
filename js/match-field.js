@@ -30,6 +30,8 @@ const NOTES = {
   fulltime: { length: Infinity, rank: 9 }
 };
 const MAX_BEFORE = Math.max(...Object.values(CLIPS).map(({ before }) => before));
+/** Trecho do replay automático do gol, em passos antes e depois de a bola entrar. */
+const REPLAY = { before: 95, after: 38 };
 /** Memória da leitura de Pressão, em passos. */
 const PRESSURE_TICKS = 360;
 
@@ -124,7 +126,8 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
       const scorer = entry.isOwn ? `${actor} (contra)` : actor;
       session[side === 'home' ? 'hg' : 'ag'] += 1;
       session.events.push({ side, min, scorer });
-      return { type: 'goal', side, min, scorer, actor, hg: session.hg, ag: session.ag, ...getGoalKind(entry) };
+      const tally = session.events.filter(event => event.side === side && event.scorer === scorer).length;
+      return { type: 'goal', side, min, scorer, actor, tally, hg: session.hg, ag: session.ag, ...getGoalKind(entry) };
     }
     const chance = { save: 'save', post: 'woodwork', wide: 'wide', lineClearance: 'line' }[type];
     if (chance) {
@@ -152,7 +155,7 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
     if (!span) return;
     const { cutAt } = frames.at(-1);
     const list = frames.slice(-span.before).filter(frame => frame.cutAt === cutAt);
-    clips.set(ticks, { list, end: ticks + span.after, cutAt });
+    clips.set(ticks, { list, hitAt: list.length, end: ticks + span.after, cutAt });
     recording.push(clips.get(ticks));
     event.clip = ticks;
   }
@@ -257,6 +260,27 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
     /** Os dois instantes entre os quais o visor desenha, e quanto já passou do primeiro para o segundo. */
     getMoment: () => ({ from: frames.at(-2) ?? frames.at(-1), to: frames.at(-1), blend: Math.min(1, rest) }),
     getClip: id => clips.get(id)?.list ?? null,
+    /** O gol, da jogada até a rede, para o replay automático. */
+    getReplay(id) {
+      const clip = clips.get(id);
+      return clip ? clip.list.slice(Math.max(0, clip.hitAt - REPLAY.before), clip.hitAt + REPLAY.after) : null;
+    },
+    /** A festa do gol está no fim, e o corte para o meio-campo vem a seguir? */
+    isPartyEnding: () => Boolean(state.party) && state.time >= state.party.until - 2,
+    /** Números da partida, por lado. O motor não conta o gol como chance: aqui, toda finalização conta. */
+    getStats() {
+      const { events, chancesHome, chancesAway, savesHome, savesAway, yellowHome, yellowAway, redHome, redAway } = session;
+      const { held } = state.stats;
+      const home = Math.round((100 * (held.home || 1)) / ((held.home || 1) + (held.away || 1)));
+      const countGoals = side => events.filter(event => event.side === side && !event.scorer.endsWith('(contra)')).length;
+      return {
+        possession: { home, away: 100 - home },
+        shots: { home: chancesHome + countGoals('home'), away: chancesAway + countGoals('away') },
+        // A sessão guarda a defesa do lado de quem chutou
+        saves: { home: savesAway, away: savesHome },
+        cards: { home: yellowHome + redHome, away: yellowAway + redAway }
+      };
+    },
     /** Pressão da casa, de 0 a 100: metade é o que se viu, e metade, o que as posturas pedem agora. */
     getPressure() {
       const asked = getMatchFlow(session).home.possession * 100;

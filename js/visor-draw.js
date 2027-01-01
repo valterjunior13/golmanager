@@ -75,22 +75,27 @@ export function cleanAscii(str) {
     .toUpperCase();
 }
 
-const snap = v => Math.round(v * PIXEL_SCALE) / PIXEL_SCALE;
+const snap = v => {
+  const scale = PIXEL_SCALE * camera.density;
+  return Math.round(v * scale) / scale;
+};
 
 export function pxRect(ctx, x, y, w, h, color) {
   ctx.fillStyle = color;
   ctx.fillRect(snap(x), snap(y), snap(w), snap(h));
 }
 
-/** Prepara o canvas em resolução inteira, com as coordenadas em unidades da cena. */
-export function prepareCanvas(canvas, viewW = LOGICAL_W) {
-  const width = viewW * PIXEL_SCALE;
-  const height = LOGICAL_H * PIXEL_SCALE;
+/** Prepara o canvas em resolução inteira, com as coordenadas em unidades da cena. `density` é a da câmera (createCamera). */
+export function prepareCanvas(canvas, viewW = LOGICAL_W, density = 1) {
+  const scale = PIXEL_SCALE * density;
+  const width = viewW * scale;
+  const height = LOGICAL_H * scale;
+  canvas.classList.toggle('is-fine', density > 1);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.imageSmoothingEnabled = false;
   }
   return ctx;
@@ -99,14 +104,32 @@ export function prepareCanvas(canvas, viewW = LOGICAL_W) {
 /**
  * Câmera da tela quadrada: mostra só parte da cena e segue a bola. Com a tela
  * larga, `width` é a cena inteira, e nada muda no desenho.
+ * `density`: pontos do canvas em cada pixel do visor. Vale 2 na Super Transmissão (1024 x 512) e 1 nas outras TVs.
  */
-export const createCamera = () => ({ width: LOGICAL_W, x: 0, focusX: LOGICAL_W / 2, shot: null });
+export const SUPER_DENSITY = 2;
+export const createCamera = (density = 1) => ({ width: LOGICAL_W, x: 0, focusX: LOGICAL_W / 2, shot: null, density });
 export let camera = createCamera();
 /** Passa a desenhar com a câmera de um visor: cada visor tem a sua. */
 export function useCamera(next) {
   camera = next;
 }
 export const isSquareView = () => camera.width < LOGICAL_W;
+/** O visor em uso tem o acabamento da Super Transmissão? */
+export const isFineView = () => camera.density > 1;
+/** Leva um ponto, em pixels do visor, ao ponto mais próximo do canvas. */
+export const snapPixel = v => Math.round(v * camera.density) / camera.density;
+/** Passa a desenhar em pixels do visor, com o canto da tela em (left, 0). Quem chama guarda e devolve o estado. */
+export const setPixelView = (ctx, left = 0) => ctx.setTransform(camera.density, 0, 0, camera.density, left * camera.density, 0);
+/** Canvas para desenhar em pixels do visor, com a densidade da câmera em uso. */
+export function createArt(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width * camera.density;
+  canvas.height = height * camera.density;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(camera.density, camera.density);
+  return { canvas, ctx };
+}
 
 export function moveCamera(ctx, ticks) {
   const target = Math.max(0, Math.min(LOGICAL_W - camera.width, camera.focusX - camera.width / 2));
@@ -152,7 +175,10 @@ const svgSprites = new Map();
  * A conversão é assíncrona: devolve null até ficar pronta (alguns quadros) ou se falhar.
  * @param {string[]} [palette] cores permitidas; sem ela, valem as do próprio desenho
  */
-function getSvgSprite(key, renderSvg, width, height, palette) {
+function getSvgSprite(name, renderSvg, viewW, viewH, palette) {
+  const { density } = camera;
+  const key = `${density}:${name}`;
+  const [width, height] = [viewW * density, viewH * density];
   if (svgSprites.has(key)) return svgSprites.get(key);
   if (svgSprites.size >= MAX_SVG_SPRITES) svgSprites.clear();
   svgSprites.set(key, null);
@@ -164,7 +190,7 @@ function getSvgSprite(key, renderSvg, width, height, palette) {
     sprite.height = height;
     const spriteCtx = sprite.getContext('2d', { willReadFrequently: true });
     spriteCtx.drawImage(image, 0, 0, width, height);
-    hardenPixels(spriteCtx, width, height, palette);
+    if (density === 1) hardenPixels(spriteCtx, width, height, palette);
     svgSprites.set(key, sprite);
   };
   image.onerror = () => console.warn('[Visor] Desenho não pôde ser convertido:', key.slice(0, 40));
@@ -209,6 +235,15 @@ export function drawBigCrest(ctx, cx, top, { club }) {
   const width = BIG_CREST.w * PIXEL_SCALE;
   const key = `escudo:${club.abbr}:${JSON.stringify(club.crest)}:${club.titles?.serieA || 0}`;
   drawSprite(ctx, getSvgSprite(key, () => renderCrest(club, width, 'pixel'), width, BIG_CREST.h * PIXEL_SCALE), cx, top, BIG_CREST);
+}
+
+const SMALL_CREST = { w: 5.25, h: 6 };
+/** Escudo pequeno, para o placar e as cartelas da Super Transmissão. */
+export function drawSmallCrest(ctx, cx, top, { club }, zoom = 1) {
+  if (!club) return;
+  const size = { w: SMALL_CREST.w * zoom, h: SMALL_CREST.h * zoom };
+  const sprite = getSvgSprite(`mini${zoom}:${club.abbr}:${JSON.stringify(club.crest)}`, () => renderCrest(club, 42 * zoom, 'pixel'), size.w * PIXEL_SCALE * 2, size.h * PIXEL_SCALE * 2);
+  if (sprite) ctx.drawImage(sprite, cx - size.w / 2, top, size.w, size.h);
 }
 
 /* ==========================================================================

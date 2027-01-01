@@ -391,6 +391,7 @@
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+#devVisorCanvas.is-fine { image-rendering: auto; }
 
 /* Bancada Visual Sprint 10 (Ícones 24x24 Hi-Bit & Comparador de Estrelas) */
 .dev-crest-compare {

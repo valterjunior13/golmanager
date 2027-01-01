@@ -5,7 +5,11 @@
    Aqui se desenha em pixels do canvas, e não nas unidades de cena de js/visor-draw.js.
    ========================================================================== */
 
-import { cleanAscii, DEFAULT_SPONSORS } from './visor-draw.js';
+import { camera, cleanAscii, createArt, DEFAULT_SPONSORS, isFineView, snapPixel } from './visor-draw.js';
+import { gradeCanvas } from './visor-finish.js';
+import {
+  drawFineBallShadow, drawFineBar, drawWire, NET_WIRE, paintFineBall, paintFineBoards, paintFineGrass, paintFineLines
+} from './visor-super-field.js';
 import { createCrowd, createFlags, drawCatchers, drawFans, drawPaper, paintSeats } from './visor-crowd.js';
 import {
   BAND, css, FIELD, FIELD_TOP, getFarEdge, getLeftEdge, getTextDots, GOAL, grain, TILE_W, toRgb, VIEW_H, WALL_LEFT, WALL_RIGHT, WORLD
@@ -157,16 +161,20 @@ export function createStadium(kits, sponsorList) {
   const count = Math.ceil(WORLD.width / TILE_W);
 
   function paintTile(n) {
-    const canvas = document.createElement('canvas');
-    canvas.width = TILE_W;
-    canvas.height = WORLD.height;
-    const ctx = canvas.getContext('2d');
+    const { canvas, ctx } = createArt(TILE_W, WORLD.height);
     const from = WORLD.x + n * TILE_W;
     const to = from + TILE_W;
     ctx.translate(-from, -WORLD.y);
     ctx.fillStyle = '#0e1022';
     ctx.fillRect(from, WORLD.y, TILE_W, WORLD.height);
     const seats = paintSeats(ctx, from, to, crowd);
+    if (isFineView()) {
+      paintFineGrass(ctx, from, TILE_W);
+      paintLeftEnd(ctx, from, to);
+      paintFineBoards(ctx, from, to, sponsors, { board: BOARD_W, endBoard: END_BOARD_W });
+      paintFineLines(ctx, from, to);
+      return { canvas: gradeCanvas(canvas), seats };
+    }
     paintGrass(ctx, from, TILE_W);
     paintBoards(ctx, from, to, sponsors);
     paintLeftEnd(ctx, from, to);
@@ -198,7 +206,7 @@ export function createStadium(kits, sponsorList) {
       for (let n = first; n <= last; n++) {
         const left = WORLD.x + n * TILE_W - view.x;
         if (tiles[n] || performance.now() - start < PAINT_BUDGET_MS) {
-          ctx.drawImage(getTile(n).canvas, left, WORLD.y - view.y);
+          ctx.drawImage(getTile(n).canvas, left, WORLD.y - view.y, TILE_W, WORLD.height);
         } else {
           ctx.fillStyle = '#30a236';
           ctx.fillRect(left, 0, TILE_W, VIEW_H);
@@ -257,8 +265,8 @@ export function followBall(view, { x, y, h }, lead, width, ticks) {
   }
   view.exactX += (goalX - view.exactX) * (1 - 0.88 ** ticks);
   view.exactY += (goalY - view.exactY) * (1 - 0.9 ** ticks);
-  view.x = Math.round(view.exactX);
-  view.y = Math.round(view.exactY);
+  view.x = snapPixel(view.exactX);
+  view.y = snapPixel(view.exactY);
 }
 
 /** Ponto do campo na tela. */
@@ -275,7 +283,12 @@ const GOAL_ART = { width: 170, height: 180, x: -40, y: -80 }; // em torno de (li
 function paintGoal(ctx, dir, layer, bulge) {
   const { far, near, height } = GOAL;
   const at = (u, v, h) => [u + v - far - GOAL_ART.x, v - far - h - GOAL_ART.y];
+  const isFine = isFineView();
   const thread = (a, b, color) => {
+    if (isFine) {
+      drawWire(ctx, a, b, color, NET_WIRE);
+      return;
+    }
     const steps = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), 1);
     ctx.fillStyle = color;
     for (let i = 0; i <= steps; i++) ctx.fillRect(Math.round(a[0] + (b[0] - a[0]) * i / steps), Math.round(a[1] + (b[1] - a[1]) * i / steps), 1, 1);
@@ -297,6 +310,10 @@ function paintGoal(ctx, dir, layer, bulge) {
     for (let v = far; v <= near; v += 5) thread(at(0, v, height), at(back(v, height), v, height), side);
   };
   const bar = (a, b) => {
+    if (isFine) {
+      drawFineBar(ctx, a, b);
+      return;
+    }
     const isUpright = a[0] === b[0];
     const steps = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
     for (let i = 0; i <= steps; i++) {
@@ -344,52 +361,62 @@ export const getNetDepth = h => GOAL.depth - 22 * (Math.min(h, GOAL.height) / GO
 
 /** Desenha um gol. `layer`: 'behind', antes dos jogadores, ou 'front', depois de quem está atrás da rede. */
 export function drawGoal(ctx, view, side, layer, bulge = null) {
-  const key = side + layer + (bulge ? `|${bulge.size}|${bulge.v}|${bulge.h}` : '');
+  const key = camera.density + side + layer + (bulge ? `|${bulge.size}|${bulge.v}|${bulge.h}` : '');
   if (!goalArt.has(key)) {
-    const canvas = document.createElement('canvas');
-    canvas.width = GOAL_ART.width;
-    canvas.height = GOAL_ART.height;
-    paintGoal(canvas.getContext('2d'), side === 'right' ? 1 : -1, layer, bulge);
+    const { canvas, ctx: art } = createArt(GOAL_ART.width, GOAL_ART.height);
+    paintGoal(art, side === 'right' ? 1 : -1, layer, bulge);
     // Só as redes paradas ficam guardadas para sempre
     if (goalArt.size > 40) [...goalArt.keys()].filter(name => name.includes('|')).slice(0, 20).forEach(name => goalArt.delete(name));
     goalArt.set(key, canvas);
   }
   const [x, y] = toScreen(view, FIELD[side], GOAL.far);
-  ctx.drawImage(goalArt.get(key), x + GOAL_ART.x, y + GOAL_ART.y);
+  ctx.drawImage(goalArt.get(key), x + GOAL_ART.x, y + GOAL_ART.y, GOAL_ART.width, GOAL_ART.height);
 }
 
 /* ==========================================================================
    BOLA
    ========================================================================== */
 const BALL_R = 5;
-export const BALL_SPINS = 16;
+const BALL_SPINS = 16;
 const BALL_SPOTS = [[0, 0, 1], [0, 0, -1], [0.94, 0, 0.3], [-0.94, 0, 0.3], [0, 0.94, 0.3], [0, -0.94, 0.3], [0.6, 0.6, -0.5], [-0.6, -0.6, -0.5]];
-const ballArt = new Map(); // raio → desenhos
+const ballArt = new Map(); // densidade e raio → desenhos
 
-export function getBallArt(radius = BALL_R) {
-  if (!ballArt.has(radius)) ballArt.set(radius, Array.from({ length: BALL_SPINS }, (_, n) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = radius * 2 + 1;
-    const ctx = canvas.getContext('2d');
+function getBallArt(radius = BALL_R) {
+  const key = `${camera.density}|${radius}`;
+  if (!ballArt.has(key)) ballArt.set(key, Array.from({ length: BALL_SPINS }, (_, n) => {
     const cos = Math.cos(n / BALL_SPINS * Math.PI * 2);
     const sin = Math.sin(n / BALL_SPINS * Math.PI * 2);
-    for (let j = -radius; j <= radius; j++) {
-      for (let i = -radius; i <= radius; i++) {
-        const edge = (i * i + j * j) / (radius + 0.35) ** 2;
-        if (edge > 1) continue;
-        const z = Math.sqrt(1 - edge);
-        const a = i / radius;
-        const b = j / radius;
-        const isSpot = BALL_SPOTS.some(p => (a * cos + z * sin) * p[0] + b * p[1] + (z * cos - a * sin) * p[2] > 0.86);
-        const light = -0.55 * a - 0.65 * b + 0.52 * z;
-        ctx.fillStyle = isSpot ? (light > 0.4 ? '#4a4a62' : '#20202e')
-          : light > 0.72 ? '#ffffff' : light > 0.38 ? '#e0e6f4' : light > 0.05 ? '#a8b2d0' : '#66709a';
-        ctx.fillRect(i + radius, j + radius, 1, 1);
-      }
-    }
-    return canvas;
+    return isFineView() ? paintFineBall(radius, cos, sin, BALL_SPOTS) : paintBall(radius, cos, sin);
   }));
-  return ballArt.get(radius);
+  return ballArt.get(key);
+}
+
+function paintBall(radius, cos, sin) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = radius * 2 + 1;
+  const ctx = canvas.getContext('2d');
+  for (let j = -radius; j <= radius; j++) {
+    for (let i = -radius; i <= radius; i++) {
+      const edge = (i * i + j * j) / (radius + 0.35) ** 2;
+      if (edge > 1) continue;
+      const z = Math.sqrt(1 - edge);
+      const a = i / radius;
+      const b = j / radius;
+      const isSpot = BALL_SPOTS.some(p => (a * cos + z * sin) * p[0] + b * p[1] + (z * cos - a * sin) * p[2] > 0.86);
+      const light = -0.55 * a - 0.65 * b + 0.52 * z;
+      ctx.fillStyle = isSpot ? (light > 0.4 ? '#4a4a62' : '#20202e')
+        : light > 0.72 ? '#ffffff' : light > 0.38 ? '#e0e6f4' : light > 0.05 ? '#a8b2d0' : '#66709a';
+      ctx.fillRect(i + radius, j + radius, 1, 1);
+    }
+  }
+  return canvas;
+}
+
+/** Desenha a bola com o ponto de baixo em (x, y). */
+export function drawBallArt(ctx, x, y, radius, spin) {
+  const frame = ((Math.round(spin / (Math.PI * 2) * BALL_SPINS) % BALL_SPINS) + BALL_SPINS) % BALL_SPINS;
+  const size = radius * 2 + 1;
+  ctx.drawImage(getBallArt(radius)[frame], x - radius, y - radius * 2, size, size);
 }
 
 const BALL_SHADOW = [[-3, 7], [-5, 11], [-6, 13], [-5, 11], [-3, 7]]; // [início, largura] de cada linha
@@ -397,6 +424,10 @@ const BALL_SHADOW = [[-3, 7], [-5, 11], [-6, 13], [-5, 11], [-3, 7]]; // [iníci
 /** Sombra da bola: cai para a direita, como a dos jogadores, e se afasta conforme a altura. Vai antes dos corpos. */
 export function drawBallShadow(ctx, view, { u, v, h }) {
   const [x, ground] = toScreen(view, u, v);
+  if (isFineView()) {
+    drawFineBallShadow(ctx, x + 5 + h * 0.42, ground + 0.5 + h * 0.16, h);
+    return;
+  }
   const left = Math.round(x + 5 + h * 0.42);
   const top = Math.round(ground - 2 + h * 0.16);
   ctx.fillStyle = 'rgba(10,58,20,.85)';
@@ -404,7 +435,6 @@ export function drawBallShadow(ctx, view, { u, v, h }) {
 }
 
 export function drawFieldBall(ctx, view, { u, v, h, spin }) {
-  const [x, ground] = toScreen(view, u, v).map(Math.round);
-  const frame = ((Math.round(spin / (Math.PI * 2) * BALL_SPINS) % BALL_SPINS) + BALL_SPINS) % BALL_SPINS;
-  ctx.drawImage(getBallArt()[frame], x - BALL_R, Math.round(ground - h) - BALL_R * 2);
+  const [x, ground] = toScreen(view, u, v).map(snapPixel);
+  drawBallArt(ctx, x, snapPixel(ground - h), BALL_R, spin);
 }

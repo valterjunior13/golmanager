@@ -330,6 +330,22 @@ const MAX_SEEK_MATCHES = 120;
 /** Quanto antes do lance a bancada começa a mostrar, em passos. */
 const SEEK_LEAD = 150;
 let previewLastPlay = null;
+/** Último gol da bancada, para o replay automático da Super: `isWaiting` até a festa acabar. */
+let previewGoal = null;
+let isPreviewReplayOn = false;
+
+function clearPreviewPlays() {
+  previewLastPlay = null;
+  previewGoal = null;
+  isPreviewReplayOn = false;
+}
+
+/** Como na partida: o campo espera o replay. */
+function playPreviewReplay() {
+  previewGoal.isWaiting = false;
+  isPreviewReplayOn = Boolean(previewVisorCtrl?.playReplay(previewGoal.play, () => { isPreviewReplayOn = false; }));
+  return isPreviewReplayOn;
+}
 
 function createPreviewField(tactic, seed, wish = null) {
   const st = bridge.getState();
@@ -341,15 +357,18 @@ function createPreviewField(tactic, seed, wish = null) {
 /** Faz o campo andar no visor da bancada, sem parar no intervalo. */
 function showPreviewField({ session, field }) {
   previewVisorCtrl?.setField(field, ticks => {
+    if (isPreviewReplayOn || (previewGoal?.isWaiting && field.isPartyEnding() && playPreviewReplay())) return;
     const events = field.advance(ticks);
     if (field.isHalftime()) field.startSecondHalf();
     previewLastPlay = events.findLast(ev => ev.clip !== undefined) ?? previewLastPlay;
+    const goal = events.find(ev => ev.type === 'goal');
+    if (goal) previewGoal = { play: goal, isWaiting: true };
     previewVisorCtrl?.setMatchState({ minute: session.minute, hg: session.hg, ag: session.ag });
   });
 }
 
 function startPreviewField(tactic = 'equilibrado') {
-  previewLastPlay = null;
+  clearPreviewPlays();
   showPreviewField(createPreviewField(tactic, Math.floor(Math.random() * 1e9)));
 }
 
@@ -357,7 +376,7 @@ function startPreviewField(tactic = 'equilibrado') {
 function showPreviewMoment(id) {
   const [name, kind, wish] = id.split(':');
   const isFound = ({ note } = {}) => note?.name === name && (!kind || [note.kind, note.take].includes(kind));
-  previewLastPlay = null;
+  clearPreviewPlays();
   const start = Math.floor(Math.random() * 1e9);
   for (let i = 0; i < MAX_SEEK_MATCHES; i++) {
     const { field } = createPreviewField('equilibrado', start + i, wish);
@@ -784,7 +803,7 @@ function renderVisorTabHtml(state) {
   return `
     <div class="dev-section">
       <div class="dev-section-title">
-        <span>Bancada do Visor Pixel-Art (512×256)</span>
+        <span>Bancada do Visor (512×256; Super, 1024×512)</span>
         <button type="button" class="btn btn-sm" data-dev-action="visor-clash-test">2 Rubros</button>
       </div>
       <div class="dev-form-grid">
@@ -824,6 +843,7 @@ function renderVisorTabHtml(state) {
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="1" data-ag="1">Intervalo: Empate</button>
         <button type="button" class="btn" data-dev-action="visor-halftime" data-hg="0" data-ag="0">Intervalo: 0 a 0</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="goal">Rever Último Lance (Replay)</button>
+        <button type="button" class="btn" data-dev-action="visor-clip" data-clip="auto">Replay Automático do Gol (Super)</button>
         <button type="button" class="btn" data-dev-action="visor-clip" data-clip="penalty">Rever Pênalti (Replay)</button>
       </div>
     </div>
@@ -1560,7 +1580,11 @@ function bindDevListeners() {
         if (!previewVisorCtrl) mountPreviewVisor();
         const kick = { round: 1, side: 'home', scorer: 'Rafael', scored: true, outcome: 'goal', targetCorner: 'left', keeperDive: 'right', phAfter: 1, paAfter: 0 };
         if (actBtn.dataset.clip === 'penalty') previewVisorCtrl?.playClip({ kick });
-        else if (previewLastPlay) previewVisorCtrl?.playClip(previewLastPlay);
+        else if (actBtn.dataset.clip === 'auto') {
+          // Sem gol na bancada, mostra um: o replay entra sozinho no fim da festa
+          if (previewGoal) playPreviewReplay();
+          else showPreviewMoment('goal');
+        } else if (previewLastPlay) previewVisorCtrl?.playClip(previewLastPlay);
         break;
       }
 
@@ -1602,7 +1626,8 @@ function bindDevListeners() {
           clubId,
           titleKey: key,
           competitionName: compNames[key] || 'Campeonato Nacional',
-          year: st.year
+          year: st.year,
+          broadcastLevel: devState.visor.level
         });
         break;
       }

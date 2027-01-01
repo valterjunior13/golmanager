@@ -4,7 +4,7 @@
    ========================================================================== */
 
 import { drawArena } from './visor-arena.js';
-import { camera, drawBigCrest, drawBigShirt, getLum, isSquareView, PIXEL_SCALE } from './visor-draw.js';
+import { camera, drawBigCrest, drawBigShirt, getLum, isSquareView, PIXEL_SCALE, setPixelView } from './visor-draw.js';
 import { css, getTextDots, grain, paintPixels, toRgb } from './visor-ground.js';
 import { drawLetters, GOLD, SILVER, splitName } from './visor-letters.js';
 import { drawArm, drawPerson } from './visor-people.js';
@@ -24,7 +24,7 @@ export const rect = (ctx, color, x, y, w, h) => {
 /** Desenha em pixels do canvas. `isFixed` deixa parado na tela o que não segue a câmera das TVs quadradas. */
 export function inPixels(ctx, isFixed, draw) {
   ctx.save();
-  if (isFixed) ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (isFixed) setPixelView(ctx);
   else ctx.scale(1 / PIXEL_SCALE, 1 / PIXEL_SCALE);
   draw(camera.width * PIXEL_SCALE);
   ctx.restore();

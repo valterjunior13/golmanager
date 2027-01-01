@@ -5,7 +5,8 @@
    ========================================================================== */
 
 import { createCrowd, createFlags, drawFans, paintFrontSeats } from './visor-crowd.js';
-import { cleanAscii, getLum } from './visor-draw.js';
+import { camera, cleanAscii, createArt, getLum, isFineView, setPixelView } from './visor-draw.js';
+import { gradeCanvas } from './visor-finish.js';
 import { css, getTextDots, grain, paintPixels, toRgb, VIEW_H } from './visor-ground.js';
 import { drawLetters, SILVER } from './visor-letters.js';
 import { championBook, getColorRamp } from './visor-sprites.js';
@@ -64,18 +65,19 @@ const trophyArt = new Map();
 /** Taça pronta. O ponto de apoio, embaixo da base, fica no meio da última linha. */
 function getTrophyArt(titleKey) {
   const type = TROPHIES[titleKey] ? titleKey : 'serieA';
-  if (trophyArt.has(type)) return trophyArt.get(type);
+  const { density } = camera;
+  const key = `${density}|${type}`;
+  if (trophyArt.has(key)) return trophyArt.get(key);
+  const step = 1 / density; // na Super, o torno anda de meio em meio pixel
   const { metal, base, profile, top, isTall } = TROPHIES[type];
   const tones = getColorRamp(metal).map(css);
   const wood = getColorRamp(base).map(css);
-  const canvas = document.createElement('canvas');
-  canvas.width = TROPHY.width;
-  canvas.height = TROPHY.height;
-  const ctx = canvas.getContext('2d');
+  const { canvas, ctx } = createArt(TROPHY.width, TROPHY.height);
   const cx = TROPHY.width / 2;
+  const snap = value => Math.round(value * density) / density;
   const dot = (color, x, y, w = 1, h = 1) => {
     ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+    ctx.fillRect(snap(x), snap(y), w, h);
   };
   /** Tom de um ponto do torno: brilho forte à esquerda, sombra e um reflexo na borda direita. */
   const shade = (q, list) => (q < -0.86 ? list[1] : q < -0.62 ? list[3] : q < -0.3 ? '#ffffff' : q < -0.12 ? list[4] : q < 0.22 ? list[3] : q < 0.5 ? list[2] : q < 0.78 ? list[1] : list[2]);
@@ -96,23 +98,23 @@ function getTrophyArt(titleKey) {
     }
   }
   const turn = (y, radius, list) => {
-    for (let x = -Math.round(radius); x < Math.round(radius); x++) dot(shade((x + 0.5) / radius, list), cx + x, y);
+    for (let x = -snap(radius); x < snap(radius); x += step) dot(shade((x + step / 2) / radius, list), cx + x, y, step, step);
   };
   const last = profile.at(-1)[0];
-  for (let y = 0; y <= last; y++) {
-    const i = Math.max(0, profile.findIndex(([h]) => h >= y) - 1);
+  for (let y = 0; y < last + 1; y += step) {
+    const i = Math.max(0, profile.findIndex(([h]) => h >= Math.min(y, last)) - 1);
     const [[y0, r0], [y1, r1]] = [profile[i], profile[i + 1]];
     const q = clamp((y - y0) / (y1 - y0), 0, 1);
     // Curva suave no bojo, em vez de cone
     const radius = r0 + (r1 - r0) * (r0 - r1 > 2 ? q * q * 0.6 + q * 0.4 : q);
-    const isEngraved = y === 5 || y === (isTall ? 26 : 13);
+    const isEngraved = Math.floor(y) === 5 || Math.floor(y) === (isTall ? 26 : 13);
     turn(TROPHY.rim + y, radius, isEngraved ? [tones[0], tones[0], tones[1], tones[1], tones[2]] : tones);
   }
   // Boca da taça, vista um pouco de cima
   const mouth = profile[0][1] - 1;
-  for (let y = -2; y <= 1; y++) {
-    const half = Math.round(mouth * Math.sqrt(1 - ((y + 0.5) / 2.6) ** 2));
-    dot(y < 0 ? tones[1] : tones[0], cx - half, TROPHY.rim + y, half * 2);
+  for (let y = -2; y < 2; y += step) {
+    const half = snap(mouth * Math.sqrt(1 - ((y + step / 2) / 2.6) ** 2));
+    dot(y < 0 ? tones[1] : tones[0], cx - half, TROPHY.rim + y, half * 2, step);
   }
   // Base de madeira, com a plaqueta
   const baseTop = TROPHY.rim + last + 1;
@@ -122,13 +124,13 @@ function getTrophyArt(titleKey) {
     if (y > 3 && y < 7) dot(y === 4 ? tones[4] : tones[3], cx - 5, baseTop + y, 10);
   }
   if (top === 'ball') {
-    for (let y = -6; y <= 6; y++) {
-      for (let x = -6; x <= 6; x++) {
+    for (let y = -6; y <= 6; y += step) {
+      for (let x = -6; x <= 6; x += step) {
         const edge = (x * x + y * y) / 40;
         if (edge > 1) continue;
         const light = 0.55 * Math.sqrt(1 - edge) - x * 0.09 - y * 0.1;
-        const isSeam = (x + y * 2 + 20) % 7 === 0 || (x * 2 - y + 20) % 9 === 0;
-        dot(isSeam ? tones[1] : light > 0.95 ? '#ffffff' : light > 0.7 ? tones[4] : light > 0.35 ? tones[3] : light > 0 ? tones[2] : tones[1], cx + x, TROPHY.rim - 5 + y);
+        const isSeam = Math.round(x + y * 2 + 20) % 7 === 0 || Math.round(x * 2 - y + 20) % 9 === 0;
+        dot(isSeam ? tones[1] : light > 0.95 ? '#ffffff' : light > 0.7 ? tones[4] : light > 0.35 ? tones[3] : light > 0 ? tones[2] : tones[1], cx + x, TROPHY.rim - 5 + y, step, step);
       }
     }
   } else if (top === 'crown') {
@@ -142,7 +144,7 @@ function getTrophyArt(titleKey) {
     });
     dot(tones[1], cx - 10, TROPHY.rim - 2, 20);
   }
-  trophyArt.set(type, canvas);
+  trophyArt.set(key, canvas);
   return canvas;
 }
 
@@ -252,6 +254,7 @@ export function createTitleStage(team, { competition, year }) {
   ctx.fillRect(0, 0, WIDTH, VIEW_H);
   const seats = paintFrontSeats(ctx, WIDTH, BOARD.top - 1, crowd).filter(seat => seat.y > SKY_H + 2);
   paintBackdrop(ctx, team, String(year));
+  if (isFineView()) gradeCanvas(canvas);
   const poles = [30, 96, 170, 342, 416, 486].map((x, i) => ({ x, y: 100 - (i % 2) * 12, side: 'home' }));
   const drawFlags = createFlags(crowd, kits, [], poles);
   championBook.load();
@@ -375,7 +378,7 @@ export function drawTitleStage(ctx, stage, tick, titleKey) {
   const view = { x: 0, y: 0, width: WIDTH };
 
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  setPixelView(ctx);
   ctx.drawImage(canvas, 0, 0);
   if (isParty) drawFireworks(ctx, t - RAISE_AT - RAISE_LEN, stage.sparks);
   drawFans(ctx, view, tick, seats, isParty ? 'home' : null);
@@ -412,7 +415,7 @@ export function drawTitleStage(ctx, stage, tick, titleKey) {
   const rise = anim === 'shake' ? 1 : clamp((step - LIFT_FROM) / (RAISE_LEN - 1 - LIFT_FROM), 0, 1);
   const trophyX = MIDDLE - TROPHY.width / 2;
   const trophyY = Math.round(CAPTAIN.y + (HANDS[anim][step] + GRIP) * rise + 3 * (1 - rise)) - TROPHY.height;
-  ctx.drawImage(trophy, trophyX, trophyY);
+  ctx.drawImage(trophy, trophyX, trophyY, TROPHY.width, TROPHY.height);
   if (isUp) drawGleam(ctx, MIDDLE, trophyY + TROPHY.rim + 8, t);
 
   front.forEach(member => drawMemberShadow(ctx, member));

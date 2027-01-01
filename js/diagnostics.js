@@ -1935,6 +1935,10 @@ function playFieldMatch(tactic, seed, errors) {
     errors.push(`${label}: o placar não bate com os gols marcados em campo.`);
   }
   if (events.filter(ev => ev.type === 'halftime').length !== 1) errors.push(`${label}: intervalo ausente ou repetido.`);
+  const isGoalReplay = frames => frames?.length > 60 && frames.length < 180;
+  if (events.some(ev => ev.type === 'goal' && !(isGoalReplay(field.getReplay(ev.clip)) && ev.tally >= 1))) errors.push(`${label}: gol sem replay automático.`);
+  const { possession, shots, saves } = field.getStats();
+  if (possession.home + possession.away !== 100 || shots.home < saves.away || shots.away < saves.home) errors.push(`${label}: os números da partida não batem.`);
   if (events.some(ev => ev.clip !== undefined && !(field.getClip(ev.clip)?.length > 20))) errors.push(`${label}: lance sem replay.`);
   return { session, field, events, owned: owned / steps };
 }
@@ -1965,7 +1969,7 @@ function validateMatchField(errors) {
   play(63);
   const [savedSession, savedField] = JSON.parse(JSON.stringify([session, field.save()]));
   const restored = restoreMatchField(savedSession, savedField);
-  const [before, after] = [field, restored].map(item => item && JSON.stringify(item.getMoment().to.ball));
+  const [before, after] = [field, restored].map(item => item && JSON.stringify([item.getMoment().to.ball, item.getStats()]));
   if (!restored || before !== after) errors.push('[Campo] A partida não voltou igual depois do F5.');
   savedSession.hg += 1;
   if (restoreMatchField(savedSession, savedField)) errors.push('[Campo] Partida refeita com placar diferente foi aceita.');

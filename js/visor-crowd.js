@@ -4,6 +4,9 @@
    lotação (`fill`). Tudo sai de `grain`, sem gastar sorteio do jogo.
    ========================================================================== */
 
+import { createArt, isFineView, snapPixel } from './visor-draw.js';
+import { gradeCanvas } from './visor-finish.js';
+import { drawFineFan, getDepth, STEP_TONES } from './visor-super-field.js';
 import {
   css, FIELD, FIELD_TOP, getFarEdge, getLeftEdge, getTextDots, grain, toRgb, VIEW_H, WALL_LEFT, WALL_RIGHT, WORLD
 } from './visor-ground.js';
@@ -20,6 +23,7 @@ const ROW_H = 14;
 const FAN_H = 22;
 /** Folga da imagem do torcedor em volta dele, para os braços erguidos. */
 const FAN_PAD = [3, 8];
+const FAN_SIZE = [SEAT_W + FAN_PAD[0] * 2, FAN_H + FAN_PAD[1]];
 /** Lotação de cada torcida, de 0 a 1. */
 const FULL = 0.96;
 /** Parte da torcida que veste a cor secundária, e parte que se mexe com a bola rolando. */
@@ -59,7 +63,12 @@ export function createCrowd(kits) {
  * Torcedor de 15 por 22 pixels, de frente ou, na arquibancada da esquerda, de lado, virado para o campo.
  * `pose`: 'still', 'up' (braços erguidos), 'scarf' (cachecol esticado) ou 'sad' (mãos na cabeça).
  */
-function drawFan(ctx, x, y, { shirt, scarf, skin, hair }, pose, isSideways) {
+function drawFan(ctx, x, y, fan, pose, isSideways) {
+  if (isFineView()) {
+    drawFineFan(ctx, x, y, fan, pose, isSideways);
+    return;
+  }
+  const { shirt, scarf, skin, hair } = fan;
   const dot = (color, dx, dy, w, h) => {
     ctx.fillStyle = dim(color);
     ctx.fillRect(x + dx, y + dy, w, h);
@@ -104,16 +113,18 @@ const fanArt = new Map();
 /** Cada torcedor guarda os seus desenhos: montar a chave a cada quadro, para centenas deles, também pesa. */
 const getFanArt = (fan, pose, isSideways) => ((fan.art ??= {})[pose] ??= findFanArt(fan, pose, isSideways));
 function findFanArt(fan, pose, isSideways) {
-  const key = `${fan.shirt}|${fan.skin[1]}|${fan.hair[0]}|${pose}|${isSideways}`;
+  const isFine = isFineView();
+  const key = `${fan.shirt}|${fan.skin[1]}|${fan.hair[0]}|${pose}|${isSideways}${isFine ? `|${fan.scarf}|${fan.depth}|${fan.style}` : ''}`;
   if (!fanArt.has(key)) {
-    const canvas = document.createElement('canvas');
-    canvas.width = SEAT_W + FAN_PAD[0] * 2;
-    canvas.height = FAN_H + FAN_PAD[1];
-    drawFan(canvas.getContext('2d'), ...FAN_PAD, fan, pose, isSideways);
-    fanArt.set(key, canvas);
+    const { canvas, ctx } = createArt(...FAN_SIZE);
+    drawFan(ctx, ...FAN_PAD, fan, pose, isSideways);
+    fanArt.set(key, isFine ? gradeCanvas(canvas) : canvas);
   }
   return fanArt.get(key);
 }
+
+/** As fileiras da arquibancada da esquerda são numeradas a partir daqui. */
+const LEFT_ROWS = 200;
 
 /** Quem ocupa um lugar, ou null se ele está vazio. */
 function createSeat(crowd, side, i, row, x, y, isSideways) {
@@ -122,7 +133,8 @@ function createSeat(crowd, side, i, row, x, y, isSideways) {
   const isSecond = grain(i + 5, row + 31) < SECOND_COLOR;
   return {
     x, y, isSideways, side, mood: grain(i + 3, row + 80), beat: grain(i + 7, row + 140),
-    fan: { shirt: colors[isSecond ? 1 : 0], scarf: colors[isSecond ? 0 : 1], skin: SKIN[grain(i, row + 50) < 0.55 ? 0 : 1], hair: HAIR[grain(i, row + 90) < 0.18 ? 1 : 0] }
+    // Fileira e jeito só mudam o desenho da Super
+    fan: { depth: getDepth(row % LEFT_ROWS), style: Math.floor(grain(i + 11, row + 210) * 10) / 10, shirt: colors[isSecond ? 1 : 0], scarf: colors[isSecond ? 0 : 1], skin: SKIN[grain(i, row + 50) < 0.55 ? 0 : 1], hair: HAIR[grain(i, row + 90) < 0.18 ? 1 : 0] }
   };
 }
 
@@ -131,7 +143,7 @@ function listSeats(from, to, crowd) {
   const seats = [];
   const add = (i, row, x, y, isSideways) => {
     if (isAisle(x, isSideways, crowd.isNeutral)) {
-      if (row % 3 === 0) seats.push({ x, y, isSideways, side: null, fan: { shirt: toRgb('#d9e021'), scarf: toRgb('#475569'), skin: SKIN[row & 1], hair: HAIR[0] }, mood: 1 });
+      if (row % 3 === 0) seats.push({ x, y, isSideways, side: null, fan: { depth: getDepth(row % LEFT_ROWS), style: 0.4, shirt: toRgb('#d9e021'), scarf: toRgb('#475569'), skin: SKIN[row & 1], hair: HAIR[0] }, mood: 1 });
       return;
     }
     const side = getSide(x, isSideways, crowd.isNeutral);
@@ -153,7 +165,7 @@ function listSeats(from, to, crowd) {
     for (let i = first; i <= last; i++) {
       const x = i * SEAT_W + (row & 1) * 7;
       const y = FIELD_TOP + x + 7 - WALL_LEFT + 30 + row * ROW_H;
-      if (y >= FIELD_TOP - 6 && y <= WORLD.y + WORLD.height) add(i, row + 200, x, y - 4 - Math.floor(grain(i + 9, row + 60) * 2), true);
+      if (y >= FIELD_TOP - 6 && y <= WORLD.y + WORLD.height) add(i, row + LEFT_ROWS, x, y - 4 - Math.floor(grain(i + 9, row + 60) * 2), true);
     }
   }
   return seats;
@@ -161,6 +173,15 @@ function listSeats(from, to, crowd) {
 
 /** A primeira fileira fica atrás da mureta: quem está nela não se mexe, para não aparecer por cima. */
 const isFrontRow = ({ x, y, isSideways }) => (isSideways ? y < getLeftEdge(x) + 30 + ROW_H - 2 : y > getFarEdge(x) - FAN_H - 20);
+
+/** Degrau atrás de cada lugar. */
+function paintStep(ctx, x, y, { depth }, isSideways) {
+  ctx.fillStyle = isSideways ? '#15193a' : isFineView() ? STEP_TONES[depth] : y & 1 ? '#12162f' : '#0f1329';
+  ctx.fillRect(x, y + 7, SEAT_W, ROW_H);
+  if (!isFineView()) return;
+  ctx.fillStyle = 'rgba(150,170,230,.13)';
+  ctx.fillRect(x, y + 7, SEAT_W, 1);
+}
 
 /** Torcida vista de frente, atrás do gol dos pênaltis: visitantes à esquerda, em coluna ou, em campo neutro, na metade. */
 const FRONT_AWAY = [92, 190];
@@ -179,8 +200,7 @@ export function paintFrontSeats(ctx, width, bottom, crowd) {
     }
   }
   seats.forEach(({ x, y, fan }) => {
-    ctx.fillStyle = y & 1 ? '#12162f' : '#0f1329';
-    ctx.fillRect(x, y + 7, SEAT_W, ROW_H);
+    paintStep(ctx, x, y, fan, false);
     drawFan(ctx, x, y, fan, 'still', false);
   });
   return seats.filter(seat => seat.y < bottom - FAN_H - 6);
@@ -189,10 +209,7 @@ export function paintFrontSeats(ctx, width, bottom, crowd) {
 /** Pinta os lugares de uma coluna do estádio e devolve quem está neles. */
 export function paintSeats(ctx, from, to, crowd) {
   const seats = listSeats(from, to, crowd);
-  seats.forEach(({ x, y, isSideways }) => {
-    ctx.fillStyle = isSideways ? '#15193a' : (y & 1 ? '#12162f' : '#0f1329');
-    ctx.fillRect(x, y + 7, SEAT_W, ROW_H);
-  });
+  seats.forEach(({ x, y, isSideways, fan }) => paintStep(ctx, x, y, fan, isSideways));
   seats.forEach(({ x, y, fan, isSideways }) => drawFan(ctx, x, y, fan, 'still', isSideways));
   return seats.filter(seat => seat.x >= from && seat.x < to && seat.side && !isFrontRow(seat));
 }
@@ -217,7 +234,7 @@ export function drawFans(ctx, view, tick, seats, party) {
     const top = seat.y - view.y;
     if (top < -FAN_H - 2 || top > VIEW_H + FAN_PAD[1]) return;
     const move = getMove(seat, tick, party);
-    if (move) ctx.drawImage(getFanArt(seat.fan, move[0], seat.isSideways), seat.x - view.x - FAN_PAD[0], top - FAN_PAD[1] - move[1]);
+    if (move) ctx.drawImage(getFanArt(seat.fan, move[0], seat.isSideways), seat.x - view.x - FAN_PAD[0], top - FAN_PAD[1] - move[1], ...FAN_SIZE);
   });
 }
 
@@ -235,7 +252,7 @@ export function drawCatchers(ctx, view, tick, seats, [ballX, ballY]) {
     const pose = seat === catcher || grain(seat.x, seat.y + 11) < 0.5 ? 'up' : 'still';
     const hop = Math.round(Math.abs(Math.sin(tick * 0.4 + i * 1.9)) * 4 * (1 - seat.gap / CATCH_REACH));
     const [x, y] = seat === catcher ? [ballX - SEAT_W / 2, ballY + 6] : [seat.x, seat.y - hop];
-    ctx.drawImage(getFanArt(seat.fan, pose, seat.isSideways), Math.round(x - view.x) - FAN_PAD[0], Math.round(y - view.y) - FAN_PAD[1]);
+    ctx.drawImage(getFanArt(seat.fan, pose, seat.isSideways), Math.round(x - view.x) - FAN_PAD[0], Math.round(y - view.y) - FAN_PAD[1], ...FAN_SIZE);
   });
 }
 
@@ -265,10 +282,7 @@ function weaveCloth([main, second], w, h, abbr) {
   const zoom = abbr ? Math.max(2, Math.floor(Math.min((w - 24) / width, (h - 16) / 7))) : 0;
   const isBright = getLight(main) > 140;
   return [0.7, 0.85, 1].map(light => {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
+    const { canvas, ctx } = createArt(w, h);
     const fill = (color, ...box) => {
       ctx.fillStyle = css(color.map(value => value * light));
       ctx.fillRect(...box);
@@ -280,7 +294,7 @@ function weaveCloth([main, second], w, h, abbr) {
     const left = Math.round((w - width * zoom) / 2);
     const top = Math.round((h - 7 * zoom) / 2);
     dots.forEach(([x, y]) => fill(isBright ? [15, 23, 42] : [248, 250, 252], left + x * zoom, top + y * zoom, zoom, zoom));
-    return canvas;
+    return isFineView() ? gradeCanvas(canvas) : canvas;
   });
 }
 
@@ -295,10 +309,11 @@ export function createFlags(crowd, kits, bannerSpots = BANNERS, poleSpots = POLE
 
   /** Desenha o tecido em tiras: cada uma sobe ou desce com a onda, e o tom acompanha a dobra. */
   const drawCloth = (ctx, cloths, w, h, getTop, getBend, left) => {
+    const density = cloths[0].width / w;
     for (let x = 0; x < w; x += 2) {
       const bend = getBend(x);
       const tone = bend > 0.35 ? 2 : bend > -0.45 ? 1 : 0;
-      ctx.drawImage(cloths[tone], x, 0, 2, h, Math.round(left(x)), Math.round(getTop(x)), 2, h);
+      ctx.drawImage(cloths[tone], x * density, 0, 2 * density, h * density, snapPixel(left(x)), snapPixel(getTop(x)), 2, h);
     }
   };
 

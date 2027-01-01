@@ -4674,6 +4674,9 @@ select.input-select.input-select-sm {
   image-rendering: crisp-edges;
   cursor: pointer;
 }
+/* Super Transmissão: imagem de 1024 x 512, que o navegador reduz sem serrilhar */
+#matchVisorCanvas.is-fine,
+#titleCelebrationCanvas.is-fine { image-rendering: auto; }
 
 /* Placar de Cobranças de Pênaltis em Tempo Real */
 .match-penalty-panel {

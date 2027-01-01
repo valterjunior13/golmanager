@@ -7,12 +7,15 @@
 import { getBestTextColor } from './crests.js';
 import { drawGoalBanner, drawPlayBanner } from './visor-banners.js';
 import { normalizeKit } from './kits.js';
-import { buildSprite, camera, cleanAscii, DEFAULT_SPONSORS, drawOverlay, INK, LOGICAL_W, PIXEL_SCALE, pxRect, pxText } from './visor-draw.js';
+import {
+  buildSprite, camera, cleanAscii, DEFAULT_SPONSORS, drawOverlay, INK, isFineView, LOGICAL_W, PIXEL_SCALE, pxRect, pxText, setPixelView, snapPixel
+} from './visor-draw.js';
 import {
   createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, followBall, toScreen
 } from './visor-field.js';
+import { drawStadiumLight } from './visor-super.js';
 import { FORMATION, getLook } from './match-sim-core.js';
-import { FIELD, FIELD_TOP, GOAL, GROUND_TILT } from './visor-ground.js';
+import { FIELD, FIELD_TOP, GOAL, GROUND_TILT, VIEW_H } from './visor-ground.js';
 import { drawBody, drawShadow, getFrameIndex, getSheet, loadSprites, prepareOutfit, prepareShadows } from './visor-sprites.js';
 
 const NUMBERS = [1, 3, 2, 5, 9, 10];
@@ -123,7 +126,7 @@ function drawFade(ctx, reel, tick) {
     return;
   }
   ctx.globalAlpha = 1 - progress;
-  ctx.drawImage(reel.fade.image, 0, 0);
+  ctx.drawImage(reel.fade.image, 0, 0, camera.width * PIXEL_SCALE, VIEW_H);
   ctx.globalAlpha = 1;
 }
 
@@ -214,11 +217,11 @@ function drawField(ctx, { view }, frame, kits, stadium, tick) {
 
   const bodies = !getSheet() ? [] : actors.map(actor => {
     const v = getV(actor);
-    const [x, y] = toScreen(view, getU(actor), v).map(Math.round);
+    const [x, y] = toScreen(view, getU(actor), v).map(snapPixel);
     return { actor, v, x, y, index: getFrameIndex(actor.anim, actor.frame, actor.yaw) };
   }).filter(({ x, y }) => x > -60 && x < view.width + 60 && y > -20 && y < 340);
   bodies.forEach(({ actor, index, x, y }) => {
-    drawShadow(ctx, index, x + Math.round(actor.lift * 0.42), y + Math.round(actor.lift * 0.16));
+    drawShadow(ctx, index, x + snapPixel(actor.lift * 0.42), y + snapPixel(actor.lift * 0.16));
   });
   if (!ball.isInStand) drawBallShadow(ctx, view, { u: ballU, v: ballV, h: ball.h });
 
@@ -228,7 +231,7 @@ function drawField(ctx, { view }, frame, kits, stadium, tick) {
     ...bodies.map(({ actor, v, x, y, index }) => ({
       v,
       draw: () => {
-        drawBody(ctx, index, x, Math.round(y - actor.lift), getOutfit(kits, actor));
+        drawBody(ctx, index, x, snapPixel(y - actor.lift), getOutfit(kits, actor));
         if (actor.isReferee && actor.anim === 'card' && card) drawCard(ctx, x, y, actor, CARD_COLORS[card]);
       }
     }))
@@ -319,7 +322,7 @@ function drawSponsorTag(ctx, tick, sponsors) {
 const shared = { key: '', stadium: null };
 function getStadium(kits, sponsors) {
   const { home, away, isNeutral } = kits;
-  const key = JSON.stringify([home.kit, home.abbr, away.kit, away.abbr, Boolean(isNeutral), sponsors]);
+  const key = camera.density + JSON.stringify([home.kit, home.abbr, away.kit, away.abbr, Boolean(isNeutral), sponsors]);
   if (shared.key !== key) Object.assign(shared, { key, stadium: createStadium(kits, sponsors) });
   return shared.stadium;
 }
@@ -345,17 +348,21 @@ export function createMatchPreparer() {
   };
 }
 
-/** Desenha um instante da partida. `moment`: { from, to, blend }; `hasSponsorTag`: só ao vivo. */
-export function drawMatch(ctx, reel, moment, { tick, kits, sponsors, channel, hasSponsorTag }) {
+/**
+ * Desenha um instante da partida. `moment`: { from, to, blend }; `hasSponsorTag`: só ao vivo; `hasNotes`: com os
+ * letreiros dos lances.
+ */
+export function drawMatch(ctx, reel, moment, { tick, kits, sponsors, channel, hasSponsorTag, hasNotes = true }) {
   const frame = blendFrames(moment);
   const wasRunning = reel.time !== null;
   const isCut = moveReel(reel, frame, camera.width * PIXEL_SCALE);
   if (isCut && wasRunning) startFade(ctx, reel, tick);
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  setPixelView(ctx);
   drawField(ctx, reel, frame, kits, getStadium(kits, sponsors), tick);
+  if (isFineView()) drawStadiumLight(ctx);
   drawFade(ctx, reel, tick);
   ctx.restore();
   if (hasSponsorTag && !frame.note) drawSponsorTag(ctx, tick, sponsors);
-  drawNote(ctx, frame, kits, channel, tick);
+  if (hasNotes) drawNote(ctx, frame, kits, channel, tick);
 }
