@@ -13,6 +13,7 @@ import {
 import {
   createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, followBall, toScreen
 } from './visor-field.js';
+import { getCrowdKey } from './visor-crowd.js';
 import { drawStadiumLight } from './visor-super.js';
 import { FORMATION, getLook } from './match-sim-core.js';
 import { FIELD, FIELD_TOP, GOAL, GROUND_TILT, VIEW_H } from './visor-ground.js';
@@ -321,8 +322,8 @@ function drawSponsorTag(ctx, tick, sponsors) {
 /** O estádio pintado vale para todos os visores da mesma partida: a tela é refeita de vez em quando. */
 const shared = { key: '', stadium: null };
 function getStadium(kits, sponsors) {
-  const { home, away, isNeutral } = kits;
-  const key = camera.density + JSON.stringify([home.kit, home.abbr, away.kit, away.abbr, Boolean(isNeutral), sponsors]);
+  const { home, away } = kits;
+  const key = camera.density + JSON.stringify([home.kit, home.abbr, away.kit, away.abbr, getCrowdKey(kits), sponsors]);
   if (shared.key !== key) Object.assign(shared, { key, stadium: createStadium(kits, sponsors) });
   return shared.stadium;
 }

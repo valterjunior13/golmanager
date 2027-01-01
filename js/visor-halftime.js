@@ -6,7 +6,8 @@
 
 import { drawLiveReactions } from './visor-banners.js';
 import { drawBlobMark, drawSmall, flat, getLayer, inPixels, rect } from './visor-booths.js';
-import { createCrowd, createFlags, drawFans, paintFrontSeats } from './visor-crowd.js';
+import { FULL_HOUSE } from './attendance.js';
+import { createCrowd, createFlags, drawFans, getCrowdKey, paintFrontSeats } from './visor-crowd.js';
 import { camera, cleanAscii, isFineView } from './visor-draw.js';
 import { gradeCanvas } from './visor-finish.js';
 import { css, getTextDots, grain, paintPixels, toRgb } from './visor-ground.js';
@@ -97,7 +98,7 @@ function paintSponsorPanel(ctx, sponsors) {
 /** Arquibancada de frente, para o fundo. */
 const stands = { key: '', stand: null };
 function getStand(kits, bottom) {
-  const key = camera.density + JSON.stringify([kits.home.kit, kits.away.kit, Boolean(kits.isNeutral), Boolean(kits.isSolo), bottom]);
+  const key = camera.density + JSON.stringify([kits.home.kit, kits.away.kit, getCrowdKey(kits), Boolean(kits.isSolo), bottom]);
   if (stands.key !== key) {
     const crowd = createCrowd(kits);
     const canvas = document.createElement('canvas');
@@ -108,7 +109,7 @@ function getStand(kits, bottom) {
     const seats = paintFrontSeats(ctx, WIDTH, bottom, crowd);
     if (isFineView()) gradeCanvas(canvas);
     const poles = [38, 150, 236, 330, 440, 490].map((x, i) => ({ x, y: 70 + (i % 3) * 22, side: crowd.isSolo || x > 200 ? 'home' : 'away' }));
-    Object.assign(stands, { key, stand: { canvas, seats, drawFlags: createFlags(crowd, kits, [], poles) } });
+    Object.assign(stands, { key, stand: { canvas, seats, drawFlags: createFlags(crowd, kits, [], poles, seats) } });
   }
   return stands.stand;
 }
@@ -266,21 +267,25 @@ function drawJoseHalftime(ctx, tick, kits, { mine, isAsking, reach }) {
 /** Vizinhos de arquibancada, de corpo inteiro, atrás dos dois. */
 const NEIGHBORS = [[28, 1, 0.1], [92, 3, 0.5], [356, 4, 0.3], [420, 0, 0.8], [482, 2, 0.6]];
 
-function drawNeighbors(ctx, team, tick) {
+/** Quantos aparecem em cada nível de lotação. */
+const NEIGHBOR_COUNT = [1, 2, 3, 4, 5];
+
+function drawNeighbors(ctx, team, tick, count) {
   if (!championBook.getSheet()) return;
-  NEIGHBORS.forEach(([x, look, phase]) => {
+  NEIGHBORS.slice(0, count).forEach(([x, look, phase]) => {
     const index = championBook.getFrameIndex('wait', tick * 0.022 + phase, Math.PI / 2);
     championBook.drawBody(ctx, index, x, 206, { sprite: team, look, isKeeper: false });
   });
 }
 
 function drawRadioHalftime(ctx, tick, kits, { mine, isAsking }) {
+  const level = kits.crowd?.[mine === kits.away ? 'away' : 'home'] ?? FULL_HOUSE;
   camera.focusX = 118;
   championBook.load();
   inPixels(ctx, false, () => {
-    drawStand(ctx, { home: mine, away: mine, isSolo: true }, tick, 172, 0.42);
+    drawStand(ctx, { home: mine, away: mine, isSolo: true, crowd: { home: level, away: level } }, tick, 172, 0.42);
     // Os vizinhos ficam atrás da mureta: só aparecem da cintura para cima
-    drawNeighbors(ctx, mine, tick);
+    drawNeighbors(ctx, mine, tick, NEIGHBOR_COUNT[level]);
     [['#aab4d0', 1], ['#7a86a8', 3], ['#4a5576', 34]].reduce((y, [color, h]) => {
       rect(ctx, color, 0, y, WIDTH, h);
       return y + h;

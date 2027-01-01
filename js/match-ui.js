@@ -29,6 +29,7 @@ import {
   joinPhraseQueue
 } from './commentary.js';
 import { getPrefs } from './prefs.js';
+import { getCrowdLevels } from './attendance.js';
 import { getPressure } from './match-flow.js';
 import { SQUARE_W, resolveMatchKitColors } from './visor-draw.js';
 import { BROADCAST_LEVELS } from './broadcast.js';
@@ -333,6 +334,7 @@ export function prepareLiveSimulation(state) {
     goalFlash: false,
     decidedTitle: null,
     kitChoice: null, // { home, away } se o jogador escolher os uniformes no pré-jogo
+    crowd: userMatchInfo ? getCrowdLevels(state, dateObj, userMatchInfo) : null, // lotação: nível de cada torcida
     keeperDraw: Date.now() % 2, // qual goleiro joga de laranja; fora de Math.random, para não mexer nos sorteios do jogo
     matches: liveMatches
   };

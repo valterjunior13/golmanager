@@ -6,7 +6,7 @@
    ========================================================================== */
 
 import { getBestTextColor } from './crests.js';
-import { createCrowd, createFlags, drawCatchers, drawFans, drawPaper, paintFrontSeats } from './visor-crowd.js';
+import { createCrowd, createFlags, drawCatchers, drawFans, drawPaper, getCrowdKey, paintFrontSeats } from './visor-crowd.js';
 import { camera, cleanAscii, createArt, DEFAULT_SPONSORS, isFineView, setPixelView, SUPER_DENSITY } from './visor-draw.js';
 import { drawBallArt } from './visor-field.js';
 import { gradeCanvas, noise } from './visor-finish.js';
@@ -152,7 +152,7 @@ function paintFineBoards(ctx, sponsors) {
 const scenery = { key: '', stage: null };
 function getScenery(kits, sponsorList) {
   const sponsors = sponsorList?.length ? sponsorList : DEFAULT_SPONSORS;
-  const key = camera.density + JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, Boolean(kits.isNeutral), sponsors]);
+  const key = camera.density + JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, getCrowdKey(kits), sponsors]);
   if (scenery.key !== key) {
     const { canvas, ctx } = createArt(WIDTH, VIEW_H);
     ctx.fillStyle = '#0e1022';
@@ -169,7 +169,7 @@ function getScenery(kits, sponsorList) {
     }
     const poles = [[40, 'home'], [128, 'away'], [300, 'home'], [372, 'home'], [450, 'home']].map(([x, side], i) => (
       { x, y: 84 - (i % 2) * 14, side: kits.isNeutral ? (x < MIDDLE ? 'away' : 'home') : side }));
-    Object.assign(scenery, { key, stage: { canvas, crowd, seats, drawFlags: createFlags(crowd, kits, [], poles) } });
+    Object.assign(scenery, { key, stage: { canvas, crowd, seats, drawFlags: createFlags(crowd, kits, [], poles, seats) } });
   }
   return scenery.stage;
 }

@@ -27,6 +27,7 @@ import {
 } from './engine.js';
 import { getStateStorageStats } from './state.js';
 import { trainClub } from './attributes.js';
+import { CROWD_LEVELS, FULL_HOUSE } from './attendance.js';
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
 import {
   COMMENTATOR_ORDER,
@@ -102,6 +103,8 @@ const devState = {
     awayId: 1,
     channel: 'classico',
     level: MODERN_TV_LEVEL,
+    homeCrowd: FULL_HOUSE,
+    awayCrowd: FULL_HOUSE,
     titleKey: 'serieA'
   },
   // Estado da Bancada Visual Sprint 10 (Ícones 100x100 com Halo & Estrelas customSvg)
@@ -277,6 +280,7 @@ function mountPreviewVisor(isNeutral = false) {
     sponsorBoards: getVisorSponsorBoards(),
     broadcastLevel: devState.visor.level,
     channel: devState.visor.channel,
+    crowd: { home: devState.visor.homeCrowd, away: devState.visor.awayCrowd },
     isNeutral
   });
   previewVisorCtrl.setMatchState({
@@ -712,6 +716,11 @@ function renderVisorTabHtml(state) {
           <label>Emissora (Cabine)</label>
           <select class="dev-select" data-dev-visor="channel">${channelOpts}</select>
         </div>
+        ${[['homeCrowd', 'Torcida da Casa'], ['awayCrowd', 'Torcida Visitante']].map(([key, label]) => `
+        <div class="dev-field">
+          <label>${label}</label>
+          <select class="dev-select" data-dev-visor="${key}">${CROWD_LEVELS.map((name, level) => `<option value="${level}" ${v[key] === level ? 'selected' : ''}>${name}</option>`).join('')}</select>
+        </div>`).join('')}
       </div>
 
       <div class="dev-visor-stage">
@@ -1400,7 +1409,7 @@ function bindDevListeners() {
 
     const visorKey = evt.target.dataset.devVisor;
     if (visorKey) {
-      devState.visor[visorKey] = ['homeId', 'awayId', 'level'].includes(visorKey)
+      devState.visor[visorKey] = ['homeId', 'awayId', 'level', 'homeCrowd', 'awayCrowd'].includes(visorKey)
         ? Number(evt.target.value)
         : evt.target.value;
       renderDevTools();

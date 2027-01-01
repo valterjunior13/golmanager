@@ -4,7 +4,7 @@
    A cena é uma imagem alta, de cima para baixo: céu, cobertura e arquibancada.
    ========================================================================== */
 
-import { createCrowd, createFlags, drawFans, paintFrontSeats } from './visor-crowd.js';
+import { createCrowd, createFlags, drawFans, getCrowdKey, paintFrontSeats } from './visor-crowd.js';
 import { camera, drawBigCrest, isFineView, setPixelView } from './visor-draw.js';
 import { gradeCanvas } from './visor-finish.js';
 import { css, grain, toRgb, VIEW_H } from './visor-ground.js';
@@ -258,7 +258,7 @@ function createStand(kits) {
     .map(([x, y]) => ({ x, y, side: sideOf(x) }));
   const banners = [{ x: 330, y: 122, w: 150, h: 50 }, { x: 212, y: 34, w: 104, h: 34 }]
     .map(banner => ({ ...banner, gap: 0, isSideways: false, side: sideOf(banner.x) }));
-  return { stand, seats, drawFlags: createFlags(crowd, kits, banners, poles) };
+  return { stand, seats, drawFlags: createFlags(crowd, kits, banners, poles, seats) };
 }
 
 const PARTS = {
@@ -274,7 +274,7 @@ const getMaxChars = width => Math.min(15, Math.floor((width / 2 - 14) / 12));
 
 /** Pinta uma parte que falte. Devolve false quando a abertura está pronta. Chamar durante a cabine evita uma travada. */
 export function prepareOpening(kits) {
-  const key = camera.density + JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, Boolean(kits.isNeutral)]);
+  const key = camera.density + JSON.stringify([kits.home.kit, kits.home.abbr, kits.away.kit, kits.away.abbr, getCrowdKey(kits)]);
   if (stages.key !== key) {
     // O céu e as nuvens servem a qualquer partida
     const { sky, clouds } = stages.stage;

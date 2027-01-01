@@ -456,8 +456,8 @@ export function createMatchVisorController(canvasEl) {
     },
 
     configure(cfg = {}) {
-      // Em campo neutro, cada torcida fica com metade do estádio
-      kits = { ...resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice, cfg.keeperDraw), isNeutral: Boolean(cfg.isNeutral) };
+      // Em campo neutro, cada torcida fica com metade do estádio. `crowd` é o nível de lotação de cada uma
+      kits = { ...resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice, cfg.keeperDraw), isNeutral: Boolean(cfg.isNeutral), crowd: cfg.crowd ?? null };
       if (Array.isArray(cfg.sponsorBoards) && cfg.sponsorBoards.length > 0) {
         sponsors = cfg.sponsorBoards;
       }

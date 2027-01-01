@@ -40,6 +40,7 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { ALL_IN } from './all-in.js';
+import { getCrowdLevels } from './attendance.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { TICKS_PER_SECOND } from './match-sim.js';
 import { loadSprites } from './visor-sprites.js';
@@ -254,6 +255,7 @@ function mountMatchVisor(live) {
     awayClub: clubA,
     kitChoice: live.kitChoice,
     keeperDraw: live.keeperDraw,
+    crowd: live.crowd,
     isNeutral: s.isNeutral,
     sponsorBoards: getVisorSponsorBoards(),
     broadcastLevel: getPrefs().tvLevel,
@@ -398,6 +400,7 @@ function saveActiveMatchSnapshot() {
         field: live.field.save(),
         kitChoice: live.kitChoice,
         keeperDraw: live.keeperDraw,
+        crowd: live.crowd,
         pressure: live.pressure,
         feed: live.feed,
         showOthers: Boolean(live.showOthers),
@@ -447,6 +450,8 @@ function restoreActiveMatchSnapshot() {
     }
     return {
       ...parsed.live,
+      // Partida interrompida antes da v1.46.0 não trazia a lotação
+      crowd: parsed.live.crowd ?? getCrowdLevels(state, state.calendar[state.dateIndex], matchSession),
       field,
       paused: true,
       timerId: null,

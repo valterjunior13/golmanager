@@ -4,6 +4,8 @@
    da Rede Blob e da Transatlântica.
    ========================================================================== */
 
+import { FULL_HOUSE } from './attendance.js';
+import { getCrowdKey, isSeatTaken } from './visor-crowd.js';
 import { css, grain, paintPixels, toRgb } from './visor-ground.js';
 
 const WIDTH = 512;
@@ -35,7 +37,14 @@ function paintStand(ctx, kits, isUp) {
       const isAway = kits.isNeutral ? x < MIDDLE : x > 60 && x < 116;
       if ((kits.isNeutral ? Math.abs(x - MIDDLE) : Math.min(Math.abs(x - 58), Math.abs(x - 118))) < 4) continue;
       if (grain(i, row + 700) > 0.95) continue;
-      const list = colors[isAway ? 'away' : 'home'];
+      const side = isAway ? 'away' : 'home';
+      const level = kits.crowd?.[side] ?? FULL_HOUSE;
+      if (level < FULL_HOUSE && !isSeatTaken(level, i, row + 700, isAway && !kits.isNeutral)) {
+        ctx.fillStyle = '#2c3664';
+        ctx.fillRect(x, STAND.top + 6 + row * FAN.h, 3, 2);
+        continue;
+      }
+      const list = colors[side];
       const light = 0.42 + row * 0.04;
       const hop = isUp && grain(i + 9, row + 800) < 0.36 ? 1 : 0;
       const y = STAND.top + 3 + row * FAN.h - hop;
@@ -98,7 +107,7 @@ function paintField(ctx) {
 
 const arenas = { key: '', views: null };
 function getArena(kits) {
-  const key = JSON.stringify([kits.home.kit, kits.away.kit, Boolean(kits.isNeutral)]);
+  const key = JSON.stringify([kits.home.kit, kits.away.kit, getCrowdKey(kits)]);
   if (arenas.key !== key) {
     Object.assign(arenas, {
       key,
@@ -149,8 +158,9 @@ export function drawArena(ctx, kits, tick, top) {
   for (let x = 0; x < WIDTH; x += SLICE) {
     if (Math.sin(tick * 0.16 + x * 0.05) > 0.15) ctx.drawImage(up, x, 0, SLICE, STAND.bottom, x, 0, SLICE, STAND.bottom);
   }
-  // Flashes na arquibancada
-  for (let i = 0; i < 3; i++) {
+  // Flashes na arquibancada, menos com pouca gente da casa
+  const flashes = Math.min(3, kits.crowd?.home ?? FULL_HOUSE);
+  for (let i = 0; i < flashes; i++) {
     const n = Math.floor(tick / 5) + i * 91;
     if (grain(n, 5) > 0.5) continue;
     ctx.fillStyle = '#ffffff';

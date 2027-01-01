@@ -99,6 +99,8 @@ import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { cleanAscii, resolveMatchKitColors } from './visor-draw.js';
 import { findMissingGlyphs } from './visor-ground.js';
+import { isSeatTaken } from './visor-crowd.js';
+import { CROWD_LEVELS, FULL_HOUSE, getCrowdLevels } from './attendance.js';
 import { splitName } from './visor-letters.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
@@ -1058,6 +1060,50 @@ function validateAllIn(errors) {
   });
   const roles = state.players.filter(p => p.side === 'home' && p.n).map(p => p.role);
   if (![1, 2, 3].every(role => roles.includes(role))) errors.push('[Campo] Ninguém cobriu o lugar do expulso.');
+}
+
+/** Parte dos lugares ocupada em cada nível, para a torcida espalhada e para o setor estreito dos visitantes. */
+const SEAT_SHARES = [0.12, 0.35, 0.6, 0.82, 0.96];
+
+/** Lotação: só lê o campeonato, não gasta sorteio, usa os cinco níveis, e cada nível ocupa a parte certa dos lugares. */
+function validateCrowd(errors) {
+  for (const [isNarrow, first, last] of [[false, -80, 75], [true, -69, -61]]) {
+    const seats = [];
+    for (let i = first; i <= last; i++) for (let row = 0; row < 42; row++) seats.push(CROWD_LEVELS.map((_, level) => isSeatTaken(level, i, row, isNarrow)));
+    SEAT_SHARES.forEach((share, level) => {
+      const real = seats.filter(seat => seat[level]).length / seats.length;
+      if (Math.abs(real - share) > 0.04) errors.push(`[Lotação] ${CROWD_LEVELS[level]}: ${Math.round(real * 100)}% dos lugares, esperado ${Math.round(share * 100)}%.`);
+    });
+    if (seats.some(seat => seat.some((isTaken, level) => isTaken && level < FULL_HOUSE && !seat[level + 1]))) errors.push('[Lotação] Alguém some quando a casa enche.');
+  }
+
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  const seen = new Set();
+  while (st.dateIndex < st.calendar.length) {
+    const date = st.calendar[st.dateIndex];
+    if (date.type === 'league') {
+      const before = JSON.stringify(st);
+      const { random } = Math;
+      let draws = 0;
+      Math.random = () => {
+        draws++;
+        return random();
+      };
+      try {
+        st.leagues.forEach(league => league.rounds[date.round].forEach(match => Object.values(getCrowdLevels(st, date, match)).forEach(level => seen.add(level))));
+      } finally {
+        Math.random = random;
+      }
+      if (draws || JSON.stringify(st) !== before) {
+        errors.push('[Lotação] O cálculo mexeu no campeonato ou nos sorteios.');
+        return;
+      }
+    }
+    executeCurrentDate(st);
+  }
+  if (CROWD_LEVELS.some((_, level) => !seen.has(level)) || seen.size !== CROWD_LEVELS.length) {
+    errors.push(`[Lotação] Níveis vistos numa temporada: ${[...seen].sort().join(', ')}.`);
+  }
 }
 
 /** Uniformes do pré-jogo: as quatro combinações valem para os dois times e o automático volta. */
@@ -2263,6 +2309,7 @@ export function runDiagnostics(seasons = 50) {
   validateRival(errors);
   validateAllIn(errors);
   const preMatchOk = validatePreMatch(errors);
+  validateCrowd(errors);
   const liveScoreboardOk = validateLiveScoreboard(errors);
   const brazilMapOk = validateBrazilMap(simState, errors);
   const clubSeasonOk = validateClubSeasonGames(errors);
