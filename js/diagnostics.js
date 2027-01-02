@@ -105,7 +105,7 @@ import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.j
 import { FINANCE_RULES, getFinance, getGate, getPayroll, moveCash, sumCashMonths } from './finance.js';
 import { buyPlayer, getBuyBlock, getDealsLeft, getMarketWindow, getPrice, getSaleBlock, getSalePrice, MARKET_RULES, ROLES, sellPlayer, TIERS } from './market.js';
 import { CLUB_MARKET } from './club-market.js';
-import { buildNextWork, getWorkCost, getWorksDone, previewTicket, setTicket, TICKETS, WORKS } from './stadium.js';
+import { buildNextWork, getShownWorks, getWorkCost, getWorksDone, previewTicket, setTicket, TICKETS, WORKS } from './stadium.js';
 import { splitName } from './visor-letters.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
 import { findSheetProblems } from './visor-sprites.js';
@@ -1509,6 +1509,12 @@ function validateFinance(errors) {
   old.clubs[3].finance = { cash: 'muito' };
   const back = migrateState(old);
   if (back.saveVersion !== CURRENT_SAVE_VERSION || back.clubs[3].finance) fail('save da versão 22 não abriu limpo.');
+  const older = createNewUniverse(null, { needsClubSelection: false });
+  older.followedClubId = 3;
+  while (older.clubs[3].allTime.gp < 2) executeCurrentDate(older);
+  delete older.clubs[3].finance;
+  const opened = migrateState({ ...older, saveVersion: 22 }).clubs[3].finance;
+  if (opened?.works !== 0 || !(opened.cash > 0)) fail('o clube de um save antigo abriu com obra que não fez.');
 }
 
 /** O mercado abre nas semanas certas, cobra o que mostra, respeita os limites e mantém a força na média dos atributos. */
@@ -1591,6 +1597,9 @@ function validateClubMarket(errors) {
       if (own.str !== before.str) fail('o clube do jogador entrou num negócio.');
       before.sums.forEach((total, div) => { if (Math.abs(sum(st, div) - total) > 1e-6) fail(`a média da série ${div} mudou.`); });
       if (deals.some(({ buyerId, sellerId }) => getClubById(st, buyerId).str <= before.all.get(buyerId) || getClubById(st, sellerId).str >= before.all.get(sellerId))) fail('um negócio não mudou a força dos dois.');
+      const changes = deals.map(({ buyerId }) => Math.round(getClubById(st, buyerId).str - before.all.get(buyerId)));
+      if (deals.some(({ isBig }, i) => changes[i] !== (isBig ? 2 : 1))) fail(`negócios de ${changes.join(', ')} pontos.`);
+      if ([0, 1, 2, 3].some(div => deals.filter(deal => deal.div === div && deal.isBig).length !== 1)) fail('uma série ficou sem o negócio grande.');
       validateClubAttributes(st.clubs, errors, 'depois do mercado dos clubes');
       const news = getMarketNews(st);
       if (news.length !== 4 || news.some(({ title, joke }) => /undefined|null/.test(title + joke) || !joke)) fail('notícia do mercado com defeito.');
@@ -1599,6 +1608,35 @@ function validateClubMarket(errors) {
     }
     if (getMarketNews(st).length) fail('notícia de mercado com a janela fechada.');
     advanceToNextSeason(st);
+  }
+}
+
+/** O estádio de cada clube nunca perde obra, passe ele de série ou de mão, e acompanha a série de quem sobe. */
+function validateShownStadiums(errors) {
+  const fail = msg => errors.push(`[Estádio na partida] ${msg}`);
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 30;
+  skipWeeksWithoutGames(st);
+  const read = () => st.clubs.map(({ id }) => getShownWorks(st, { homeId: id, isNeutral: false }));
+  if (getShownWorks(st, { homeId: 70, isNeutral: true }) !== WORKS.length) fail('campo neutro sem estádio completo.');
+  let before = read();
+  while (getClubById(st, 30).allTime.gp === 0) executeCurrentDate(st);
+  if (before[30] !== 0 || read()[30] !== 0) fail('o jogador começou com obra feita.');
+  for (let year = 0; year < 6; year++) {
+    advanceToNextSeason(st);
+    const now = read();
+    st.clubs.forEach(({ id, div, name }) => {
+      if (now[id] < before[id]) fail(`${name} perdeu obra em ${st.year}.`);
+      if (!getClubById(st, id).finance && now[id] < 3 - div) fail(`${name} joga na série ${div} com ${now[id]} obras.`);
+    });
+    before = now;
+    // Troca de comando: o clube novo entrega o estádio que já tem, e o antigo guarda o dele
+    st.followedClubId = (st.followedClubId + 23) % st.clubs.length;
+    skipWeeksWithoutGames(st);
+    executeCurrentDate(st);
+    const after = read();
+    if (after.some((works, id) => works < before[id])) fail(`uma troca de clube derrubou um estádio em ${st.year}.`);
+    before = after;
   }
 }
 
@@ -2530,6 +2568,7 @@ export function runDiagnostics(seasons = 50) {
   validateMarket(errors);
   validateClubMarket(errors);
   validateStadium(errors);
+  validateShownStadiums(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;

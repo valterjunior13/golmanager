@@ -14,6 +14,7 @@ import { css, getTextDots, grain, paintPixels, toRgb } from './visor-ground.js';
 import { drawLetters, GOLD, splitName } from './visor-letters.js';
 import { drawArm, drawPerson } from './visor-people.js';
 import { championBook, peopleBook } from './visor-sprites.js';
+import { drawFrontOutside } from './visor-stands.js';
 
 const ASK_MS = 3600;
 const ANSWER_MS = 4200;
@@ -109,14 +110,15 @@ function getStand(kits, bottom) {
     const seats = paintFrontSeats(ctx, WIDTH, bottom, crowd);
     if (isFineView()) gradeCanvas(canvas);
     const poles = [38, 150, 236, 330, 440, 490].map((x, i) => ({ x, y: 70 + (i % 3) * 22, side: crowd.isSolo || x > 200 ? 'home' : 'away' }));
-    Object.assign(stands, { key, stand: { canvas, seats, drawFlags: createFlags(crowd, kits, [], poles, seats) } });
+    Object.assign(stands, { key, stand: { canvas, seats, works: crowd.works, drawFlags: createFlags(crowd, kits, [], poles, seats) } });
   }
   return stands.stand;
 }
 function drawStand(ctx, kits, tick, bottom, shade) {
-  const { canvas, seats, drawFlags } = getStand(kits, bottom);
+  const { canvas, seats, drawFlags, works } = getStand(kits, bottom);
   const view = { x: 0, y: 0, width: WIDTH };
   ctx.drawImage(canvas, 0, 0);
+  drawFrontOutside(ctx, WIDTH, bottom, tick, works);
   drawFans(ctx, view, tick, seats, null);
   drawFlags(ctx, view, tick, null);
   rect(ctx, `rgba(6,10,28,${shade})`, 0, 0, WIDTH, 256);
@@ -283,7 +285,7 @@ function drawRadioHalftime(ctx, tick, kits, { mine, isAsking }) {
   camera.focusX = 118;
   championBook.load();
   inPixels(ctx, false, () => {
-    drawStand(ctx, { home: mine, away: mine, isSolo: true, crowd: { home: level, away: level } }, tick, 172, 0.42);
+    drawStand(ctx, { home: mine, away: mine, isSolo: true, crowd: { home: level, away: level }, works: kits.works }, tick, 172, 0.42);
     // Os vizinhos ficam atrás da mureta: só aparecem da cintura para cima
     drawNeighbors(ctx, mine, tick, NEIGHBOR_COUNT[level]);
     [['#aab4d0', 1], ['#7a86a8', 3], ['#4a5576', 34]].reduce((y, [color, h]) => {

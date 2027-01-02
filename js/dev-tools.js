@@ -106,6 +106,7 @@ const devState = {
     awayId: 1,
     channel: 'classico',
     level: MODERN_TV_LEVEL,
+    works: WORKS.length,
     homeCrowd: FULL_HOUSE,
     awayCrowd: FULL_HOUSE,
     titleKey: 'serieA'
@@ -284,6 +285,7 @@ function mountPreviewVisor(isNeutral = false) {
     broadcastLevel: devState.visor.level,
     channel: devState.visor.channel,
     crowd: { home: devState.visor.homeCrowd, away: devState.visor.awayCrowd },
+    works: devState.visor.works,
     isNeutral
   });
   previewVisorCtrl.setMatchState({
@@ -747,6 +749,10 @@ function renderVisorTabHtml(state) {
           <label>${label}</label>
           <select class="dev-select" data-dev-visor="${key}">${CROWD_LEVELS.map((name, level) => `<option value="${level}" ${v[key] === level ? 'selected' : ''}>${name}</option>`).join('')}</select>
         </div>`).join('')}
+        <div class="dev-field">
+          <label>Obras do Estádio</label>
+          <select class="dev-select" data-dev-visor="works">${[0, 1, 2, 3].map(works => `<option value="${works}" ${v.works === works ? 'selected' : ''}>${works} de 3</option>`).join('')}</select>
+        </div>
       </div>
 
       <div class="dev-visor-stage">
@@ -1473,7 +1479,7 @@ function bindDevListeners() {
 
     const visorKey = evt.target.dataset.devVisor;
     if (visorKey) {
-      devState.visor[visorKey] = ['homeId', 'awayId', 'level', 'homeCrowd', 'awayCrowd'].includes(visorKey)
+      devState.visor[visorKey] = ['homeId', 'awayId', 'level', 'homeCrowd', 'awayCrowd', 'works'].includes(visorKey)
         ? Number(evt.target.value)
         : evt.target.value;
       renderDevTools();

@@ -10,6 +10,8 @@ import { gradeCanvas } from './visor-finish.js';
 import {
   drawFineBallShadow, drawFineBar, drawWire, NET_WIRE, paintFineBall, paintFineBoards, paintFineGrass, paintFineLines
 } from './visor-super-field.js';
+import { FENCE_H, getFenceTone, getFieldWear, getPitch, wearTone } from './visor-pitch.js';
+import { drawOutside, isBareGround, isOutside } from './visor-stands.js';
 import { createCrowd, createFlags, drawCatchers, drawFans, drawPaper, paintSeats } from './visor-crowd.js';
 import {
   BAND, css, FIELD, FIELD_TOP, getFarEdge, getLeftEdge, getTextDots, GOAL, grain, TILE_W, toRgb, VIEW_H, WALL_LEFT, WALL_RIGHT, WORLD
@@ -83,7 +85,33 @@ function paintLeftEnd(ctx, from, to) {
   }
 }
 
-function paintGrass(ctx, from, width) {
+/** Alambrado no lugar das placas, no estádio sem obra, com uma faixa de terra no pé. */
+function paintFence(ctx, from, to) {
+  for (let x = from; x < to; x++) {
+    const leftEdge = getLeftEdge(x);
+    const isLeft = leftEdge > FIELD_TOP;
+    for (let y = Math.max(FIELD_TOP, leftEdge); y < leftEdge + 32; y++) {
+      ctx.fillStyle = css([126, 102, 72].map(value => value * (0.72 + grain(x >> 1, y) * 0.26)));
+      ctx.fillRect(x, y, 1, 1);
+    }
+    for (const [edge, along, isShown] of [[getFarEdge(x), x > WALL_RIGHT ? getFarEdge(x) : x, x >= WALL_LEFT], [leftEdge, leftEdge, isLeft]]) {
+      if (!isShown) continue;
+      for (let h = 0; h < 6; h++) {
+        ctx.fillStyle = css([128, 104, 72].map(value => value * (0.8 + grain(x, h) * 0.25)));
+        ctx.fillRect(x, edge - h, 1, 1);
+      }
+      for (let h = 0; h <= FENCE_H; h++) {
+        const tone = getFenceTone(along, h);
+        if (!tone) continue;
+        ctx.fillStyle = `rgba(${tone[0]},${tone[1]},${tone[2]},${tone[3] / 255})`;
+        ctx.fillRect(x, edge - h, 1, 1);
+      }
+    }
+  }
+}
+
+function paintGrass(ctx, from, width, works) {
+  const { stripe, check, patches } = getPitch(works);
   const image = ctx.getImageData(0, 0, width, WORLD.height);
   const { data } = image;
   for (let i = 0; i < width; i++) {
@@ -92,10 +120,15 @@ function paintGrass(ctx, from, width) {
     const bottom = Math.min(WORLD.y + WORLD.height, getLeftEdge(x));
     for (let y = Math.max(WORLD.y, Math.ceil(edge)); y < bottom; y++) {
       const v = y - FIELD_TOP;
-      const tones = Math.floor((x - v - FIELD.right) / BAND) & 1 ? GRASS_LIGHT : GRASS_DARK;
+      const u = x - v;
+      const isLight = Math.floor((u - FIELD.right) / BAND) & 1;
+      const isCross = check && Math.floor((v - FIELD.far) / BAND) & 1;
       const n = grain(x >> 1, v);
-      const tone = tones[n < 0.2 ? 0 : n < 0.52 ? 1 : n < 0.86 || grain(x, v) < 0.5 ? 2 : 3];
-      const shade = y - edge < 4 ? 0.62 : y - edge < 8 ? 0.82 : 1;
+      const at16 = n < 0.2 ? 0 : n < 0.52 ? 1 : n < 0.86 || grain(x, v) < 0.5 ? 2 : 3;
+      const cut = isLight ? 0.5 + stripe / 2 : 0.5 - stripe / 2;
+      let tone = GRASS_DARK[at16].map((value, k) => value + (GRASS_LIGHT[at16][k] - value) * cut);
+      if (patches) tone = wearTone(works, tone, getFieldWear(works, u, v));
+      const shade = (y - edge < 4 ? 0.62 : y - edge < 8 ? 0.82 : 1) * (isCross ? 0.93 : 1);
       const at = ((y - WORLD.y) * width + i) * 4;
       data[at] = tone[0] * shade;
       data[at + 1] = tone[1] * shade;
@@ -106,9 +139,10 @@ function paintGrass(ctx, from, width) {
   ctx.putImageData(image, 0, 0);
 }
 
-function paintLines(ctx, from, to) {
+function paintLines(ctx, from, to, works) {
+  const { chalk } = getPitch(works);
   const dot = (x, y) => {
-    if (x < from || x >= to) return;
+    if (x < from || x >= to || grain(x >> 1, y + 60) > chalk) return;
     ctx.fillStyle = grain(x, y) < 0.22 ? '#c4e2b0' : '#f0f8e4';
     ctx.fillRect(x, y, 1, 1);
   };
@@ -156,6 +190,7 @@ function paintLines(ctx, from, to) {
 export function createStadium(kits, sponsorList) {
   const sponsors = sponsorList?.length ? sponsorList : DEFAULT_SPONSORS;
   const crowd = createCrowd(kits);
+  const isBare = isBareGround(crowd.works);
   const drawFlags = createFlags(crowd, kits);
   const tiles = [];
   const count = Math.ceil(WORLD.width / TILE_W);
@@ -169,16 +204,20 @@ export function createStadium(kits, sponsorList) {
     ctx.fillRect(from, WORLD.y, TILE_W, WORLD.height);
     const seats = paintSeats(ctx, from, to, crowd);
     if (isFineView()) {
-      paintFineGrass(ctx, from, TILE_W);
-      paintLeftEnd(ctx, from, to);
-      paintFineBoards(ctx, from, to, sponsors, { board: BOARD_W, endBoard: END_BOARD_W });
-      paintFineLines(ctx, from, to);
+      paintFineGrass(ctx, from, TILE_W, crowd.works);
+      if (!isBare) {
+        paintLeftEnd(ctx, from, to);
+        paintFineBoards(ctx, from, to, sponsors, { board: BOARD_W, endBoard: END_BOARD_W });
+      } else paintFence(ctx, from, to);
+      paintFineLines(ctx, from, to, crowd.works);
       return { canvas: gradeCanvas(canvas), seats };
     }
-    paintGrass(ctx, from, TILE_W);
-    paintBoards(ctx, from, to, sponsors);
-    paintLeftEnd(ctx, from, to);
-    paintLines(ctx, from, to);
+    paintGrass(ctx, from, TILE_W, crowd.works);
+    if (!isBare) {
+      paintBoards(ctx, from, to, sponsors);
+      paintLeftEnd(ctx, from, to);
+    } else paintFence(ctx, from, to);
+    paintLines(ctx, from, to, crowd.works);
     return { canvas, seats };
   }
   const getTile = n => (tiles[n] ??= paintTile(n));
@@ -195,6 +234,8 @@ export function createStadium(kits, sponsorList) {
       }
       return false;
     },
+    /** Um ponto, [x, y], fica além da arquibancada? */
+    isOutside: spot => isOutside(crowd.works, ...spot),
     /**
      * `party`: torcida que comemora ('home' ou 'away').
      * `ball`: ponto do estádio, [x, y], em que a bola cai na torcida; quem está em volta levanta os braços para pegá-la.
@@ -209,17 +250,18 @@ export function createStadium(kits, sponsorList) {
           ctx.drawImage(getTile(n).canvas, left, WORLD.y - view.y, TILE_W, WORLD.height);
         } else {
           ctx.fillStyle = '#30a236';
-          ctx.fillRect(left, 0, TILE_W, VIEW_H);
+          ctx.fillRect(left, 0, TILE_W, view.height);
         }
       }
       // A coluna seguinte de cada lado fica pronta antes de a câmera chegar
       const next = [last + 1, first - 1, last + 2, first - 2].find(n => n >= 0 && n < count && !tiles[n]);
       if (next !== undefined && performance.now() - start < PAINT_BUDGET_MS) getTile(next);
       const seats = tiles.slice(first, last + 1).flatMap(tile => tile?.seats ?? []);
+      drawOutside(ctx, view, tick, crowd.works);
       drawFans(ctx, view, tick, seats, party);
       drawFlags(ctx, view, tick, party);
       if (party) drawPaper(ctx, view, tick, crowd, party);
-      if (ball) drawCatchers(ctx, view, tick, seats, ball);
+      if (ball) drawCatchers(ctx, view, tick, seats, ball, isOutside(crowd.works, ...ball));
     }
   };
 }
@@ -232,7 +274,7 @@ export function drawCornerFlags(ctx, view, tick) {
   for (const u of [FIELD.left, FIELD.right]) {
     for (const v of [FIELD.far, FIELD.near]) {
       const [x, y] = toScreen(view, u, v).map(Math.round);
-      if (x < -12 || x > view.width + 4 || y < -4 || y > VIEW_H + 26) continue;
+      if (x < -12 || x > view.width + 4 || y < -4 || y > view.height + 26) continue;
       ctx.fillStyle = 'rgba(10,58,20,.85)';
       ctx.fillRect(x + 1, y, 9, 1);
       ctx.fillStyle = '#f8fafc';
@@ -247,18 +289,21 @@ export function drawCornerFlags(ctx, view, tick) {
   }
 }
 
-export const createFieldCamera = () => ({ x: null, y: null });
+export const createFieldCamera = () => ({ x: null, y: null, width: 0, height: VIEW_H });
+/** Altura da bola na tela: abaixo do meio, e mais ainda perto da lateral de lá, para a arquibancada aparecer inteira. */
+const BALL_AT = { near: 0.6, far: 0.75 };
+const getBallAt = y => BALL_AT.near + (BALL_AT.far - BALL_AT.near) * Math.max(0, Math.min(1, 1 - y / FIELD.center));
 
 /** Segue a bola com folga, olha um pouco à frente dela e para nos limites do estádio. */
-export function followBall(view, { x, y, h }, lead, width, ticks) {
+export function followBall(view, { x, y, h }, lead, { width, height }, ticks) {
   const targetX = x - width / 2 + lead;
-  const targetY = FIELD_TOP + y - 142 - h * 0.25;
+  const targetY = FIELD_TOP + y - height * getBallAt(y) - h * 0.25;
   const minX = WORLD.x + 60;
   const maxX = FIELD.right + 538 - width;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const goalX = clamp(targetX, minX, maxX);
-  const goalY = clamp(targetY, WORLD.y + 4, 190);
-  view.width = width;
+  const goalY = clamp(targetY, WORLD.y + 4, WORLD.y + WORLD.height - 2 - height);
+  Object.assign(view, { width, height });
   if (view.exactX === undefined) {
     view.exactX = goalX;
     view.exactY = goalY;

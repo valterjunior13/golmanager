@@ -14,11 +14,17 @@ import {
   canChangeTicket, GATE_PER_WORK, getFullHouseGate, getTicketId, getWorkBlock, getWorkCost, getWorksDone, previewTicket, TICKETS, WORKS
 } from './stadium.js';
 
-/** Lances de arquibancada, de baixo para cima: x inicial e y do topo de cada um. */
-const TIERS = [{ x: 24, y: 84 }, { x: 12, y: 56 }, { x: 4, y: 28 }];
-const ROWS = 3;
+/** Anéis, de baixo para cima: x inicial e y do topo de cada um. Sem obra, só um lance baixo de cimento. */
+const TIERS = [{ x: 24, y: 76 }, { x: 12, y: 40 }, { x: 4, y: 4 }];
+const BARE_TIER = { x: 60, y: 94, rows: 2 };
+const ROWS = 4;
+const TIER_H = 36;
+const GROUNDS = ['#7f9a48', '#55a046', '#2f9e44', '#22a83f'];
+const WORN = '<path d="M140 138q20-6 40 0t-4 9-34-1ZM64 132q12-3 22 1t-16 7ZM232 148q16-6 28 0t-22 6Z" fill="#a07a4e"';
 const SEAT = 8;
 const EMPTY_SEAT = '#5b6675';
+const CEMENT = '#9aa0ab';
+const HOUSES = [[6, '#e7dcc4', '#a84a2b'], [50, '#c9d6df', '#7d7f8a'], [96, '#e0b98c', '#8f4030'], [150, '#d8a8a0', '#b8562f'], [204, '#b9cbb0', '#a84a2b'], [262, '#f0ece0', '#8f4030']];
 
 /** O estádio cresce com as obras e enche com a torcida esperada no próximo jogo em casa. */
 function renderStadiumSvg(club, works, share) {
@@ -28,30 +34,35 @@ function renderStadiumSvg(club, works, share) {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  const tiers = TIERS.slice(0, Math.min(works + 1, TIERS.length));
-  const stands = tiers.map(({ x, y }) => {
+  const isBare = works === 0;
+  const tiers = isBare ? [BARE_TIER] : TIERS.slice(0, works);
+  const [floor, empty] = works < 2 ? ['#7c828e', CEMENT] : ['#39434f', EMPTY_SEAT];
+  const stands = tiers.map(({ x, y, rows = ROWS }) => {
     const width = 320 - x * 2;
     let seats = '';
-    for (let row = 0; row < ROWS; row++) {
+    for (let row = 0; row < rows; row++) {
       for (let sx = x + 5; sx < x + width - 6; sx += SEAT) {
-        const color = next() < share ? (next() < 0.6 ? main : second) : EMPTY_SEAT;
+        const color = next() < share ? (next() < 0.6 ? main : second) : empty;
         seats += `<rect x="${sx}" y="${y + 4 + row * SEAT}" width="5" height="5" rx="1.5" fill="${color}"/>`;
       }
     }
-    return `<rect x="${x}" y="${y}" width="${width}" height="28" rx="3" fill="#39434f"/>${seats}`;
+    return `<rect x="${x}" y="${y}" width="${width}" height="${rows * SEAT + TIER_H - ROWS * SEAT}" rx="3" fill="${floor}"/>${seats}`;
   }).join('');
-  const top = tiers.at(-1).y;
+  const top = isBare ? 52 : tiers.at(-1).y;
   const hasRoof = works === WORKS.length;
   const roof = `<path d="M0 ${top}L18 ${top - 16}H302L320 ${top}Z" fill="#e9edf2"/><path d="M18 ${top - 16}H302" stroke="${main}" stroke-width="4"/>`;
+  const street = HOUSES.map(([x, wall, tile]) => `<rect x="${x}" y="68" width="38" height="26" fill="${wall}"/><path d="M${x - 3} 68L${x + 8} 58H${x + 30}L${x + 41} 68Z" fill="${tile}"/><path d="M${x + 6} 75h7v7h-7ZM${x + 25} 75h7v7h-7Z" fill="#42587a"/>`).join('');
+  const fence = `<path d="M0 106H320M${Array.from({ length: 17 }, (_, i) => `${i * 20} 106V128`).join('M')}" stroke="#c3c9d2" stroke-width="1.6" fill="none"/><path d="M${Array.from({ length: 41 }, (_, i) => `${i * 8} 106l8 22M${i * 8 + 8} 106l-8 22`).join('M')}" stroke="#c3c9d2" stroke-width=".5" opacity=".7"/>`;
   const lights = works > 0
     ? [30, 290].map(x => `<path d="M${x} ${top}V${top - 18}" stroke="#8a95a3" stroke-width="3"/><rect x="${x - 9}" y="${top - 26}" width="18" height="9" rx="2" fill="#fff3b0"/>`).join('')
     : '';
   return `
     <svg class="stadium-art" viewBox="0 ${top - 30} 320 ${190 - top}" role="img" aria-label="Estádio do ${escapeHtml(club.name)}, com ${works} de ${WORKS.length} obras">
       <rect y="${top - 30}" width="320" height="${190 - top}" rx="6" fill="#16233a"/>
-      ${hasRoof ? roof : lights}${stands}<rect x="24" y="113" width="272" height="13" rx="2" fill="${main}" stroke="#cfd6df"/>
-      <path d="M12 128H308L320 160H0Z" fill="#2f9e44"/>
-      <path d="M60 128H110L104 160H42ZM160 128H210L220 160H158ZM258 128H296L306 160H272Z" fill="#37b24d"/>
+      ${isBare ? `<rect y="94" width="320" height="34" fill="#4a4e5a"/>${street}${stands}${fence}`
+    : `${hasRoof ? roof : lights}${stands}<rect x="24" y="113" width="272" height="13" rx="2" fill="${main}" stroke="#cfd6df"/>`}
+      <path d="M12 128H308L320 160H0Z" fill="${GROUNDS[works]}"/>
+      ${works > 1 ? '<path d="M60 128H110L104 160H42ZM160 128H210L220 160H158ZM258 128H296L306 160H272Z" fill="#37b24d"/>' : `${WORN} opacity="${isBare ? 1 : 0.5}"/>`}
       <path d="M160 128V160M118 128L112 144H208L202 128" fill="none" stroke="#e6fcf5" stroke-width="1.6"/>
     </svg>`;
 }

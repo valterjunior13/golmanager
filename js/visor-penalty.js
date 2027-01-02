@@ -12,9 +12,11 @@ import { drawBallArt } from './visor-field.js';
 import { gradeCanvas, noise } from './visor-finish.js';
 import { css, getTextDots, grain, toRgb, VIEW_H } from './visor-ground.js';
 import { penaltyBook } from './visor-sprites.js';
+import { FENCE_H, getFenceTone, getPitch, getWear, wearTone } from './visor-pitch.js';
+import { drawFrontOutside, getPlan, isBareGround } from './visor-stands.js';
 import { drawStadiumLight } from './visor-super.js';
 import {
-  ditherTone, drawFineBallShadow, drawFineBar, drawWire, getBandTone, getBlade, getPanelGlow, getPanelTone, NET_WIRE, shadeGrass, wearChalk, wearGrass, writePanel
+  ditherTone, drawFineBallShadow, drawFineBar, drawWire, getBandTone, getBlade, getPanelGlow, getPanelTone, NET_WIRE, shadeGrass, wearChalk, writePanel
 } from './visor-super-field.js';
 
 const WIDTH = 512;
@@ -41,20 +43,28 @@ const GRASS = [['#1f8428', '#279430', '#30a236', '#43b446'], ['#2f9e2c', '#3cb23
 /** Faixas do gramado, paralelas à linha de fundo: a altura de cada uma cresce com a proximidade. */
 const BANDS = [GRASS_TOP, 139, PENALTY_GOAL.line, 165, 179, 195, 213, 233, VIEW_H];
 
-function paintGrass(ctx) {
+/** Gasto do gramado: a boca do gol e a marca da cal são o pior lugar do campo. */
+const SPOT_Y = PENALTY_GOAL.line + STEP;
+const getPenaltyWear = (works, x, y) => getWear(works, Math.max(1 - Math.hypot((x - MIDDLE) / 150, (y - PENALTY_GOAL.line - 5) / 22), 1 - Math.hypot((x - MIDDLE) / 52, (y - SPOT_Y) / 15), 0), noise(x / 74 + 4, y / 20), noise(x / 8, y / 4));
+
+function paintGrass(ctx, works) {
+  const { stripe, patches, chalk } = getPitch(works);
   const image = ctx.createImageData(WIDTH, VIEW_H - GRASS_TOP);
   for (let y = GRASS_TOP; y < VIEW_H; y++) {
-    const tones = GRASS[BANDS.findLastIndex(top => y >= top) & 1];
+    const cut = BANDS.findLastIndex(top => y >= top) & 1 ? 0.5 + stripe / 2 : 0.5 - stripe / 2;
     const shade = y - GRASS_TOP < 3 ? 0.62 : y - GRASS_TOP < 6 ? 0.82 : 1;
     for (let x = 0; x < WIDTH; x++) {
       const n = grain(x >> 1, y + 900);
-      const tone = tones[n < 0.2 ? 0 : n < 0.52 ? 1 : n < 0.86 || grain(x, y + 900) < 0.5 ? 2 : 3];
+      const at = n < 0.2 ? 0 : n < 0.52 ? 1 : n < 0.86 || grain(x, y + 900) < 0.5 ? 2 : 3;
+      let tone = GRASS[0][at].map((value, k) => value + (GRASS[1][at][k] - value) * cut);
+      if (patches) tone = wearTone(works, tone, getPenaltyWear(works, x, y));
       image.data.set([tone[0] * shade, tone[1] * shade, tone[2] * shade, 255], ((y - GRASS_TOP) * WIDTH + x) * 4);
     }
   }
   ctx.putImageData(image, 0, GRASS_TOP);
   const line = (y, height) => {
     for (let x = 0; x < WIDTH; x++) {
+      if (grain(x >> 2, y + 60) > chalk) continue;
       ctx.fillStyle = grain(x, y) < 0.2 ? '#c4e2b0' : '#f0f8e4';
       ctx.fillRect(x, y, 1, height);
     }
@@ -93,22 +103,23 @@ function paintBoards(ctx, sponsors) {
 }
 
 /** Gramado da Super: a mesma grama do campo, gasta na boca do gol e na marca da cal, com a cal lisa por cima. */
-function paintFineGrass(ctx) {
+function paintFineGrass(ctx, works) {
+  const { stripe, patches: hasWear, chalk: strength } = getPitch(works);
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = VIEW_H - GRASS_TOP;
   const layer = canvas.getContext('2d');
   const image = layer.createImageData(canvas.width, canvas.height);
-  const spotY = PENALTY_GOAL.line + STEP;
-  const getWear = (x, y) => Math.max(1 - Math.hypot((x - MIDDLE) / 130, (y - PENALTY_GOAL.line - 5) / 17), 1 - Math.hypot((x - MIDDLE) / 46, (y - spotY) / 13), 0);
   for (let y = GRASS_TOP; y < VIEW_H; y++) {
     const band = BANDS.findLastIndex(top => y >= top);
     const inBand = (y - BANDS[band]) / (BANDS[band + 1] - BANDS[band] || 1);
     const edge = Math.min(1, (y - GRASS_TOP + 1) / 12);
     for (let x = 0; x < WIDTH; x++) {
       const patches = (noise(x / 70, y / 26) - 0.5) * 20 + (noise(x / 19 + 40, y / 9) - 0.5) * 12;
-      const worn = Math.min(0.5, getWear(x, y) * 1.5 * (0.45 + noise(x / 6, y / 3.4)));
-      const tone = ditherTone(shadeGrass(wearGrass(getBandTone(band & 1, inBand, patches + getBlade(x, y + 900)), worn), 0.55 + 0.47 * edge), x, y);
+      const [dark, bright] = [0, 1].map(isLight => getBandTone(isLight, inBand, patches + getBlade(x, y + 900)));
+      const cut = dark.map((value, k) => value + (bright[k] - value) * (band & 1 ? 0.5 + stripe / 2 : 0.5 - stripe / 2));
+      const grass = hasWear ? wearTone(works, cut, getPenaltyWear(works, x, y)) : cut;
+      const tone = ditherTone(shadeGrass(grass, 0.55 + 0.47 * edge), x, y);
       image.data.set([...tone, 255], ((y - GRASS_TOP) * WIDTH + x) * 4);
     }
   }
@@ -119,9 +130,9 @@ function paintFineGrass(ctx) {
   line.fillRect(0, PENALTY_GOAL.line - 1, WIDTH, 2.8);
   line.fillRect(0, 179, WIDTH, 3);
   line.beginPath();
-  line.ellipse(MIDDLE, spotY + 0.5, 8, 2, 0, 0, Math.PI * 2);
+  line.ellipse(MIDDLE, SPOT_Y + 0.5, 8, 2, 0, 0, Math.PI * 2);
   line.fill();
-  wearChalk(chalk, 0);
+  wearChalk(chalk, 0, strength);
   ctx.drawImage(chalk, 0, 0, WIDTH, VIEW_H);
 }
 
@@ -148,6 +159,26 @@ function paintFineBoards(ctx, sponsors) {
   }
 }
 
+/** Alambrado atrás do gol, no estádio sem obra: barranco de terra embaixo e a tela na frente da torcida. */
+function paintFence(ctx) {
+  for (let y = BOARD.top - 8; y < GRASS_TOP; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const light = (0.62 + grain(x >> 1, y) * 0.22) * (y > GRASS_TOP - 8 ? 1.1 : 1);
+      ctx.fillStyle = css([146, 120, 84].map(value => value * light));
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const zoom = (GRASS_TOP - 62) / FENCE_H;
+  for (let x = 0; x < WIDTH; x++) {
+    for (let y = 62; y < GRASS_TOP; y++) {
+      const tone = getFenceTone(x / 1.6, (GRASS_TOP - y) / zoom);
+      if (!tone) continue;
+      ctx.fillStyle = `rgba(${tone[0]},${tone[1]},${tone[2]},${(tone[3] / 255) * 0.8})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
 /** Fundo de uma partida, pintado uma vez: torcida, placas e gramado. */
 const scenery = { key: '', stage: null };
 function getScenery(kits, sponsorList) {
@@ -160,12 +191,14 @@ function getScenery(kits, sponsorList) {
     const crowd = createCrowd(kits);
     const seats = paintFrontSeats(ctx, WIDTH, BOARD.top - 6, crowd);
     if (isFineView()) {
-      paintFineBoards(ctx, sponsors);
-      paintFineGrass(ctx);
+      if (isBareGround(crowd.works)) paintFence(ctx);
+      else paintFineBoards(ctx, sponsors);
+      paintFineGrass(ctx, crowd.works);
       gradeCanvas(canvas);
     } else {
-      paintBoards(ctx, sponsors);
-      paintGrass(ctx);
+      if (isBareGround(crowd.works)) paintFence(ctx);
+      else paintBoards(ctx, sponsors);
+      paintGrass(ctx, crowd.works);
     }
     const poles = [[40, 'home'], [128, 'away'], [300, 'home'], [372, 'home'], [450, 'home']].map(([x, side], i) => (
       { x, y: 84 - (i % 2) * 14, side: kits.isNeutral ? (x < MIDDLE ? 'away' : 'home') : side }));
@@ -493,6 +526,7 @@ export function drawPenaltyStage(ctx, { kick = null, side = 'home', winner = nul
   ctx.save();
   setPixelView(ctx, Math.round((width - WIDTH) / 2));
   ctx.drawImage(canvas, 0, 0, WIDTH, VIEW_H);
+  drawFrontOutside(ctx, WIDTH, BOARD.top - 6, tick, crowd.works);
   drawFans(ctx, view, tick, seats, party);
   drawFlags(ctx, view, tick, party);
   const { plan, track, net } = kick ? getKick(kick, times) : { plan: null, track: [{ x: 0, d: 1, h: 0, spin: 0 }], net: null };
@@ -501,7 +535,7 @@ export function drawPenaltyStage(ctx, { kick = null, side = 'home', winner = nul
     // Passou por cima do gol
     if (ball.isCaught) {
       const [x, y] = project(ball);
-      drawCatchers(ctx, view, tick, seats, [x, y - 10]);
+      drawCatchers(ctx, view, tick, seats, [x, y - 10], y - 10 < BOARD.top - 6 - getPlan('front', crowd.works).end);
     }
     drawBallAt(ctx, ball);
   }

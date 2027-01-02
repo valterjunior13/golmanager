@@ -16,7 +16,7 @@ import { getClubKits, getKeeperKit, pickKeeperColor } from './kits.js';
 import { TICKS_PER_SECOND } from './match-sim.js';
 import { drawPreMatchScene } from './visor-booths.js';
 import {
-  buildSprite, camera, createCamera, DEFAULT_SPONSORS, isFineView, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
+  buildSprite, camera, createCamera, DEFAULT_SPONSORS, FIELD_ZOOM, fitCanvas, getViewSize, isFineView, isSquareView, LOGICAL_H, LOGICAL_W, moveCamera, PIXEL_SCALE, prepareCanvas,
   pxRect, pxText, resolveMatchKitColors, SQUARE_W, SUPER_DENSITY, useCamera
 } from './visor-draw.js';
 import { drawHalftimeScene, HALFTIME_MS } from './visor-halftime.js';
@@ -78,14 +78,14 @@ function getNoiseFrames() {
   return noiseFrames;
 }
 
-let tubeMask = null;
+const tubeMasks = new Map();
 
-/** Linhas de cor do tubo, desenhadas uma vez só: refazê-las a cada quadro pesa em computador lento. */
-function getTubeMask() {
-  if (tubeMask) return tubeMask;
-  tubeMask = document.createElement('canvas');
-  tubeMask.width = SQUARE_W * PIXEL_SCALE;
-  tubeMask.height = LOGICAL_H * PIXEL_SCALE;
+/** Linhas de cor do tubo, desenhadas uma vez só por tamanho de tela: refazê-las a cada quadro pesa em computador lento. */
+function getTubeMask({ width, height }) {
+  if (tubeMasks.has(width)) return tubeMasks.get(width);
+  const tubeMask = document.createElement('canvas');
+  tubeMasks.set(width, tubeMask);
+  Object.assign(tubeMask, { width, height });
   const ctx = tubeMask.getContext('2d');
   ['rgba(255, 60, 60, 0.28)', 'rgba(60, 255, 90, 0.28)', 'rgba(70, 90, 255, 0.28)'].forEach((color, i) => {
     ctx.fillStyle = color;
@@ -97,7 +97,9 @@ function getTubeMask() {
 /** Aparelho velho: sem cor, chuvisco com faixa que sobe, ou o tubo, com linhas e máscara de cor. */
 function applyOldTv(ctx, tick, { isGray, hasNoise, hasTube }) {
   ctx.save();
-  ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
+  const unit = PIXEL_SCALE * camera.zoom;
+  const size = getViewSize();
+  ctx.setTransform(unit, 0, 0, unit, 0, 0);
   if (isGray) {
     ctx.globalCompositeOperation = 'saturation';
     ctx.fillStyle = '#808080';
@@ -110,10 +112,13 @@ function applyOldTv(ctx, tick, { isGray, hasNoise, hasTube }) {
     ctx.fillRect(0, LOGICAL_H - ((tick * 0.9) % (LOGICAL_H + 30)), camera.width, 14);
   }
   ctx.fillStyle = `rgba(0, 0, 0, ${hasTube ? 0.3 : 0.16})`;
-  for (let y = 0; y < LOGICAL_H; y += 2) ctx.fillRect(0, y, camera.width, hasTube ? 1 : 0.5);
+  // Linhas e máscara caem nos pixels do canvas, qualquer que seja o tamanho dele
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let y = 0; y < size.height; y += 4) ctx.fillRect(0, y, size.width, hasTube ? 2 : 1);
   if (hasTube) {
     ctx.globalCompositeOperation = 'soft-light';
-    ctx.drawImage(getTubeMask(), 0, 0, SQUARE_W, LOGICAL_H);
+    ctx.drawImage(getTubeMask(size), 0, 0);
+    ctx.setTransform(unit, 0, 0, unit, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
     ctx.fillRect(0, (tick * 1.4) % (LOGICAL_H + 40) - 40, camera.width, 40);
@@ -232,11 +237,18 @@ export function createMatchVisorController(canvasEl) {
     return BROADCAST_LEVELS[level].isSquare ? SQUARE_W : LOGICAL_W;
   }
 
+  /** O campo está na tela, ao vivo, no replay ou por trás dos números? Ele é visto de um pouco mais longe. */
+  function isShowingField(now) {
+    if (clip && !clip.isAuto) return Boolean(clip.frames);
+    if (penaltyMode || activeVignette) return false;
+    return !halftime || (Boolean(field) && isHalftimeStats(now - (halftime.startedAt ?? now)));
+  }
+
   function renderFrame(now, ticks) {
     if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
     useCamera(ownCamera);
     camera.width = getViewWidth();
+    fitCanvas(ctx, isShowingField(now) ? FIELD_ZOOM : 1);
     if (isSquareView()) {
       const shot = clip || (penaltyMode ? 'penalties' : activeVignette || halftime);
       moveCamera(ctx, ticks);
@@ -399,11 +411,15 @@ export function createMatchVisorController(canvasEl) {
     lightUpTv(moment.to.note);
   }
 
+  /** Na Super, os números abrem cada volta da conversa do intervalo. */
+  const getStatsMs = () => (level === SUPER_LEVEL ? STATS_MS : 0);
+  const isHalftimeStats = elapsed => elapsed % (getStatsMs() + HALFTIME_MS) < getStatsMs();
+
   /** Intervalo. Na Super, os números da partida se revezam com a conversa da emissora. */
   function drawHalftime(elapsed) {
-    const statsMs = level === SUPER_LEVEL ? STATS_MS : 0;
+    const statsMs = getStatsMs();
     const at = statsMs ? elapsed % (statsMs + HALFTIME_MS) : elapsed;
-    if (at >= statsMs) {
+    if (!isHalftimeStats(elapsed)) {
       drawHalftimeScene(ctx, tick, kits, halftime, at - statsMs, matchState, sponsors);
       return;
     }
@@ -456,8 +472,9 @@ export function createMatchVisorController(canvasEl) {
     },
 
     configure(cfg = {}) {
-      // Em campo neutro, cada torcida fica com metade do estádio. `crowd` é o nível de lotação de cada uma
-      kits = { ...resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice, cfg.keeperDraw), isNeutral: Boolean(cfg.isNeutral), crowd: cfg.crowd ?? null };
+      // Em campo neutro, cada torcida fica com metade do estádio. `crowd` é o nível de lotação de cada uma,
+      // e `works`, as obras do estádio, de 0 a 3
+      kits = { ...resolveMatchKitColors(cfg.homeClub, cfg.awayClub, cfg.kitChoice, cfg.keeperDraw), isNeutral: Boolean(cfg.isNeutral), crowd: cfg.crowd ?? null, works: cfg.works ?? null };
       if (Array.isArray(cfg.sponsorBoards) && cfg.sponsorBoards.length > 0) {
         sponsors = cfg.sponsorBoards;
       }

@@ -76,7 +76,7 @@ export function cleanAscii(str) {
 }
 
 const snap = v => {
-  const scale = PIXEL_SCALE * camera.density;
+  const scale = PIXEL_SCALE * camera.density * camera.zoom;
   return Math.round(v * scale) / scale;
 };
 
@@ -105,13 +105,31 @@ export function prepareCanvas(canvas, viewW = LOGICAL_W, density = 1) {
  * Câmera da tela quadrada: mostra só parte da cena e segue a bola. Com a tela
  * larga, `width` é a cena inteira, e nada muda no desenho.
  * `density`: pontos do canvas em cada pixel do visor. Vale 2 na Super Transmissão (1024 x 512) e 1 nas outras TVs.
+ * `zoom`: quanto a imagem cresce para mostrar mais estádio, sem mudar o tamanho dos desenhos em pixels. Vale 1 nas cenas e
+ * FIELD_ZOOM com o campo na tela. Na página, o visor tem sempre o mesmo tamanho: o campo só parece visto de mais longe.
  */
+export const FIELD_ZOOM = 1.125;
 export const SUPER_DENSITY = 2;
-export const createCamera = (density = 1) => ({ width: LOGICAL_W, x: 0, focusX: LOGICAL_W / 2, shot: null, density });
+export const createCamera = (density = 1) => ({ width: LOGICAL_W, x: 0, focusX: LOGICAL_W / 2, shot: null, density, zoom: 1 });
 export let camera = createCamera();
 /** Passa a desenhar com a câmera de um visor: cada visor tem a sua. */
 export function useCamera(next) {
   camera = next;
+}
+/** Largura e altura da imagem, em pixels do visor. */
+export const getViewSize = () => ({ width: Math.floor(camera.width * PIXEL_SCALE * camera.zoom), height: LOGICAL_H * PIXEL_SCALE * camera.zoom });
+/** Ajusta o canvas à cena que vai ser desenhada, com ou sem o recuo do campo. */
+export function fitCanvas(ctx, zoom) {
+  camera.zoom = zoom;
+  const { canvas } = ctx;
+  const { width, height } = getViewSize();
+  if (canvas.width !== width * camera.density || canvas.height !== height * camera.density) {
+    canvas.width = width * camera.density;
+    canvas.height = height * camera.density;
+  }
+  const scale = PIXEL_SCALE * camera.density * zoom;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = false;
 }
 export const isSquareView = () => camera.width < LOGICAL_W;
 /** O visor em uso tem o acabamento da Super Transmissão? */
@@ -134,7 +152,8 @@ export function createArt(width, height) {
 export function moveCamera(ctx, ticks) {
   const target = Math.max(0, Math.min(LOGICAL_W - camera.width, camera.focusX - camera.width / 2));
   camera.x += (target - camera.x) * Math.min(1, ticks * 0.12);
-  ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, -Math.round(camera.x * PIXEL_SCALE), 0);
+  const unit = PIXEL_SCALE * camera.zoom;
+  ctx.setTransform(unit, 0, 0, unit, -Math.round(camera.x * unit), 0);
 }
 
 /** Letreiros: na tela quadrada, ficam parados no centro, no tamanho que couber. `width` e `cx` são os da cena inteira. */
@@ -145,7 +164,8 @@ export function drawOverlay(ctx, width, cx, top, draw) {
   }
   const scale = Math.min(1, (camera.width - 6) / width);
   ctx.save();
-  ctx.setTransform(PIXEL_SCALE * scale, 0, 0, PIXEL_SCALE * scale, (camera.width / 2 - cx * scale) * PIXEL_SCALE, top * (1 - scale) * PIXEL_SCALE);
+  const unit = PIXEL_SCALE * camera.zoom;
+  ctx.setTransform(unit * scale, 0, 0, unit * scale, (camera.width / 2 - cx * scale) * unit, top * (1 - scale) * unit);
   draw();
   ctx.restore();
 }

@@ -133,7 +133,7 @@ import { openSection, refreshSection } from './sections.js';
 import { ATTRIBUTES, getShownStrength } from './attributes.js';
 import { formatCash } from './finance.js';
 import { buyPlayer, getSalePrice, ROLES, sellPlayer } from './market.js';
-import { buildNextWork, setTicket } from './stadium.js';
+import { buildNextWork, getShownWorks, setTicket } from './stadium.js';
 import { openMatchDayWindow } from './panel-ui.js';
 import { getLeaguePosition } from './standings-ui.js';
 import { getAdjacentGazettePage } from './gazette-ui.js';
@@ -274,6 +274,7 @@ function mountMatchVisor(live) {
     kitChoice: live.kitChoice,
     keeperDraw: live.keeperDraw,
     crowd: s.crowd,
+    works: getShownWorks(state, s),
     isNeutral: s.isNeutral,
     sponsorBoards: getVisorSponsorBoards(),
     broadcastLevel: getPrefs().tvLevel,

@@ -21,7 +21,7 @@ export const WALL_LEFT = -1028;
 export const GROUND_TILT = Math.sin(0.42);
 
 // Imagem do estádio inteiro, pintada em colunas de 32 pixels, para nenhuma pesar num quadro
-export const WORLD = { x: -1192, y: -72, width: 2304, height: 520 };
+export const WORLD = { x: -1192, y: -140, width: 2304, height: 588 };
 export const TILE_W = 32;
 
 /** Ruído fixo: o mesmo ponto sempre dá o mesmo valor, sem gastar sorteio do jogo. */

@@ -5,8 +5,7 @@
    ========================================================================== */
 
 import { renderBrandEmblemSvg } from './brand.js';
-import { cleanAscii, drawSmallCrest, LOGICAL_H, LOGICAL_W, PIXEL_SCALE } from './visor-draw.js';
-import { VIEW_H } from './visor-ground.js';
+import { cleanAscii, drawSmallCrest, getViewSize, LOGICAL_H, LOGICAL_W } from './visor-draw.js';
 
 const INK = '#0a1024';
 const GOLD = '#facc15';
@@ -32,15 +31,13 @@ const box = (ctx, x, y, w, h, color) => {
 /* ==========================================================================
    LUZ DO ESTÁDIO
    ========================================================================== */
-let light = null;
-/** Cantos mais escuros e um clarão dos refletores no alto. Pronta uma vez só. */
-function getStadiumLight(density) {
-  const width = LOGICAL_W * PIXEL_SCALE * density;
-  if (light?.width === width) return light;
-  light = document.createElement('canvas');
-  light.width = width;
-  light.height = VIEW_H * density;
-  const { height } = light;
+const lights = new Map();
+/** Cantos mais escuros e um clarão dos refletores no alto. Uma imagem por tamanho de tela, pronta uma vez só. */
+function getStadiumLight(width, height) {
+  if (lights.has(width)) return lights.get(width);
+  const light = document.createElement('canvas');
+  lights.set(width, light);
+  Object.assign(light, { width, height });
   const ctx = light.getContext('2d');
   const paint = (x, y, inner, outer, from, to) => {
     const glow = ctx.createRadialGradient(x, y, inner, x, y, outer);
@@ -55,7 +52,8 @@ function getStadiumLight(density) {
 }
 /** Por cima do campo e por baixo dos letreiros. Em pixels do visor. */
 export function drawStadiumLight(ctx) {
-  ctx.drawImage(getStadiumLight(ctx.canvas.height / VIEW_H), 0, 0, LOGICAL_W * PIXEL_SCALE, VIEW_H);
+  const { width, height } = getViewSize();
+  ctx.drawImage(getStadiumLight(ctx.canvas.width, ctx.canvas.height), 0, 0, width, height);
 }
 
 /* ==========================================================================

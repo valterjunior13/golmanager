@@ -5,17 +5,17 @@
 
 export const NEWS = [
   {
+    version: '1.53',
+    lines: [
+      'Seu estádio aparece nas partidas em casa: começa com alambrado, rua atrás e campo ruim, e chega a três anéis',
+      'Fora de casa, cada clube tem o dele; e, em cada janela, um negócio por série vale 2 pontos de força'
+    ]
+  },
+  {
     version: '1.52',
     lines: [
       'Estádio: três obras que aumentam a bilheteria e um desenho que cresce com elas',
       'Ingresso Popular, Normal ou Caro, para encher a casa ou cobrar mais; muda a cada turno'
-    ]
-  },
-  {
-    version: '1.51',
-    lines: [
-      'Os outros clubes também negociam: três trocas por série em cada janela',
-      'As notícias do mercado saem na capa do Jogada!, e a lista completa fica no Mercado'
     ]
   }
 ];

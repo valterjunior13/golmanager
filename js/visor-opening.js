@@ -9,6 +9,8 @@ import { camera, drawBigCrest, isFineView, setPixelView } from './visor-draw.js'
 import { gradeCanvas } from './visor-finish.js';
 import { css, grain, toRgb, VIEW_H } from './visor-ground.js';
 import { drawLetters, SILVER, splitName } from './visor-letters.js';
+import { FENCE_H, getFenceTone } from './visor-pitch.js';
+import { drawFrontOutside, FULL_STADIUM, isBareGround } from './visor-stands.js';
 
 /** Duração, em quadros (30 por segundo), e o momento de cada parte. */
 const OPENING_LENGTH = 105;
@@ -24,11 +26,14 @@ const MIDDLE = WIDTH / 2;
 const SKY_H = 262;
 const ROOF_TOP = 226;
 const ROOF_H = 152;
-const STAND_TOP = ROOF_TOP + ROOF_H - 4;
 const WALL_H = 26;
-const STAND_H = 236;
-/** Onde a câmera para: o fim da cobertura em cima, e a mureta embaixo. */
-const CAMERA_END = STAND_TOP + STAND_H - VIEW_H;
+/** No estádio completo, a câmera desce pelos três anéis. */
+const getStandHeight = kits => (hasRoof(kits) ? 330 : 236);
+const hasRoof = kits => kits.isNeutral || (kits.works ?? FULL_STADIUM) === FULL_STADIUM;
+/** Onde começa a arquibancada. Sem cobertura, ela vem logo abaixo do céu. */
+const getStandTop = kits => (hasRoof(kits) ? ROOF_TOP + ROOF_H - 4 : SKY_H);
+/** Onde a câmera para: o fim da cobertura, ou o céu, em cima, e a mureta embaixo. */
+const getCameraEnd = kits => getStandTop(kits) + getStandHeight(kits) - VIEW_H;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -223,8 +228,8 @@ function paintRoof(ctx, { home, away }, isNeutral) {
 /* ==========================================================================
    ARQUIBANCADA
    ========================================================================== */
-function paintWall(ctx, { home, away }, isNeutral) {
-  const top = STAND_H - WALL_H;
+function paintWall(ctx, { home, away }, { isNeutral, works }, height) {
+  const top = height - WALL_H;
   const strip = (color, y, h, x = 0, w = WIDTH) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, top + y, w, h);
@@ -233,6 +238,16 @@ function paintWall(ctx, { home, away }, isNeutral) {
   strip('#f1f5fb', 0, 2);
   strip('#c3cbe0', 2, 3);
   strip('#98a2c0', 5, WALL_H - 5);
+  if (isBareGround(works)) {
+    // Mureta de cimento, com o alambrado na frente da torcida
+    for (let x = 0; x < WIDTH; x++) {
+      for (let y = -34; y < WALL_H; y++) {
+        const tone = getFenceTone(x / 1.6, (WALL_H - y) * FENCE_H / (WALL_H + 34));
+        if (tone) strip(`rgba(${tone[0]},${tone[1]},${tone[2]},${(tone[3] / 255) * 0.8})`, y, 1, x, 1);
+      }
+    }
+    return;
+  }
   for (let x = 0; x < WIDTH; x += 64) {
     const team = isNeutral && x < MIDDLE ? away : home;
     strip('#66708f', 5, WALL_H, x, 2);
@@ -242,23 +257,28 @@ function paintWall(ctx, { home, away }, isNeutral) {
   }
 }
 
+/** Bandeirões: no estádio de um anel, só um cabe. */
+const BANNERS = [{ x: 330, y: 96, w: 150, h: 46 }, { x: 212, y: 70, w: 104, h: 34 }];
+const SMALL_BANNERS = [{ x: 330, y: 172, w: 120, h: 26 }];
+
 /** Arquibancada, com quem está nela e as bandeiras. */
 function createStand(kits) {
   const crowd = createCrowd(kits);
+  const height = getStandHeight(kits);
   let seats = [];
-  const stand = createLayer(WIDTH, STAND_H, ctx => {
+  const stand = createLayer(WIDTH, height, ctx => {
     ctx.fillStyle = '#0e1022';
-    ctx.fillRect(0, 0, WIDTH, STAND_H);
-    seats = paintFrontSeats(ctx, WIDTH, STAND_H - WALL_H, crowd).filter(seat => seat.y > 2);
-    paintWall(ctx, kits, crowd.isNeutral);
+    ctx.fillRect(0, 0, WIDTH, height);
+    seats = paintFrontSeats(ctx, WIDTH, height - WALL_H, crowd).filter(seat => seat.y > 2);
+    paintWall(ctx, kits, crowd, height);
   });
   if (isFineView()) gradeCanvas(stand);
   const sideOf = x => (crowd.isNeutral ? (x < MIDDLE ? 'away' : 'home') : x > 92 && x < 190 ? 'away' : 'home');
   const poles = [[20, 90], [62, 180], [128, 120], [164, 188], [226, 100], [262, 170], [318, 84], [352, 196], [396, 128], [446, 92], [484, 182]]
-    .map(([x, y]) => ({ x, y, side: sideOf(x) }));
-  const banners = [{ x: 330, y: 122, w: 150, h: 50 }, { x: 212, y: 34, w: 104, h: 34 }]
-    .map(banner => ({ ...banner, gap: 0, isSideways: false, side: sideOf(banner.x) }));
-  return { stand, seats, drawFlags: createFlags(crowd, kits, banners, poles, seats) };
+    .map(([x, y]) => ({ x, y: y + height - 236, side: sideOf(x) }));
+  const banners = (crowd.works < 2 ? SMALL_BANNERS : BANNERS)
+    .map(banner => ({ ...banner, y: banner.y + height - 236, gap: 0, isSideways: false, side: sideOf(banner.x) }));
+  return { stand, seats, height, drawFlags: createFlags(crowd, kits, banners, poles, seats) };
 }
 
 const PARTS = {
@@ -308,8 +328,8 @@ function drawTeam(ctx, team, x, y, maxChars) {
 export function drawOpening(ctx, progress, tick, width, kits) {
   const t = progress * OPENING_LENGTH;
   while (prepareOpening(kits));
-  const { sky, clouds, roof, crowd: { stand, seats, drawFlags } } = stages.stage;
-  const cameraY = Math.round(CAMERA_END * ease(part(t, DESCENT)));
+  const { sky, clouds, roof, crowd: { stand, seats, height, drawFlags } } = stages.stage;
+  const cameraY = Math.round(getCameraEnd(kits) * ease(part(t, DESCENT)));
   const left = Math.round((width - WIDTH) / 2);
   ctx.save();
   setPixelView(ctx, left);
@@ -322,18 +342,23 @@ export function drawOpening(ctx, progress, tick, width, kits) {
     ctx.drawImage(sky, 0, skyY);
     CLOUDS.forEach(({ x, y, drift }, i) => ctx.drawImage(clouds[i], Math.round(x + t * drift), y + skyY));
   }
-  if (cameraY < STAND_TOP) ctx.drawImage(roof, 0, ROOF_TOP - cameraY);
-  const standY = STAND_TOP - cameraY;
+  const standTop = getStandTop(kits);
+  if (hasRoof(kits) && cameraY < standTop) ctx.drawImage(roof, 0, ROOF_TOP - cameraY);
+  const standY = standTop - cameraY;
   if (standY < VIEW_H) {
     ctx.drawImage(stand, 0, standY);
     const view = { x: 0, y: -standY, width: WIDTH };
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, standY, WIDTH, STAND_H - WALL_H - 2);
+    ctx.rect(0, standY, WIDTH, height - WALL_H - 2);
     ctx.clip();
+    ctx.save();
+    ctx.translate(0, standY);
+    drawFrontOutside(ctx, WIDTH, height - WALL_H, tick, kits.isNeutral ? FULL_STADIUM : kits.works ?? FULL_STADIUM);
+    ctx.restore();
     drawFans(ctx, view, tick, seats, 'all');
     drawFlags(ctx, view, tick, 'all');
-    drawRoofShadow(ctx, standY);
+    if (hasRoof(kits)) drawRoofShadow(ctx, standY);
     ctx.restore();
   }
 

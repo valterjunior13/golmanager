@@ -7,6 +7,9 @@
 import { FULL_HOUSE } from './attendance.js';
 import { getCrowdKey, isSeatTaken } from './visor-crowd.js';
 import { css, grain, paintPixels, toRgb } from './visor-ground.js';
+import { noise } from './visor-finish.js';
+import { getPitch, getWear, wearTone } from './visor-pitch.js';
+import { FULL_STADIUM, isBareGround } from './visor-stands.js';
 
 const WIDTH = 512;
 const HEIGHT = 200;
@@ -22,16 +25,76 @@ const getScale = d => 0.68 + 0.9 * d;
 const getY = d => FIELD.top + 5 + (FIELD.bottom - FIELD.top - 5) * (d * 0.55 + d * d * 0.45);
 const place = (x, d) => [MIDDLE + x * getScale(d), getY(d)];
 
-function paintStand(ctx, kits, isUp) {
-  for (let y = 0; y < STAND.top; y++) {
-    const isEdge = y > STAND.top - 4;
-    ctx.fillStyle = isEdge ? '#8fa3cc' : y > STAND.top - 6 ? '#22305a' : ['#4f93e6', '#6cabf0', '#94c6f7'][Math.min(2, Math.floor(y / 5 + ((y & 1) ? 0.4 : 0)))];
+/** O estádio com cada número de obras: primeira fileira do alto e as que dão lugar às divisórias e ao paredão. */
+const LOOKS = [{ first: 5, rails: [] }, { first: 1, rails: [1] }, { first: 0, rails: [4] }, { first: 0, rails: [2, 5] }];
+const getWorks = kits => (kits.isNeutral ? FULL_STADIUM : kits.works ?? FULL_STADIUM);
+const HOUSES = [['#e7dcc4', '#a84a2b'], ['#c9d6df', '#7d7f8a'], ['#e0b98c', '#8f4030'], ['#d8a8a0', '#b8562f']];
+const TREES = ['#1f5a2a', '#2f7a35', '#3f8f3f'];
+
+/** Céu, árvores e refletores ou, no estádio completo, a cobertura. */
+function paintBackdrop(ctx, works, top) {
+  const isFull = works === FULL_STADIUM;
+  for (let y = 0; y < top; y++) {
+    const isEdge = isFull && y > top - 4;
+    ctx.fillStyle = isEdge ? '#8fa3cc' : isFull && y > top - 6 ? '#22305a' : ['#4f93e6', '#6cabf0', '#94c6f7'][Math.min(2, Math.floor(y / 5 + ((y & 1) ? 0.4 : 0)))];
     ctx.fillRect(0, y, WIDTH, 1);
   }
-  ctx.fillStyle = '#0e1022';
-  ctx.fillRect(0, STAND.top, WIDTH, STAND.bottom - STAND.top);
+  if (isFull) return;
+  if (isBareGround(works)) {
+    // Casas do outro lado da rua
+    for (let x = -4, n = 0; x < WIDTH; n++) {
+      const [wall, roof] = HOUSES[Math.floor(grain(n, 9) * HOUSES.length)];
+      const w = 18 + Math.floor(grain(n, 10) * 12);
+      const h = 9 + Math.floor(grain(n, 12) * 6);
+      ctx.fillStyle = wall;
+      ctx.fillRect(x, top - h, w, h);
+      ctx.fillStyle = roof;
+      for (let k = 0; k < 4; k++) ctx.fillRect(x - 1 + k * 2, top - h - k, w + 2 - k * 4, 1);
+      ctx.fillStyle = '#42587a';
+      for (let dx = 3; dx < w - 4; dx += 7) ctx.fillRect(x + dx, top - h + 3, 3, 3);
+      x += w + (n % 3 ? 1 : 8);
+    }
+    return;
+  }
+  for (let x = 0; x < WIDTH; x += 2) {
+    const height = 6 + 3 * Math.sin(x * 0.19) * Math.sin(x * 0.07 + 1) + grain(x >> 2, 7) * 3;
+    ctx.fillStyle = TREES[Math.floor(grain(x >> 3, 8) * 3)];
+    ctx.fillRect(x, top - height, 2, height);
+  }
+  ctx.fillStyle = '#b0bad6';
+  ctx.fillRect(0, top - 1, WIDTH, 1);
+  if (!works) return;
+  for (const x of [96, 256, 416]) {
+    const head = Math.max(1, top - 24);
+    ctx.fillStyle = '#5d698c';
+    ctx.fillRect(x - 1, head, 2, top - head);
+    ctx.fillStyle = '#22305a';
+    ctx.fillRect(x - 9, head - 1, 18, 7);
+    ctx.fillStyle = '#fff3c0';
+    for (let i = 0; i < 8; i++) ctx.fillRect(x - 8 + (i % 4) * 4, head + (i > 3 ? 3 : 0), 3, 2);
+  }
+}
+
+function paintStand(ctx, kits, isUp) {
+  const works = getWorks(kits);
+  const look = LOOKS[works];
+  const top = STAND.top + look.first * FAN.h;
+  paintBackdrop(ctx, works, top);
+  ctx.fillStyle = works < 2 ? '#62666f' : '#0e1022';
+  ctx.fillRect(0, top, WIDTH, STAND.bottom - top);
   const colors = Object.fromEntries(['home', 'away'].map(side => [side, [kits[side].shirt, kits[side].trim].map(toRgb)]));
-  for (let row = 0; row * FAN.h < STAND.bottom - STAND.top - 4; row++) {
+  for (let row = look.first; row * FAN.h < STAND.bottom - STAND.top - 4; row++) {
+    if (look.rails.includes(row)) {
+      const y = STAND.top + row * FAN.h;
+      ctx.fillStyle = '#dfe6f3';
+      ctx.fillRect(0, y, WIDTH, 1);
+      ctx.fillStyle = css(colors.home[0]);
+      ctx.fillRect(0, y + 1, WIDTH, 5);
+      // Camarotes acesos
+      ctx.fillStyle = '#ffe296';
+      if (works === FULL_STADIUM) for (let x = 2; x < WIDTH; x += 8) ctx.fillRect(x, y + 2, 6, 3);
+      continue;
+    }
     for (let i = -1; i < WIDTH / FAN.w; i++) {
       const x = i * FAN.w + (row & 1) * 2;
       const isAway = kits.isNeutral ? x < MIDDLE : x > 60 && x < 116;
@@ -40,7 +103,7 @@ function paintStand(ctx, kits, isUp) {
       const side = isAway ? 'away' : 'home';
       const level = kits.crowd?.[side] ?? FULL_HOUSE;
       if (level < FULL_HOUSE && !isSeatTaken(level, i, row + 700, isAway && !kits.isNeutral)) {
-        ctx.fillStyle = '#2c3664';
+        ctx.fillStyle = works < 2 ? '#8b8f98' : '#2c3664';
         ctx.fillRect(x, STAND.top + 6 + row * FAN.h, 3, 2);
         continue;
       }
@@ -61,6 +124,17 @@ function paintStand(ctx, kits, isUp) {
       }
     }
   }
+  if (isBareGround(works)) {
+    // Alambrado no lugar das placas
+    ctx.fillStyle = '#7d6446';
+    ctx.fillRect(0, STAND.bottom + 2, WIDTH, 7);
+    ctx.fillStyle = 'rgba(200,206,214,.45)';
+    for (let x = 0; x < WIDTH; x++) for (let y = STAND.bottom - 6; y < STAND.bottom + 8; y++) if ((x + y) % 4 === 0 || (x - y + 400) % 4 === 0) ctx.fillRect(x, y, 1, 1);
+    ctx.fillStyle = '#c3c9d2';
+    ctx.fillRect(0, STAND.bottom - 7, WIDTH, 1);
+    for (let x = 6; x < WIDTH; x += 24) ctx.fillRect(x, STAND.bottom - 7, 1, 16);
+    return;
+  }
   // Placas do outro lado do campo
   const list = ['#1e3a8a', '#facc15', '#b91c1c', '#0f766e', '#f1f5f9', '#7c2d12', '#1f2937', '#ea580c'];
   for (let i = 0; i < 9; i++) {
@@ -73,7 +147,8 @@ function paintStand(ctx, kits, isUp) {
   ctx.fillRect(0, STAND.bottom + 8, WIDTH, 1);
 }
 
-function paintField(ctx) {
+function paintField(ctx, works) {
+  const { stripe, patches } = getPitch(works);
   const tones = [['#1f8428', '#279430', '#30a236', '#43b446'], ['#2f9e2c', '#3cb236', '#48c040', '#66d455']].map(list => list.map(toRgb));
   const top = STAND.bottom + 9;
   paintPixels(ctx, 0, top, WIDTH, HEIGHT - top, (x, y) => {
@@ -81,7 +156,13 @@ function paintField(ctx) {
     const q = Math.max(0, (y - FIELD.top - 5) / (FIELD.bottom - FIELD.top - 5));
     const d = (Math.sqrt(0.3025 + 1.8 * q) - 0.55) / 0.9;
     const n = grain(x >> 1, y + 1300);
-    return tones[Math.floor((x - MIDDLE) / getScale(d) / 50 + 40) & 1][n < 0.2 ? 0 : n < 0.52 ? 1 : n < 0.88 ? 2 : 3];
+    const at = n < 0.2 ? 0 : n < 0.52 ? 1 : n < 0.88 ? 2 : 3;
+    const across = (x - MIDDLE) / getScale(d);
+    const cut = Math.floor(across / 50 + 40) & 1 ? 0.5 + stripe / 2 : 0.5 - stripe / 2;
+    const tone = tones[0][at].map((value, k) => value + (tones[1][at][k] - value) * cut);
+    if (!patches) return tone;
+    const spot = Math.max(1 - Math.hypot(across / 60, (d - 0.5) / 0.3), 1 - Math.hypot((Math.abs(across) - 285) / 60, (d - 0.5) / 0.4), 0);
+    return wearTone(works, tone, getWear(works, spot, noise(across / 60 + 30, d * 9), noise(across / 7, d * 40)));
   });
   const line = (x0, d0, x1, d1) => {
     const [[ax, ay], [bx, by]] = [place(x0, d0), place(x1, d1)];
@@ -117,7 +198,7 @@ function getArena(kits) {
         canvas.height = HEIGHT;
         const ctx = canvas.getContext('2d');
         paintStand(ctx, kits, isUp);
-        if (!isUp) paintField(ctx);
+        if (!isUp) paintField(ctx, getWorks(kits));
         return canvas;
       })
     });
@@ -164,7 +245,8 @@ export function drawArena(ctx, kits, tick, top) {
     const n = Math.floor(tick / 5) + i * 91;
     if (grain(n, 5) > 0.5) continue;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(Math.floor(grain(n, 6) * WIDTH), STAND.top + 4 + Math.floor(grain(n, 7) * 44), 2, 2);
+    const low = LOOKS[getWorks(kits)].first * FAN.h;
+    ctx.fillRect(Math.floor(grain(n, 6) * WIDTH), STAND.top + 4 + low + Math.floor(grain(n, 7) * (44 - low)), 2, 2);
   }
   [...WARM_UP].sort((a, b) => a.d - b.d).forEach(runner => drawRunner(ctx, kits[runner.side], runner, tick));
   ctx.restore();

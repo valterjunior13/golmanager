@@ -6,9 +6,9 @@
 
 import { FULL_HOUSE, getCrowd } from './attendance.js';
 import { DIVISIONS_CONFIG } from './config.js';
-import { getClubById, getSortedStandings, usesWeekCalendar } from './engine.js';
+import { getClubById, getSortedStandings, isMatchDate, usesWeekCalendar } from './engine.js';
 import { pickDeals } from './market.js';
-import { getGateFactor, pickStadium } from './stadium.js';
+import { getGateFactor, getInheritedWorks, pickStadium } from './stadium.js';
 
 /** Números medidos em 12 anos de jogo; mudar um deles exige medir de novo (sprint-24-plano.md). */
 export const FINANCE_RULES = {
@@ -51,10 +51,15 @@ const scaled = (club, amount) => Math.round(amount * getScale(club));
 const createCashBook = () => Array.from({ length: MONTHS }, () => ({}));
 
 /** Dinheiro de um clube que o jogador assume agora. `last`: saldo da última data com movimento. */
-const createFinance = club => ({ cash: scaled(club, FINANCE_RULES.startCash), last: 0, book: createCashBook(), log: [], years: [], deals: [], works: 0, ticket: 'normal' });
+const createFinance = club => ({ cash: scaled(club, FINANCE_RULES.startCash), last: 0, book: createCashBook(), log: [], years: [], deals: [], works: getInheritedWorks(club), ticket: 'normal' });
 
 /** O dinheiro do clube, só para ler: quem ainda não jogou pelo jogador tem o caixa inicial da série. */
 export const getFinance = club => club.finance ?? createFinance(club);
+
+/** Save anterior à v1.53.0: o clube comandado abre o próprio caixa, sem obra que ele não fez. */
+export function addMissingFinance(club) {
+  if (club && !club.finance) club.finance = { ...createFinance(club), works: 0 };
+}
 
 /** O dinheiro do clube, para mudar. */
 const openFinance = club => (club.finance ??= createFinance(club));
@@ -133,6 +138,8 @@ function findGame(state, club, date) {
 export function openDate(state) {
   const club = getClubById(state, state.followedClubId);
   const date = state.calendar[state.dateIndex];
+  // Aberto antes do jogo: no primeiro de um campeonato, o estádio ainda é o de quem começa
+  if (club && isMatchDate(date)) openFinance(club);
   const game = club ? findGame(state, club, date) : null;
   if (!game) return { club, date, dateIdx: state.dateIndex, game: null };
   const crowd = getCrowd(state, date, game);

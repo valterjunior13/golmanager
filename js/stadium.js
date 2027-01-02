@@ -5,14 +5,15 @@
    ========================================================================== */
 
 import { FULL_HOUSE, getCrowd } from './attendance.js';
+import { DIVISIONS_CONFIG } from './config.js';
 import { FINANCE_RULES, getFinance, getGate, moveCash } from './finance.js';
 import { getMarketWindow } from './market.js';
 
 /** Números medidos em 12 anos de jogo; mudar um deles exige medir de novo (sprint-24-plano.md). `cost` em R$ mil, na Série A. */
 export const WORKS = [
-  { name: 'Setor popular', summary: 'Arquibancada nova atrás dos gols, com refletores.', cost: 3000 },
-  { name: 'Anel superior', summary: 'Um andar inteiro de cadeiras em volta do campo.', cost: 5000 },
-  { name: 'Cobertura e camarotes', summary: 'Teto para todo mundo e camarote para quem paga mais.', cost: 8000 }
+  { name: 'Primeiro anel', summary: 'Arquibancada de cimento em volta do campo, placas, refletores e grama replantada.', cost: 3000 },
+  { name: 'Segundo anel', summary: 'Mais um andar, cadeiras em todo o estádio e gramado de verdade.', cost: 5000 },
+  { name: 'Terceiro anel', summary: 'O andar mais alto, camarotes, cobertura e um tapete de grama.', cost: 8000 }
 ];
 /** Quanto cada obra soma à bilheteria. */
 export const GATE_PER_WORK = 0.18;
@@ -27,6 +28,22 @@ const DEFAULT_TICKET = 'normal';
 
 export const getTicketId = club => getFinance(club).ticket ?? DEFAULT_TICKET;
 export const getWorksDone = club => getFinance(club).works ?? 0;
+
+/**
+ * Obras do estádio de um clube do computador: as da melhor série em que ele já esteve. Da D para a A, de nenhuma a três.
+ * Quem cai não perde nada, e quem sobe ganha a obra que faltava.
+ */
+const getSeriesWorks = ({ div, allTime }) => Math.min(WORKS.length, DIVISIONS_CONFIG.length - 1 - Math.min(div, allTime.bestDiv));
+
+/** Obras que o jogador encontra ao assumir um clube: o estádio que já existe, ou nenhuma, num campeonato que vai começar. */
+export const getInheritedWorks = club => (club.allTime.gp > 0 ? getSeriesWorks(club) : 0);
+
+/** Obras que aparecem na partida, de 0 a 3. Campo neutro é sempre um estádio completo. */
+export function getShownWorks(state, { homeId, isNeutral }) {
+  if (isNeutral) return WORKS.length;
+  const club = state.clubs.find(({ id }) => id === homeId);
+  return club.finance || club.id === state.followedClubId ? getWorksDone(club) : getSeriesWorks(club);
+}
 
 /** Quanto as obras e, se pedido, o ingresso multiplicam a bilheteria em casa. */
 export const getGateFactor = (club, hasTicket) => (1 + getWorksDone(club) * GATE_PER_WORK) * (hasTicket ? TICKETS[getTicketId(club)].gate : 1);

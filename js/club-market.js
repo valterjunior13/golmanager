@@ -8,7 +8,8 @@ import { ATTRIBUTES, changeAttribute, getAttributeRoom } from './attributes.js';
 import { getMarketWindow } from './market.js';
 import { getChance } from './rival-brain.js';
 
-export const CLUB_MARKET = { dealsPerDiv: 3, points: 5 };
+/** Em cada série, o primeiro negócio da janela é o grande: 2 de força para um, 2 a menos para o outro. Os demais valem 1. */
+export const CLUB_MARKET = { dealsPerDiv: 3, points: 5, bigPoints: 10 };
 
 /** Número que muda de um campeonato para outro: pontos no ranking, gols e força de todos os clubes. */
 function getSeed({ year, clubs }) {
@@ -17,8 +18,7 @@ function getSeed({ year, clubs }) {
 }
 
 /** Quem muda de atributo neste negócio: o primeiro, na ordem sorteada, em que os dois clubes têm folga. */
-function findAttribute(buyer, seller, first) {
-  const { points } = CLUB_MARKET;
+function findAttribute(buyer, seller, first, points) {
   return ATTRIBUTES.map((_, i) => (first + i) % ATTRIBUTES.length)
     .find(i => getAttributeRoom(buyer, i) >= points && getAttributeRoom(seller, i, -1) >= points) ?? null;
 }
@@ -36,17 +36,21 @@ export function runClubMarket(state) {
       .map(({ club }) => club);
     for (let i = 0; i < CLUB_MARKET.dealsPerDiv && queue.length >= 2; i++) {
       const [buyer, seller] = [queue.shift(), queue.shift()];
-      const attribute = findAttribute(buyer, seller, Math.floor(getChance(seed, 1000 + div * 10 + i) * ATTRIBUTES.length));
+      const first = Math.floor(getChance(seed, 1000 + div * 10 + i) * ATTRIBUTES.length);
+      const bigAttribute = i === 0 ? findAttribute(buyer, seller, first, CLUB_MARKET.bigPoints) : null;
+      const isBig = bigAttribute !== null;
+      const points = isBig ? CLUB_MARKET.bigPoints : CLUB_MARKET.points;
+      const attribute = bigAttribute ?? findAttribute(buyer, seller, first, points);
       if (attribute === null) continue;
-      changeAttribute(buyer, attribute, CLUB_MARKET.points);
-      changeAttribute(seller, attribute, -CLUB_MARKET.points);
-      deals.push({ div, buyerId: buyer.id, sellerId: seller.id, attribute });
+      changeAttribute(buyer, attribute, points);
+      changeAttribute(seller, attribute, -points);
+      deals.push({ div, buyerId: buyer.id, sellerId: seller.id, attribute, ...(isBig && { isBig }) });
     }
   });
   state.transfers = { key, deals };
 }
 
-/** Negócios da janela aberta, ou da última: { key, deals }, ou null. */
+/** Negócios da janela aberta, ou da última: { key, deals }, ou null. `isBig`: o negócio grande da série. */
 export function pickTransfers(transfers, clubs) {
   if (typeof transfers?.key !== 'string' || !Array.isArray(transfers.deals)) return null;
   const ids = new Set(clubs.map(({ id }) => id));

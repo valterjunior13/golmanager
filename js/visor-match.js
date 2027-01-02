@@ -8,7 +8,7 @@ import { getBestTextColor } from './crests.js';
 import { drawGoalBanner, drawPlayBanner } from './visor-banners.js';
 import { normalizeKit } from './kits.js';
 import {
-  buildSprite, camera, cleanAscii, DEFAULT_SPONSORS, drawOverlay, INK, isFineView, LOGICAL_W, PIXEL_SCALE, pxRect, pxText, setPixelView, snapPixel
+  buildSprite, camera, cleanAscii, DEFAULT_SPONSORS, drawOverlay, getViewSize, INK, isFineView, LOGICAL_W, pxRect, pxText, setPixelView, snapPixel
 } from './visor-draw.js';
 import {
   createFieldCamera, createStadium, drawBallShadow, drawCornerFlags, drawFieldBall, drawGoal, followBall, toScreen
@@ -16,7 +16,7 @@ import {
 import { getCrowdKey } from './visor-crowd.js';
 import { drawStadiumLight } from './visor-super.js';
 import { FORMATION, getLook } from './match-sim-core.js';
-import { FIELD, FIELD_TOP, GOAL, GROUND_TILT, VIEW_H } from './visor-ground.js';
+import { FIELD, FIELD_TOP, GOAL, GROUND_TILT } from './visor-ground.js';
 import { drawBody, drawShadow, getFrameIndex, getSheet, loadSprites, prepareOutfit, prepareShadows } from './visor-sprites.js';
 
 const NUMBERS = [1, 3, 2, 5, 9, 10];
@@ -87,7 +87,7 @@ export const createReel = () => ({
 });
 
 /** Segue a bola. No escanteio e no pênalti, fecha na área; na festa do gol, no artilheiro. */
-function moveReel(reel, frame, width) {
+function moveReel(reel, frame, size) {
   const { ball, party, scorer, isBoxPlay, attacking } = frame;
   const isCut = reel.time === null || reel.cutAt !== frame.cutAt || frame.time < reel.time;
   const ticks = isCut ? Infinity : Math.min(8, frame.time - reel.time);
@@ -106,7 +106,7 @@ function moveReel(reel, frame, width) {
     x: mix(mix(ball.x, boxX, boxPull * 0.5), target.x, partyPull),
     y: mix(mix(getV(ball), FIELD.center, boxPull * 0.5), getV(target), partyPull),
     h: ball.h * (1 - partyPull)
-  }, reel.lead * (1 - boxPull) * (1 - partyPull), width, ticks);
+  }, reel.lead * (1 - boxPull) * (1 - partyPull), size, ticks);
   return isCut;
 }
 
@@ -127,7 +127,8 @@ function drawFade(ctx, reel, tick) {
     return;
   }
   ctx.globalAlpha = 1 - progress;
-  ctx.drawImage(reel.fade.image, 0, 0, camera.width * PIXEL_SCALE, VIEW_H);
+  const { width, height } = getViewSize();
+  ctx.drawImage(reel.fade.image, 0, 0, width, height);
   ctx.globalAlpha = 1;
 }
 
@@ -211,7 +212,9 @@ function drawField(ctx, { view }, frame, kits, stadium, tick) {
     const isShaking = shake && isAt(quake.side);
     drawGoal(ctx, isShaking ? { ...view, x: view.x + shake } : view, which, layer, net && isAt(net.side) ? bulge : null);
   };
-  stadium.draw(ctx, view, tick, party?.side ?? null, ball.isInStand ? [ballU + ballV, FIELD_TOP + ballV - ball.h] : null);
+  const catchSpot = ball.isInStand ? [ballU + ballV, FIELD_TOP + ballV - ball.h] : null;
+  const isLost = Boolean(catchSpot) && stadium.isOutside(catchSpot);
+  stadium.draw(ctx, view, tick, party?.side ?? null, catchSpot);
   drawCornerFlags(ctx, view, tick);
   paintGoal('left', 'behind');
   paintGoal('right', 'behind');
@@ -220,7 +223,7 @@ function drawField(ctx, { view }, frame, kits, stadium, tick) {
     const v = getV(actor);
     const [x, y] = toScreen(view, getU(actor), v).map(snapPixel);
     return { actor, v, x, y, index: getFrameIndex(actor.anim, actor.frame, actor.yaw) };
-  }).filter(({ x, y }) => x > -60 && x < view.width + 60 && y > -20 && y < 340);
+  }).filter(({ x, y }) => x > -60 && x < view.width + 60 && y > -20 && y < view.height + 84);
   bodies.forEach(({ actor, index, x, y }) => {
     drawShadow(ctx, index, x + snapPixel(actor.lift * 0.42), y + snapPixel(actor.lift * 0.16));
   });
@@ -228,7 +231,8 @@ function drawField(ctx, { view }, frame, kits, stadium, tick) {
 
   const steps = [
     { v: GOAL.near + 1, draw: () => paintGoal('left', 'front') },
-    { v: getBallDepth(frame), draw: () => drawFieldBall(ctx, view, { u: ballU, v: ballV, h: ball.h, spin: ball.spin }) },
+    // Por cima da arquibancada, a bola some na rua
+    { v: getBallDepth(frame), draw: () => !isLost && drawFieldBall(ctx, view, { u: ballU, v: ballV, h: ball.h, spin: ball.spin }) },
     ...bodies.map(({ actor, v, x, y, index }) => ({
       v,
       draw: () => {
@@ -356,7 +360,7 @@ export function createMatchPreparer() {
 export function drawMatch(ctx, reel, moment, { tick, kits, sponsors, channel, hasSponsorTag, hasNotes = true }) {
   const frame = blendFrames(moment);
   const wasRunning = reel.time !== null;
-  const isCut = moveReel(reel, frame, camera.width * PIXEL_SCALE);
+  const isCut = moveReel(reel, frame, getViewSize());
   if (isCut && wasRunning) startFade(ctx, reel, tick);
   ctx.save();
   setPixelView(ctx);

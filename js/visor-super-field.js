@@ -6,6 +6,7 @@
 
 import { cleanAscii, SUPER_DENSITY } from './visor-draw.js';
 import { dust, gradeCanvas, noise } from './visor-finish.js';
+import { getFieldWear, getPitch, wearTone } from './visor-pitch.js';
 import { BAND, css, FIELD, FIELD_TOP, getFarEdge, getLeftEdge, toRgb, WALL_LEFT, WALL_RIGHT, WORLD } from './visor-ground.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -17,17 +18,10 @@ const LETTERING = '"Arial Narrow", Arial, Helvetica, sans-serif';
    ========================================================================== */
 const LIGHT_GRASS = [92, 186, 62];
 const DARK_GRASS = [48, 146, 50];
-const WORN_GRASS = [150, 158, 78];
 const SHADE = [10, 52, 34];
 /** Pontilhado regular, de 4 x 4, para a paleta curta. */
 const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(value => (value + 0.5) / 16 - 0.5);
 const PALETTE_STEP = 9;
-/** Onde se pisa mais: [comprimento, raio no comprimento, raio na largura, força]. */
-const WORN_SPOTS = [
-  [FIELD.right - 16, 46, 62, 1], [FIELD.left + 16, 46, 62, 1], [FIELD.right - FIELD.spot, 20, 12, 1], [FIELD.left + FIELD.spot, 20, 12, 1],
-  [FIELD.middle, 34, 15, 0.7]
-];
-
 /** Reduz a cor à paleta, com pontilhado: a grama continua pixel art. */
 export const ditherTone = (tone, x, y) => {
   const shift = DITHER[(y & 3) * 4 + (x & 3)] * 7;
@@ -38,28 +32,28 @@ export const getBlade = (x, y) => (dust(x, y) - 0.5) * 15 + (dust(x >> 1, y) - 0
 /** Tom de uma faixa cortada. `inBand` vai de 0 a 1 dentro dela: o corte deita a grama e dá um brilho que cresce. */
 export const getBandTone = (isLight, inBand, extra) => (isLight ? LIGHT_GRASS : DARK_GRASS)
   .map((value, i) => value + ((inBand - 0.5) * (isLight ? 10 : -8) + extra) * [0.8, 1, 0.6][i]);
-/** Mistura a grama gasta, com `amount` de 0 a 1. */
-export const wearGrass = (tone, amount) => blend(tone, WORN_GRASS, amount);
 /** Escurece a grama. `light` 1 é a luz cheia. */
 export const shadeGrass = (tone, light) => tone.map((value, i) => SHADE[i] * (1 - light) * 0.6 + value * light);
 
-function getGrassTone(x, v, edge) {
+function getGrassTone(x, v, edge, works) {
+  const { stripe, check, patches: hasWear } = getPitch(works);
   const u = x - v;
   const band = (u - FIELD.right) / BAND;
   const inBand = band - Math.floor(band);
   const patches = (noise(u / 90, v / 34) - 0.5) * 22 + (noise(u / 23 + 40, v / 11) - 0.5) * 12;
-  let worn = 0;
-  for (const [at, reachU, reachV, power] of WORN_SPOTS) worn = Math.max(worn, (1 - Math.hypot((u - at) / reachU, (v - FIELD.center) / reachV)) * power);
-  if (worn > 0) worn = clamp(worn * 1.5 * (0.45 + noise(u / 5, v / 3.4)), 0, 0.5);
   // O meio do campo recebe mais luz que as beiradas, e as placas fazem sombra
   const lamp = 1.05 - 0.2 * ((v - FIELD.center) / 210) ** 2 - 0.05 * noise(u / 160, 3);
   const q = clamp((edge + 1) / 15, 0, 1);
   const light = lamp * (0.52 + 0.48 * q * q * (3 - 2 * q));
-  return shadeGrass(wearGrass(getBandTone(Math.floor(band) & 1, inBand, patches + getBlade(x, v)), worn), light);
+  const isCross = check && Math.floor((v - FIELD.far) / BAND) & 1;
+  const extra = patches * (check ? 0.4 : 1) + getBlade(x, v);
+  const [dark, bright] = [0, 1].map(isLight => getBandTone(isLight, inBand, extra));
+  const tone = blend(dark, bright, Math.floor(band) & 1 ? 0.5 + stripe / 2 : 0.5 - stripe / 2);
+  return shadeGrass(hasWear ? wearTone(works, tone, getFieldWear(works, u, v)) : tone, light * (isCross ? 0.93 : 1));
 }
 
 /** Grama de uma coluna do estádio. */
-export function paintFineGrass(ctx, from, width) {
+export function paintFineGrass(ctx, from, width, works) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = WORLD.height;
@@ -70,7 +64,7 @@ export function paintFineGrass(ctx, from, width) {
     const edge = getFarEdge(x);
     const bottom = Math.min(WORLD.y + WORLD.height, getLeftEdge(x));
     for (let y = Math.max(WORLD.y, Math.ceil(edge)); y < bottom; y++) {
-      const tone = ditherTone(getGrassTone(x, y - FIELD_TOP, y - edge), x, y);
+      const tone = ditherTone(getGrassTone(x, y - FIELD_TOP, y - edge, works), x, y);
       image.data.set([tone[0], tone[1], tone[2], 255], ((y - WORLD.y) * width + i) * 4);
     }
   }
@@ -113,7 +107,7 @@ function listLines() {
 const LINES = listLines();
 
 /** Cal gasta: some um pouco, em manchas. `layer` está na densidade da Super. */
-export function wearChalk(layer, left) {
+export function wearChalk(layer, left, strength = 1) {
   const ctx = layer.getContext('2d');
   const image = ctx.getImageData(0, 0, layer.width, layer.height);
   for (let i = 3; i < image.data.length; i += 4) {
@@ -121,12 +115,14 @@ export function wearChalk(layer, left) {
     const at = (i - 3) / 4;
     const x = left * SUPER_DENSITY + (at % layer.width);
     const y = Math.floor(at / layer.width);
-    image.data[i] *= 0.72 + 0.28 * noise(x / 12, y / 8) - (dust(x, y) < 0.16 ? 0.22 : 0);
+    // Campo ruim: a cal falha em trechos inteiros
+    const gap = strength < 1 ? Math.min(1, Math.max(0, noise(x / 17 + 5, y / 9) - (1 - strength) * 0.8) * 4) : 1;
+    image.data[i] *= (0.72 + 0.28 * noise(x / 12, y / 8) - (dust(x, y) < 0.16 ? 0.22 : 0)) * gap;
   }
   ctx.putImageData(image, 0, 0);
 }
 
-export function paintFineLines(ctx, from, to) {
+export function paintFineLines(ctx, from, to, works) {
   const layer = document.createElement('canvas');
   layer.width = (to - from) * SUPER_DENSITY;
   layer.height = WORLD.height * SUPER_DENSITY;
@@ -142,7 +138,8 @@ export function paintFineLines(ctx, from, to) {
     chalk.ellipse(u + FIELD.center, FIELD.center, 2.6, 1.5, 0, 0, Math.PI * 2);
     chalk.fill();
   }
-  wearChalk(layer, from);
+  const { chalk: strength } = getPitch(works);
+  wearChalk(layer, from, strength);
   ctx.drawImage(layer, from, WORLD.y, to - from, WORLD.height);
 }
 

@@ -98,8 +98,8 @@ function renderTransfers(state, club) {
     <div class="card">
       <div class="card-header"><div class="card-title">${renderIcon('newspaper', { size: 18 })} Negócios dos outros clubes</div>${deals.length ? `<span>${key.endsWith('1') ? 'Começo' : 'Meio'} de ${key.slice(0, 4)}</span>` : ''}</div>
       ${deals.length ? `<div class="market-others">${divs.map(div => `
-        <section><h4>${DIV_NAMES[div]}</h4><ul>${deals.filter(deal => deal.div === div).map(({ buyerId, sellerId, attribute }) =>
-          `<li>${link(buyerId)}<small>tirou um ${ROLES[attribute]} do</small>${link(sellerId)}</li>`).join('')}</ul></section>`).join('')}</div>`
+        <section><h4>${DIV_NAMES[div]}</h4><ul>${deals.filter(deal => deal.div === div).map(({ buyerId, sellerId, attribute, isBig }) =>
+          `<li>${link(buyerId)}<small>tirou um ${ROLES[attribute]}${isBig ? ' <strong>de peso</strong>' : ''} do</small>${link(sellerId)}</li>`).join('')}</ul></section>`).join('')}</div>`
         : '<p class="cash-note">Os outros clubes já entraram em campo com o elenco fechado. Eles voltam a negociar na próxima janela.</p>'}
     </div>`;
 }

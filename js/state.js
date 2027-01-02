@@ -21,7 +21,7 @@ import {
   skipWeeksWithoutGames
 } from './engine.js';
 import { pickTransfers } from './club-market.js';
-import { pickFinance } from './finance.js';
+import { addMissingFinance, pickFinance } from './finance.js';
 import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
@@ -880,6 +880,14 @@ export function migrateState(raw) {
   if (version < 26) {
     // Nada a converter: pickFinance, logo abaixo, começa sem obra e com o ingresso normal
     version = 26;
+    migrated.saveVersion = 26;
+  }
+
+  // Migração v26 -> v27 (Sprint 24.5 — v1.53.0: quem assume um clube encontra o estádio que ele já tem)
+  if (version < 27) {
+    // O clube comandado antes disso segue com as obras que fez
+    addMissingFinance(migrated.clubs?.find(({ id }) => id === migrated.followedClubId));
+    version = 27;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
