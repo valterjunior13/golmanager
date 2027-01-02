@@ -23,6 +23,8 @@ const FUMBLE_CHANCE = 0.05;
 const CHIP_GOAL = 0.2;
 const CHIP_MISS = 0.4;
 const LINE_CHANCE = 0.4;
+/** Da linha de fundo ou muito aberto, a bola não chega de frente para o goleiro: sem frango. */
+const BYLINE_GAP = 60;
 /** Onde o zagueiro salva: um passo à frente da linha de gol. */
 const LINE_GAP = 9;
 
@@ -82,13 +84,15 @@ export function pickStyle(m, keeper, { side, outcome, isHeader, isPenalty, dista
     const saver = isLob ? findLineSaver(m, side, lob.v, lob.time) : null;
     return saver ? { style: 'line', ...lob, h: 8, saver } : { style: 'smother', v: getV(keeper), h: 6 };
   }
+  const gap = getGoalGap(m, side, m.ball);
+  const isFromByline = gap < BYLINE_GAP || Math.abs(getV(m.ball) - CENTER) > (GOAL.near - GOAL.far) / 2 + gap * 0.5;
   const near = clamp(getV(keeper) + (draw() - 0.5) * 12, GOAL.far + 12, GOAL.near - 12);
   if (outcome === 'goal') {
-    if (isHeader || draw() > ERROR_CHANCE) return null;
+    if (isHeader || isFromByline || draw() > ERROR_CHANCE) return null;
     return draw() < 0.5 ? { style: 'tunnel', v: near, h: 1 } : { style: 'slip', v: near, h: 36 };
   }
   if (outcome !== 'save') return null;
-  if (!isHeader && draw() < FUMBLE_CHANCE) return { style: 'fumble', v: near, h: 36 };
+  if (!isHeader && !isFromByline && draw() < FUMBLE_CHANCE) return { style: 'fumble', v: near, h: 36 };
   const v = getV(keeper) > CENTER ? GOAL.far + 16 : GOAL.near - 16;
   const time = Math.max(8, distance / (isHeader ? 10.5 : 14));
   const saver = findLineSaver(m, side, v, time);

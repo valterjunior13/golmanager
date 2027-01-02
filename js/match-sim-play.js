@@ -481,6 +481,8 @@ function hitPost(m) {
   m.shot = null;
 }
 
+/** Mais longe da trave que isso, na hora da batida, a bola não chegou a ela. */
+const POST_REACH = 45;
 /** Passos depois da hora prevista em que a finalização deixa de valer. */
 const SHOT_LIMIT = 45;
 
@@ -507,6 +509,10 @@ function runShot(m) {
   // A bola já anda no passo em que sai do pé: chega um antes da hora marcada
   const arrival = shot.at - (outcome === 'post' ? 1.5 : 0.5);
   if (m.time < arrival && !isAtKeeper) return;
+  if (outcome === 'post' && getDistance(ball, toSpot(getGoalLine(m, side), shot.v)) > POST_REACH) {
+    m.shot = null; // atrasada no caminho: vira bola solta
+    return;
+  }
   if (outcome === 'save') saveShot(m);
   else if (outcome === 'post') hitPost(m);
   else if (outcome === 'wide' && !shot.isWide) {

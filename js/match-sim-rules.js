@@ -244,7 +244,9 @@ function crossGoalLine(m, side) {
   const isInMouth = isAcross && ball.h < GOAL.height;
   if (m.shot?.outcome === 'goal' && m.shot.side === side) {
     // No chute quase paralelo à linha, o passo que a cruza já termina ao lado do gol
-    if (!isInMouth) Object.assign(ball, toSpot(goalLine + direction, m.shot.v), { h: m.shot.h });
+    if (!isInMouth) {
+      Object.assign(ball, toSpot(goalLine + direction, clamp(v, GOAL.far + 6, GOAL.near - 6)), { h: Math.min(ball.h, GOAL.height - 14) });
+    }
     scoreGoal(m, side);
     return;
   }
@@ -276,6 +278,11 @@ function crossGoalLine(m, side) {
   else stopPlay(m, 'corner', side, goalLine - direction * 3, v < CENTER ? FIELD.far + 3 : FIELD.near - 3);
 }
 
+/** O gol chutado da linha de fundo corre rente a ela até a trave: ainda não saiu. */
+function isRunningAlongLine({ shot, time }, side, v) {
+  return shot?.outcome === 'goal' && shot.side === side && time < shot.at - 1.5 && (v <= GOAL.far || v >= GOAL.near);
+}
+
 /** A bola saiu? Quem tocou por último decide de quem ela é. */
 export function checkOut(m) {
   const { ball } = m;
@@ -284,6 +291,10 @@ export function checkOut(m) {
   for (const side of ['home', 'away']) {
     const over = getDirection(m, side) > 0 ? u - FIELD.right : FIELD.left - u;
     if (over <= 0) continue;
+    if (isRunningAlongLine(m, side, v)) {
+      Object.assign(ball, toSpot(getGoalLine(m, side), v));
+      return;
+    }
     crossGoalLine(m, side);
     return;
   }
