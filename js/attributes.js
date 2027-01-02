@@ -188,3 +188,19 @@ export function getShownAttributes(club) {
 /** Uso das posturas vindo de um save: { tacticUse } ou {}. */
 export const pickTacticUse = ({ tacticUse }) =>
   (Array.isArray(tacticUse) && tacticUse.length === TACTICS_ORDER.length && tacticUse.every(value => Number.isFinite(value) && value >= 0) ? { tacticUse } : {});
+
+/** Posturas em que um jogo pode começar. O Tudo ou Nada é aposta de uma vez só, para a hora certa. */
+export const START_TACTICS = TACTICS_ORDER.filter(id => id !== 'tudo_ou_nada');
+
+/** A postura com que o clube do jogador entra nas partidas ao vivo. Sem escolha, Equilibrado. */
+export const getStartTactic = ({ startTactic }) => startTactic ?? 'equilibrado';
+
+/** Escolhe a postura de saída. Devolve se mudou. */
+export function setStartTactic(club, tacticId) {
+  if (!START_TACTICS.includes(tacticId) || getStartTactic(club) === tacticId) return false;
+  club.startTactic = tacticId;
+  return true;
+}
+
+/** Postura de saída vinda de um save: { startTactic } ou {}. */
+export const pickStartTactic = ({ startTactic }) => (START_TACTICS.includes(startTactic) ? { startTactic } : {});

@@ -47,7 +47,7 @@ import {
   getActiveOrder, getOrderBlock, getOrderMinutesLeft, getOrderOfHalf, getTalkReaction, MOODS, ORDER_IDS, ORDER_MINUTES, ORDERS, readHalftime,
   TALK_IDS, TALKS
 } from './bench.js';
-import { getShownAttributes, getShownStrength } from './attributes.js';
+import { getShownAttributes, getShownStrength, getStartTactic } from './attributes.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
 import {
@@ -240,7 +240,7 @@ export function prepareLiveSimulation(state) {
   let feed = [];
 
   if (userMatchInfo) {
-    matchSession = createFollowedMatchSession(state, userMatchInfo);
+    matchSession = createFollowedMatchSession(state, userMatchInfo, getStartTactic(getClubById(state, state.followedClubId)));
     feed = generatePreMatchIntro(matchSession, uiState.commentatorStyle).reverse();
   }
 

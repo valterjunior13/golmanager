@@ -131,7 +131,7 @@ import {
 import { updateCupPrelimView } from './competition-ui.js';
 import { updateClubsView, updateRankingTableView } from './history-ui.js';
 import { openSection, refreshSection } from './sections.js';
-import { ATTRIBUTES, getShownStrength } from './attributes.js';
+import { ATTRIBUTES, getShownStrength, setStartTactic } from './attributes.js';
 import { formatCash } from './finance.js';
 import { buyPlayer, getSalePrice, ROLES, sellPlayer } from './market.js';
 import { buildNextWork, getShownWorks, setTicket } from './stadium.js';
@@ -1954,6 +1954,12 @@ function setupEventListeners() {
         showToast(`Obra pronta: ${work.name}.`, 'stadium');
         break;
       }
+
+      case 'set-start-tactic':
+        if (!setStartTactic(getClubById(state, state.followedClubId), target.dataset.tactic)) break;
+        playTacticSound();
+        persistAndRender();
+        break;
 
       case 'set-ticket':
         if (!setTicket(state, getClubById(state, state.followedClubId), target.dataset.ticket)) break;

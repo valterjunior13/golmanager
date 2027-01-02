@@ -409,3 +409,31 @@
   .match-day-actions { grid-template-columns: minmax(0, 1fr); }
   .match-day .gm-crest { width: 48px; height: 55px; }
 }
+
+/* --- Janela Painel Tático --- */
+.tactics-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.tactics-board h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-size: 14.5px; font-weight: 800; }
+.tactics-board h3 span { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.tactics-board p { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+.tactics-table { width: 100%; }
+.tactics-table :is(th, td) { padding: 6px 6px; white-space: normal; }
+.tactics-table tbody th { background: none; border-bottom: 1px solid var(--border); text-align: left; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text-main); }
+.tactics-table small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: var(--text-muted); }
+.tactics-table tr.is-selected { background: var(--gold-bg); }
+.tactics-table .attribute-meter { width: 26%; min-width: 50px; }
+.orders-guide { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.orders-guide strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; }
+.orders-guide small { font-weight: 500; color: var(--text-muted); }
+.orders-guide .order-fit { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.order-fit span { font-weight: 700; }
+.order-fit .is-good { color: var(--pitch); }
+[data-theme="light"] .order-fit .is-good { color: var(--pitch-dark); }
+.order-fit .is-risky { color: var(--red); }
+@media (max-width: 900px) { .tactics-board { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .tactics-table :is(.col-trains, .attribute-meter, .col-meter) { display: none; }
+  .tactics-table :is(th, td) { padding: 6px 3px; }
+  .tactics-table thead th { font-size: 10px; letter-spacing: 0; }
+  .tactics-table .btn { padding: 6px 7px; white-space: normal; }
+}
+@media (max-width: 360px) { .tactics-table .col-use { display: none; } }

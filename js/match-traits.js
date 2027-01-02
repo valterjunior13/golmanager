@@ -37,6 +37,23 @@ function getEdge(traits, venue) {
   return { attack: (2 * traits[AIM] + both) * TRAIT_RULES.weight, defense: (2 * traits[DEFENSE] + both) * TRAIT_RULES.weight };
 }
 
+/**
+ * O time lido pelo técnico: a força somada ao que os atributos dão em cada momento, com os pesos da partida. O Contra-ataque
+ * sai da Velocidade, que é quem aumenta o bônus dele.
+ */
+export function getTeamReading(club) {
+  const traits = getTraits(club);
+  const { attack, defense } = getEdge(traits, 'home');
+  const { weight, mind, grit } = TRAIT_RULES;
+  return [
+    { name: 'Atacando', summary: 'Pontaria, com ajuda da Velocidade e da Garra', value: club.str + attack + traits[GRIT] * weight },
+    { name: 'Defendendo', summary: 'Defesa, com ajuda da Velocidade e da Garra', value: club.str + defense + traits[GRIT] * weight },
+    { name: 'Contra-atacando', summary: 'Velocidade', value: club.str + traits[SPEED] },
+    { name: 'Fora de casa', summary: 'Psicológico', value: club.str + traits[MIND] * mind.away * weight },
+    { name: 'Perdendo ou no fim', summary: 'Garra', value: club.str + traits[GRIT] * grit.late * weight }
+  ];
+}
+
 /** O saldo de cada ataque contra a defesa do outro, em pontos de força. */
 export function getTraitGaps(home, away, isNeutral) {
   const homeEdge = getEdge(home, isNeutral ? 'neutral' : 'home');

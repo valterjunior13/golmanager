@@ -86,8 +86,8 @@ import {
 import { createMatchSim } from './match-sim.js';
 import { EVEN_FLOW } from './match-flow.js';
 import {
-  ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, createAttributes, getClubNature, getFavoriteTactic, getShownAttributes, startClubYear, trainClub, withClubNature,
-  getTrainingTactic
+  ATTRIBUTES, STYLE_TACTICS, TACTIC_PULL, createAttributes, getClubNature, getFavoriteTactic, getShownAttributes, getStartTactic,
+  getTrainingTactic, startClubYear, trainClub, withClubNature
 } from './attributes.js';
 import { TACTIC_TRAIT, getFireChance, getTacticFatigue } from './match-traits.js';
 import { addRival, getRivalStyle, MIN_BETWEEN_CHANGES, RIVAL_STYLES } from './rival-brain.js';
@@ -500,7 +500,10 @@ function validateTraining(errors) {
   const saved = createNewUniverse(null, { needsClubSelection: false });
   saved.clubs[0].tacticUse = [0, 0, 10, 80, 0];
   saved.clubs[1].tacticUse = [1, 'x'];
+  saved.clubs[0].startTactic = 'retranca';
+  saved.clubs[1].startTactic = 'tudo_ou_nada';
   const [good, bad] = migrateState(saved).clubs;
+  if (getStartTactic(good) !== 'retranca' || 'startTactic' in bad || getStartTactic(bad) !== 'equilibrado') errors.push('[Painel Tático] A postura de saída não passou direito pelo save.');
   if (getFavoriteTactic(good) !== 'ofensivo' || 'tacticUse' in bad) errors.push('[Atributos] O uso das posturas não passou direito pelo save.');
 }
 
@@ -1485,6 +1488,7 @@ function validateSections(errors) {
     champions: [{}],
     finance: [{}],
     stadium: [{}],
+    tactics: [{}],
     market: ATTRIBUTES.map((_, marketAttribute) => ({ marketAttribute })),
     ranking: ['national', 'allTime', 'serieA', 'cup'].map(rankingMode => ({ rankingMode, rankingDivFilter: 'all', rankingSearch: '' })),
     charts: [{ chartDiv: 0 }, { chartDiv: 3, mapDiv: 3 }]

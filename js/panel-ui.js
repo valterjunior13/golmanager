@@ -5,7 +5,7 @@
    ========================================================================== */
 
 import { CROWD_LEVELS, getCrowd } from './attendance.js';
-import { getClubNature, getFavoriteTactic, getShownAttributes, getShownStrength, getTrainingTactic } from './attributes.js';
+import { getClubNature, getFavoriteTactic, getShownAttributes, getShownStrength, getStartTactic, getTrainingTactic } from './attributes.js';
 import { getClubBannerColors } from './club-colors.js';
 import { DIV_NAMES, ENGINE_CONFIG, TACTICS_CONFIG } from './config.js';
 import { renderCrest } from './crests.js';
@@ -51,6 +51,7 @@ const TOP_ITEMS = [
   {
     label: 'Seu time', icon: 'shield', menu: 'team', items: [
       { label: 'Perfil do clube', icon: 'star', action: 'open-club-modal', isOwnClub: true, needsClub: true },
+      { label: 'Painel Tático', icon: 'clipboard', section: 'tactics', needsClub: true },
       { label: 'Mercado', icon: 'handshake', section: 'market', needsClub: true },
       { label: 'Finanças', icon: 'coin', section: 'finance', needsClub: true },
       { label: 'Trocar de clube', icon: 'swap', action: 'open-club-selector' }
@@ -153,7 +154,7 @@ function renderClubCard(state, club) {
 }
 
 /** Próximo jogo já marcado do clube: { info, dateIdx } ou null. */
-function getNextGame(state) {
+export function getNextGame(state) {
   for (let dateIdx = state.dateIndex; dateIdx < state.calendar.length; dateIdx++) {
     const info = findFollowedMatchOnDate(state, state.calendar[dateIdx]);
     if (info) return { info, dateIdx };
@@ -161,7 +162,7 @@ function getNextGame(state) {
   return null;
 }
 
-const getRival = (state, { homeId, awayId, userSide }) => getClubById(state, userSide === 'home' ? awayId : homeId);
+export const getRival = (state, { homeId, awayId, userSide }) => getClubById(state, userSide === 'home' ? awayId : homeId);
 
 /** Quão duro é o jogo para o clube do jogador, pela força e pelo mando. */
 function getDifficulty(club, rival, { isNeutral, userSide }) {
@@ -304,7 +305,7 @@ function renderAttributeTable(state, club) {
 }
 
 /** Os cinco atributos, um time de cada lado. O clube do jogador fica em verde. */
-function renderDuel(state, left, right) {
+export function renderDuel(state, left, right) {
   const theirs = getShownAttributes(right);
   const color = ({ id }) => (id === state.followedClubId ? 'is-own' : '');
   const rows = getShownAttributes(left).map(({ name, value }, i) => {
@@ -321,21 +322,21 @@ function renderDuel(state, left, right) {
   return `<div class="duel"><div class="duel-head"><span>${escapeHtml(left.name)}</span><span>${escapeHtml(right.name)}</span></div>${rows}</div>`;
 }
 
-const describeHabit = club => `O ${escapeHtml(club.name)} ${RIVAL_STYLES[getClubNature(club).style].habit}.`;
+export const describeHabit = club => `O ${escapeHtml(club.name)} ${RIVAL_STYLES[getClubNature(club).style].habit}.`;
 
 function renderStyleCard(club) {
   const favorite = getFavoriteTactic(club);
   return `
     <section class="panel-card">
-      <h3>Jeito de jogar</h3>
+      <h3>Jeito de jogar <button type="button" class="panel-link" data-action="open-section" data-section="tactics">Painel Tático</button></h3>
       <dl class="panel-facts">
         <div><dt>Estilo natural</dt><dd>${RIVAL_STYLES[getClubNature(club).style].name}</dd></div>
         <div><dt>Tática que você mais usa</dt><dd>${favorite ? `<span class="tactic-tag">${renderTactic(favorite)}</span>` : 'Nenhuma ainda'}</dd></div>
-        <div><dt>Força</dt><dd class="num">${getShownStrength(club)}, a média dos cinco</dd></div>
+        <div><dt>Postura de saída</dt><dd><span class="tactic-tag">${renderTactic(getStartTactic(club))}</span></dd></div>
       </dl>
       <p>${favorite
         ? `Ao vivo, o time aprimora a postura usada; no simulado, ${TACTICS_CONFIG[favorite].name}.`
-        : 'Até você comandar uma partida ao vivo, cada jogo aprimora o estilo natural.'} A postura é escolhida no pré-jogo.</p>
+        : 'Até você comandar uma partida ao vivo, cada jogo aprimora o estilo natural.'}</p>
     </section>`;
 }
 

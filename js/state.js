@@ -22,7 +22,7 @@ import {
 } from './engine.js';
 import { pickTransfers } from './club-market.js';
 import { addMissingFinance, pickFinance } from './finance.js';
-import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickTacticUse, setClubStrength } from './attributes.js';
+import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickStartTactic, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
 let unreadableSaveDetected = false;
@@ -888,17 +888,24 @@ export function migrateState(raw) {
     // O clube comandado antes disso segue com as obras que fez
     addMissingFinance(migrated.clubs?.find(({ id }) => id === migrated.followedClubId));
     version = 27;
+    migrated.saveVersion = 27;
+  }
+
+  // Migração v27 -> v28 (Sprint 25.3 — v1.56.0: postura de saída do clube, em startTactic, opcional)
+  if (version < 28) {
+    version = 28;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
   // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
-    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, nature, finance, ...c }) => ({
+    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, startTactic, nature, finance, ...c }) => ({
       ...c,
       ...pickFinance({ finance }),
       ...pickClubNature({ nature }),
       attrs: normalizeAttributes({ ...c, ...pickClubNature({ nature }) }),
       ...pickTacticUse({ tacticUse }),
+      ...pickStartTactic({ startTactic }),
       crest: sanitizeCrestObject(c.crest),
       ...pickClubKits({ kits })
     }));
