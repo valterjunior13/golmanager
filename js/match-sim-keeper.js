@@ -122,7 +122,9 @@ export function prepareKeeper(m, keeper, time) {
   const reach = shot.v - getV(keeper);
   const isStraight = Math.abs(reach) < 16;
   // De frente, os braços vão adiante do corpo: ele espera a bola antes, para não a segurar atrás da linha
-  shot.plane = line + direction * (isStraight ? 36 : 11);
+  // No chute da linha de fundo, a bola já sai de trás desse ponto: ele a espera mais perto do gol
+  const room = Math.abs(line - getU(m.ball)) * 0.35;
+  shot.plane = line + direction * Math.min(isStraight ? 36 : 11, room);
   shot.move = null;
   const isFarOff = shot.h > GOAL.height + 6 || Math.abs(shot.v - CENTER) > 75;
   if (shot.outcome === 'wide' && isFarOff) return;

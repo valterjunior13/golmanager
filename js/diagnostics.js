@@ -102,7 +102,7 @@ import { INTERVIEWS } from './gazette-tunnel-texts.js';
 import { getStoryPart, publishStory } from './gazette-stories.js';
 import { STORIES } from './gazette-stories-texts.js';
 import { cleanAscii, resolveMatchKitColors } from './visor-draw.js';
-import { findMissingGlyphs } from './visor-ground.js';
+import { FIELD, findMissingGlyphs, GROUND_TILT, WALL_LEFT, WALL_RIGHT } from './visor-ground.js';
 import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { isSeatTaken } from './visor-crowd.js';
 import { CROWD_LEVELS, CROWD_SCENES, FULL_HOUSE, getCrowd } from './attendance.js';
@@ -1975,6 +1975,24 @@ function validateLiveScoreboard(errors) {
   return true;
 }
 
+/** O que não pode aparecer num instante da partida: goleiro com a bola na mão fora da área, ou festa dentro da torcida. */
+function findFrameProblem({ actors, party, attacking, homeDirection }) {
+  const getSpot = ({ x, z }) => ({ u: x - z * GROUND_TILT, v: z * GROUND_TILT });
+  const isHeldOutside = actors.some(actor => {
+    if (actor.anim !== 'hold' || actor.n !== 0 || actor.isReferee || actor.side !== attacking) return false;
+    const { u, v } = getSpot(actor);
+    const isLeft = (actor.side === 'home' ? homeDirection : -homeDirection) > 0;
+    const gap = isLeft ? u - FIELD.left : FIELD.right - u;
+    return gap > FIELD.box + 20 || v < FIELD.boxFar - 20 || v > FIELD.boxNear + 20;
+  });
+  if (isHeldOutside) return 'goleiro com a bola na mão fora da área';
+  const isInStand = party && actors.some(actor => {
+    const { u, v } = getSpot(actor);
+    return actor.side === party.side && actor.n > 0 && (u > WALL_RIGHT || u < WALL_LEFT || v < 0);
+  });
+  return isInStand ? 'festa do gol dentro da torcida' : null;
+}
+
 /** Partida inteira em campo, passo a passo: { session, field, events, owned }, com os problemas anotados em `errors`. */
 function playFieldMatch(tactic, seed, errors) {
   const user = { id: 911, name: 'Clube Teste', abbr: 'TST', str: 70, div: 0 };
@@ -1997,6 +2015,11 @@ function playFieldMatch(tactic, seed, errors) {
     const jump = Math.hypot(now.ball.x - last.ball.x, now.ball.z - last.ball.z);
     if (now.cutAt === last.cutAt && !(jump < 60)) errors.push(`${label}: a bola saltou ${Math.round(jump)} pixels no minuto ${session.minute}.`);
     if (now.attacking === 'home') owned += 1;
+    const problem = findFrameProblem(now);
+    if (problem) errors.push(`${label}: ${problem} no minuto ${session.minute}.`);
+    // A bola toca na trave, na linha de gol, e não perto dela
+    const { quake } = now;
+    if (quake && quake !== last.quake && ![FIELD.left, FIELD.right].includes(quake.u)) errors.push(`${label}: trave longe da linha de gol.`);
     // Saída de bola: um passe rasteiro, que não vai para o ataque
     if (sinceKickOff < 20 && Math.hypot(now.ball.x - start.x, now.ball.z - start.z) > 4) {
       sinceKickOff += 1;

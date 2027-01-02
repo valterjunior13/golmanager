@@ -7,7 +7,7 @@ import { FIELD, GOAL, GROUND_TILT } from './visor-ground.js';
 import {
   CENTER, clamp, drawSpread, fromPlan, getAdvance, getAngle, getDirection, getDistance, getFunds, getGoalGap, getGoalLine,
   getHunger, getKeeperSpot, getOutfielders, getRival, getStation, getSurplus, getTeam, getU, getV, getWidth, goTo, GRAVITY,
-  HOLD_HANDS, isInBox, isKicking, mix, move, putInHands, report, ROLL_DRAG, runKick, sortByDistance, startAct, startKick, toSpot,
+  HOLD_HANDS, isHandsZone, isInBox, isKicking, mix, move, putInHands, report, ROLL_DRAG, runKick, sortByDistance, startAct, startKick, toSpot,
   turnTo, wrapAngle
 } from './match-sim-core.js';
 import {
@@ -26,6 +26,11 @@ const SLING_HANDS = [
   [13.1, 4.4, 44.4], [11.1, 5, 38.4], [-2.1, 6.4, 31.5], [-15.2, 7.8, 39.5], [-16.7, 8.4, 46.5], [-14.6, 7.9, 53.7],
   [-4.2, 7.1, 62.5], [3, 6.7, 63.3], [16.6, 6.6, 54.7]
 ];
+/** Meio das luvas em cada quadro da ponte para a direita; para a esquerda, o lado se inverte. Sai do gerador das folhas. */
+const DIVE_HANDS = [
+  [17, 0, 35], [19, 1.7, 40.5], [18.4, 8.6, 49.8], [15.7, 13.8, 52.9], [13.3, 20.3, 52.9], [6, 32.1, 47.4], [0.6, 36.7, 41.6],
+  [0.6, 36.7, 41.6], [0.6, 36.7, 41.6], [0.6, 36.7, 41.6], [5.7, 34.2, 36.7], [9.1, 30.4, 32.1]
+];
 /** Distância entre o corpo e a bola na condução. */
 const TOUCH = 12;
 const DRIBBLE = 4.7;
@@ -36,6 +41,10 @@ const CUTBACK_CHANCE = 0.75;
 const ONE_TWO_CHANCE = 0.3;
 /** Chance por passo de driblar o marcador que chega. */
 const DODGE_CHANCE = 0.05;
+/** Mais longe do corpo que isso, o goleiro rebate em vez de segurar. */
+const CATCH_REACH = 52;
+/** Por quanto tempo os atacantes correm mais para alcançar o rebote, em passos. */
+const REBOUND_TICKS = 45;
 
 /* ---------- com a bola ---------- */
 
@@ -183,6 +192,16 @@ function runCarrier(m, p) {
   }
 }
 
+/** Onde estão as luvas agora: junto ao corpo ou, na ponte e ao se levantar dela, onde o desenho as mostra. */
+function getHoldHands({ act, anim, frame, lift }) {
+  const [, move, side] = (act && /^(dive|rise)([LR])$/.exec(anim)) ?? [];
+  if (!move) return HOLD_HANDS;
+  const sign = side === 'L' ? -1 : 1;
+  const [ahead, across, height] = DIVE_HANDS[move === 'dive' ? Math.min(DIVE_HANDS.length - 1, Math.floor(frame * DIVE_HANDS.length)) : DIVE_HANDS.length - 1];
+  const t = move === 'rise' ? frame : 0;
+  return [mix(ahead, HOLD_HANDS[0], t), mix(across * sign, HOLD_HANDS[1], t), Math.max(7, mix(height, HOLD_HANDS[2], t) + lift)];
+}
+
 /** O goleiro com a bola: guarda, anda até sair do gol e repõe com o braço ou com o pé. */
 function runHold(m) {
   const { ball, draw, hold, owner } = m;
@@ -198,7 +217,7 @@ function runHold(m) {
   if (m.time <= hold.until || getAdvance(m, owner.side, owner) <= 0.035 || owner.act) {
     const lift = Math.min(1, (m.time - hold.at) / 9);
     owner.holdingUntil = m.time + 2;
-    putInHands(m, owner, HOLD_HANDS);
+    putInHands(m, owner, getHoldHands(owner));
     Object.assign(ball, { x: mix(hold.x, ball.x, lift), z: mix(hold.z, ball.z, lift), h: mix(hold.h, ball.h, lift) });
     return;
   }
@@ -234,10 +253,10 @@ function getChasers(m) {
     let best = null;
     for (const p of getTeam(m, side)) {
       if (p.stun > 14 || p.act || p.kick || p.freeAt > m.time) continue;
-      if (!p.n && (getAdvance(m, side, ball) > 0.15 || Math.abs(getV(ball) - CENTER) > 100)) continue;
+      if (!p.n && !isHandsZone(m, p, ball)) continue;
       const isTarget = p === m.target?.mate;
       const pace = p.burstUntil > m.time ? 7 : 5.7;
-      const spot = reachable.find(point => getDistance(p, point) <= pace * point.t + 9 + (isTarget ? 30 : 0));
+      const spot = reachable.find(point => getDistance(p, point) <= pace * point.t + 9 + (isTarget ? 30 : 0) && (p.n || isHandsZone(m, p, point)));
       const cost = spot && spot.t - (isTarget ? 5 : 0);
       if (spot && (!best || cost < best.cost)) best = { p, spot, cost };
     }
@@ -367,7 +386,7 @@ function saveShot(m) {
   m.lastTouch = keeper.side;
   const luck = draw();
   const tell = take => report(m, 'save', keeper.side, { by: shot.by, take: shot.style === 'smother' ? 'block' : take });
-  if (luck < (isStraight ? 0.62 : 0.2)) {
+  if (luck < (isStraight ? 0.62 : 0.2) && isHandsZone(m, keeper, ball) && getDistance(keeper, ball) < CATCH_REACH) {
     tell('catch');
     grabBall(m, keeper);
     return;
@@ -386,25 +405,45 @@ function saveShot(m) {
   }
   m.last = keeper;
   m.shot = null;
-  startScramble(m, shot.side);
+  chaseRebound(m, shot.side);
 }
 
-/** A bola escapa das mãos do goleiro. No frango, ela entra; senão, cai à frente dele, que a recolhe. */
+/** Rebote: os dois atacantes mais próximos disparam para a bola. */
+function chaseRebound(m, side) {
+  const free = getOutfielders(m, side).filter(p => p.stun <= 0 && !p.act);
+  sortByDistance(free, m.ball).slice(0, 2).forEach(p => {
+    p.burstUntil = m.time + REBOUND_TICKS;
+  });
+  startScramble(m, side);
+}
+
+/** Quase frango: a bola cai à frente do goleiro, que se recompõe, e fica com quem chegar primeiro. */
+function dropBall(m) {
+  const { ball, draw, shot } = m;
+  const { by, keeper, side } = shot;
+  const direction = getDirection(m, side);
+  m.stats.saves += 1;
+  m.lastTouch = keeper.side;
+  m.last = keeper;
+  report(m, 'save', keeper.side, { by, take: 'fumble' });
+  const across = (draw() - 0.5) * 2;
+  Object.assign(ball, { vx: -direction * 1.1 + across, vz: across / GROUND_TILT, vh: 1 });
+  startAct(keeper, 'spill', 12, { until: 16 });
+  m.shot = null;
+  chaseRebound(m, side);
+}
+
+/** Frango: a bola passa pelas mãos do goleiro e entra. */
 function slipThrough(m) {
   const { ball, shot } = m;
   const direction = getDirection(m, shot.side);
-  if (!shot.slippedAt) {
+  if (shot.style === 'fumble') {
+    dropBall(m);
+  } else if (!shot.slippedAt) {
     shot.slippedAt = m.time;
     m.lastTouch = shot.keeper.side;
-    const speed = shot.style === 'slip' ? 2.3 : 0.45;
-    const across = shot.style === 'slip' ? (m.draw() - 0.5) * 1.4 : 0;
-    Object.assign(ball, { vx: direction * speed + across, vz: across / GROUND_TILT, vh: 1 });
-  } else if (shot.style === 'fumble' && m.time > shot.slippedAt + 24) {
-    const { by, keeper } = shot;
-    m.stats.saves += 1;
-    report(m, 'save', keeper.side, { by, take: 'fumble' });
-    grabBall(m, keeper);
-    startAct(keeper, 'catch', 14, { until: 22 });
+    const across = (m.draw() - 0.5) * 1.4;
+    Object.assign(ball, { vx: direction * 2.3 + across, vz: across / GROUND_TILT, vh: 1 });
   }
 }
 
@@ -427,12 +466,12 @@ function hitPost(m) {
   const direction = getDirection(m, shot.side);
   const isBar = shot.h >= GOAL.height - 1;
   m.stats.posts += 1;
-  m.quake = { side: shot.side, at: m.time, u: getU(ball), v: getV(ball), h: ball.h };
+  const goalLine = getGoalLine(m, shot.side);
+  m.quake = { side: shot.side, at: m.time, u: goalLine, v: shot.v, h: shot.h };
   report(m, 'post', shot.side, { by: shot.by, take: isBar ? 'bar' : 'post' });
-  // Num chute quase paralelo à linha, a bola pode tocar longe da trave: aí ela só volta para o campo
-  const isBeside = isBar || Math.abs(getV(ball) - shot.v) < 10;
-  const isOut = draw() < 0.45 && isBeside;
-  ball.x = getU(ball) + getV(ball) - direction * 5;
+  const isOut = draw() < 0.45;
+  // Um chute forte já passou da linha neste passo: a batida é contada a partir da trave, e não de onde a bola está
+  Object.assign(ball, toSpot(goalLine - direction * 5, shot.v), { h: shot.h });
   const speedU = isOut ? direction * 5 : -direction * (4 + draw() * 5);
   const speedV = (shot.v < CENTER ? -1 : 1) * (isOut ? 3 : draw() * 3 - 1);
   Object.assign(ball, { vx: speedU + speedV, vz: speedV / GROUND_TILT, vh: isOut ? 2 : 0.5 });
@@ -465,8 +504,9 @@ function runShot(m) {
     return;
   }
   const isAtKeeper = outcome === 'save' && (getU(ball) - shot.plane) * direction > -8;
-  const isAtPost = outcome === 'post' && (getU(ball) - getGoalLine(m, side)) * direction > -9;
-  if (m.time < shot.at - 0.5 && !isAtKeeper && !isAtPost) return;
+  // A bola já anda no passo em que sai do pé: chega um antes da hora marcada
+  const arrival = shot.at - (outcome === 'post' ? 1.5 : 0.5);
+  if (m.time < arrival && !isAtKeeper) return;
   if (outcome === 'save') saveShot(m);
   else if (outcome === 'post') hitPost(m);
   else if (outcome === 'wide' && !shot.isWide) {
@@ -498,7 +538,7 @@ function contestBall(m) {
   for (const p of sortByDistance([...m.players], ball)) {
     if (p.act || p.kick || p.stun > 14 || p.freeAt > m.time) continue;
     const distance = getDistance(p, ball);
-    const isKeeperHome = !p.n && getGoalGap(m, getRival(p.side), p) < FIELD.box;
+    const isKeeperHome = !p.n && isHandsZone(m, p, ball);
     const isTouching = distance <= (p === m.target?.mate ? 16 : 13) && ball.h < 24;
     const isHighBall = !isTouching && distance < 20 && ball.h < 60;
     if (isKeeperHome && (isHighBall || (isTouching && m.lastTouch !== p.side))) {

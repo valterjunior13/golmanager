@@ -13,6 +13,8 @@ import {
   goTo, GRAVITY, isKicking, LENGTH, mix, report, ROLL_DRAG, sortByDistance, startAct, toSpot, wrapAngle
 } from './match-sim-core.js';
 
+/** Altura a mais do gol no alto: a bola inteira passa por baixo do travessão. */
+const HIGH_GOAL = 26;
 /** Quadros antes da bola em que se salta para cabecear. */
 const HEAD_LEAD = 11;
 /** Chance de gol de um pênalti. */
@@ -20,6 +22,11 @@ const PENALTY_CHANCE = 0.76;
 /** Quanto a defesa e o ataque ganham da bola alta quando chegam a tempo. */
 const AERIAL_ATTACK = 0.46;
 const AERIAL_DEFENSE = 0.5;
+/** Distância do corpo à bola na cabeçada, e a maior com que ainda se diz que ele a alcançou. */
+const HEAD_GAP = 9;
+const HEAD_REACH = 24;
+/** Quanto sobra da velocidade de quem está no ar, a cada passo (movePlayer, em js/match-sim-play.js). */
+const AIR_DRAG = 0.86;
 /** Parte das bolas que a defesa ganha pelo alto e não consegue afastar. */
 const WEAK_HEADER = 0.8;
 
@@ -236,7 +243,7 @@ function aimShot(m, outcome, keeperV) {
   if (outcome === 'goal') {
     const far = keeperV > CENTER ? -1 : 1;
     const corner = draw() < 0.75 ? far : -far;
-    return [CENTER + corner * (24 + draw() * 14), draw() < 0.55 ? draw() * 12 : 18 + draw() * 34];
+    return [CENTER + corner * (24 + draw() * 14), draw() < 0.55 ? draw() * 12 : 18 + draw() * HIGH_GOAL];
   }
   if (outcome === 'save') {
     const reach = draw() < 0.3 ? draw() * 10 : 22 + draw() * 26;
@@ -317,7 +324,14 @@ export function cross(m, p) {
   return true;
 }
 
-function jumpForBall(m, { attacker, defender, keeper, winner, finish, spot }) {
+/** No salto, o corpo desliza o que falta para chegar à bola na hora certa. */
+function reachInAir(p, place, time) {
+  const slide = (AIR_DRAG * (1 - AIR_DRAG ** time)) / (1 - AIR_DRAG);
+  p.vx = clamp((place.x - p.x) / slide, -8, 8);
+  p.vz = clamp((place.z - p.z) / slide, -8, 8);
+}
+
+function jumpForBall(m, { attacker, defender, keeper, winner, finish, spot, at }) {
   const goal = { x: getGoalLine(m, attacker.side) + CENTER, z: CENTER / GROUND_TILT };
   const face = getAngle(spot, goal);
   if (!finish && getDistance(attacker, spot) < 75) startAct(attacker, 'head', 16, { speed: 0.66, face, lift: getJump(14) });
@@ -325,6 +339,10 @@ function jumpForBall(m, { attacker, defender, keeper, winner, finish, spot }) {
     startAct(defender, 'head', 16, { speed: 0.66, face: face + Math.PI, lift: getJump(14) });
   }
   if (winner === keeper) startAct(keeper, 'reach', 8, { speed: 0.6, until: 20, lift: getJump(12) });
+  if (!winner?.act || (finish && winner === attacker)) return;
+  const back = winner === attacker ? face : face + Math.PI;
+  const place = { x: spot.x - Math.cos(back) * HEAD_GAP, z: spot.z - Math.sin(back) * HEAD_GAP };
+  reachInAir(winner, place, Math.max(1, Math.round(at - m.time) - 1));
 }
 
 /** A bola alta chega: quem ganhou a disputa cabeceia, afasta ou, se for o goleiro, segura. */
@@ -340,11 +358,11 @@ export function runAerial(m) {
     aerial.hasFinish = true;
     startFinish(m, aerial);
   }
-  if (left > 0) return;
+  if (left > 1) return; // a bola já anda no passo em que sai do pé: chega um antes
 
   m.aerial = null;
   const { attacker, defender, finish, keeper, winner, spot } = aerial;
-  if (!winner || getDistance(winner, spot) > (finish ? 62 : 42)) return;
+  if (!winner || getDistance(winner, spot) > (finish ? 62 : HEAD_REACH)) return;
   if (winner === keeper) {
     ball.h = 40;
     grabBall(m, keeper);

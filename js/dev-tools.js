@@ -305,7 +305,7 @@ function mountPreviewVisor(isNeutral = false) {
 const FIELD_MOMENTS = [
   ['goal', 'Gol'], ['goal:chip', 'Gol de Cavadinha'], ['goal:keeper_error', 'Frango'], ['goal:cutback', 'Gol: Passe p/ Trás'],
   ['goal:one_two', 'Gol: Tabela'], ['goal:scramble', 'Gol: Bate-Rebate'],
-  ['save', 'Defesa'], ['woodwork', 'Bola na Trave'], ['line', 'Tirada na Linha'], ['wide', 'Chute p/ Fora'],
+  ['save', 'Defesa'], ['save:catch', 'Goleiro Segura'], ['save:fumble', 'Bola que Escapa'], ['woodwork', 'Bola na Trave'], ['line', 'Tirada na Linha'], ['wide', 'Chute p/ Fora'],
   ['corner', 'Escanteio'], ['throwIn', 'Lateral'], ['goalKick', 'Tiro de Meta'], ['freeKick', 'Falta'], ['penalty', 'Pênalti'],
   ['goal:volley:volley', 'Gol de Voleio'], ['goal:diving_header:dive', 'Gol de Peixinho'],
   ['goal:bicycle:bike', 'Gol de Bicicleta'], ['goal:own_goal:own', 'Gol Contra'], ['corner::shortCorner', 'Escanteio Curto'],

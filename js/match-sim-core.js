@@ -72,6 +72,9 @@ export const getWidth = point => (getV(point) - FIELD.far) / WIDTH;
 export const isInBox = (m, side, point) =>
   getGoalGap(m, side, point) < FIELD.box && getV(point) > FIELD.boxFar && getV(point) < FIELD.boxNear;
 
+/** O goleiro pode pegar com as mãos neste ponto? Só dentro da própria área. */
+export const isHandsZone = (m, keeper, point) => isInBox(m, getRival(keeper.side), point);
+
 export const getTeam = (m, side) => m.players.filter(p => p.side === side);
 export const getOutfielders = (m, side) => m.players.filter(p => p.side === side && p.n);
 export const getKeeper = (m, side) => m.players.find(p => p.side === side && !p.n);

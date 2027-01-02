@@ -196,7 +196,7 @@ function scoreGoal(m, side) {
   m.net = { side, hit: null };
   m.shot.isGoal = true;
   const { own, by } = m.shot;
-  m.scorer = own ? by : m.last?.side === side ? m.last : getOutfielders(m, side).at(-2);
+  m.scorer = own || m.last?.side !== side ? by : m.last;
   m.party = { side, from: m.time, until: m.time + PARTY_TICKS, style: PARTY_STYLES[Math.floor(m.draw() * PARTY_STYLES.length)] };
   const { won } = m;
   const isCounter = m.origin === 'open' && won.side === side && won.advance < 0.45 && m.time - won.at < COUNTER_TICKS;
@@ -211,6 +211,24 @@ function scoreGoal(m, side) {
 
 /** Até que distância da trave a bola perdida ainda sai raspando nela. */
 const POST_SCRAPE = 12;
+/** Até onde o goleiro alcança uma bola solta que vai cruzando a linha. */
+const KEEPER_STRETCH = 42;
+
+/**
+ * Bola solta que entra é gol: de quem atacava ou contra, se o último toque foi de um defensor. Ela gasta um gol do
+ * ataque que o motor calculou, e por isso a média de gols da partida não muda.
+ */
+function scoreLooseGoal(m, side) {
+  const { ball, last } = m;
+  const mates = getOutfielders(m, side);
+  const by = last?.side === side && last.n ? last : sortByDistance(mates, ball)[0];
+  const own = last && last.side !== side && last.n ? last : null;
+  m.credit[side] -= 1;
+  m.shot = {
+    by, side, own, outcome: 'goal', style: null, how: 'scramble', finish: null, gap: getGoalGap(m, side, by), isHeader: false, isPenalty: false
+  };
+  scoreGoal(m, side);
+}
 
 /** A bola passou da linha de fundo do gol que `side` ataca. */
 function crossGoalLine(m, side) {
@@ -224,19 +242,25 @@ function crossGoalLine(m, side) {
     ball.h = Math.max(ball.h, GOAL.height + 1);
   }
   const isInMouth = isAcross && ball.h < GOAL.height;
-  if (isInMouth && m.shot?.outcome === 'goal' && m.shot.side === side) {
+  if (m.shot?.outcome === 'goal' && m.shot.side === side) {
+    // No chute quase paralelo à linha, o passo que a cruza já termina ao lado do gol
+    if (!isInMouth) Object.assign(ball, toSpot(goalLine + direction, m.shot.v), { h: m.shot.h });
     scoreGoal(m, side);
     return;
   }
   if (isInMouth && !m.owner) {
     const keeper = getKeeper(m, getRival(side));
-    if (!m.shot && getDistance(keeper, ball) < 90) {
+    if (!m.shot && getDistance(keeper, ball) < KEEPER_STRETCH) {
       ball.x = goalLine - direction * 4 + v;
       grabBall(m, keeper);
       startAct(keeper, 'catch', 14, { until: 20 });
       return;
     }
-    // Bola perdida que não era finalização: volta para o campo ou raspa no poste e sai
+    if (!m.shot && m.score[side] < m.options.maxGoals) {
+      scoreLooseGoal(m, side);
+      return;
+    }
+    // Finalização para fora que passou rente: volta para o campo ou raspa no poste e sai
     const post = v < CENTER ? GOAL.far : GOAL.near;
     const sign = v < CENTER ? -1 : 1;
     if (Math.abs(v - post) > POST_SCRAPE) {
@@ -449,6 +473,22 @@ function joinParty(m, p, order) {
   }
 }
 
+/** Lugar de cada um na festa. No alambrado, a fila segue as placas, do canto para o gol. */
+function getPartyPlace({ party, partySpot, homeDirection }, order) {
+  if (party.style === 'pile' && order < 3) return { x: partySpot.x + order * 2, z: partySpot.z };
+  if (party.style !== 'fence') return keepOnGrass({ x: partySpot.x + (order - 1) * 26, z: partySpot.z + (order % 2) * 30 });
+  const direction = party.side === 'home' ? homeDirection : -homeDirection;
+  const inward = getV(partySpot) < CENTER ? 1 : -1;
+  return keepOnGrass(toSpot(getU(partySpot) - direction * (order % 2) * 22, getV(partySpot) + inward * order * 17));
+}
+
+/** Folga entre quem comemora e as placas. */
+const WALL_GAP = 16;
+/** O ponto mais próximo ainda dentro do gramado, para ninguém comemorar na torcida. */
+function keepOnGrass(point) {
+  return toSpot(clamp(getU(point), WALL_LEFT + WALL_GAP, WALL_RIGHT - WALL_GAP), clamp(getV(point), 8, FIELD.near + 30));
+}
+
 function runCelebration(m) {
   const { side, style } = m.party;
   const fans = [m.scorer, ...getOutfielders(m, side).filter(p => p !== m.scorer)];
@@ -464,14 +504,12 @@ function runCelebration(m) {
       p.isCheering = true;
       if (!p.n || p.act?.isParty) {
         const isSliding = p.act?.anim === 'knees';
-        if (isSliding) Object.assign(p, { x: p.x + p.vx, z: p.z + p.vz, vx: p.vx * 0.92, vz: p.vz * 0.92 });
+        if (isSliding) Object.assign(p, keepOnGrass({ x: p.x + p.vx, z: p.z + p.vz }), { vx: p.vx * 0.92, vz: p.vz * 0.92 });
         else if (p.act?.anim !== 'leap') move(p, 0, 0);
         continue;
       }
       const order = fans.indexOf(p);
-      const place = style === 'pile' && order < 3 ? { x: order * 2, z: 0 } : { x: (order - 1) * 26, z: (order % 2) * 30 };
-      const spot = { x: m.partySpot.x + place.x, z: m.partySpot.z + place.z };
-      const distance = goTo(m, p, spot, order ? 5 : 5.4, 0.09);
+      const distance = goTo(m, p, getPartyPlace(m, order), order ? 5 : 5.4, 0.09);
       if (distance > 40) p.phase += p.speed / 75.7;
       const reach = { slide: 90, pile: 34 }[style] ?? 28;
       if (distance < reach) joinParty(m, p, order);
@@ -812,7 +850,7 @@ export function runFulltime(m) {
     p.act = p.kick = null;
     if (p.side === fulltime.winner && p.n) {
       const i = getOutfielders(m, p.side).indexOf(p);
-      const spot = { x: ball.x + (i - 2) * 34, z: ball.z + 40 + (i % 2) * 34 };
+      const spot = keepOnGrass({ x: ball.x + (i - 2) * 34, z: ball.z + 40 + (i % 2) * 34 });
       if (goTo(m, p, spot, 4.6, 0.08) > 40) p.phase += p.speed / 75.7;
       poseCheer(m, p);
       continue;
