@@ -22,6 +22,9 @@ import {
 } from './engine.js';
 import { pickTransfers } from './club-market.js';
 import { addMissingFinance, pickFinance } from './finance.js';
+import { pickMeetings } from './head-to-head.js';
+import { pickReports, startReports } from './match-report.js';
+import { pickRivalId, pickRivalries, startRivalries } from './rivals.js';
 import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickStartTactic, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
@@ -191,11 +194,15 @@ export function createNewUniverse(customClubsData = null, options = {}) {
     records: {
       maxPoints: null,
       biggestWin: null
-    }
+    },
+    rivalries: [],
+    meetings: [],
+    reports: []
   };
 
   newState.cupQualification = resolveSerieACupGroups(newState);
   initSeasonCompetitions(newState);
+  startRivalries(newState);
   return newState;
 }
 
@@ -475,6 +482,16 @@ export function getStateStorageStats(state) {
   } catch (e) {
     return { bytes: 0, jsonKB: 0, utf16KB: 0, pctOf5MB: 0 };
   }
+}
+
+/** Rivalidades, confronto direto e súmulas do save; o que faltar é montado com o que ele guarda. */
+function restoreMemory(state) {
+  const { rivalries, reports, clubs } = state;
+  state.meetings = pickMeetings(state.meetings);
+  state.rivalries = pickRivalries(rivalries, clubs);
+  if (!state.rivalries) startRivalries(state);
+  state.reports = pickReports(reports, clubs);
+  if (!state.reports) startReports(state);
 }
 
 /**
@@ -894,13 +911,21 @@ export function migrateState(raw) {
   // Migração v27 -> v28 (Sprint 25.3 — v1.56.0: postura de saída do clube, em startTactic, opcional)
   if (version < 28) {
     version = 28;
+    migrated.saveVersion = 28;
+  }
+
+  // Migração v28 -> v29 (Sprint 26.1 — v1.57.0: rivalidades, confronto direto e súmulas, em rivalries, meetings e reports)
+  if (version < 29) {
+    // O retrospecto começa pelo ano em curso: os jogos dos anos anteriores não ficavam no save
+    version = 29;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
   // Defesa em profundidade: re-sanitiza customSvg e camisas e normaliza atributos em qualquer importação
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
-    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, startTactic, nature, finance, ...c }) => ({
+    migrated.clubs = migrated.clubs.map(({ kits, tacticUse, startTactic, nature, finance, rivalId, ...c }) => ({
       ...c,
+      ...pickRivalId({ rivalId }),
       ...pickFinance({ finance }),
       ...pickClubNature({ nature }),
       attrs: normalizeAttributes({ ...c, ...pickClubNature({ nature }) }),
@@ -910,6 +935,7 @@ export function migrateState(raw) {
       ...pickClubKits({ kits })
     }));
     migrated.transfers = pickTransfers(migrated.transfers, migrated.clubs);
+    restoreMemory(migrated);
     skipWeeksWithoutGames(migrated);
   }
 

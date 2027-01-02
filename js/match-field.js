@@ -141,10 +141,12 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
     }
     if (type === 'yellow') {
       session[`yellow${suffix}`] += 1;
+      (session.cards ??= []).push({ min, side, isRed: false, actor: getName(by) });
       return { type: 'yellow_card', side, min, actor: getName(by) };
     }
     if (type === 'red' || type === 'second') {
       session[`red${suffix}`] += 1;
+      (session.cards ??= []).push({ min, side, isRed: true, actor: getName(by) });
       return { type: 'red_card', side, min, actor: getName(by), isSecondYellow: type === 'second' };
     }
     if (type === 'care') return { type: 'scene', kind: 'care', side, min, actor: getName(by), take: entry.take };
@@ -328,6 +330,8 @@ export function restoreMatchField(session, saved) {
   if (saved.isSecondHalf) field.startSecondHalf();
   field.followBench();
   if (!isSameMoment(replayed, session)) return null;
+  // Partida interrompida antes da v1.57.0 não trazia os nomes dos cartões
+  session.cards ??= replayed.cards;
   field.adopt(session);
   return field;
 }

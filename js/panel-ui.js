@@ -27,6 +27,9 @@ import { RIVAL_STYLES } from './rival-brain.js';
 import { renderLegacyUniverseBanner, renderRoundHtml } from './round-ui.js';
 import { getPositionLabel, renderFormDots, renderStandingsTable } from './standings-ui.js';
 import { clubLinkAttrs, getTacticIconKey, renderStepperHtml, uiState } from './ui-state.js';
+import { getDuel } from './head-to-head.js';
+import { isDerby } from './rivals.js';
+import { describeDuel, renderDerbyTag, renderDuelButton } from './rivals-ui.js';
 import { openWindow } from './windows.js';
 
 const GAMES_SHOWN = 5;
@@ -52,6 +55,7 @@ const TOP_ITEMS = [
     label: 'Seu time', icon: 'shield', menu: 'team', items: [
       { label: 'Perfil do clube', icon: 'star', action: 'open-club-modal', isOwnClub: true, needsClub: true },
       { label: 'Painel Tático', icon: 'clipboard', section: 'tactics', needsClub: true },
+      { label: 'Rivais e fregueses', icon: 'tactic-allout', section: 'rivals', needsClub: true },
       { label: 'Mercado', icon: 'handshake', section: 'market', needsClub: true },
       { label: 'Finanças', icon: 'coin', section: 'finance', needsClub: true },
       { label: 'Trocar de clube', icon: 'swap', action: 'open-club-selector' }
@@ -197,7 +201,8 @@ function renderNextGameCard(state, club, next) {
           <small>${info.compLabel}</small>
         </div>
       </div>
-      <p><span class="difficulty is-${getDifficulty(club, rival, info)}">${getDifficulty(club, rival, info)}</span>${wait ? waitText : ''}</p>
+      <p><span class="difficulty is-${getDifficulty(club, rival, info)}">${getDifficulty(club, rival, info)}</span>${isDerby(state, info) ? `${renderDerbyTag()} ` : ''}${wait ? waitText : ''}</p>
+      <div class="panel-duel"><span class="num">${describeDuel(getDuel(state, club.id, rival.id))}</span><button type="button" class="panel-link" data-action="open-duel" data-club-id="${rival.id}" ${isLiveRunning() ? 'disabled' : ''}>Confronto direto</button></div>
       ${wait ? '' : `<div>${renderCrowdLines(state, state.calendar[dateIdx], info, 'panel-crowd')}</div>`}
     </section>`;
 }
@@ -518,11 +523,13 @@ export function openMatchDayWindow(state) {
         <span class="vs-pill">VS</span>
         <strong>${getVenueLabel(info)}</strong>
         <small>${info.compLabel}</small>
+        ${isDerby(state, info) ? renderDerbyTag() : ''}
         <span class="difficulty is-${getDifficulty(club, rival, info)}">${getDifficulty(club, rival, info)}</span>
       </div>
       ${side(info.awayId, crowd.away)}
     </div>
     ${renderDuel(state, getClubById(state, info.homeId), getClubById(state, info.awayId))}
+    <p class="match-day-note">Retrospecto do ${escapeHtml(club.name)}: <strong class="num">${describeDuel(getDuel(state, club.id, rival.id))}</strong>. ${renderDuelButton(rival.id, 'panel-link')}</p>
     <p class="match-day-note">${describeHabit(rival)}${info.isKnockout ? ' Jogo único: empate vai para os pênaltis.' : ''}</p>
     <div class="match-day-actions">
       <button type="button" class="btn btn-live" data-action="watch-live">${renderIcon('live', { size: 19 })} Ver ao vivo e comandar</button>

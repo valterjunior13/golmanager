@@ -112,6 +112,18 @@ function renderTopicBody(topicId) {
         </div>
 
         <div class="manual-section">
+          <h4>${renderIcon('tactic-allout', { size: 15 })} Clássicos, Confronto Direto e Súmulas</h4>
+          <ul class="manual-list">
+            <li><strong>Rivais para sempre:</strong> os clubes da mesma cidade e o rival que você escolhe ao assumir o time. Nenhuma diferença de força ou de série desfaz isso.</li>
+            <li><strong>Rivais do momento:</strong> nascem do campeonato. Terminar o ano brigando pelas mesmas posições, cruzar na Copa ou numa decisão e jogar três vezes ou mais no mesmo ano esquentam a rivalidade; anos sem se encontrar a esfriam. Clubes do mesmo estado e de força parecida já começam rivais. O terceiro jogo do ano entre dois times é clássico na hora.</li>
+            <li><strong>Fregueses e carrascos:</strong> em <strong>Seu time &rsaquo; Rivais e fregueses</strong>. Freguês é quem perdeu para você em pelo menos 60% dos jogos, com 6 jogos ou mais e 4 vitórias de vantagem. Carrasco é o contrário.</li>
+            <li><strong>Confronto direto:</strong> vitórias, empates, derrotas, gols, maiores vitórias e jogos contra qualquer clube. Abre pelo Próximo jogo, pelo Dia de jogo, pelo Perfil e pela lista de rivais. Pênaltis contam como empate.</li>
+            <li><strong>Súmulas:</strong> todo jogo do seu clube fica guardado, com gols e lotação. Nos jogos ao vivo, também posse, finalizações, defesas, cartões e a postura no fim. Abra pela <strong>Agenda</strong>, que mostra os anos anteriores, pelo confronto direto ou pela aba Rodada.</li>
+            <li><strong>Sem efeito no resultado:</strong> clássico, freguês e carrasco não mudam a chance de ninguém.</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
           <h4>${renderIcon('bulb', { size: 15 })} Memória Tática, 3 Canais &amp; ${renderIcon('newspaper', { size: 15 })} Jogada!</h4>
           <ul class="manual-list">
             <li><strong>Dicas veladas &amp; Anomalias:</strong> a cabine comenta quando seu time se expõe demais ou estoura o fôlego — e quando uma postura improvável funciona, o feito vira <strong>manchete no Jogada!</strong>.</li>

@@ -68,6 +68,8 @@ import {
 import { renderPanelHtml, renderTopbarHtml, syncClubColors } from './panel-ui.js';
 import { getGameFilters, renderGameFilters } from './competition-ui.js';
 import { refreshOpenSections } from './sections.js';
+import { isDerby } from './rivals.js';
+import { renderDerbyTag, renderDuelButton } from './rivals-ui.js';
 
 // Re-exportações para manter contrato estável com js/main.js e js/dev-tools.js
 export {
@@ -636,7 +638,9 @@ export function openClubModal(state, clubId) {
         <div class="club-profile-row">
           ${isFollowed
             ? `<button class="btn" data-action="open-club-selector">${renderIcon('swap', { size: 16 })} Trocar de Clube</button>`
-            : `<button class="btn btn-primary" data-action="follow-club" data-club-id="${club.id}">${renderIcon('star-full', { size: 16 })} Comandar Clube</button>`}
+            : `<button class="btn btn-primary" data-action="follow-club" data-club-id="${club.id}">${renderIcon('star-full', { size: 16 })} Comandar Clube</button>
+              ${getClubById(state, state.followedClubId) ? renderDuelButton(club.id, 'btn') : ''}
+              ${isDerby(state, { homeId: state.followedClubId, awayId: club.id }) ? renderDerbyTag() : ''}`}
         </div>
       </div>
       <div class="club-profile-map">

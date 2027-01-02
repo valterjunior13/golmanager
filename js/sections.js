@@ -8,6 +8,7 @@ import { renderChampionsHtml, renderChartsHtml, renderClubsHtml, renderRankingHt
 import { renderFinanceHtml } from './finance-ui.js';
 import { renderMarketHtml } from './market-ui.js';
 import { renderIcon } from './icons.js';
+import { renderDuelSectionHtml, renderDuelToolbar, renderRivalsHtml } from './rivals-ui.js';
 import { renderStadiumHtml } from './stadium-ui.js';
 import { renderTacticsHtml } from './tactics-ui.js';
 import { getTopWindowBox, isWindowOpen, openWindow, updateWindow } from './windows.js';
@@ -20,6 +21,8 @@ const SECTIONS = {
   stadium: { title: 'Estádio', icon: 'stadium', render: renderStadiumHtml },
   market: { title: 'Mercado', icon: 'handshake', render: renderMarketHtml },
   tactics: { title: 'Painel Tático', icon: 'clipboard', render: renderTacticsHtml },
+  rivals: { title: 'Rivais e fregueses', icon: 'tactic-allout', render: renderRivalsHtml },
+  duel: { title: 'Confronto direto', icon: 'history', render: renderDuelSectionHtml, toolbar: renderDuelToolbar },
   finance: { title: 'Finanças', icon: 'coin', render: renderFinanceHtml },
   clubs: { title: 'Clubes', icon: 'search', render: renderClubsHtml },
   champions: { title: 'Campeões e recordes', icon: 'history', render: renderChampionsHtml },

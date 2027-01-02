@@ -18,6 +18,10 @@ import { escapeHtml, renderIcon, renderTrophyIcon } from './icons.js';
 import { getScorersText, renderMatchCard } from './match-ui.js';
 import { renderStandingsTable } from './standings-ui.js';
 import { clubLinkAttrs, getLatestPlayedRoundIndex, renderResponsiveClubName, renderStepperHtml, uiState } from './ui-state.js';
+import { findReport, getReportYears, getYearReports } from './match-report.js';
+import { renderReportButton } from './match-report-ui.js';
+import { isDerby } from './rivals.js';
+import { renderDerbyTag } from './rivals-ui.js';
 import { getTopWindowBox } from './windows.js';
 
 /* ==========================================================================
@@ -304,13 +308,15 @@ function renderAgendaSide(state, match, side) {
     </td>`;
 }
 
-function renderAgendaRow(state, club, game, isNext) {
-  const { dateIdx, kind, match } = game;
+/** `isPast`: jogo de outro ano, sem o selo de clássico, que só vale para as rivalidades de hoje. */
+function renderAgendaRow(state, club, game, isNext, isPast = false) {
+  const { dateIdx, kind, match, reportIndex = match?.played ? findReport(state, dateIdx, match) : -1 } = game;
   const [unit, shortUnit] = usesWeekCalendar(state) ? ['Semana', 'Sem.'] : ['Data', 'Data'];
   const dateCell = `
     <td class="agenda-date">
       <strong><span class="club-label-full">${unit}</span><span class="club-label-short">${shortUnit}</span> ${dateIdx + 1}</strong>
       <small>${kind === 'league' ? '' : `${renderTrophyIcon(kind, 12)} `}${getGameTitle(game)}${match?.isNeutral ? ', campo neutro' : ''}</small>
+      ${match && !isPast && isDerby(state, match) ? renderDerbyTag() : ''}
     </td>`;
   if (!match) return `<tr>${dateCell}<td colspan="4" class="agenda-tbd">Adversário a definir</td></tr>`;
 
@@ -321,7 +327,7 @@ function renderAgendaRow(state, club, game, isNext) {
     <tr class="${isNext ? 'followed-row is-next-game' : ''}" ${isNext ? 'aria-current="true"' : ''}>
       ${dateCell}
       ${renderAgendaSide(state, match, 'home')}
-      <td class="agenda-score num">${match.played ? `${match.hg} x ${match.ag}${penalties}` : 'x'}</td>
+      <td class="agenda-score num">${match.played ? `${match.hg} x ${match.ag}${penalties}` : 'x'}${reportIndex >= 0 ? renderReportButton(reportIndex) : ''}</td>
       ${renderAgendaSide(state, match, 'away')}
       <td class="agenda-result">${match.played ? `<span class="dot dot-${result}">${result}</span>` : isNext ? '<span class="agenda-next">Próximo</span>' : ''}</td>
     </tr>`;
@@ -336,13 +342,45 @@ function getAgenda(state) {
   return { club, filters, active, games: active === 'all' ? allGames : allGames.filter(({ kind }) => kind === active) };
 }
 
+/** Anos da Agenda, do mais antigo ao atual: os que têm súmula e o que está em curso. */
+export const getAgendaYears = state => [...getReportYears(state).filter(year => year !== state.year).reverse(), state.year];
+const getAgendaYear = state => (getAgendaYears(state).includes(uiState.agendaYear) ? uiState.agendaYear : state.year);
+
 export function renderAgendaToolbar(state) {
   const { filters, active } = getAgenda(state);
-  return renderGameFilters(filters, active, 'data-action="set-agenda-filter"');
+  const years = getAgendaYears(state);
+  const year = getAgendaYear(state);
+  const stepper = years.length > 1 ? renderStepperHtml({
+    action: 'step-agenda-year', labelHtml: year, labelClass: 'num', prev: 'Ano anterior', next: 'Próximo ano', isFirst: year === years[0], isLast: year === years.at(-1)
+  }) : '';
+  return `${stepper}${year === state.year ? renderGameFilters(filters, active, 'data-action="set-agenda-filter"') : ''}`;
+}
+
+/** Ano que já acabou: os jogos que ficaram guardados nas súmulas. */
+function renderPastAgenda(state, year) {
+  const games = getYearReports(state, year).map(report => ({
+    clubId: report.side === 'home' ? report.homeId : report.awayId,
+    dateIdx: report.dateIdx,
+    kind: report.competition.startsWith('serie') ? 'league' : report.competition,
+    label: report.competition === 'cup' ? getCupFormat(state).stageNames[report.round] : report.competition === 'supercup' ? 'Supercopa' : `R${report.round + 1}`,
+    reportIndex: report.index,
+    match: { ...report, events: report.goals, played: true }
+  }));
+  const clubs = [...new Set(games.map(({ clubId }) => clubId))].map(id => getClubById(state, id));
+  const facts = clubs.map(club => {
+    const { j, v, e, d, gp, gc } = summarizeClubGames(games.filter(({ clubId }) => clubId === club.id), club.id);
+    return `${escapeHtml(club.name)}: ${j} ${j > 1 ? 'jogos' : 'jogo'}, ${v}V ${e}E ${d}D, gols ${gp}-${gc}`;
+  });
+  return { facts, rows: games.map(game => renderAgendaRow(state, getClubById(state, game.clubId), game, false, true)) };
 }
 
 /** Só abre com um clube escolhido (TOP_ITEMS, em js/panel-ui.js). */
 export function renderAgendaHtml(state) {
+  const year = getAgendaYear(state);
+  if (year !== state.year) {
+    const { facts, rows } = renderPastAgenda(state, year);
+    return renderAgendaTable(facts, rows);
+  }
   const { club, active, games } = getAgenda(state);
   const next = games.find(({ match }) => match && !match.played);
   const { j, v, e, d, gp, gc } = summarizeClubGames(games, club.id);
@@ -352,12 +390,16 @@ export function renderAgendaHtml(state) {
     games.length > j ? `${games.length - j} pela frente` : 'nenhum pela frente',
     active === 'cup' && lostAt ? `eliminado (${lostAt})` : ''
   ].filter(Boolean);
+  return renderAgendaTable(facts, games.map(game => renderAgendaRow(state, club, game, game === next)));
+}
+
+function renderAgendaTable(facts, rows) {
   return `
     <p class="agenda-facts num">${facts.join(' • ')}</p>
     <div class="table-wrap">
       <table class="agenda-table">
         <thead><tr><th class="left">Data</th><th class="agenda-home"><span class="club-label-full">Mandante</span><span class="club-label-short">Casa</span></th><th>Placar</th><th class="left"><span class="club-label-full">Visitante</span><span class="club-label-short">Fora</span></th><th></th></tr></thead>
-        <tbody>${games.map(game => renderAgendaRow(state, club, game, game === next)).join('')}</tbody>
+        <tbody>${rows.join('')}</tbody>
       </table>
     </div>`;
 }

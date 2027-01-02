@@ -151,6 +151,10 @@ import {
   getSortedStandings
 } from './engine.js';
 import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
+import { closeMeetings, getDuel, getDuels, judgeDuel } from './head-to-head.js';
+import { getReportsBetween, readReport } from './match-report.js';
+import { renderReportHtml } from './match-report-ui.js';
+import { canChooseRival, chooseRival, getRivalry, getRivals, isDerby, needsRival, suggestRivals } from './rivals.js';
 
 function validateBuildAndProbabilityCalc(state, errors) {
   if (INITIAL_YEAR !== 2027 || state.year !== 2027) {
@@ -1487,6 +1491,8 @@ function validateSections(errors) {
     clubs: ['pos', 'str', ...ATTRIBUTES.map(({ key }) => key)].map((clubsSort, i) => ({ clubsSort, clubsDiv: i % 2 ? 'all' : '0', clubsSearch: '' })),
     champions: [{}],
     finance: [{}],
+    rivals: [{}],
+    duel: [{ duelClubId: null }, { duelClubId: 1 }, { duelClubId: 79 }],
     stadium: [{}],
     tactics: [{}],
     market: ATTRIBUTES.map((_, marketAttribute) => ({ marketAttribute })),
@@ -1524,6 +1530,105 @@ function validateSections(errors) {
   } finally {
     Object.assign(uiState, before);
   }
+}
+
+/** Rivais: os permanentes não mudam, os do campo nascem e acabam, e o retrospecto é a soma dos jogos. Nada disso gasta sorteio. */
+function validateRivalries(errors) {
+  const fail = msg => errors.push(`[Rivais] ${msg}`);
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 30;
+  const club = getClubById(st, 30);
+  const [city, far] = [getClubById(st, 0), getClubById(st, 79)];
+  if (!needsRival(st, club) || chooseRival(st, club, club.id) || canChooseRival(city, getClubById(st, 3))) fail('a escolha aceitou o próprio clube ou um da mesma cidade.');
+  if (!chooseRival(st, club, far.id) || needsRival(st, club) || chooseRival(st, club, 0)) fail('a escolha não ficou, ou pôde ser trocada.');
+  if (suggestRivals(st, club).some(rival => !canChooseRival(club, rival))) fail('sugestão que não pode ser escolhida.');
+
+  const sums = new Map();
+  const changed = new Set();
+  const { random } = Math;
+  for (let year = 0; year < 6; year++) {
+    while (st.dateIndex < st.calendar.length) executeCurrentDate(st);
+    for (const { homeId, awayId, hg, ag } of [...st.leagues.flatMap(({ rounds }) => rounds.flat()), ...st.cup.stages.flatMap(({ matches }) => matches), st.supercup]) {
+      for (const [own, other, gf, ga] of [[homeId, awayId, hg, ag], [awayId, homeId, ag, hg]]) {
+        const key = `${own}-${other}`;
+        const sum = sums.get(key) ?? { j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0 };
+        sum.j += 1;
+        sum[gf > ga ? 'v' : gf === ga ? 'e' : 'd'] += 1;
+        sum.gp += gf;
+        sum.gc += ga;
+        sums.set(key, sum);
+      }
+    }
+    let draws = 0;
+    Math.random = () => {
+      draws += 1;
+      return random();
+    };
+    try {
+      const closed = structuredClone(st);
+      const before = JSON.stringify(getDuel(closed, 30, 31));
+      closeMeetings(closed);
+      closed.leagues = [];
+      closed.cup.stages = [];
+      closed.supercup.played = false;
+      if (JSON.stringify(getDuel(closed, 30, 31)) !== before) fail(`o retrospecto mudou ao fechar ${st.year}.`);
+    } finally {
+      Math.random = random;
+    }
+    if (draws) fail('o retrospecto gastou sorteio.');
+    for (const id of [0, 30, 79]) {
+      for (const [rivalId, duel] of getDuels(st, id)) {
+        if (JSON.stringify(duel) !== JSON.stringify(sums.get(`${id}-${rivalId}`))) fail(`retrospecto errado entre ${id} e ${rivalId} em ${st.year}.`);
+      }
+    }
+    if (getRivalry(st, 30, 79) !== 'chosen' || getRivalry(st, 79, 30) !== 'chosen' || getRivalry(st, 0, 3) !== 'city') fail(`um rival permanente mudou em ${st.year}.`);
+    if (!getRivals(st, 30)[0]?.isPermanent) fail('o rival escolhido não vem primeiro.');
+    const before = new Set(st.rivalries.filter(row => row[3]).map(row => `${row[0]}-${row[1]}`));
+    advanceToNextSeason(st);
+    st.rivalries.filter(row => row[3] && !before.has(`${row[0]}-${row[1]}`)).forEach(() => changed.add('born'));
+    if ([...before].some(key => !st.rivalries.some(row => row[3] && `${row[0]}-${row[1]}` === key))) changed.add('gone');
+  }
+  if (changed.size < 2) fail(`em 6 anos, faltou nascer ou acabar rivalidade (${[...changed].join(', ')}).`);
+  if (isDerby(st, { homeId: 30, awayId: 30 })) fail('um clube é rival dele mesmo.');
+  if (judgeDuel({ j: 6, v: 5, d: 1 }) !== 'customer' || judgeDuel({ j: 6, v: 1, d: 5 }) !== 'nemesis' || judgeDuel({ j: 5, v: 5, d: 0 }) !== null) fail('a conta do freguês está errada.');
+
+  const loaded = migrateState(JSON.parse(JSON.stringify(st)));
+  if (['rivalries', 'meetings', 'reports'].some(key => JSON.stringify(loaded[key]) !== JSON.stringify(st[key])) || getClubById(loaded, 30).rivalId !== far.id) fail('o save não guardou tudo.');
+  const old = JSON.parse(JSON.stringify(st));
+  Object.assign(old, { saveVersion: 28, rivalries: undefined, meetings: undefined, reports: undefined });
+  const migrated = migrateState(old);
+  if (!migrated.rivalries.some(row => row[3]) || migrated.meetings.length || !Array.isArray(migrated.reports)) fail('um save anterior não ganhou as rivalidades.');
+}
+
+/** Súmulas: uma por jogo do clube comandado, com o mesmo placar e os mesmos gols, e os números só nos jogos ao vivo. */
+function validateReports(errors) {
+  const fail = msg => errors.push(`[Súmula] ${msg}`);
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  st.followedClubId = 5;
+  while (st.dateIndex < st.calendar.length) {
+    const info = findFollowedMatchOnDate(st, st.calendar[st.dateIndex]);
+    const isLive = st.dateIndex === 10 && info;
+    const live = isLive ? prepareLiveSimulation(st) : null;
+    if (live) {
+      const field = createMatchField(live.matchSession, { seed: 11 });
+      field.finish();
+      live.precomputed[live.matchSession.matchKey] = finalizeLiveMatch(live.matchSession);
+      live.precomputed.report = { stats: field.getStats(), tactic: 'ofensivo', cards: live.matchSession.cards ?? [] };
+    }
+    const { dateIndex } = st;
+    executeCurrentDate(st, live?.precomputed);
+    if (!info) continue;
+    const report = readReport(st.reports.at(-1));
+    const { hg, ag, events, ph } = info.match;
+    if (report.dateIdx !== dateIndex || report.hg !== hg || report.ag !== ag || (report.ph ?? null) !== (ph ?? null) || report.goals.length !== events.length) fail(`não bate com o jogo da data ${dateIndex}.`);
+    if (!report.crowd || Boolean(report.live) !== Boolean(isLive)) fail(`lotação ou números errados na data ${dateIndex}.`);
+    if (report.live && (report.live.tactic !== 'ofensivo' || report.live.cards.length !== live.matchSession.yellowHome + live.matchSession.yellowAway + live.matchSession.redHome + live.matchSession.redAway)) fail('postura ou cartões da partida ao vivo não ficaram.');
+    if (/undefined|NaN|\[object|>null</.test(renderReportHtml(st, st.reports.length - 1))) fail(`dado faltando na janela, data ${dateIndex}.`);
+  }
+  const games = getClubSeasonGames(st, 5);
+  if (st.reports.length !== games.length) fail(`${st.reports.length} súmulas para ${games.length} jogos.`);
+  const [{ match }] = games;
+  if (!getReportsBetween(st, match.homeId, match.awayId).length) fail('o confronto direto não achou a súmula.');
 }
 
 /** O dinheiro fecha em toda data, só existe no clube do jogador e sobrevive à virada e ao save. */
@@ -2633,6 +2738,8 @@ export function runDiagnostics(seasons = 50) {
   validateClubMarket(errors);
   validateStadium(errors);
   validateShownStadiums(errors);
+  validateRivalries(errors);
+  validateReports(errors);
 
   let peakJsonKB = 0;
   let maxStreakAllSeasons = 0;

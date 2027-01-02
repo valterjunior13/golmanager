@@ -10,6 +10,8 @@ import { renderCrest } from './crests.js';
 import { getClubById, getCupFormat, getDateTag, getSortedStandings, isMatchDate } from './engine.js';
 import { escapeHtml, renderIcon, renderTrophyIcon } from './icons.js';
 import { findFollowedMatchOnDate, renderLiveMatchesHtml, renderMatchCard, renderPauseButtonInner } from './match-ui.js';
+import { findReport } from './match-report.js';
+import { renderReportButton } from './match-report-ui.js';
 import { isLegacyUniverse } from './state.js';
 import { getCentralViewDateIndex, getDefaultCentralDateIndex, renderStepperHtml, uiState } from './ui-state.js';
 
@@ -190,6 +192,7 @@ function renderOwnResult(state, viewIdx) {
   };
   const penalties = match.ph != null ? `<small class="pen-tag">Pênaltis: ${match.ph} x ${match.pa}</small>` : '';
   const meaning = getResultMeaning(state, viewIdx, info);
+  const reportIndex = findReport(state, viewIdx, match);
   return `
     <section class="own-result is-${result}" aria-label="Resultado do seu clube">
       ${side(match.homeId)}
@@ -197,6 +200,7 @@ function renderOwnResult(state, viewIdx) {
         <span class="num">${match.hg} x ${match.ag}</span>
         ${penalties}
         ${meaning ? `<small>${meaning}</small>` : ''}
+        ${reportIndex >= 0 ? renderReportButton(reportIndex) : ''}
       </div>
       ${side(match.awayId)}
     </section>`;

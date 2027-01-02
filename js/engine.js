@@ -23,10 +23,13 @@ import { getBenchEffect, getOrderFatigue } from './bench.js';
 import { getShownStrength, startClubYear, trainClub } from './attributes.js';
 import { runClubMarket } from './club-market.js';
 import { closeFinanceYear, openDate, settleDate } from './finance.js';
+import { closeMeetings } from './head-to-head.js';
+import { openReport, saveReport } from './match-report.js';
 import {
   getCounterBonus, getGritGap, getPenaltyChance, getSideTraits, getTacticFatigue, getTraitGaps, getTraits
 } from './match-traits.js';
 import { isOpenTactic, thinkRival } from './rival-brain.js';
+import { closeRivalryYear } from './rivals.js';
 
 // Cache O(1) para busca de clube por ID (sem mutar o objeto state)
 const clubMapCache = new WeakMap();
@@ -1531,8 +1534,10 @@ export function executeCurrentDate(state, precomputedResults = null, careerMods 
   if (state.dateIndex >= state.calendar.length) return null;
   // A torcida, e com ela a bilheteria, depende da tabela de antes dos jogos
   const opening = openDate(state);
+  const report = openReport(state);
   const result = playCurrentDate(state, precomputedResults, careerMods);
   settleDate(state, opening);
+  saveReport(state, report, precomputedResults?.report);
   if (isLastOfHalf(state, opening.date) && openClubMarket(state)) {
     pushHeadline(state, 'Mercado aberto! Os clubes correm atrás de reforços para o returno.', 'default');
   }
@@ -1766,6 +1771,15 @@ export function simulateRemainingSeason(state) {
   return lastRes;
 }
 
+/** O Plantão conta as rivalidades que nasceram ou esfriaram para o clube do jogador. */
+function announceRivalries(state, { born, gone }) {
+  const clubId = state.followedClubId;
+  const nameOf = pair => getClubById(state, pair[0] === clubId ? pair[1] : pair[0]).name;
+  const own = pairs => pairs.filter(pair => pair.includes(clubId)).map(nameOf);
+  own(gone).forEach(name => pushHeadline(state, `A rivalidade com o ${name} esfriou. Por enquanto, é só mais um jogo.`));
+  own(born).forEach(name => pushHeadline(state, `Nasce um clássico: o ${name} agora é rival do seu clube.`, 'red'));
+}
+
 /**
  * Consolida títulos, histórico, ranking, acessos/rebaixamentos, qualificação da Copa
  * e evolução de força, iniciando a próxima temporada.
@@ -1778,6 +1792,7 @@ export function advanceToNextSeason(state) {
   const divisions = getDivisionsConfig(state);
   const cupFormat = getCupFormat(state);
   const year = state.year;
+  const rivalries = closeRivalryYear(state);
 
   const prevRanking = getNationalRanking(state);
   prevRanking.forEach((c, idx) => {
@@ -1926,12 +1941,14 @@ export function advanceToNextSeason(state) {
   }
 
   closeFinanceYear(state);
+  closeMeetings(state);
   state.year += 1;
   state.dateIndex = 0;
   state.gazette = null;
   state.headlines = [
     `Nova temporada ${state.year} aberta! ${serieAChamp.name} entra como atual campeão nacional.`
   ];
+  announceRivalries(state, rivalries);
   initSeasonCompetitions(state);
   openClubMarket(state);
 }
