@@ -1,7 +1,7 @@
 /* ==========================================================================
    COMANDO DO BANCO (Sprint 25)
-   As ordens rápidas do jogador durante a partida: valem por cima da postura, por 10 minutos, uma em cada tempo.
-   Só o clube do jogador as usa. Módulo puro, sem DOM e sem sorteio.
+   As ordens rápidas do jogador durante a partida, que valem por cima da postura, por 10 minutos, uma em cada tempo; e a
+   conversa de intervalo, que vale até os 60 minutos. Só o clube do jogador as usa. Módulo puro, sem DOM e sem sorteio.
    ========================================================================== */
 
 import { ALL_IN } from './all-in.js';
@@ -78,12 +78,71 @@ export function giveOrder(session, id) {
   return { given: true, reason: null };
 }
 
+/* ---------- conversa de intervalo ---------- */
+
+const TALK_UNTIL = 60;
+/** Vantagem de força, já com o mando e a fase, que vale um gol na expectativa. */
+const CLEAR_EDGE = 6;
+
+export const MOODS = { below: 'abaixo do esperado', within: 'dentro do esperado', above: 'acima do esperado' };
+
+/** `effect`: quanto o ataque do time e o do adversário rendem, conforme o resultado parcial. Medidos como as ordens. */
+export const TALKS = {
+  demand: {
+    id: 'demand', name: 'Cobrar', icon: 'megaphone',
+    lines: { below: 'Isso não é o nosso time. Quero outra postura!', within: 'Está pouco. Dá para fazer bem mais!', above: 'Ninguém ganhou nada ainda. Acordem!' },
+    effect: { below: { own: 1.45, other: 1.05 }, within: { own: 1.05, other: 1.25 }, above: { own: 0.85, other: 1.25 } }
+  },
+  lift: {
+    id: 'lift', name: 'Incentivar', icon: 'star-full',
+    lines: { below: 'Cabeça erguida. Ainda dá tempo!', within: 'Falta pouco. Confiem no que treinamos!', above: 'Que jogo! Vamos buscar mais um!' },
+    effect: { below: { own: 1.05, other: 1.1 }, within: { own: 1.25, other: 1.03 }, above: { own: 0.92, other: 1.15 } }
+  },
+  calm: {
+    id: 'calm', name: 'Acalmar', icon: 'shield',
+    lines: { below: 'Sem desespero. Uma jogada de cada vez.', within: 'Paciência. O jogo está na nossa mão.', above: 'Cabeça no lugar. É só manter.' },
+    effect: { below: { own: 0.75, other: 0.95 }, within: { own: 0.85, other: 0.9 }, above: { own: 1, other: 0.7 } }
+  }
+};
+
+export const TALK_IDS = Object.keys(TALKS);
+
+/** O resultado parcial visto do vestiário: { lead, edge, mood }. Ser favorito vale um gol na conta; ser azarão, também. */
+export function readHalftime({ userSide, hg, ag, effH, effA }) {
+  const sign = userSide === 'away' ? -1 : 1;
+  const lead = (hg - ag) * sign;
+  const gap = (effH - effA) * sign;
+  const edge = gap >= CLEAR_EDGE ? 1 : gap <= -CLEAR_EDGE ? -1 : 0;
+  const balance = lead - edge;
+  return { lead, edge, mood: balance < 0 ? 'below' : balance > 0 ? 'above' : 'within' };
+}
+
+/** Fala com o time no intervalo, uma vez só. Quem chama garante que é intervalo. Devolve se falou. */
+export function giveTeamTalk(session, id) {
+  if (!TALKS[id] || !session.userSide || session.teamTalk || session.minute !== HALF_MINUTE) return false;
+  session.teamTalk = { id, mood: readHalftime(session).mood };
+  return true;
+}
+
+const getTalkEffect = ({ teamTalk, minute }) =>
+  (teamTalk && minute >= HALF_MINUTE && minute < TALK_UNTIL ? TALKS[teamTalk.id].effect[teamTalk.mood] : { own: 1, other: 1 });
+
+/** Como o time recebeu a conversa: good, flat ou bad. */
+export function getTalkReaction({ id, mood }) {
+  const { own, other } = TALKS[id].effect[mood];
+  if (own / other > 1.1) return 'good';
+  return own / other < 0.9 ? 'bad' : 'flat';
+}
+
+/* ---------- efeito ---------- */
+
 /** Quanto o banco muda o ataque do time do jogador (`own`) e o do adversário (`other`) agora. */
 export function getBenchEffect(session) {
+  const talk = getTalkEffect(session);
   const order = ORDERS[getActiveOrder(session)?.id];
-  if (!order) return { own: 1, other: 1 };
+  if (!order) return talk;
   const against = order.against[session.rival?.tactic] ?? { own: 1, other: 1 };
-  return { own: order.own * against.own, other: order.other * against.other };
+  return { own: talk.own * order.own * against.own, other: talk.other * order.other * against.other };
 }
 
 export const getOrderFatigue = session => ORDERS[getActiveOrder(session)?.id]?.fatigue ?? 0;

@@ -341,6 +341,10 @@ const SCENE_LOOKS = {
   keeper_up: { tone: 'warn', icon: 'glove' }, care: { tone: 'info', icon: 'warning' }
 };
 
+/** A volta do vestiário, conforme a conversa de intervalo. */
+const TALK_LOOKS = {
+  good: { tone: 'info', icon: 'morale' }, flat: { tone: 'muted', icon: 'clock' }, bad: { tone: 'warn', icon: 'warning' }
+};
 const ALL_IN_LOOKS = {
   fire: { tone: 'warn', icon: 'tactic-allout' }, bust: { tone: 'danger', icon: 'warning' }, over: { tone: 'info', icon: 'clock' }
 };
@@ -428,6 +432,11 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
     const tac = TACTICS_CONFIG[ev.tacticId] || TACTICS_CONFIG.equilibrado;
     const text = say('tactic', { 'tática': tac.name });
     out.push({ min: ev.min, type: 'tactic', side: ev.side, tone: 'info', icon: 'clipboard', text });
+    return out;
+  }
+
+  if (ev.type === 'team_talk') {
+    out.push({ min: ev.min, type: 'tactic', side: ev.side, ...TALK_LOOKS[ev.reaction], text: say(`teamTalk.${ev.reaction}`) });
     return out;
   }
 

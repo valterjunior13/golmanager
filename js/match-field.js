@@ -36,7 +36,7 @@ const REPLAY = { before: 95, after: 38 };
 const PRESSURE_TICKS = 360;
 
 /** O que o banco do jogador muda na partida. */
-const readBench = ({ tactic, orders = [] }) => ({ tactic, orders });
+const readBench = ({ tactic, orders = [], teamTalk = null }) => ({ tactic, orders, teamTalk });
 
 /** Doze nomes diferentes: cada jogador tem o seu do começo ao fim. */
 function drawNames(seed) {
@@ -77,7 +77,7 @@ const pickStart = ({ minute, hg, ag, redHome, redAway }) => ({
 
 /**
  * Partida em campo de uma sessão. Começa do minuto e do placar em que a sessão estiver.
- * `changes` é o que o banco já mudou, [passo, { tactic, orders }], ou [passo, postura] até a v1.53.0: só restoreMatchField as usa. `wish`: lance raro que o Painel
+ * `changes` é o que o banco já mudou, [passo, { tactic, orders, teamTalk }], ou [passo, postura] até a v1.53.0: só restoreMatchField as usa. `wish`: lance raro que o Painel
  * Dev quer ver.
  */
 export function createMatchField(session, { seed = Math.floor(Math.random() * 2 ** 31), changes = [], wish = null } = {}) {

@@ -228,6 +228,21 @@ export const BROADCAST_TEXTS = {
       'O treinador do [clube] redesenha a equipe: agora, [tática].',
       'Novas instruções no [clube]. A postura passa a ser [tática].'
     ],
+    // Como o time recebeu a conversa de intervalo (js/bench.js)
+    teamTalk: {
+      good: [
+        'O recado do vestiário surtiu efeito: o [clube] volta com outra atitude.',
+        'Foi a conversa certa. O [clube] retorna concentrado para o segundo tempo.'
+      ],
+      flat: [
+        'A conversa no vestiário do [clube] foi protocolar. O time volta como saiu.',
+        'O [clube] ouviu, assentiu e voltou do mesmo jeito.'
+      ],
+      bad: [
+        'O tom no vestiário não agradou. O [clube] volta com a cara fechada.',
+        'A conversa não caiu bem: o [clube] retorna disperso para o segundo tempo.'
+      ]
+    },
     // As ordens do banco (js/bench.js)
     orders: {
       press: [
@@ -566,6 +581,21 @@ export const BROADCAST_TEXTS = {
       'O professor do [clube] riscou a prancheta toda e escreveu [tática] em cima.',
       'Plano novo no [clube]: [tática]. O plano velho não quis dar entrevista.'
     ],
+    // Como o time recebeu a conversa de intervalo (js/bench.js)
+    teamTalk: {
+      good: [
+        'O professor achou a palavra certa. O [clube] voltou com sangue nos olhos.',
+        'Vestiário do [clube] saiu cantando. Ou o papo foi bom, ou tinha bolo.'
+      ],
+      flat: [
+        'O [clube] voltou do vestiário com a mesma cara. O papo entrou por um ouvido e saiu pelo outro.',
+        'Teve conversa no [clube]. Teve. Foi isso.'
+      ],
+      bad: [
+        'Climão no vestiário do [clube]. Teve gente amarrando a chuteira para não olhar o professor.',
+        'O professor falou, e o [clube] voltou pior. Da próxima, manda áudio.'
+      ]
+    },
     // As ordens do banco (js/bench.js)
     orders: {
       press: [
@@ -903,6 +933,21 @@ export const BROADCAST_TEXTS = {
       'MUDOU TUDO, OUVINTE! O [clube] agora vem de [tática], e quem estava anotando joga o papel fora!',
       'TEM RECADO NOVO DO BANCO! O treinador do [clube] grita, assobia e pede [tática]!'
     ],
+    // Como o time recebeu a conversa de intervalo (js/bench.js)
+    teamTalk: {
+      good: [
+        'ARREPIOU NO VESTIÁRIO! O [clube] volta mordendo a grama, torcedor!',
+        'QUE CONVERSA FOI ESSA? O [clube] sobe o túnel com fome de bola!'
+      ],
+      flat: [
+        'O [clube] volta do vestiário sem novidade, ouvinte. Segue o baile!',
+        'Conversa morna no [clube]! Nem quente, nem fria, e a bola vai rolar!'
+      ],
+      bad: [
+        'IH, TORCEDOR! O clima pesou no vestiário do [clube]!',
+        'Saiu faísca no túnel! O [clube] volta de bico, e o [rival] está adorando!'
+      ]
+    },
     // As ordens do banco (js/bench.js)
     orders: {
       press: [

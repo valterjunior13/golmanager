@@ -1188,6 +1188,27 @@ button, select, input {
   margin-top: 3px;
 }
 
+.match-halftime-main {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.match-halftime-sub strong {
+  color: var(--text-main);
+}
+.talk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin-top: 9px;
+}
+.talk-grid .talk-btn:last-child:nth-child(odd) {
+  grid-column: auto;
+}
+.talk-said {
+  font-size: 13.5px;
+  margin-top: 7px;
+}
+
 .match-prematch-actions {
   display: flex;
   flex-wrap: wrap;

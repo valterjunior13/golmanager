@@ -47,9 +47,10 @@ export function getMatchFlow(session) {
   const getShape = side => {
     if (isBetting(side)) return getAllIn(session, side).isFire ? FIRE_SHAPE : BUST_SHAPE;
     const shape = SHAPES[(userSide === side ? tactic : userSide && rival?.tactic) || 'equilibrado'];
+    // Time que já joga adiantado não se adianta mais: em campo, sobraria espaço demais para o rival
     const order = userSide === side ? getOrderShape(session) : null;
     return order ? {
-      ...shape, possession: shape.possession + order.possession, line: shape.line + order.line, urgency: clamp(shape.urgency + order.urgency, 0, 1)
+      ...shape, possession: shape.possession + order.possession, line: shape.line > 0 ? shape.line : shape.line + order.line, urgency: clamp(shape.urgency + order.urgency, 0, 1)
     } : shape;
   };
   const homeShape = getShape('home');

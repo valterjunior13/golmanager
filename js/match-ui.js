@@ -43,7 +43,10 @@ import {
   getCupCampaign
 } from './engine.js';
 import { ALL_IN, getAllInMinutesLeft, isAllInActive, isAllInSpent } from './all-in.js';
-import { getActiveOrder, getOrderBlock, getOrderMinutesLeft, getOrderOfHalf, ORDER_IDS, ORDER_MINUTES, ORDERS } from './bench.js';
+import {
+  getActiveOrder, getOrderBlock, getOrderMinutesLeft, getOrderOfHalf, getTalkReaction, MOODS, ORDER_IDS, ORDER_MINUTES, ORDERS, readHalftime,
+  TALK_IDS, TALKS
+} from './bench.js';
 import { getShownAttributes, getShownStrength } from './attributes.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
@@ -591,6 +594,29 @@ function renderMatchScreenOtherGamesHtml(state, live) {
 const lastHtml = new WeakMap();
 
 /** Troca o conteúdo só quando ele muda (a tela é atualizada a cada minuto de jogo). */
+const EDGE_TEXTS = { 1: 'você era o favorito', 0: 'o jogo era parelho', [-1]: 'o rival era o favorito' };
+const REACTION_TEXTS = { good: 'O time gostou do que ouviu.', flat: 'O time ouviu em silêncio.', bad: 'O time não recebeu bem.' };
+
+/** O vestiário: como está o resultado e o que dizer ao time. Não aponta a conversa certa (escolha do Valter). */
+function renderTeamTalkHtml({ matchSession: session }) {
+  const { lead, edge } = readHalftime(session);
+  const mood = session.teamTalk?.mood ?? readHalftime(session).mood;
+  const result = lead > 0 ? 'Você vence' : lead < 0 ? 'Você perde' : 'Empate';
+  const reading = `${result}, e pela força e pelo mando ${EDGE_TEXTS[edge]}: <strong>${MOODS[mood]}</strong>.`;
+  if (session.teamTalk) {
+    const { name, lines } = TALKS[session.teamTalk.id];
+    return `<div class="match-halftime-sub">${reading}</div>
+      <div class="talk-said"><strong>${name}:</strong> “${lines[mood]}” ${REACTION_TEXTS[getTalkReaction(session.teamTalk)]}</div>`;
+  }
+  return `<div class="match-halftime-sub">${reading} O que você diz ao time? Vale até os 60 minutos.</div>
+    <div class="talk-grid">${TALK_IDS.map(id => `
+      <button type="button" class="tactic-btn talk-btn" data-action="give-team-talk" data-talk="${id}">
+        <div class="tactic-btn-top"><span class="tactic-icon">${renderIcon(TALKS[id].icon, { size: 20 })}</span><span class="tactic-name">${TALKS[id].name}</span></div>
+        <div class="tactic-badge">“${TALKS[id].lines[mood]}”</div>
+      </button>`).join('')}
+    </div>`;
+}
+
 /** Redesenha as ordens sem tirar o foco do botão. */
 function refreshOrders(live) {
   const focused = document.activeElement?.dataset.order;
@@ -938,11 +964,11 @@ export function renderInteractiveMatchScreen(state, live) {
 
   const halftimeBannerHtml = `
     <div class="match-halftime-banner ${live.isHalftime && !live.completed ? '' : 'hidden'}" id="matchHalftimeBanner">
-      <div>
-        <div class="match-halftime-title">${renderIcon('clock', { size: 18 })} Intervalo (45') — Pausa Tática</div>
-        <div class="match-halftime-sub">Reavalie o placar, o desgaste e a postura do seu clube antes de voltar para o 2º tempo.</div>
+      <div class="match-halftime-main">
+        <div class="match-halftime-title">${renderIcon('clock', { size: 18 })} Intervalo: o vestiário é seu</div>
+        <div id="matchTeamTalk">${live.isHalftime ? renderTeamTalkHtml(live) : ''}</div>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" data-action="live-toggle-pause">${renderIcon('play', { size: 16 })} Iniciar 2º Tempo</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnStartSecondHalf" data-action="live-toggle-pause">${renderIcon('play', { size: 16 })} Iniciar 2º Tempo</button>
     </div>`;
 
   const celebrateBtnHtml = live.completed && live.decidedTitle
@@ -1181,6 +1207,7 @@ export function updateLiveView(state) {
     const halftimeBanner = document.getElementById('matchHalftimeBanner');
     if (halftimeBanner) {
       halftimeBanner.classList.toggle('hidden', !live.isHalftime || Boolean(live.completed));
+      if (live.isHalftime) setHtmlIfChanged('matchTeamTalk', renderTeamTalkHtml(live));
     }
 
     const scoreHEl = document.getElementById('matchScoreH');

@@ -5,17 +5,17 @@
 
 export const NEWS = [
   {
+    version: '1.55',
+    lines: [
+      'Conversa de intervalo: cobrar, incentivar ou acalmar o time, com efeito até os 60 minutos',
+      'A tela diz se o resultado está abaixo, dentro ou acima do esperado; a palavra certa é com você'
+    ]
+  },
+  {
     version: '1.54',
     lines: [
       'Ordens do banco: Pressionar a saída, Segurar a bola e Bola na área, uma em cada tempo, por 10 minutos',
       'Cada uma funciona contra uma postura do rival: olhe a etiqueta dele antes de mandar'
-    ]
-  },
-  {
-    version: '1.53',
-    lines: [
-      'Seu estádio aparece nas partidas em casa: começa com alambrado, rua atrás e campo ruim, e chega a três anéis',
-      'Fora de casa, cada clube tem o dele; e, em cada janela, um negócio por série vale 2 pontos de força'
     ]
   }
 ];

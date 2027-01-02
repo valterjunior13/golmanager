@@ -40,7 +40,7 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { ALL_IN } from './all-in.js';
-import { giveOrder, ORDER_IDS } from './bench.js';
+import { getTalkReaction, giveOrder, giveTeamTalk, ORDER_IDS } from './bench.js';
 import { getCrowdLevels } from './attendance.js';
 import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
@@ -867,7 +867,7 @@ function startHalftime(live) {
   showHalftimeOnVisor(live);
   saveActiveMatchSnapshot();
   updateLiveView(state);
-  showToast('Intervalo (45\')! Ajuste sua tática e clique para iniciar o 2º tempo.', 'clock');
+  showToast('Intervalo! Fale com o time, ajuste a tática e inicie o 2º tempo.', 'clock');
 }
 
 /** Fim dos 90 minutos: pênaltis, no mata-mata empatado, ou apito final. */
@@ -1114,6 +1114,18 @@ function giveLiveOrder(orderId) {
   narrateToFeed(live, { type: 'order', orderId, side: userSide, min: minute });
   saveActiveMatchSnapshot();
   updateLiveView(state);
+}
+
+/** A conversa de intervalo. Depois dela, o foco vai para o botão que começa o 2º tempo. */
+function giveLiveTeamTalk(talkId) {
+  const live = uiState.live;
+  if (!live?.isHalftime || live.completed || !giveTeamTalk(live.matchSession, talkId)) return;
+  const { minute, userSide, teamTalk } = live.matchSession;
+  playTacticSound();
+  narrateToFeed(live, { type: 'team_talk', reaction: getTalkReaction(teamTalk), side: userSide, min: minute });
+  saveActiveMatchSnapshot();
+  updateLiveView(state);
+  document.getElementById('btnStartSecondHalf')?.focus({ preventScroll: true });
 }
 
 /** O botão único: encerra o ano, abre o Dia de jogo ou avança a semana em que o clube não joga. */
@@ -1702,6 +1714,10 @@ function setupEventListeners() {
 
       case 'set-live-tactic':
         applyLiveTacticChange(target.dataset.tactic);
+        break;
+
+      case 'give-team-talk':
+        giveLiveTeamTalk(target.dataset.talk);
         break;
 
       case 'give-order':
@@ -2382,6 +2398,15 @@ initDevTools({
     if (!uiState.live?.field || session.allIn?.[session.userSide] || session.tactic === ALL_IN) return false;
     session.allInWish = fate;
     applyLiveTacticChange(ALL_IN);
+    return true;
+  },
+  /** Leva a partida em andamento até o intervalo. */
+  skipToHalftime: () => {
+    const live = uiState.live;
+    if (!live?.field || live.completed || live.matchSession.minute >= 45) return false;
+    matchVisorCtrl?.skipOpening();
+    live.paused = false;
+    while (!live.isHalftime) advanceLiveField(live, 1);
     return true;
   },
   /** Devolve as ordens do banco, para testar de novo na mesma partida. */

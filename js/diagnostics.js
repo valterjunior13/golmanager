@@ -79,7 +79,10 @@ import {
 } from './commentary.js';
 import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { ALL_IN, ALL_IN_RULES, isAllInSpent } from './all-in.js';
-import { getActiveOrder, getBenchEffect, getOrderBlock, giveOrder, ORDER_IDS, ORDER_MINUTES, ORDERS } from './bench.js';
+import {
+  getActiveOrder, getBenchEffect, getOrderBlock, getTalkReaction, giveOrder, giveTeamTalk, ORDER_IDS, ORDER_MINUTES, ORDERS, readHalftime,
+  TALK_IDS
+} from './bench.js';
 import { createMatchSim } from './match-sim.js';
 import { EVEN_FLOW } from './match-flow.js';
 import {
@@ -1067,6 +1070,24 @@ function validateBench(errors) {
   }
 }
 
+/** Conversa de intervalo: lê o resultado pelos dois lados, tem uma resposta certa em cada caso e vale só até os 60. */
+function validateTeamTalk(errors) {
+  const fail = text => errors.push(`[Intervalo] ${text}`);
+  const cases = [[0, -1, 'below'], [0, 0, 'within'], [0, 1, 'above'], [10, 0, 'below'], [-10, 0, 'above'], [10, 1, 'within'], [-10, -1, 'within']];
+  for (const [gap, lead, mood] of cases) {
+    for (const userSide of ['home', 'away']) {
+      const sign = userSide === 'home' ? 1 : -1;
+      const session = { userSide, effH: 70 + gap * sign, effA: 70, hg: lead * sign > 0 ? 1 : 0, ag: lead * sign < 0 ? 1 : 0, minute: 45 };
+      if (readHalftime(session).mood !== mood) fail(`vantagem ${gap} e saldo ${lead} deveria ser ${mood}.`);
+      const reactions = TALK_IDS.map(id => getTalkReaction({ id, mood }));
+      if (reactions.filter(reaction => reaction === 'good').length !== 1 || !reactions.includes('bad')) fail(`${mood} precisa de uma conversa certa e de uma errada.`);
+      if (!giveTeamTalk(session, 'lift') || giveTeamTalk(session, 'calm')) fail('A conversa valeu duas vezes.');
+      const isOn = getBenchEffect({ ...session, minute: 59 }).own !== 1;
+      if (!isOn || getBenchEffect({ ...session, minute: 60 }).own !== 1) fail('O efeito não terminou aos 60 minutos.');
+    }
+  }
+}
+
 /** Tudo ou Nada: uma vez por jogo, pelo tempo certo, com a sorte combinada; e o time que cobre o expulso. */
 function validateAllIn(errors) {
   const [home, away] = [911, 912].map(id => ({ id, name: `Clube ${id}`, abbr: 'TST', str: 74, div: 0 }));
@@ -1899,6 +1920,9 @@ function validateMatchField(errors) {
   giveOrder(session, 'press');
   const paused = JSON.parse(JSON.stringify([session, field.save()]));
   if (!restoreMatchField(...paused)) errors.push('[Campo] Ordem dada com o jogo parado se perdeu no F5.');
+  while (!field.isHalftime()) field.advance(1);
+  giveTeamTalk(session, 'demand');
+  if (!restoreMatchField(...JSON.parse(JSON.stringify([session, field.save()])))) errors.push('[Campo] A conversa de intervalo se perdeu no F5.');
   play(50);
   setLiveMatchTactic(session, ALL_IN);
   play(63);
@@ -2106,7 +2130,7 @@ function validateBroadcastTexts(errors) {
   walk(BROADCAST_TEXTS, 'emissoras');
   for (const style of COMMENTATOR_ORDER) {
     const texts = BROADCAST_TEXTS[style];
-    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind]), ...CROWD_SCENES.filter(scene => !texts.crowd[scene]), ...ORDER_IDS.filter(id => !texts.orders[id])];
+    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind]), ...CROWD_SCENES.filter(scene => !texts.crowd[scene]), ...ORDER_IDS.filter(id => !texts.orders[id]), ...['good', 'flat', 'bad'].filter(kind => !texts.teamTalk[kind])];
     if (missing.length) errors.push(`[Narração] ${style} sem frase para: ${missing.join(', ')}.`);
   }
   validateHalftimeTalks(errors);
@@ -2584,6 +2608,7 @@ export function runDiagnostics(seasons = 50) {
   validateRival(errors);
   validateAllIn(errors);
   validateBench(errors);
+  validateTeamTalk(errors);
   const preMatchOk = validatePreMatch(errors);
   validateCrowd(errors);
   validateCrowdSound(errors);

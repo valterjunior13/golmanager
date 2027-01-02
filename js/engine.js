@@ -895,6 +895,7 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
       tudo_ou_nada: 0
     },
     orders: [], // as ordens do banco, { id, from } (js/bench.js)
+    teamTalk: null, // a conversa de intervalo, { id, mood }
     allIn: { home: null, away: null }, // a aposta de cada lado no Tudo ou Nada (js/all-in.js)
     fatigue: 0,
     redHome: 0,
