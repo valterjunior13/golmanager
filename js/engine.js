@@ -19,6 +19,7 @@ import {
   SPECIAL_WEEKS
 } from './config.js';
 import { ALL_IN, getAllInEffect, isAllInSpent, updateAllIn } from './all-in.js';
+import { getBenchEffect, getOrderFatigue } from './bench.js';
 import { getShownStrength, startClubYear, trainClub } from './attributes.js';
 import { runClubMarket } from './club-market.js';
 import { closeFinanceYear, openDate, settleDate } from './finance.js';
@@ -893,6 +894,7 @@ export function createLiveMatchSession(homeClub, awayClub, options = {}) {
       ofensivo: 0,
       tudo_ou_nada: 0
     },
+    orders: [], // as ordens do banco, { id, from } (js/bench.js)
     allIn: { home: null, away: null }, // a aposta de cada lado no Tudo ou Nada (js/all-in.js)
     fatigue: 0,
     redHome: 0,
@@ -999,8 +1001,9 @@ export function computeMinuteLambdas(session) {
     const user = getTacticEffect(
       session, userSide, session.tactic, session.fatigue, oppStr >= userStr + 3 || userGoals > oppGoals || isOpenTactic(rival?.tactic)
     );
-    let userAtkMult = user.own;
-    let oppAtkMult = user.other;
+    const bench = getBenchEffect(session);
+    let userAtkMult = user.own * bench.own;
+    let oppAtkMult = user.other * bench.other;
 
     if (rival) {
       const isCounterTime = userStr >= oppStr + 3 || oppGoals > userGoals || isOpenTactic(session.tactic);
@@ -1075,7 +1078,7 @@ export function advanceSessionMinute(session) {
   if (!session.userSide) return [];
   const { id, fatiguePerMin } = TACTICS_CONFIG[session.tactic] || TACTICS_CONFIG.equilibrado;
   session.tacticMinutes[id] = (session.tacticMinutes[id] || 0) + 1;
-  const fatigueDelta = getTacticFatigue(getSideTraits(session, session.userSide), id, fatiguePerMin) * (session.fatigueMult ?? 1);
+  const fatigueDelta = getTacticFatigue(getSideTraits(session, session.userSide), id, fatiguePerMin) * (session.fatigueMult ?? 1) + getOrderFatigue(session);
   session.fatigue = Math.max(0, Math.min(100, session.fatigue + fatigueDelta));
   const events = updateAllIn(session);
   const tacticId = session.rival && thinkRival(session);

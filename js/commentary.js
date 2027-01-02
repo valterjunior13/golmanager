@@ -431,6 +431,11 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
     return out;
   }
 
+  if (ev.type === 'order') {
+    out.push({ min: ev.min, type: 'tactic', side: ev.side, tone: 'info', icon: 'megaphone', text: say(`orders.${ev.orderId}`) });
+    return out;
+  }
+
   if (ev.type === 'all_in') {
     out.push({ min: ev.min, type: 'tactic', side: ev.side, ...ALL_IN_LOOKS[ev.kind], text: say(`allIn.${ev.kind}`) });
     return out;

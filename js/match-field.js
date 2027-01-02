@@ -35,6 +35,9 @@ const REPLAY = { before: 95, after: 38 };
 /** Memória da leitura de Pressão, em passos. */
 const PRESSURE_TICKS = 360;
 
+/** O que o banco do jogador muda na partida. */
+const readBench = ({ tactic, orders = [] }) => ({ tactic, orders });
+
 /** Doze nomes diferentes: cada jogador tem o seu do começo ao fim. */
 function drawNames(seed) {
   const draw = createDraw(seed ^ 0x5bd1e995);
@@ -74,7 +77,7 @@ const pickStart = ({ minute, hg, ag, redHome, redAway }) => ({
 
 /**
  * Partida em campo de uma sessão. Começa do minuto e do placar em que a sessão estiver.
- * `changes` são trocas de postura já feitas, [passo, postura]: só restoreMatchField as usa. `wish`: lance raro que o Painel
+ * `changes` é o que o banco já mudou, [passo, { tactic, orders }], ou [passo, postura] até a v1.53.0: só restoreMatchField as usa. `wish`: lance raro que o Painel
  * Dev quer ver.
  */
 export function createMatchField(session, { seed = Math.floor(Math.random() * 2 ** 31), changes = [], wish = null } = {}) {
@@ -89,7 +92,7 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
   let rest = 0;
   let seen = null;
   let note = null; // o letreiro no ar
-  let tactic = session.tactic;
+  let bench = readBench(session);
   let read = 0; // lances da simulação já contados
   const redChance = { home: 1, away: 1 };
   if (session.userSide) redChance[session.userSide] = session.redCardMult ?? 1;
@@ -186,14 +189,22 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
     seen += (now - seen) * (1 - Math.exp(-1 / PRESSURE_TICKS));
   }
 
+  /** Repete o que o banco mudou neste passo, na partida refeita, e anota o que ele mudou agora. */
+  function followBench() {
+    while (pending[0]?.[0] === ticks) {
+      const [, change] = pending.shift();
+      Object.assign(session, typeof change === 'string' ? { tactic: change } : structuredClone(change));
+    }
+    const now = readBench(session);
+    if (JSON.stringify(now) === JSON.stringify(bench)) return;
+    bench = now;
+    history.push([ticks, structuredClone(now)]);
+  }
+
   /** Um passo do campo, com os eventos que ele trouxe. */
   function step() {
     const events = [];
-    while (pending[0]?.[0] === ticks) [, session.tactic] = pending.shift();
-    if (session.tactic !== tactic) {
-      ({ tactic } = session);
-      history.push([ticks, tactic]);
-    }
+    followBench();
     const lastMinute = state.isSecondHalf ? 90 : 45;
     const minute = Math.min(lastMinute, Math.floor(state.minute) + 1);
     if (session.minute < minute) {
@@ -287,20 +298,23 @@ export function createMatchField(session, { seed = Math.floor(Math.random() * 2 
       return Math.round(Math.max(0, Math.min(100, ((seen ?? asked) + asked) / 2)));
     },
     /** O que basta para refazer a partida igual, no mesmo navegador. */
-    save: () => ({ seed, ticks, origin, changes: [...history, ...pending], isSecondHalf: state.isSecondHalf })
+    save() {
+      followBench(); // com o jogo parado, a mudança ainda não entrou num passo
+      return { seed, ticks, origin, changes: [...history, ...pending], isSecondHalf: state.isSecondHalf };
+    }
   };
   /** Passa a escrever noutra sessão com os mesmos números: a que veio do F5, com frases e textos já mostrados. */
   const adopt = other => {
     session = other;
   };
-  return { ...field, adopt };
+  return { ...field, adopt, followBench };
 }
 
 const isSameMoment = (a, b) => ['minute', 'hg', 'ag', 'redHome', 'redAway', 'tactic'].every(key => a[key] === b[key])
-  && a.rival?.tactic === b.rival?.tactic;
+  && a.rival?.tactic === b.rival?.tactic && JSON.stringify(readBench(a)) === JSON.stringify(readBench(b));
 
 /**
- * Refaz a partida depois do F5, repetindo as mesmas trocas de postura nos mesmos passos. Devolve null se o
+ * Refaz a partida depois do F5, repetindo as mesmas trocas de postura e ordens nos mesmos passos. Devolve null se o
  * resultado não bater (navegador atualizado no meio do jogo, ou partida de uma versão anterior).
  */
 export function restoreMatchField(session, saved) {
@@ -312,6 +326,7 @@ export function restoreMatchField(session, saved) {
     field.advance(1);
   }
   if (saved.isSecondHalf) field.startSecondHalf();
+  field.followBench();
   if (!isSameMoment(replayed, session)) return null;
   field.adopt(session);
   return field;

@@ -228,6 +228,21 @@ export const BROADCAST_TEXTS = {
       'O treinador do [clube] redesenha a equipe: agora, [tática].',
       'Novas instruções no [clube]. A postura passa a ser [tática].'
     ],
+    // As ordens do banco (js/bench.js)
+    orders: {
+      press: [
+        'O [clube] adianta a marcação e aperta a saída de bola do [rival].',
+        'Ordem do banco: o [clube] passa a morder no campo adversário.'
+      ],
+      hold: [
+        'O [clube] põe a bola no chão e administra o ritmo da partida.',
+        'O recado do banco é claro: o [clube] agora valoriza a posse.'
+      ],
+      box: [
+        'O [clube] passa a procurar a área a cada jogada.',
+        'Ordem do banco: bola na área do [rival], sem demora.'
+      ]
+    },
     // No que deu o Tudo ou Nada (js/all-in.js)
     allIn: {
       fire: [
@@ -551,6 +566,21 @@ export const BROADCAST_TEXTS = {
       'O professor do [clube] riscou a prancheta toda e escreveu [tática] em cima.',
       'Plano novo no [clube]: [tática]. O plano velho não quis dar entrevista.'
     ],
+    // As ordens do banco (js/bench.js)
+    orders: {
+      press: [
+        'O professor gritou "pega!", e o [clube] foi todo mundo atrás da bola.',
+        'O [clube] apertou a saída do [rival]. Tem zagueiro suando frio.'
+      ],
+      hold: [
+        'O [clube] resolveu esconder a bola. O [rival] que procure.',
+        'Toque para o lado, toque para trás. O [clube] está cozinhando o jogo em fogo baixo.'
+      ],
+      box: [
+        'Acabou a paciência no [clube]: agora é bola na área e seja o que for.',
+        'O [clube] desistiu do passe bonito. O negócio é jogar na área do [rival].'
+      ]
+    },
     // No que deu o Tudo ou Nada (js/all-in.js)
     allIn: {
       fire: [
@@ -873,6 +903,21 @@ export const BROADCAST_TEXTS = {
       'MUDOU TUDO, OUVINTE! O [clube] agora vem de [tática], e quem estava anotando joga o papel fora!',
       'TEM RECADO NOVO DO BANCO! O treinador do [clube] grita, assobia e pede [tática]!'
     ],
+    // As ordens do banco (js/bench.js)
+    orders: {
+      press: [
+        'APERTOU, torcedor! O [clube] marca lá em cima e não deixa o [rival] respirar!',
+        'O banco mandou e o [clube] subiu a marcação! É dente na canela e olho na bola!'
+      ],
+      hold: [
+        'SEGURA a redonda, [clube]! É toque, é giro, e o relógio trabalhando!',
+        'O [clube] prende a bola, torcedor! Quem quiser que venha buscar!'
+      ],
+      box: [
+        'É BOLA NA ÁREA, torcedor! O [clube] quer resolver na marra!',
+        'O [clube] joga tudo para dentro da área do [rival]! Segura, zagueirada!'
+      ]
+    },
     // No que deu o Tudo ou Nada (js/all-in.js)
     allIn: {
       fire: [

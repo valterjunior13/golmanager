@@ -79,6 +79,7 @@ import {
 } from './commentary.js';
 import { BROADCAST_TEXTS, HALFTIME_TALKS, PHRASE_CONDITIONS } from './broadcast-texts.js';
 import { ALL_IN, ALL_IN_RULES, isAllInSpent } from './all-in.js';
+import { getActiveOrder, getBenchEffect, getOrderBlock, giveOrder, ORDER_IDS, ORDER_MINUTES, ORDERS } from './bench.js';
 import { createMatchSim } from './match-sim.js';
 import { EVEN_FLOW } from './match-flow.js';
 import {
@@ -131,6 +132,8 @@ import {
   summarizeClubGames,
   simulateMatchResult,
   simulatePenalties,
+  advanceSessionMinute,
+  computeMinuteLambdas,
   createLiveMatchSession,
   setLiveMatchTactic,
   stepLiveMatchMinute,
@@ -1037,6 +1040,33 @@ function validateRival(errors) {
   }
 }
 
+/** Ordens do banco: uma por tempo, pelos minutos certos, sem valer com o Tudo ou Nada nem mudar quem não as usa. */
+function validateBench(errors) {
+  const fail = text => errors.push(`[Banco] ${text}`);
+  const [home, away] = [911, 912].map(id => ({ id, name: `Clube ${id}`, abbr: 'TST', str: 74, div: 0 }));
+  for (const orderId of ORDER_IDS) {
+    const session = createLiveMatchSession(home, away, { userSide: 'home' });
+    addRival(session, { style: 'toque', need: 0, seed: 3 });
+    const plain = computeMinuteLambdas(session);
+    while (session.minute < 20) advanceSessionMinute(session);
+    if (getBenchEffect(session).own !== 1 || getActiveOrder(session)) fail('Há efeito sem ordem.');
+    if (!giveOrder(session, orderId).given || giveOrder(session, orderId).given) fail('A mesma ordem valeu duas vezes.');
+    session.rival.tactic = 'equilibrado';
+    const now = computeMinuteLambdas(session);
+    session.orders = [];
+    const before = computeMinuteLambdas(session);
+    session.orders = [{ id: orderId, from: 20 }];
+    const { own, other } = ORDERS[orderId];
+    if (!(plain.lH > 0) || Math.abs(now.lH / before.lH - own) > 0.001 || Math.abs(now.lA / before.lA - other) > 0.001) fail(`${orderId}: o motor não aplicou a ordem.`);
+    while (session.minute < 20 + ORDER_MINUTES) advanceSessionMinute(session);
+    if (getActiveOrder(session) || !getOrderBlock(session)) fail('A ordem não terminou na hora ou liberou outra no mesmo tempo.');
+    while (session.minute < 45) advanceSessionMinute(session);
+    if (!giveOrder(session, orderId).given) fail('O 2º tempo não liberou a ordem.');
+    session.tactic = ALL_IN;
+    if (getActiveOrder(session) || giveOrder(session, orderId).given) fail('Há ordem junto com o Tudo ou Nada.');
+  }
+}
+
 /** Tudo ou Nada: uma vez por jogo, pelo tempo certo, com a sorte combinada; e o time que cobre o expulso. */
 function validateAllIn(errors) {
   const [home, away] = [911, 912].map(id => ({ id, name: `Clube ${id}`, abbr: 'TST', str: 74, div: 0 }));
@@ -1865,6 +1895,10 @@ function validateMatchField(errors) {
   };
   play(20);
   setLiveMatchTactic(session, 'ofensivo');
+  play(25);
+  giveOrder(session, 'press');
+  const paused = JSON.parse(JSON.stringify([session, field.save()]));
+  if (!restoreMatchField(...paused)) errors.push('[Campo] Ordem dada com o jogo parado se perdeu no F5.');
   play(50);
   setLiveMatchTactic(session, ALL_IN);
   play(63);
@@ -2072,7 +2106,7 @@ function validateBroadcastTexts(errors) {
   walk(BROADCAST_TEXTS, 'emissoras');
   for (const style of COMMENTATOR_ORDER) {
     const texts = BROADCAST_TEXTS[style];
-    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind]), ...CROWD_SCENES.filter(scene => !texts.crowd[scene])];
+    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind]), ...CROWD_SCENES.filter(scene => !texts.crowd[scene]), ...ORDER_IDS.filter(id => !texts.orders[id])];
     if (missing.length) errors.push(`[Narração] ${style} sem frase para: ${missing.join(', ')}.`);
   }
   validateHalftimeTalks(errors);
@@ -2549,6 +2583,7 @@ export function runDiagnostics(seasons = 50) {
   const tacticsBenchmark = validateTacticsBalance(errors);
   validateRival(errors);
   validateAllIn(errors);
+  validateBench(errors);
   const preMatchOk = validatePreMatch(errors);
   validateCrowd(errors);
   validateCrowdSound(errors);

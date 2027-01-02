@@ -700,6 +700,7 @@ function renderGameTabHtml() {
         <button type="button" class="btn" data-dev-action="open-prematch">Abrir Pré-Jogo</button>
         <button type="button" class="btn" data-dev-action="all-in" data-fate="fire" title="Na partida ao vivo, liga o Tudo ou Nada do seu clube já sabendo no que vai dar">Tudo ou Nada: Pega Fogo</button>
         <button type="button" class="btn" data-dev-action="all-in" data-fate="bust" title="Na partida ao vivo, liga o Tudo ou Nada do seu clube já sabendo no que vai dar">Tudo ou Nada: Desanda</button>
+        <button type="button" class="btn" data-dev-action="reset-orders" title="Na partida ao vivo, libera as ordens do banco de novo">Ordens do Banco: Liberar</button>
         ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="rival-tactic" data-tactic="${id}" title="Na partida ao vivo, muda a postura do rival agora. Ele volta a decidir sozinho 8 minutos depois.">Rival: ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
         ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="train-club" data-tactic="${id}" title="Muda os atributos do seu clube como 10 jogos inteiros nesta postura e abre o Perfil">Treinar 10 Jogos: ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="market">Ir p/ Mercado do Meio do Ano</button>
@@ -1226,6 +1227,10 @@ function bindDevListeners() {
         if (!bridge.forceAllIn(actBtn.dataset.fate)) {
           bridge.showToast('Comece uma partida ao vivo em que o Tudo ou Nada ainda não foi usado.', 'warning');
         }
+        break;
+
+      case 'reset-orders':
+        if (!bridge.resetOrders()) bridge.showToast('Comece uma partida ao vivo antes.', 'warning');
         break;
 
       case 'rival-tactic':

@@ -40,6 +40,7 @@ import {
 } from './commentary.js';
 import { createMatchVisorController } from './match-canvas.js';
 import { ALL_IN } from './all-in.js';
+import { giveOrder, ORDER_IDS } from './bench.js';
 import { getCrowdLevels } from './attendance.js';
 import { getCrowdReaction, getKickReaction } from './crowd-sound.js';
 import { createMatchField, restoreMatchField } from './match-field.js';
@@ -1097,6 +1098,24 @@ function applyLiveTacticChange(tacticId) {
   updateLiveView(state);
 }
 
+/** O banco manda uma ordem por cima da postura. */
+function giveLiveOrder(orderId) {
+  const live = uiState.live;
+  if (!live?.field || live.completed) return;
+  const { given, reason } = giveOrder(live.matchSession, orderId);
+  if (!given) {
+    playCancelSound();
+    showToast(reason, 'warning');
+    return;
+  }
+  const { minute, userSide } = live.matchSession;
+  playTacticSound();
+  live.pressure = live.field.getPressure();
+  narrateToFeed(live, { type: 'order', orderId, side: userSide, min: minute });
+  saveActiveMatchSnapshot();
+  updateLiveView(state);
+}
+
 /** O botão único: encerra o ano, abre o Dia de jogo ou avança a semana em que o clube não joga. */
 function advanceCalendar() {
   if (isActiveLiveMatchRunning()) return;
@@ -1685,6 +1704,10 @@ function setupEventListeners() {
         applyLiveTacticChange(target.dataset.tactic);
         break;
 
+      case 'give-order':
+        giveLiveOrder(target.dataset.order);
+        break;
+
       case 'toggle-live-others':
         if (uiState.live && uiState.live.isMatchScreen) {
           uiState.live.showOthers = !uiState.live.showOthers;
@@ -2171,6 +2194,8 @@ function setupEventListeners() {
         if (TACTICS_ORDER[idx]) {
           applyLiveTacticChange(TACTICS_ORDER[idx]);
         }
+      } else if (evt.key >= '6' && evt.key <= '8') {
+        giveLiveOrder(ORDER_IDS[Number(evt.key) - 6]);
       } else if (evt.code === 'Space') {
         evt.preventDefault();
         if (matchVisorCtrl?.skipOpening()) return;
@@ -2357,6 +2382,15 @@ initDevTools({
     if (!uiState.live?.field || session.allIn?.[session.userSide] || session.tactic === ALL_IN) return false;
     session.allInWish = fate;
     applyLiveTacticChange(ALL_IN);
+    return true;
+  },
+  /** Devolve as ordens do banco, para testar de novo na mesma partida. */
+  resetOrders: () => {
+    const live = uiState.live;
+    if (!live?.field || live.completed) return false;
+    live.matchSession.orders = [];
+    saveActiveMatchSnapshot();
+    updateLiveView(state);
     return true;
   },
   /** Troca a postura do rival na partida em andamento, com a frase e a etiqueta de sempre. */

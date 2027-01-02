@@ -43,6 +43,7 @@ import {
   getCupCampaign
 } from './engine.js';
 import { ALL_IN, getAllInMinutesLeft, isAllInActive, isAllInSpent } from './all-in.js';
+import { getActiveOrder, getOrderBlock, getOrderMinutesLeft, getOrderOfHalf, ORDER_IDS, ORDER_MINUTES, ORDERS } from './bench.js';
 import { getShownAttributes, getShownStrength } from './attributes.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
@@ -590,11 +591,18 @@ function renderMatchScreenOtherGamesHtml(state, live) {
 const lastHtml = new WeakMap();
 
 /** Troca o conteúdo só quando ele muda (a tela é atualizada a cada minuto de jogo). */
+/** Redesenha as ordens sem tirar o foco do botão. */
+function refreshOrders(live) {
+  const focused = document.activeElement?.dataset.order;
+  if (setHtmlIfChanged('matchOrders', renderOrdersHtml(live)) && focused) document.querySelector(`[data-order="${focused}"]`)?.focus();
+}
+
 function setHtmlIfChanged(id, html) {
   const el = document.getElementById(id);
-  if (!el || lastHtml.get(el) === html) return;
+  if (!el || lastHtml.get(el) === html) return false;
   el.innerHTML = html;
   lastHtml.set(el, html);
+  return true;
 }
 
 function getClubColorCandidates(club) {
@@ -743,6 +751,35 @@ function getTacticBadge(session, tacticId) {
   if (tacticId === ALL_IN && isAllInActive(session, side)) return `Faltam ${getAllInMinutesLeft(session, side)} min`;
   if (tacticId === ALL_IN && isAllInSpent(session, side)) return 'Já usado neste jogo';
   return TACTICS_CONFIG[tacticId].badge;
+}
+
+/** Os três botões das ordens, com o tempo que falta ou quando a próxima libera. */
+function renderOrdersHtml(live) {
+  const session = live.matchSession;
+  const active = getActiveOrder(session);
+  const block = live.completed ? 'A partida acabou.' : getOrderBlock(session);
+  const given = getOrderOfHalf(session);
+  const getBadge = id => {
+    if (active?.id === id) return `Faltam ${getOrderMinutesLeft(session)} min`;
+    return given?.id === id ? 'Já usada' : ORDERS[id].badge;
+  };
+  const buttons = ORDER_IDS.map(id => {
+    const { name, shortName, icon, hotkey, summary } = ORDERS[id];
+    return `
+      <button type="button" class="tactic-btn order-btn ${active?.id === id ? 'active' : ''}" data-action="give-order" data-order="${id}"
+        title="${escapeHtml(`${name} (tecla ${hotkey}): ${summary}`)}" aria-pressed="${active?.id === id}" ${block ? 'disabled' : ''}>
+        <div class="tactic-btn-top">
+          <span class="tactic-icon">${renderIcon(icon, { size: 20 })}</span>
+          <span class="tactic-name">${shortName}</span>
+          <span class="tactic-key">${hotkey}</span>
+        </div>
+        <div class="tactic-badge">${getBadge(id)}</div>
+      </button>`;
+  }).join('');
+  const note = active ? ORDERS[active.id].summary : block ?? `Por cima da postura, por ${ORDER_MINUTES} minutos. Uma ordem em cada tempo.`;
+  return `
+    <div class="orders-title"><strong>${renderIcon('megaphone', { size: 15 })} Ordens do banco</strong> <span>${escapeHtml(note)}</span></div>
+    <div class="orders-grid">${buttons}</div>`;
 }
 
 const isTacticSpent = (session, tacticId) => tacticId === ALL_IN && isAllInSpent(session, session.userSide);
@@ -1044,6 +1081,7 @@ export function renderInteractiveMatchScreen(state, live) {
           ${isPreMatch ? `
             ${renderKickoffButtonHtml('prematch-kickoff-bottom')}
           ` : `
+          <div class="match-orders" id="matchOrders">${renderOrdersHtml(live)}</div>
           <div class="match-meters">
             <div class="meter-block">
               <div class="meter-header momentum-header" title="Pressão: quem está com mais bola e mais perto do gol do outro, conforme as posturas e o que se viu nos últimos minutos.">
@@ -1266,6 +1304,8 @@ export function updateLiveView(state) {
     if (tacSummaryEl) {
       tacSummaryEl.innerHTML = `${renderIcon(getTacticIconKey(s.tactic), { size: 17 })} <strong>${activeTac.name}:</strong> ${escapeHtml(activeTac.summary)}`;
     }
+
+    refreshOrders(live);
 
     if (live.feedDirty) {
       const feedEl = document.getElementById('matchCommentaryFeed');

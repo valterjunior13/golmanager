@@ -1544,6 +1544,39 @@ button, select, input {
 .tactic-btn.active .tactic-badge {
   color: var(--pitch);
 }
+.orders-title {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  margin-bottom: 7px;
+}
+.orders-title strong {
+  color: var(--text-main);
+  margin-right: 4px;
+}
+.orders-title .gm-icon {
+  vertical-align: -3px;
+}
+.orders-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tactic-btn.order-btn:last-child {
+  grid-column: auto;
+}
+.tactic-btn.order-btn.active:disabled {
+  opacity: 1;
+}
+.order-btn .tactic-btn-top {
+  flex-wrap: wrap;
+}
+.order-btn .tactic-name {
+  flex: 1 1 60px;
+  overflow-wrap: anywhere;
+}
+
 .tactic-active-desc {
   background: var(--bg-card);
   border-left: 4px solid var(--pitch);
@@ -3616,6 +3649,11 @@ select.input-select.input-select-sm {
   }
   .tactics-grid {
     grid-template-columns: 1fr;
+  }
+  .order-btn .tactic-btn-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
   }
   .match-feed-order {
     display: none;
