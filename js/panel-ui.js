@@ -29,7 +29,7 @@ import { getPositionLabel, renderFormDots, renderStandingsTable } from './standi
 import { clubLinkAttrs, getTacticIconKey, renderStepperHtml, uiState } from './ui-state.js';
 import { getDuel } from './head-to-head.js';
 import { isDerby } from './rivals.js';
-import { describeDuel, renderDerbyTag, renderDuelButton } from './rivals-ui.js';
+import { describeDuel, renderDerbyTag, renderDuelButton, renderDuelSentence } from './rivals-ui.js';
 import { openWindow } from './windows.js';
 
 const GAMES_SHOWN = 5;
@@ -529,7 +529,7 @@ export function openMatchDayWindow(state) {
       ${side(info.awayId, crowd.away)}
     </div>
     ${renderDuel(state, getClubById(state, info.homeId), getClubById(state, info.awayId))}
-    <p class="match-day-note">Retrospecto do ${escapeHtml(club.name)}: <strong class="num">${describeDuel(getDuel(state, club.id, rival.id))}</strong>. ${renderDuelButton(rival.id, 'panel-link')}</p>
+    <p class="match-day-note">${renderDuelSentence(club, getDuel(state, club.id, rival.id))} ${renderDuelButton(rival.id, 'panel-link')}</p>
     <p class="match-day-note">${describeHabit(rival)}${info.isKnockout ? ' Jogo único: empate vai para os pênaltis.' : ''}</p>
     <div class="match-day-actions">
       <button type="button" class="btn btn-live" data-action="watch-live">${renderIcon('live', { size: 19 })} Ver ao vivo e comandar</button>

@@ -6,6 +6,7 @@
    ========================================================================== */
 
 import { getClubById, getSortedStandings } from './engine.js';
+import { isDerby } from './rivals.js';
 import { getTicketId, TICKETS } from './stadium.js';
 
 /** Do mais vazio ao mais cheio. O nível é a posição nesta lista. */
@@ -25,6 +26,8 @@ const EARLY_ROUNDS = 3;
 const STRONG_RIVAL = { gap: 5, points: 8 };
 const OPENING_DAY = 10;
 const LAST_ROUNDS = { rounds: 4, points: 8 };
+/** Em dia de clássico, as duas torcidas sobem um nível, sempre, até o lotado. */
+const DERBY_LEVELS = 1;
 /** Copa: o time da casa ou, em campo neutro, os dois. A Supercopa vale como uma semifinal. */
 const CUP = { base: 6, perStage: 5, supercupStage: 5 };
 
@@ -90,12 +93,14 @@ function getReason(factors, total, gamesPlayed) {
 export function getCrowd(state, date, game, ticketId = null) {
   const occasion = getOccasionFactors(state, date, game);
   const ticket = getTicketFactors(state, game, ticketId);
+  const isBigDay = isDerby(state, game);
   const measure = (clubId, base, extra) => {
     const factors = [...getMoodFactors(state, clubId), ...extra];
     const total = factors.reduce((sum, { points }) => sum + points, 0);
+    const level = LEVEL_CUTS.filter(cut => base + total >= cut).length;
     return {
-      level: LEVEL_CUTS.filter(cut => base + total >= cut).length,
-      reason: getReason(factors, total, getLeagueOf(state, clubId).table[clubId].j)
+      level: isBigDay ? Math.min(FULL_HOUSE, level + DERBY_LEVELS) : level,
+      reason: isBigDay ? 'dia de clássico' : getReason(factors, total, getLeagueOf(state, clubId).table[clubId].j)
     };
   };
   return {

@@ -50,6 +50,9 @@ import {
 import { getShownAttributes, getShownStrength, getStartTactic } from './attributes.js';
 import { addRival } from './rival-brain.js';
 import { describeRival, getRivalContext } from './rival-context.js';
+import { getDuel } from './head-to-head.js';
+import { isDerby } from './rivals.js';
+import { renderDerbyTag, renderDuelSentence } from './rivals-ui.js';
 import {
   uiState,
   clubLinkAttrs,
@@ -215,6 +218,8 @@ function createFollowedMatchSession(state, matchInfo, initialTactic = 'equilibra
       initialTactic
     }
   );
+  // Clássico: o retrospecto do lado do mandante, para as emissoras; null nos outros jogos
+  session.derby = isDerby(state, matchInfo) ? getDuel(state, matchInfo.homeId, matchInfo.awayId) : null;
   session.crowd = getCrowdLevels(state, state.calendar[state.dateIndex], matchInfo); // lotação: nível de cada torcida
   addRival(session, getRivalContext(state, matchInfo));
   joinPhraseQueue(session, state.dateIndex);
@@ -810,6 +815,12 @@ function renderOrdersHtml(live) {
 
 const isTacticSpent = (session, tacticId) => tacticId === ALL_IN && isAllInSpent(session, session.userSide);
 
+/** O selo de clássico e o retrospecto com o adversário, no pré-jogo. */
+function renderDuelNote(state, { matchSession: { homeId, awayId, userSide, derby } }) {
+  const [clubId, rivalId] = userSide === 'home' ? [homeId, awayId] : [awayId, homeId];
+  return `<p class="prematch-duel">${derby ? renderDerbyTag() : ''} ${renderDuelSentence(getClubById(state, clubId), getDuel(state, clubId, rivalId))}</p>`;
+}
+
 /** A linha do pré-jogo sobre o adversário. */
 function getRivalNote(state, live) {
   const matchInfo = findFollowedMatchOnDate(state, live.dateObj);
@@ -1063,7 +1074,7 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>
       </div>
 
-      ${isPreMatch ? renderAttributesDuelHtml(clubH, clubA) : ''}
+      ${isPreMatch ? renderDuelNote(state, live) + renderAttributesDuelHtml(clubH, clubA) : ''}
 
       ${roundStripHtml ? `<div class="card round-strip" id="matchRoundStrip">${roundStripHtml}</div>` : ''}
 

@@ -1174,6 +1174,7 @@ function validateCrowd(errors) {
         st.leagues.forEach(league => league.rounds[date.round].forEach(match => Object.values(getCrowd(st, date, match)).forEach(({ level, reason }) => {
           seen.add(level);
           reasons.add(reason);
+          if (isDerby(st, match) !== (reason === 'dia de clássico')) errors.push('[Lotação] O motivo não bate com o dia de clássico.');
         })));
       } finally {
         Math.random = random;
@@ -1191,6 +1192,29 @@ function validateCrowd(errors) {
   if (reasons.size < 8 || [...reasons].some(reason => !reason || /undefined|NaN|null/.test(reason))) {
     errors.push(`[Lotação] Motivos vistos numa temporada: ${[...reasons].join('; ')}.`);
   }
+}
+
+/** Dia de clássico: as duas torcidas sobem um nível, até o lotado, e nada mais muda. */
+function validateDerbyCrowd(errors) {
+  const st = createNewUniverse(null, { needsClubSelection: false });
+  const calm = structuredClone(st);
+  calm.rivalries = [];
+  calm.clubs.forEach(club => { club.city = `Cidade ${club.id}`; });
+  let derbies = 0;
+  while (st.dateIndex < st.calendar.length) {
+    const date = st.calendar[st.dateIndex];
+    if (date.type === 'league' && date.round < 19) {
+      for (const match of st.leagues.flatMap(({ rounds }) => rounds[date.round])) {
+        const plain = getCrowd({ ...calm, leagues: st.leagues, cup: st.cup, supercup: st.supercup, clubs: st.clubs.map((club, i) => ({ ...club, city: calm.clubs[i].city })) }, date, match);
+        const crowd = getCrowd(st, date, match);
+        const extra = isDerby(st, match) ? 1 : 0;
+        derbies += extra;
+        if (['home', 'away'].some(side => crowd[side].level !== Math.min(FULL_HOUSE, plain[side].level + extra))) errors.push(`[Lotação] Nível errado em ${match.homeId} x ${match.awayId}, rodada ${date.round + 1}.`);
+      }
+    }
+    executeCurrentDate(st);
+  }
+  if (derbies < 20) errors.push(`[Lotação] Só ${derbies} clássicos no primeiro turno.`);
 }
 
 /** Uniformes do pré-jogo: as quatro combinações valem para os dois times e o automático volta. */
@@ -2239,7 +2263,7 @@ function validateBroadcastTexts(errors) {
   walk(BROADCAST_TEXTS, 'emissoras');
   for (const style of COMMENTATOR_ORDER) {
     const texts = BROADCAST_TEXTS[style];
-    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind]), ...CROWD_SCENES.filter(scene => !texts.crowd[scene]), ...ORDER_IDS.filter(id => !texts.orders[id]), ...['good', 'flat', 'bad'].filter(kind => !texts.teamTalk[kind])];
+    const missing = [...FIELD_GOALS.filter(kind => !texts.goalKind[kind]), ...[...FIELD_CHANCES, 'ownGoal'].filter(kind => !texts[kind]), ...FIELD_SCENES.filter(kind => !texts.scene[kind]), ...CROWD_SCENES.filter(scene => !texts.crowd[scene]), ...['win', 'draw'].filter(kind => !texts.derbyEnd?.[kind]), ...(texts.derby?.length ? [] : ['derby']), ...ORDER_IDS.filter(id => !texts.orders[id]), ...['good', 'flat', 'bad'].filter(kind => !texts.teamTalk[kind])];
     if (missing.length) errors.push(`[Narração] ${style} sem frase para: ${missing.join(', ')}.`);
   }
   validateHalftimeTalks(errors);
@@ -2720,6 +2744,7 @@ export function runDiagnostics(seasons = 50) {
   validateTeamTalk(errors);
   const preMatchOk = validatePreMatch(errors);
   validateCrowd(errors);
+  validateDerbyCrowd(errors);
   validateCrowdSound(errors);
   const liveScoreboardOk = validateLiveScoreboard(errors);
   const brazilMapOk = validateBrazilMap(simState, errors);

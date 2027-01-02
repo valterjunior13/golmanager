@@ -119,6 +119,7 @@ function renderTopicBody(topicId) {
             <li><strong>Fregueses e carrascos:</strong> em <strong>Seu time &rsaquo; Rivais e fregueses</strong>. Freguês é quem perdeu para você em pelo menos 60% dos jogos, com 6 jogos ou mais e 4 vitórias de vantagem. Carrasco é o contrário.</li>
             <li><strong>Confronto direto:</strong> vitórias, empates, derrotas, gols, maiores vitórias e jogos contra qualquer clube. Abre pelo Próximo jogo, pelo Dia de jogo, pelo Perfil e pela lista de rivais. Pênaltis contam como empate.</li>
             <li><strong>Súmulas:</strong> todo jogo do seu clube fica guardado, com gols e lotação. Nos jogos ao vivo, também posse, finalizações, defesas, cartões e a postura no fim. Abra pela <strong>Agenda</strong>, que mostra os anos anteriores, pelo confronto direto ou pela aba Rodada.</li>
+            <li><strong>Dia de clássico:</strong> as duas torcidas vão um nível acima do que iriam, até o lotado, e a bilheteria acompanha a lotação. As emissoras lembram o retrospecto, e o clássico do seu clube na liga vira capa do Jogada!.</li>
             <li><strong>Sem efeito no resultado:</strong> clássico, freguês e carrasco não mudam a chance de ninguém.</li>
           </ul>
         </div>

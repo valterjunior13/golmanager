@@ -33,6 +33,20 @@ export const BLOWOUT_HEADLINES = [
   ({ win, lose, score }) => [`${win} atropela o ${lose} e faz ${score}`, 'A placa foi anotada por três testemunhas e um bandeirinha.']
 ];
 
+/** Clássico do clube do jogador. No empate, `win` é o mandante. */
+export const DERBY_HEADLINES = [
+  ({ win, lose, score }) => [`O clássico é do ${win}`, `Com ${score}, a segunda-feira do torcedor do ${lose} foi cancelada por falta de ânimo.`],
+  ({ win, lose, score }) => [`${win} vence o ${lose} e fica com a cidade por uma semana`, `O placar de ${score} já foi impresso em três tamanhos de camiseta.`],
+  ({ win, lose, score }) => [`Deu ${win} no clássico: ${score}`, `No bar da esquina, o torcedor do ${lose} pediu a conta antes do café.`],
+  ({ win, lose, score }) => [`${win} leva o clássico, e o ${lose} leva a fama de bom perdedor`, `A fama durou até a primeira pergunta sobre o ${score}.`],
+  ({ win, lose, score }) => [`Clássico com dono: ${win} faz ${score} no ${lose}`, 'O cunhado do vencedor já confirmou presença no almoço de domingo.']
+];
+export const DERBY_DRAW_HEADLINES = [
+  ({ win, lose, score }) => [`${win} e ${lose} empatam o clássico e a discussão`, `Foi ${score}. As duas torcidas saíram com razão, segundo elas.`],
+  ({ win, lose, score }) => [`Clássico sem dono: ${win} e ${lose} ficam no ${score}`, 'O troféu imaginário será guardado pela redação até o próximo.'],
+  ({ win, lose, score }) => [`Nem ${win}, nem ${lose}: clássico acaba em ${score}`, 'O juiz foi o único a ir embora sem ninguém para cumprimentar.']
+];
+
 /** Zebra na liga. */
 export const UPSET_HEADLINES = [
   ({ win, lose, score }) => [`${win} contraria o palpite e vence o ${lose}`, `O bolão da firma ficou sem ganhador: o ${score} não estava em nenhuma cartela.`],

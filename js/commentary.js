@@ -20,13 +20,17 @@ import {
   CLEAR_LEAD_HEADLINES,
   CUP_UPSET_HEADLINES,
   CUP_WIN_HEADLINES,
+  DERBY_DRAW_HEADLINES,
+  DERBY_HEADLINES,
   TIGHT_LEAD_HEADLINES,
   UPSET_HEADLINES,
+  countOf,
   countPoints,
   pickInTurn
 } from './gazette-texts.js';
 import { publishStory } from './gazette-stories.js';
 import { buildTunnel } from './gazette-tunnel.js';
+import { isDerby } from './rivals.js';
 
 export const COMMENTATOR_STYLES = {
   classico: {
@@ -169,9 +173,9 @@ export function getVisorSponsorBoards() {
 
 /** Segunda linha da cabine do pré-jogo, por emissora e tipo de jogo. */
 const BOOTH_LINES = {
-  classico: { final: 'GRANDE DECISAO EM CAMPO NEUTRO!', knockout: 'DUELO ELIMINATORIO HOJE!', regular: 'HAJA CORACAO NO GRAMADO!' },
-  debochado: { final: 'VALE TACA! SEGURA O CHAT!', knockout: 'MATA-MATA SEM CHORO!', regular: 'PROMESSA DE RESENHA!' },
-  radio: { final: 'CORACAO A MIL NA DECISAO!', knockout: 'SEGURA O FOLEGO QUE VAI ROLAR!', regular: 'SEGURA O FOLEGO QUE VAI ROLAR!' }
+  classico: { derby: 'HOJE E DIA DE CLASSICO!', final: 'GRANDE DECISAO EM CAMPO NEUTRO!', knockout: 'DUELO ELIMINATORIO HOJE!', regular: 'HAJA CORACAO NO GRAMADO!' },
+  debochado: { derby: 'CLASSICO! MUTA O CUNHADO!', final: 'VALE TACA! SEGURA O CHAT!', knockout: 'MATA-MATA SEM CHORO!', regular: 'PROMESSA DE RESENHA!' },
+  radio: { derby: 'TRANCA O PORTAO: E CLASSICO!', final: 'CORACAO A MIL NA DECISAO!', knockout: 'SEGURA O FOLEGO QUE VAI ROLAR!', regular: 'SEGURA O FOLEGO QUE VAI ROLAR!' }
 };
 
 /**
@@ -180,8 +184,23 @@ const BOOTH_LINES = {
 export function getPreMatchVisorCaption(session, styleId = 'classico') {
   const style = getStyleKey(styleId);
   const line1 = `${(session?.homeAbbr || 'MAN').toUpperCase()} x ${(session?.awayAbbr || 'VIS').toUpperCase()}`;
-  const occasion = session?.isNeutral ? 'final' : session?.isKnockout ? 'knockout' : 'regular';
+  const occasion = session?.isNeutral ? 'final' : session?.derby ? 'derby' : session?.isKnockout ? 'knockout' : 'regular';
   return { style, line1, line2: BOOTH_LINES[style][occasion] };
+}
+
+/** O retrospecto do clássico, com os números do lado do mandante (session.derby). */
+function describeDerbyRecord({ derby: { j, v, e, d }, homeName, awayName }) {
+  if (!j) return 'É o primeiro entre os dois neste campeonato.';
+  return `Retrospecto: ${countOf(v, 'vitória', 'vitórias')} do ${homeName}, ${countOf(e, 'empate', 'empates')} e ${countOf(d, 'vitória', 'vitórias')} do ${awayName}.`;
+}
+
+/** A última palavra da emissora num clássico. Nos pênaltis, vale quem passou. */
+function getDerbyEnd(session, say) {
+  const { hg, ag, winnerId, homeId, homeName, awayName } = session;
+  const isHomeWin = hg === ag ? winnerId === homeId : hg > ag;
+  if (hg === ag && winnerId == null) return say('derbyEnd.draw', { clube: homeName, rival: awayName });
+  const [clube, rival] = isHomeWin ? [homeName, awayName] : [awayName, homeName];
+  return say('derbyEnd.win', { clube, rival });
 }
 
 /* ==========================================================================
@@ -216,6 +235,15 @@ export function generatePreMatchIntro(session, styleId = 'classico') {
       'cenário': matchupFlavor
     })
   });
+  if (session.derby) {
+    lines.push({
+      min: 0,
+      type: 'prematch',
+      tone: 'info',
+      icon: 'tactic-allout',
+      text: `${fillPhrase(takePhrase(session, style, 'derby'), { clube: home, rival: away })} ${describeDerbyRecord(session)}`
+    });
+  }
   const scene = getCrowdScene(getSessionCrowd(session), session.isNeutral);
   lines.push({
     min: 0,
@@ -484,6 +512,7 @@ export function narrateMatchEvent(ev, session, styleId = 'classico') {
 
   if (ev.type === 'fulltime') {
     out.push({ min: 90, type: 'fulltime', tone: 'info', icon: 'flag', text: say('fulltime') });
+    if (session.derby) out.push({ min: 90, type: 'derby', tone: 'info', icon: 'tactic-allout', text: getDerbyEnd(session, say) });
 
     if (session.anomaly) {
       const anomText = style === 'classico'
@@ -747,6 +776,18 @@ export function buildRoundGazette(state, dateResult, options = {}) {
         homeId: leaderA.id,
         awayId: secondA.id,
         score: `${standingsA[0].pts} pts`
+      };
+    } else if (followedMatchInfo && isDerby(state, followedMatchInfo.m)) {
+      const { m, cH, cA } = followedMatchInfo;
+      const [win, lose] = m.ag > m.hg ? [cA.name, cH.name] : [cH.name, cA.name];
+      headline = {
+        icon: 'tactic-allout',
+        badge: 'DIA DE CLÁSSICO',
+        ...writeHeadline(m.hg === m.ag ? DERBY_DRAW_HEADLINES : DERBY_HEADLINES, { win, lose, score: describeScore(m) }),
+        tone: 'red',
+        homeId: cH.id,
+        awayId: cA.id,
+        score: `${m.hg} x ${m.ag}`
       };
     } else if (biggestWin && biggestWin.diff >= (wasBlowout ? 5 : 4)) {
       const w = biggestWin.m.hg > biggestWin.m.ag ? biggestWin.cH : biggestWin.cA;

@@ -28,8 +28,13 @@ function renderRecordBar({ j, v, e, d }) {
 
 /** "3V 1E 2D, gols 9-7", ou o aviso de que nunca se enfrentaram. */
 export function describeDuel({ j, v, e, d, gp, gc }) {
-  return j ? `${v}V ${e}E ${d}D, gols ${gp}-${gc}` : 'Nunca se enfrentaram neste campeonato';
+  return j ? `${v}V ${e}E ${d}D, gols ${gp}-${gc}` : 'Ainda não se enfrentaram neste campeonato';
 }
+
+/** O retrospecto numa frase, para o Dia de jogo e o pré-jogo. */
+export const renderDuelSentence = (club, duel) => (duel.j
+  ? `Retrospecto do ${escapeHtml(club.name)}: <strong class="num">${describeDuel(duel)}</strong>.`
+  : 'Os dois ainda não se enfrentaram neste campeonato.');
 
 const openDuelAttrs = rivalId => `data-action="open-duel" data-club-id="${rivalId}"`;
 export const renderDuelButton = (rivalId, className = 'btn btn-sm') =>

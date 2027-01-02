@@ -5,7 +5,8 @@
    O jogo preenche o que está entre colchetes, e [CLUBE] em maiúsculas sai em maiúsculas:
    [clube] quem ataca, [rival] quem defende, [jogador], [placar], [lance] (descrição do gol),
    [tática], [competição] e [cenário] (abertura) e [pênaltis] (placar da disputa).
-   Na abertura e em `crowd` (a arquibancada, por lotação), [clube] é o mandante, e [rival], o visitante.
+   Na abertura, em `crowd` (a arquibancada, por lotação) e em `derby` (dia de clássico), [clube] é o mandante, e [rival], o visitante.
+   Em `derbyEnd`, o fim do clássico, [clube] é quem venceu; no empate, o mandante.
 
    Frase que só vale em certo lance vem como { when, text }; as condições ficam em PHRASE_CONDITIONS.
    Frase que descreve um jeito da jogada vem como { take, text } e só sai quando o campo mostra aquilo: defesa
@@ -22,6 +23,22 @@ export const BROADCAST_TEXTS = {
       'Está no ar o futebol da Rede Blob. [clube] e [rival] já se cumprimentaram, e foi o último gesto cordial da noite.',
       'Senhoras e senhores, [clube] x [rival]. Nossa equipe estudou os dois times por uma semana e está pronta para se surpreender.'
     ],
+    derby: [
+      'Hoje é clássico. [clube] e [rival] se conhecem tão bem que já entram em campo discordando.',
+      'É dia de clássico na Rede Blob. Recomendamos ao telespectador retirar os objetos frágeis da sala.',
+      '[clube] x [rival] é clássico, e clássico não tem favorito. Tem vizinho insuportável na segunda-feira.',
+      'Clássico em campo. A estatística foi consultada, e pediu para não opinar.'
+    ],
+    derbyEnd: {
+      win: [
+        'O clássico é do [clube]. A cidade amanhece dividida entre quem comenta e quem falta ao trabalho.',
+        'Vitória do [clube] no clássico. Ao [rival], resta a frase de sempre: domingo tem mais.'
+      ],
+      draw: [
+        'O clássico termina empatado. As duas torcidas saem certas de que mereciam vencer.',
+        'Empate no clássico. A discussão continua, agora sem a bola.'
+      ]
+    },
     crowd: {
       empty: [
         'Público discreto nesta partida. Nossa equipe contou duas vezes, e sobrou tempo para a terceira.',
@@ -375,6 +392,22 @@ export const BROADCAST_TEXTS = {
       'Boa noite, JoséTV! Hoje tem [clube] contra [rival]. O comentarista não chegou, então vai ter análise de verdade.',
       'Abriu a live! [clube] x [rival], e o moderador já baniu três técnicos de sofá.'
     ],
+    derby: [
+      'É CLÁSSICO, chat! [clube] x [rival]: amizade suspensa por noventa minutos!',
+      'Dia de clássico! Se o seu cunhado torce pro outro lado, já deixa o grupo da família no mudo!',
+      '[clube] x [rival], clássico! Hoje até lateral é comemorado com a mão no escudo!',
+      'Clássico na JoséTV! O moderador do chat pediu adicional de insalubridade!'
+    ],
+    derbyEnd: {
+      win: [
+        'DEU [CLUBE] NO CLÁSSICO! Torcedor do [rival], a saída é pela lateral, sem olhar o celular!',
+        'O clássico tem dono, e é o [clube]! Figurinha liberada no grupo da família!'
+      ],
+      draw: [
+        'Clássico empatado! Ninguém zoa ninguém, que é o pior resultado possível!',
+        'Empate no clássico! Um ponto pra cada e zero sossego pros dois!'
+      ]
+    },
     crowd: {
       empty: [
         'Chat, tem mais gente aqui na live do que na arquibancada! Oi, sumidos!',
@@ -727,6 +760,22 @@ export const BROADCAST_TEXTS = {
       'ESTÁ ABERTA A JORNADA! [clube] x [rival] na Transatlântica 100,3! Se faltar luz, a gente narra no escuro; se faltar voz, a gente narra no gesto!',
       'BOA NOITE PARA QUEM ESTÁ NO CARRO, NA COZINHA E ESCONDIDO NO TRABALHO! [clube] contra [rival], aqui, na sua Transatlântica 100,3!'
     ],
+    derby: [
+      'É DIA DE CLÁSSICO, OUVINTE! [CLUBE] E [RIVAL]! TRANCA O PORTÃO, QUE O VIZINHO VEM COBRAR!',
+      'CLÁSSICO NÃO SE JOGA, CLÁSSICO SE SOFRE! E EU SOFRO AO VIVO, AQUI NA TRANSATLÂNTICA 100,3!',
+      '[CLUBE] CONTRA [RIVAL], O JOGO QUE SEPARA CASAL E JUNTA FILA NA FARMÁCIA!',
+      'HOJE O RADINHO VAI SUAR! É CLÁSSICO, É [CLUBE] E [RIVAL], É CORAÇÃO NA GARGANTA!'
+    ],
+    derbyEnd: {
+      win: [
+        'O CLÁSSICO É DO [CLUBE]! BUZINA, TORCEDOR, QUE HOJE A RUA É SUA!',
+        'ACABOU O CLÁSSICO, E QUEM CANTA É O [CLUBE]! O [RIVAL] VOLTA PRA CASA PELO CAMINHO MAIS ESCURO!'
+      ],
+      draw: [
+        'TUDO IGUAL NO CLÁSSICO! NINGUÉM RI, NINGUÉM CHORA, E NINGUÉM DORME!',
+        'EMPATE NO CLÁSSICO! GUARDA A BUZINA, OUVINTE, QUE ELA FICA PARA O PRÓXIMO!'
+      ]
+    },
     crowd: {
       empty: [
         'AMIGO OUVINTE, SE VOCÊ FALAR ALTO AÍ, O PESSOAL ESCUTA AQUI! Tem eco na arquibancada do [clube]!',
