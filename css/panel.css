@@ -344,7 +344,8 @@
 .panel-side .table-compact { table-layout: fixed; }
 .panel-side .table-compact :is(th, td) { padding: 5px 3px; }
 .panel-side .table-compact :is(th, td):first-child { width: 30px; }
-.panel-side .table-compact :is(th, td):nth-child(n + 3) { width: 36px; }
+.panel-side .table-compact :is(th, td):nth-child(n + 4) { width: 34px; }
+.panel-side .table-compact .move-cell { width: 16px; padding-right: 0; padding-left: 0; }
 .panel-side .club-cell { min-width: 0; }
 .panel-side .club-cell .club-link { overflow: hidden; text-overflow: ellipsis; }
 

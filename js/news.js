@@ -5,17 +5,17 @@
 
 export const NEWS = [
   {
+    version: '1.60',
+    lines: [
+      'Pré-jogo de cara nova: o visor inteiro na tela, no mesmo lugar antes e depois do apito, e tudo o que pesa na postura ao lado dela',
+      'Setas nas tabelas mostram quem subiu e quem caiu na rodada, e os rivais agora nascem só da cidade e do campeonato'
+    ]
+  },
+  {
     version: '1.59',
     lines: [
       'Campo mais fiel: bola que entra vale, rebote tem disputa, e a trave devolve a bola para o jogo',
       'O goleiro segura a bola nas luvas, só dentro da área, e ninguém mais comemora no meio da torcida'
-    ]
-  },
-  {
-    version: '1.58',
-    lines: [
-      'Dia de clássico: as duas torcidas sobem um nível na arquibancada, e a bilheteria vai junto',
-      'As emissoras entram no clima com o retrospecto, e o clássico do seu clube na liga vira capa do Jogada!'
     ]
   }
 ];

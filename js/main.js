@@ -139,8 +139,6 @@ import { openMatchDayWindow } from './panel-ui.js';
 import { getLeaguePosition } from './standings-ui.js';
 import { getAdjacentGazettePage } from './gazette-ui.js';
 import { openReportWindow } from './match-report-ui.js';
-import { chooseRival, needsRival } from './rivals.js';
-import { openRivalPicker, updateRivalPicker } from './rivals-ui.js';
 
 const ACTIVE_MATCH_KEY = 'golmanager_active_match_v1';
 
@@ -354,16 +352,7 @@ function enterGameApp(options = {}) {
 
   if (options.highlightClubId != null || isChoosingFirstClub(state)) {
     openClubSelectorModal(state, { highlightClubId: options.highlightClubId });
-  } else {
-    askForRival();
   }
-}
-
-/** Todo clube comandado tem um rival escolhido pelo jogador: sem ele, o calendário não anda. Diz se a janela abriu. */
-function askForRival() {
-  if (isActiveLiveMatchRunning() || !needsRival(state, getClubById(state, state.followedClubId))) return false;
-  openRivalPicker(state);
-  return true;
 }
 
 function startSplashSequence() {
@@ -989,7 +978,7 @@ function restartLiveInterval() {
 
 function startWatchLive() {
   if (state.dateIndex >= state.calendar.length) return;
-  if (isActiveLiveMatchRunning() || askForRival()) return;
+  if (isActiveLiveMatchRunning()) return;
   closeAllWindows();
   if (!isMatchDate(state.calendar[state.dateIndex])) {
     showToast('Ninguém joga nesta semana. Avance para a próxima.', 'info');
@@ -1147,7 +1136,7 @@ function giveLiveTeamTalk(talkId) {
 
 /** O botão único: encerra o ano, abre o Dia de jogo ou avança a semana em que o clube não joga. */
 function advanceCalendar() {
-  if (isActiveLiveMatchRunning() || askForRival()) return;
+  if (isActiveLiveMatchRunning()) return;
   if (state.dateIndex >= state.calendar.length) {
     openSeasonSummary();
   } else if (findFollowedMatchOnDate(state, state.calendar[state.dateIndex])) {
@@ -1174,7 +1163,7 @@ function runQuickSimRound() {
     destroyMatchVisor();
     uiState.live = null;
   }
-  if (state.dateIndex >= state.calendar.length || uiState.live || askForRival()) return;
+  if (state.dateIndex >= state.calendar.length || uiState.live) return;
 
   const tSim0 = performance.now();
   const dateRes = playDate();
@@ -1196,7 +1185,7 @@ function skipToNextFollowedClubMatch() {
     uiState.live = null;
   }
   if (isActiveLiveMatchRunning() || state.dateIndex >= state.calendar.length) return;
-  if (state.followedClubId === null || askForRival()) return;
+  if (state.followedClubId === null) return;
 
   let skipped = 0;
   let lastPlayedRes = null;
@@ -1270,7 +1259,6 @@ function applyImportedSave(imported) {
   playConfirmSound();
   showToast(`Save importado (Temporada ${state.year}, v${state.saveVersion})!`, 'backup');
   if (isChoosingFirstClub(state)) openClubSelectorModal(state);
-  else askForRival();
 }
 
 function handleImportFile(file) {
@@ -1388,16 +1376,6 @@ function requestClubSelection(rawClubId) {
   persistAndRender();
   playConfirmSound();
   showToast(`Comandando ${club.name}! Bom jogo.`, 'star-full');
-  askForRival();
-}
-
-function confirmRival() {
-  const club = getClubById(state, state.followedClubId);
-  if (!chooseRival(state, club, uiState.rivalPickId)) return;
-  closeTopWindow();
-  persistAndRender();
-  playConfirmSound();
-  showToast(`${club.name} x ${getClubById(state, club.rivalId).name}: clássico para sempre!`, 'tactic-allout');
 }
 
 /** Fecha a janela de cima por ação do jogador. A escolha do primeiro clube não fecha. */
@@ -2007,22 +1985,6 @@ function setupEventListeners() {
         openReportWindow(state, Number(target.dataset.report));
         break;
 
-      case 'set-rival-div':
-        uiState.rivalDiv = target.dataset.div;
-        playClickSound();
-        updateRivalPicker(state);
-        break;
-
-      case 'select-rival':
-        uiState.rivalPickId = Number(target.dataset.clubId);
-        playClickSound();
-        updateRivalPicker(state);
-        break;
-
-      case 'confirm-rival':
-        confirmRival();
-        break;
-
       case 'step-agenda-year': {
         const years = getAgendaYears(state);
         const index = years.indexOf(uiState.agendaYear ?? state.year) + Number(target.dataset.delta);
@@ -2320,9 +2282,6 @@ function setupEventListeners() {
     } else if (target.id === 'clubsSearchInput') {
       uiState.clubsSearch = target.value;
       updateClubsView(state);
-    } else if (target.id === 'rivalSearchInput') {
-      uiState.rivalSearch = target.value;
-      updateRivalPicker(state);
     } else if (target.id === 'clubSelectorSearch') {
       uiState.selectorSearch = target.value;
       updateClubSelectorView(state);

@@ -176,7 +176,8 @@ function getResultMeaning(state, viewIdx, { match, isKnockout }) {
   const { before, after } = lastResult;
   const division = DIV_NAMES[getClubById(state, clubId).div];
   if (before === after) return `Segue em ${after}º na ${division}`;
-  return `${after < before ? '▲' : '▼'} De ${before}º para ${after}º na ${division}`;
+  const isUp = after < before;
+  return `<span class="${isUp ? 'move-up' : 'move-down'}">${isUp ? '▲' : '▼'} De ${before}º para ${after}º na ${division}</span>`;
 }
 
 /** Destaque do jogo do clube do jogador na data em exibição, se já foi disputado. */

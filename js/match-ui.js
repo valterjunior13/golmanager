@@ -957,20 +957,16 @@ export function renderInteractiveMatchScreen(state, live) {
       </div>
     </div>`;
 
-  const preMatchBannerHtml = isPreMatch
+  // O que pesa na escolha da postura: o jeito do rival, as torcidas, o retrospecto e os atributos
+  const preMatchFactsHtml = isPreMatch
     ? `
-      <div class="match-halftime-banner" id="matchPreMatchBanner">
-        <div>
-          <div class="match-halftime-title">${renderIcon('clipboard', { size: 18 })} Pré-jogo: defina sua postura</div>
-          <div class="match-halftime-sub">A partida só começa quando você apertar Começar Partida.</div>
-          <div class="match-halftime-sub" id="matchRivalNote">${renderIcon('search', { size: 14 })} ${escapeHtml(getRivalNote(state, live))}</div>
-          <div id="matchCrowdNote">${renderCrowdLines(state, live.dateObj, s, 'match-halftime-sub')}</div>
-        </div>
-        <div class="match-prematch-actions">
-          <button type="button" class="btn btn-sm" data-action="live-leave-prematch">Voltar ao Painel</button>
-          ${renderKickoffButtonHtml('btn-sm')}
-        </div>
-      </div>`
+          <div class="prematch-facts">
+            <div class="prematch-section-title">${renderIcon('search', { size: 16 })} Antes de a bola rolar</div>
+            <p>${escapeHtml(getRivalNote(state, live))}</p>
+            ${renderCrowdLines(state, live.dateObj, s, 'prematch-crowd')}
+            ${renderDuelNote(state, live)}
+            ${renderAttributesDuelHtml(clubH, clubA)}
+          </div>`
     : '';
 
   const halftimeBannerHtml = `
@@ -1012,10 +1008,13 @@ export function renderInteractiveMatchScreen(state, live) {
           <span class="live-clock num ${live.completed ? 'done' : ''}" id="matchClockValue">${clockLabel}</span>
           <div>
             <div class="match-comp-title">${escapeHtml(s.compLabel)} ${venueBadge}</div>
-            <div class="broadcast-badge">${renderIcon(channelIcon, { size: 18 })} ${escapeHtml(activeChannel.name)} • ${isPreMatch ? 'troque a emissora junto ao visor' : 'emissora escolhida no pré-jogo'}</div>
+            <div class="broadcast-badge">${renderIcon(channelIcon, { size: 18 })} ${escapeHtml(activeChannel.name)} • ${isPreMatch ? 'troque a emissora embaixo do visor' : 'emissora escolhida no pré-jogo'}</div>
           </div>
         </div>
         <div class="match-topbar-controls">
+          ${isPreMatch ? `
+            <button type="button" class="btn btn-sm" data-action="live-leave-prematch">Voltar ao Painel</button>
+            ${renderKickoffButtonHtml('btn-sm')}` : ''}
           ${live.completed || isPreMatch ? '' : `
             <button type="button" class="btn btn-sm" id="btnLivePause" data-action="live-toggle-pause">${renderPauseButtonInner(live)}</button>
             <button type="button" class="btn btn-sm" id="btnLiveSpeed" data-action="live-cycle-speed">${renderIcon('speed', { size: 16 })} Velocidade: ${live.speed}x</button>
@@ -1024,7 +1023,6 @@ export function renderInteractiveMatchScreen(state, live) {
         </div>
       </div>
 
-      ${preMatchBannerHtml}
       ${halftimeBannerHtml}
       ${finishedBannerHtml}
 
@@ -1074,10 +1072,6 @@ export function renderInteractiveMatchScreen(state, live) {
         <div class="events-away">${awayEv ? `${renderIcon('goal', { size: 12 })} ${escapeHtml(awayEv)}` : ''}</div>
       </div>
 
-      ${isPreMatch ? renderDuelNote(state, live) + renderAttributesDuelHtml(clubH, clubA) : ''}
-
-      ${roundStripHtml ? `<div class="card round-strip" id="matchRoundStrip">${roundStripHtml}</div>` : ''}
-
       ${penaltyPanelHtml}
 
       <div class="match-main-grid">
@@ -1117,6 +1111,7 @@ export function renderInteractiveMatchScreen(state, live) {
 
           ${isPreMatch ? `
             ${renderKickoffButtonHtml('prematch-kickoff-bottom')}
+            ${preMatchFactsHtml}
           ` : `
           <div class="match-orders" id="matchOrders">${renderOrdersHtml(live)}</div>
           <div class="match-meters">
@@ -1160,6 +1155,8 @@ export function renderInteractiveMatchScreen(state, live) {
 
         ${visorCardHtml}
       </div>
+
+      ${roundStripHtml ? `<div class="card round-strip" id="matchRoundStrip">${roundStripHtml}</div>` : ''}
 
       <div class="card match-feed-card">
         <div class="card-header">

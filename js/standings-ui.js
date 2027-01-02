@@ -28,6 +28,35 @@ export function renderFormDots(state, clubId, size = 5) {
     : '<span class="form-empty">Estreia</span>';
 }
 
+/** Posição de cada clube antes da última rodada disputada, ou null até a segunda. Map de id para posição. */
+function getPreviousPositions(league, clubs) {
+  const last = league.rounds.findLastIndex(round => round.some(({ played }) => played));
+  if (last < 1) return null;
+  const table = Object.fromEntries(Object.entries(league.table).map(([id, row]) => [id, { ...row }]));
+  for (const { homeId, awayId, hg, ag, played } of league.rounds[last]) {
+    if (!played) continue;
+    for (const [id, own, other] of [[homeId, hg, ag], [awayId, ag, hg]]) {
+      const row = table[id];
+      row.gp -= own;
+      row.gc -= other;
+      row.j -= 1;
+      row[own > other ? 'v' : own === other ? 'e' : 'd'] -= 1;
+      row.pts -= own > other ? 3 : own === other ? 1 : 0;
+    }
+  }
+  return new Map(getSortedStandings({ ...league, table }, clubs).map(({ clubId }, i) => [clubId, i + 1]));
+}
+
+/** Seta de quem subiu ou caiu na última rodada, e quadrado cinza de quem ficou no lugar. */
+function renderMoveCell(previous, clubId, position) {
+  if (!previous) return '<td class="move-cell"></td>';
+  const change = previous.get(clubId) - position;
+  const [className, sign, text] = change > 0
+    ? ['move-up', '▲', `Subiu ${change}`]
+    : change < 0 ? ['move-down', '▼', `Caiu ${-change}`] : ['move-same', '■', 'Manteve a posição'];
+  return `<td class="move-cell"><span class="${className}" role="img" aria-label="${text}" title="${text}">${sign}</span></td>`;
+}
+
 function renderZoneClass(divIdx, pos, divCfg) {
   if (divIdx === 0 && pos === 1) return 'zone-champ';
   if (divIdx > 0 && pos <= divCfg.promoteCount) return 'zone-promo';
@@ -49,6 +78,7 @@ export function renderStandingsTable(state, divIdx, { isCompact = false, aroundC
     : Math.max(0, Math.min(sorted.length - AROUND_ROWS, sorted.findIndex(row => row.clubId === aroundClubId) - 2));
   const shown = aroundClubId === null ? sorted : sorted.slice(first, first + AROUND_ROWS);
 
+  const previous = getPreviousPositions(league, state.clubs);
   const rowsHtml = shown.map((row, idx) => {
     const pos = first + idx + 1;
     const club = getClubById(state, row.clubId);
@@ -67,6 +97,7 @@ export function renderStandingsTable(state, divIdx, { isCompact = false, aroundC
               ${renderCrest(club, 19)}<span class="club-link">${escapeHtml(club.name)}</span>
             </span>
           </td>
+          ${renderMoveCell(previous, club.id, pos)}
           <td class="num"><strong>${row.pts}</strong></td>
           <td class="num">${row.j}</td>
           <td class="num">${sg > 0 ? '+' + sg : sg}</td>
@@ -82,6 +113,7 @@ export function renderStandingsTable(state, divIdx, { isCompact = false, aroundC
             ${renderResponsiveClubName(club, 'club-link')}
           </div>
         </td>
+        ${renderMoveCell(previous, club.id, pos)}
         <td class="num"><strong>${row.pts}</strong></td>
         <td class="num">${row.j}</td>
         <td class="num">${row.v}</td>
@@ -102,6 +134,7 @@ export function renderStandingsTable(state, divIdx, { isCompact = false, aroundC
           <tr>
             <th>#</th>
             <th class="left">Clube</th>
+            <th class="move-cell"><span class="visually-hidden">Mudança na última rodada</span></th>
             <th>P</th>
             <th>J</th>
             ${isCompact ? '<th>SG</th>' : '<th>V</th><th>E</th><th>D</th><th class="col-extra">GP</th><th class="col-extra">GC</th><th>SG</th><th class="col-extra">%</th><th class="col-extra">Forma</th>'}

@@ -154,7 +154,7 @@ import { BROADCAST_LEVELS, MODERN_TV_LEVEL } from './broadcast.js';
 import { closeMeetings, getDuel, getDuels, judgeDuel } from './head-to-head.js';
 import { getReportsBetween, readReport } from './match-report.js';
 import { renderReportHtml } from './match-report-ui.js';
-import { canChooseRival, chooseRival, getRivalry, getRivals, isDerby, needsRival, suggestRivals } from './rivals.js';
+import { getRivalry, getRivals, isDerby } from './rivals.js';
 
 function validateBuildAndProbabilityCalc(state, errors) {
   if (INITIAL_YEAR !== 2027 || state.year !== 2027) {
@@ -1561,11 +1561,6 @@ function validateRivalries(errors) {
   const fail = msg => errors.push(`[Rivais] ${msg}`);
   const st = createNewUniverse(null, { needsClubSelection: false });
   st.followedClubId = 30;
-  const club = getClubById(st, 30);
-  const [city, far] = [getClubById(st, 0), getClubById(st, 79)];
-  if (!needsRival(st, club) || chooseRival(st, club, club.id) || canChooseRival(city, getClubById(st, 3))) fail('a escolha aceitou o próprio clube ou um da mesma cidade.');
-  if (!chooseRival(st, club, far.id) || needsRival(st, club) || chooseRival(st, club, 0)) fail('a escolha não ficou, ou pôde ser trocada.');
-  if (suggestRivals(st, club).some(rival => !canChooseRival(club, rival))) fail('sugestão que não pode ser escolhida.');
 
   const sums = new Map();
   const changed = new Set();
@@ -1605,8 +1600,8 @@ function validateRivalries(errors) {
         if (JSON.stringify(duel) !== JSON.stringify(sums.get(`${id}-${rivalId}`))) fail(`retrospecto errado entre ${id} e ${rivalId} em ${st.year}.`);
       }
     }
-    if (getRivalry(st, 30, 79) !== 'chosen' || getRivalry(st, 79, 30) !== 'chosen' || getRivalry(st, 0, 3) !== 'city') fail(`um rival permanente mudou em ${st.year}.`);
-    if (!getRivals(st, 30)[0]?.isPermanent) fail('o rival escolhido não vem primeiro.');
+    if (getRivalry(st, 0, 3) !== 'city' || getRivalry(st, 3, 0) !== 'city') fail(`um rival da mesma cidade mudou em ${st.year}.`);
+    if (!getRivals(st, 0)[0]?.isPermanent) fail('o rival da mesma cidade não vem primeiro.');
     const before = new Set(st.rivalries.filter(row => row[3]).map(row => `${row[0]}-${row[1]}`));
     advanceToNextSeason(st);
     st.rivalries.filter(row => row[3] && !before.has(`${row[0]}-${row[1]}`)).forEach(() => changed.add('born'));
@@ -1617,8 +1612,10 @@ function validateRivalries(errors) {
   if (judgeDuel({ j: 6, v: 5, d: 1 }) !== 'customer' || judgeDuel({ j: 6, v: 1, d: 5 }) !== 'nemesis' || judgeDuel({ j: 5, v: 5, d: 0 }) !== null) fail('a conta do freguês está errada.');
 
   const loaded = migrateState(JSON.parse(JSON.stringify(st)));
-  if (['rivalries', 'meetings', 'reports'].some(key => JSON.stringify(loaded[key]) !== JSON.stringify(st[key])) || getClubById(loaded, 30).rivalId !== far.id) fail('o save não guardou tudo.');
+  if (['rivalries', 'meetings', 'reports'].some(key => JSON.stringify(loaded[key]) !== JSON.stringify(st[key]))) fail('o save não guardou tudo.');
   const old = JSON.parse(JSON.stringify(st));
+  const chosen = migrateState({ ...JSON.parse(JSON.stringify(st)), saveVersion: 29, clubs: st.clubs.map(club => ({ ...club, rivalId: 79 })) });
+  if (chosen.clubs.some(club => 'rivalId' in club) || chosen.reports.length !== st.reports.length) fail('o rival escolhido antes da v1.60.0 não saiu do save.');
   Object.assign(old, { saveVersion: 28, rivalries: undefined, meetings: undefined, reports: undefined });
   const migrated = migrateState(old);
   if (!migrated.rivalries.some(row => row[3]) || migrated.meetings.length || !Array.isArray(migrated.reports)) fail('um save anterior não ganhou as rivalidades.');

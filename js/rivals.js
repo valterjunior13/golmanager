@@ -1,7 +1,6 @@
 /* ==========================================================================
    RIVALIDADES E CLÁSSICOS (Sprint 26)
-   Dois rivais nunca deixam de ser: os da mesma cidade e o que o jogador escolheu (`club.rivalId`). Os outros nascem e
-   esfriam com o campeonato, pela rivalidade acumulada em `state.rivalries`. Sem DOM, sem sorteio e sem efeito no resultado.
+   Os da mesma cidade são rivais para sempre. Os outros nascem e esfriam com o campeonato, pela rivalidade acumulada em `state.rivalries`. Sem DOM, sem sorteio e sem efeito no resultado.
    state.rivalries = [[menorId, maiorId, calor, é rival? (0 ou 1), motivo]], só dos pares que o campo esquentou.
    ========================================================================== */
 
@@ -30,7 +29,6 @@ export const RIVALRY_RULES = {
 };
 
 const WHY_TEXTS = {
-  chosen: 'Rival escolhido por você',
   city: 'Mesma cidade',
   state: 'Mesmo estado e forças parecidas',
   race: 'Vivem brigando pelas mesmas posições',
@@ -63,11 +61,10 @@ function isYearOfMeetings(state, a, b) {
   return games.length >= gamesInYear && games.filter(({ played }) => played).length >= gamesInYear - 1;
 }
 
-/** Por que os dois são rivais hoje, ou null: 'chosen', 'city', 'state', 'race', 'games' ou 'year'. */
+/** Por que os dois são rivais hoje, ou null: 'city', 'state', 'race', 'games' ou 'year'. */
 export function getRivalry(state, a, b) {
   const [clubA, clubB] = [a, b].map(id => getClubById(state, id));
   if (!clubA || !clubB || a === b) return null;
-  if (clubA.rivalId === b || clubB.rivalId === a) return 'chosen';
   if (isSameCity(clubA, clubB)) return 'city';
   const heat = findHeat(state, a, b);
   if (heat?.[3]) return FIELD_REASONS[heat[4]];
@@ -76,42 +73,16 @@ export function getRivalry(state, a, b) {
 
 export const isDerby = (state, { homeId, awayId }) => getRivalry(state, homeId, awayId) !== null;
 
-/** O motivo por extenso. O rival que o outro clube escolheu não foi escolha deste. */
-export function describeRivalry(state, clubId, rivalId) {
-  const reason = getRivalry(state, clubId, rivalId);
-  if (reason === 'chosen' && getClubById(state, clubId).rivalId !== rivalId) return `Rival escolhido quando você comandava o ${getClubById(state, rivalId).name}`;
-  return WHY_TEXTS[reason] ?? '';
-}
-
-const isPermanent = reason => reason === 'chosen' || reason === 'city';
+/** O motivo por extenso, ou um texto vazio. */
+export const describeRivalry = (state, clubId, rivalId) => WHY_TEXTS[getRivalry(state, clubId, rivalId)] ?? '';
 
 /** Rivais de um clube, dos que nunca mudam aos mais frios: [{ id, reason, isPermanent }]. */
 export function getRivals(state, clubId) {
-  const order = Object.keys(WHY_TEXTS);
   return state.clubs
     .map(({ id }) => ({ id, reason: getRivalry(state, clubId, id) }))
     .filter(({ reason }) => reason)
-    .map(rival => ({ ...rival, isPermanent: isPermanent(rival.reason), heat: findHeat(state, clubId, rival.id)?.[2] ?? 0 }))
-    .sort((x, y) => Number(y.isPermanent) - Number(x.isPermanent) || (x.isPermanent ? order.indexOf(x.reason) - order.indexOf(y.reason) : y.heat - x.heat) || x.id - y.id);
-}
-
-/** O clube já tem o rival que o jogador escolhe? Sem ele, o campeonato não anda. */
-export const needsRival = (state, club) => Boolean(club) && !getClubById(state, club.rivalId);
-
-/** Quem pode ser escolhido: todos, menos o próprio clube e os da mesma cidade, que já são rivais. */
-export const canChooseRival = (club, rival) => Boolean(rival) && rival.id !== club.id && !isSameCity(club, rival);
-
-/** Guarda a escolha, que vale para sempre. Diz se ela foi aceita. */
-export function chooseRival(state, club, rivalId) {
-  if (!needsRival(state, club) || !canChooseRival(club, getClubById(state, rivalId))) return false;
-  club.rivalId = rivalId;
-  return true;
-}
-
-/** Sugestões para a escolha: mesmo estado primeiro, depois a mesma série e a força mais próxima. */
-export function suggestRivals(state, club, count = 6) {
-  const distance = rival => (isSameState(club, rival) ? 0 : 40) + (club.div === rival.div ? 0 : 20) + Math.abs(club.str - rival.str);
-  return state.clubs.filter(rival => canChooseRival(club, rival)).sort((a, b) => distance(a) - distance(b) || a.id - b.id).slice(0, count);
+    .map(rival => ({ ...rival, isPermanent: rival.reason === 'city', heat: findHeat(state, clubId, rival.id)?.[2] ?? 0 }))
+    .sort((x, y) => Number(y.isPermanent) - Number(x.isPermanent) || y.heat - x.heat || x.id - y.id);
 }
 
 const getRaceHeat = (posA, posB) => RIVALRY_RULES.races.find(([best, worst, gap]) =>
@@ -219,6 +190,3 @@ export function pickRivalries(rivalries, clubs) {
   return rivalries.filter(row => Array.isArray(row) && row.length === 5 && ids.has(row[0]) && ids.has(row[1]) && row[0] < row[1] &&
     Number.isFinite(row[2]) && [0, 1].includes(row[3]) && FIELD_REASONS[row[4]]);
 }
-
-/** { rivalId } do clube vindo de um save, ou {}. */
-export const pickRivalId = ({ rivalId }) => (Number.isInteger(rivalId) && rivalId >= 0 ? { rivalId } : {});

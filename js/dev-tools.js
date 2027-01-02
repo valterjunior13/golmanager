@@ -705,7 +705,6 @@ function renderGameTabHtml() {
         ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="rival-tactic" data-tactic="${id}" title="Na partida ao vivo, muda a postura do rival agora. Ele volta a decidir sozinho 8 minutos depois.">Rival: ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
         ${TACTICS_ORDER.map(id => `<button type="button" class="btn" data-dev-action="train-club" data-tactic="${id}" title="Muda os atributos do seu clube como 10 jogos inteiros nesta postura e abre o Perfil">Treinar 10 Jogos: ${TACTICS_CONFIG[id].shortName}</button>`).join('\n        ')}
         <button type="button" class="btn" data-dev-action="next-derby" title="O próximo adversário vira rival do momento, e o jogo, clássico">Próximo Jogo Vira Clássico</button>
-        <button type="button" class="btn" data-dev-action="clear-rival" title="Apaga a escolha do rival do seu clube. A janela de escolha volta ao avançar">Rival: Escolher de Novo</button>
         <button type="button" class="btn" data-dev-action="jump-cal" data-target="market">Ir p/ Mercado do Meio do Ano</button>
         <button type="button" class="btn" data-dev-action="move-cash" data-amount="5000" title="Entra no caixa do seu clube, fora do livro do mês">Caixa: +R$ 5 mi</button>
         <button type="button" class="btn" data-dev-action="move-cash" data-amount="-5000" title="Sai do caixa do seu clube, fora do livro do mês">Caixa: -R$ 5 mi</button>
@@ -1268,18 +1267,6 @@ function bindDevListeners() {
         st.rivalries = [...st.rivalries.filter(row => row[0] !== pair[0] || row[1] !== pair[1]), [...pair, 9, 1, 1]];
         bridge.persistAndRender();
         bridge.showToast('O próximo jogo agora é clássico.', 'tactic-allout');
-        break;
-      }
-
-      case 'clear-rival': {
-        const club = getClubById(st, st.followedClubId);
-        if (!club || bridge.isLiveRunning()) {
-          bridge.showToast('Siga um clube e termine a partida ao vivo antes.', 'warning');
-          break;
-        }
-        delete club.rivalId;
-        bridge.persistAndRender();
-        bridge.showToast('Escolha apagada. Avance o calendário para escolher de novo.', 'info');
         break;
       }
 

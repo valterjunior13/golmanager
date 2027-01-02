@@ -38,9 +38,6 @@ export const uiState = {
   agendaFilter: 'all',        // 'all' | 'league' | 'cup' | 'supercup'
   agendaYear: null,           // ano aberto na Agenda; null = o ano em curso
   duelClubId: null,           // adversário aberto no Confronto direto
-  rivalSearch: '',            // escolha do rival: busca, aba ('suggested' | '0' a '3' | 'all') e escudo marcado
-  rivalDiv: 'suggested',
-  rivalPickId: null,
   marketAttribute: 0,         // atributo que o jogador procura no Mercado, na ordem de ATTRIBUTES
   tableDiv: 0,
   tableRound: 0,

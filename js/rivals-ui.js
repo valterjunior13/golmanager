@@ -1,19 +1,18 @@
 /* ==========================================================================
-   JANELAS DAS RIVALIDADES (Sprint 26): CONFRONTO DIRETO, RIVAIS E FREGUESES, E ESCOLHA DO RIVAL
+   JANELAS DAS RIVALIDADES (Sprint 26): CONFRONTO DIRETO, RIVAIS E FREGUESES
    Só montam o conteúdo; as regras ficam em js/rivals.js, js/head-to-head.js e js/match-report.js.
    ========================================================================== */
 
 import { getShownStrength } from './attributes.js';
-import { DIV_NAMES, DIV_SHORT } from './config.js';
+import { DIV_NAMES } from './config.js';
 import { renderCrest } from './crests.js';
 import { getClubById, usesWeekCalendar } from './engine.js';
 import { CUSTOMER, getDuel, getDuels, judgeDuel } from './head-to-head.js';
 import { escapeHtml, renderIcon } from './icons.js';
 import { getReportsBetween, getReportTitle } from './match-report.js';
 import { renderReportButton } from './match-report-ui.js';
-import { canChooseRival, describeRivalry, getRivalry, getRivals, suggestRivals } from './rivals.js';
-import { clubLinkAttrs, matchesClubFilter, renderResponsiveClubName, uiState } from './ui-state.js';
-import { openWindow } from './windows.js';
+import { describeRivalry, getRivals } from './rivals.js';
+import { clubLinkAttrs, renderResponsiveClubName, uiState } from './ui-state.js';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const VERDICTS = { customer: 'Freguês', nemesis: 'Carrasco' };
@@ -164,69 +163,9 @@ export function renderRivalsHtml(state) {
     renderRivalRow(state, id, duel, `${DIV_NAMES[getClubById(state, id).div]} • ${plural(duel.j, 'jogo', 'jogos')}`));
   return `
     <div class="rivals-board">
-      ${list('Rivais para sempre', 'Os da mesma cidade e o que você escolheu. Nada muda isso.', rivalRows(true), 'Nenhum.')}
-      ${list('Rivais do momento', 'O campo decide: brigar pelas mesmas posições ou se encontrar muito cria um clássico, e ele esfria quando isso para.', rivalRows(false), 'Nenhum agora.')}
+      ${list('Rivais para sempre', 'Os da mesma cidade. Nada muda isso.', rivalRows(true), 'Nenhum clube da mesma cidade.')}
+      ${list('Rivais do momento', 'O campo decide: brigar pelas mesmas posições ou se encontrar muito cria um clássico, e ele esfria quando isso para.', rivalRows(false), 'Nenhum agora. O campeonato cria o primeiro.')}
       ${list('Fregueses', `Pelo menos ${CUSTOMER.games} jogos, ${CUSTOMER.share * 100}% de vitórias e ${CUSTOMER.margin} vitórias a mais que derrotas.`, verdictRows('customer'), 'Ninguém ainda.')}
       ${list('Carrascos', 'A mesma conta, do lado errado.', verdictRows('nemesis'), 'Ninguém, por enquanto.')}
     </div>`;
-}
-
-/* ==========================================================================
-   ESCOLHA DO RIVAL
-   ========================================================================== */
-function renderRivalTiles(state, club) {
-  const query = uiState.rivalSearch.trim().toLowerCase();
-  const isSuggesting = uiState.rivalDiv === 'suggested' && !query;
-  const clubs = isSuggesting
-    ? suggestRivals(state, club, 10)
-    : state.clubs.filter(rival => canChooseRival(club, rival) && matchesClubFilter(rival, query, query ? 'all' : uiState.rivalDiv))
-      .sort((a, b) => a.div - b.div || b.str - a.str || a.name.localeCompare(b.name, 'pt-BR'));
-  if (!clubs.length) return '<p class="rival-empty">Nenhum clube encontrado. Os da mesma cidade já são rivais e não aparecem aqui.</p>';
-  return clubs.map(rival => `
-    <button type="button" class="club-crest-tile ${rival.id === uiState.rivalPickId ? 'is-selected' : ''}" data-action="select-rival" data-club-id="${rival.id}"
-      aria-pressed="${rival.id === uiState.rivalPickId}" title="${escapeHtml(`${rival.name} (${rival.city})`)}">
-      <span class="club-crest-tile-badge">${DIV_SHORT[rival.div]}</span>
-      ${renderCrest(rival, 42)}
-      <span class="club-crest-tile-abbr">${escapeHtml(rival.abbr)}</span>
-      <span class="club-crest-tile-name">${escapeHtml(rival.name)}</span>
-    </button>`).join('');
-}
-
-function renderRivalConfirm(state) {
-  const rival = getClubById(state, uiState.rivalPickId);
-  return `
-    <p>${rival ? `<strong>${escapeHtml(rival.name)}</strong>, ${escapeHtml(rival.city)}, ${DIV_NAMES[rival.div]}. A escolha vale para sempre.` : 'Clique num escudo para escolher.'}</p>
-    <button type="button" class="btn btn-primary" data-action="confirm-rival" ${rival ? '' : 'disabled'}>${renderIcon('check', { size: 17 })} ${rival ? `O rival é o ${escapeHtml(rival.name)}` : 'Escolha um rival'}</button>`;
-}
-
-export function openRivalPicker(state) {
-  const club = getClubById(state, state.followedClubId);
-  Object.assign(uiState, { rivalSearch: '', rivalDiv: 'suggested', rivalPickId: null });
-  const natural = state.clubs.filter(other => getRivalry(state, club.id, other.id) === 'city').map(other => escapeHtml(other.name));
-  const tabs = [['suggested', 'Sugestões'], ...DIV_NAMES.map((name, i) => [String(i), name]), ['all', 'Todos']];
-  openWindow('rival-picker', `
-    <div class="modal-header">
-      <div>
-        <h3>${renderIcon('tactic-allout', { size: 20 })} Quem é o grande rival do ${escapeHtml(club.name)}?</h3>
-        <p class="rival-intro">Ele será rival para sempre, em qualquer série e com qualquer diferença de força.${natural.length ? ` ${natural.join(', ').replace(/, ([^,]*)$/, ' e $1')} já ${natural.length > 1 ? 'são rivais' : 'é rival'}, por ser${natural.length > 1 ? 'em' : ''} da mesma cidade.` : ''} Outros nascem com o campeonato.</p>
-      </div>
-    </div>
-    <div class="club-picker-toolbar">
-      <div class="subtabs" id="rivalTabs">${tabs.map(([key, label]) => `<button type="button" class="subtab ${key === uiState.rivalDiv ? 'active' : ''}" data-action="set-rival-div" data-div="${key}">${label}</button>`).join('')}</div>
-      <input type="search" id="rivalSearchInput" class="search-input" value="" placeholder="Buscar clube, sigla ou cidade..." aria-label="Buscar clube" />
-    </div>
-    <div class="club-picker-grid rival-grid" id="rivalGrid">${renderRivalTiles(state, club)}</div>
-    <div class="rival-confirm" id="rivalConfirm">${renderRivalConfirm(state)}</div>
-  `, { title: 'Escolha do rival', isLocked: true });
-}
-
-/** Redesenha os escudos e a confirmação, sem perder a busca nem o foco. */
-export function updateRivalPicker(state) {
-  const grid = document.getElementById('rivalGrid');
-  if (!grid) return;
-  const focusedId = grid.contains(document.activeElement) ? document.activeElement.dataset.clubId : null;
-  grid.innerHTML = renderRivalTiles(state, getClubById(state, state.followedClubId));
-  document.getElementById('rivalConfirm').innerHTML = renderRivalConfirm(state);
-  document.querySelectorAll('#rivalTabs [data-div]').forEach(tab => tab.classList.toggle('active', tab.dataset.div === uiState.rivalDiv));
-  if (focusedId) grid.querySelector(`[data-club-id="${focusedId}"]`)?.focus({ preventScroll: true });
 }

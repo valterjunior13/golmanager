@@ -24,7 +24,7 @@ import { pickTransfers } from './club-market.js';
 import { addMissingFinance, pickFinance } from './finance.js';
 import { pickMeetings } from './head-to-head.js';
 import { pickReports, startReports } from './match-report.js';
-import { pickRivalId, pickRivalries, startRivalries } from './rivals.js';
+import { pickRivalries, startRivalries } from './rivals.js';
 import { changeClubNature, createAttributes, normalizeAttributes, pickClubNature, pickStartTactic, pickTacticUse, setClubStrength } from './attributes.js';
 
 export const UNREADABLE_SAVE_KEY = 'golmanager_save_danificado_v1';
@@ -918,6 +918,12 @@ export function migrateState(raw) {
   if (version < 29) {
     // O retrospecto começa pelo ano em curso: os jogos dos anos anteriores não ficavam no save
     version = 29;
+    migrated.saveVersion = 29;
+  }
+
+  // Migração v29 -> v30 (Sprint 27.2 — v1.60.0: fim do rival escolhido pelo jogador; rivalId sai dos clubes, logo abaixo)
+  if (version < 30) {
+    version = 30;
     migrated.saveVersion = CURRENT_SAVE_VERSION;
   }
 
@@ -925,7 +931,6 @@ export function migrateState(raw) {
   if (Array.isArray(migrated.clubs) && migrated.clubs.length > 0) {
     migrated.clubs = migrated.clubs.map(({ kits, tacticUse, startTactic, nature, finance, rivalId, ...c }) => ({
       ...c,
-      ...pickRivalId({ rivalId }),
       ...pickFinance({ finance }),
       ...pickClubNature({ nature }),
       attrs: normalizeAttributes({ ...c, ...pickClubNature({ nature }) }),
